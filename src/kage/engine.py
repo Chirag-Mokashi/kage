@@ -1,0 +1,90 @@
+"""kage engine — the single gated answer helper the chat endpoint (kage serve) calls.
+
+Models chat's egress block + kage_ask's read-arms, with the privacy gate inside
+by construction: mask before every _answer call, restore over the answer. The
+one _req_map threads through question + history + context so a single real value
+maps to a single placeholder and every placeholder is restored (F13 invariant).
+"""
+from __future__ import annotations
+
+import datetime as _dt
+
+from kage import cli as _cli
+from kage import runtime
+
+
+async def answer_once(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str) -> dict:
+    rows = _cli._search(question, project, 5, any_terms=True, identity=identity)
+
+    withheld_count = 0
+    if destination != "ollama":
+        rows, _withheld, _pii = _cli._disclosure_gate(rows, cfg, identity=identity, project=project)
+        withheld_count = len(_withheld)
+
+    context_parts = []
+    sources = []
+    for note_id, _proj, _created, path, _snip, section_title, char_start, char_end in rows:
+        if char_start is not None and char_end is not None:
+            text = _cli._read_section(path, char_start, char_end)
+        else:
+            try:
+                text = _cli._read_body(path)
+            except OSError:
+                text = ""
+        if text:
+            context_parts.append(f"[{note_id}] {text}")
+            sources.append(note_id)
+    context = "\n\n".join(context_parts)
+
+    arm_names = _cli._detect_arms(question, identity)
+    arm_results = []
+    for arm_name in arm_names:
+        result = await _cli._call_arm(arm_name, question, identity)
+        if result:
+            arm_results.append(f"[{arm_name}]\n{result}")
+    arm_context = "\n\n".join(arm_results)
+    if arm_context:
+        from kage import guard
+        arm_context, _findings = guard.neutralize(arm_context, source="serve")
+        if _findings:
+            _cli._write_audit({"ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"), "type": "inbound_injection_flagged", "source": "serve", "count": len(_findings), "patterns": [f["pattern"] for f in _findings]})
+
+    if arm_context:
+        context = (context + "\n\nARM DATA:\n" + arm_context) if context else ("ARM DATA:\n" + arm_context)
+
+    context_bar = ""
+    if cfg.get("warm_context", False):
+        from kage import warm, warm_producers
+        try:
+            await warm_producers.refresh_kernel(runtime.config.warm_path, identity, keys=warm_producers._BAR_KEYS)
+        except Exception:
+            pass
+        _facts = {f.key: f.value for f in warm.active_facts(runtime.config.warm_path, identity) if f.value}
+        context_bar = warm_producers.render_s(identity, project, False, _facts)
+
+    q_for_answer = f"[{context_bar}]\n{question}" if context_bar else question
+
+    _req_map: dict[str, str] = {}
+    hist = history
+    if destination != "ollama":
+        from kage import gate
+        q_for_answer, _req_map = gate.two_pass_gate(q_for_answer, source="chat", existing_mapping=_req_map)
+        _masked = []
+        for _t in history:
+            _mc, _req_map = gate.two_pass_gate(_t["content"], source="chat", existing_mapping=_req_map)
+            _masked.append({**_t, "content": _mc})
+        hist = _masked
+        context, _req_map = gate.two_pass_gate(context, source="chat", existing_mapping=_req_map)
+
+    answer = next(iter(_cli._answer(q_for_answer, hist, context, destination, cfg)))
+
+    if destination != "ollama" and _req_map and answer:
+        from kage.redact import restore as _restore
+        answer = _restore(answer, _req_map)
+
+    if destination == "ollama":
+        used_provider = f"local:{cfg.get('ollama_model', 'qwen3:14b')}"
+    else:
+        used_provider = destination
+
+    return {"answer": answer, "sources": sources, "provider": used_provider, "withheld_count": withheld_count}

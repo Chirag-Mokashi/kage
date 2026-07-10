@@ -2100,6 +2100,14 @@ def chat(
         typer.echo(f"\n[{model_name} · {destination} · ~{est_tokens}tok]")
 
 
+@app.command()
+def serve() -> None:
+    """Start the local OpenAI-compatible chat endpoint (kage's face). Localhost-only, token-gated."""
+    _require_init()
+    from kage import serve as _serve
+    _serve.run(_config())
+
+
 @_mcp_app.command("serve")
 def mcp_serve() -> None:
     """Start the kage MCP server (stdio transport — for Claude Code, Antigravity 2.0, etc.)."""

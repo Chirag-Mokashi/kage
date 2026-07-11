@@ -29,7 +29,7 @@ def test_answer_once_local_no_gate(monkeypatch):
         raise AssertionError("disclosure_gate must not run for destination='ollama'")
     monkeypatch.setattr(cli, "_disclosure_gate", fake_disclosure_gate)
 
-    def fake_answer(question, history, context, destination, cfg):
+    def fake_answer(question, history, context, destination, cfg, system_prompt=None):
         assert "9876543210@ybl" in context, "local path must see unmasked context"
         yield "LOCAL ANSWER"
     monkeypatch.setattr(cli, "_answer", fake_answer)
@@ -75,7 +75,7 @@ def test_answer_once_arms_injection_guard(monkeypatch):
 
     captured = {}
 
-    def fake_answer(question, history, context, destination, cfg):
+    def fake_answer(question, history, context, destination, cfg, system_prompt=None):
         captured["context"] = context
         yield "ANSWER"
     monkeypatch.setattr(cli, "_answer", fake_answer)

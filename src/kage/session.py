@@ -46,6 +46,63 @@ def _session_load(session_id: str) -> dict | None:
             conn.close()
 
 
+def _session_get_or_create(session_id: str, identity: str, project: str | None, destination: str) -> None:
+    """Idempotent create for a caller-chosen session_id (e.g. 'owui-<chat_id>').
+
+    Unlike _session_create (which forces a fresh uuid4), this sets the given id and
+    no-ops if the session already exists -- required for the stateless OWUI endpoint,
+    which re-sends the whole conversation on every turn.
+    """
+    if _session_load(session_id) is not None:
+        return
+    created_at = _dt.datetime.now().astimezone().isoformat(timespec='seconds')
+    conn = None
+    try:
+        conn = runtime.store.connect()
+        conn.execute(
+            'INSERT OR IGNORE INTO sessions(session_id, created_at, identity, project, destination) VALUES(?,?,?,?,?)',
+            (session_id, created_at, identity, project, destination),
+        )
+        conn.commit()
+    finally:
+        if conn:
+            conn.close()
+
+
+def _record_owui_turn(
+    session_id: str,
+    identity: str,
+    project: str | None,
+    destination: str,
+    question: str,
+    answer: str,
+    note_ids: list[str],
+    model: str | None,
+) -> None:
+    """Record one OWUI exchange (user + assistant) into session_turns, idempotently.
+
+    De-dups the user turn against the last recorded user turn via a direct unbounded
+    read (NOT _session_turns, which is token-budgeted and would drop a long prior turn
+    and defeat de-dup). The assistant turn is always appended. Caller must have already
+    filtered task/title-gen requests and confirmed a chat id.
+    """
+    _session_get_or_create(session_id, identity, project, destination)
+    conn = None
+    try:
+        conn = runtime.store.connect()
+        row = conn.execute(
+            "SELECT content FROM session_turns WHERE session_id=? AND role='user' AND deleted=0 ORDER BY idx DESC LIMIT 1",
+            (session_id,),
+        ).fetchone()
+        last_user = row[0] if row else None
+    finally:
+        if conn:
+            conn.close()
+    if last_user != question:
+        _session_append(session_id, 'user', question, [], destination, model, None, None)
+    _session_append(session_id, 'assistant', answer, note_ids, destination, model, None, len(answer) // 4)
+
+
 def _session_append(
     session_id: str,
     role: str,

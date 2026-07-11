@@ -1,9 +1,12 @@
-"""kage engine — the single gated answer helper the chat endpoint (kage serve) calls.
+"""kage engine — the gated answer helpers the chat endpoint (kage serve) calls.
 
-Models chat's egress block + kage_ask's read-arms, with the privacy gate inside
-by construction: mask before every _answer call, restore over the answer. The
-one _req_map threads through question + history + context so a single real value
-maps to a single placeholder and every placeholder is restored (F13 invariant).
+answer_once: buffered (MCP + non-streaming endpoint). answer_stream: SSE streaming
+(Slice 3). Both share _prepare (retrieve / cloud-only disclosure gate / context /
+read-arms / warm bar) and, for the buffered paths, _finish_buffered (mask ->
+_answer -> restore). The privacy gate runs ONLY when masked is True (destination
+!= ollama); local output is never masked, which is why only the local path
+streams token-live -- a masked placeholder can never be split across an SSE chunk
+because masked output is never streamed live.
 """
 from __future__ import annotations
 
@@ -13,11 +16,11 @@ from kage import cli as _cli
 from kage import runtime
 
 
-async def answer_once(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str) -> dict:
+async def _prepare(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str) -> dict:
+    masked = destination != "ollama"
     rows = _cli._search(question, project, 5, any_terms=True, identity=identity)
-
     withheld_count = 0
-    if destination != "ollama":
+    if masked:
         rows, _withheld, _pii = _cli._disclosure_gate(rows, cfg, identity=identity, project=project)
         withheld_count = len(_withheld)
 
@@ -63,10 +66,15 @@ async def answer_once(question: str, history: list[dict], identity: str, project
         context_bar = warm_producers.render_s(identity, project, False, _facts)
 
     q_for_answer = f"[{context_bar}]\n{question}" if context_bar else question
+    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked}
 
+
+def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dict) -> dict:
+    q_for_answer = prep["q_for_answer"]
+    context = prep["context"]
     _req_map: dict[str, str] = {}
     hist = history
-    if destination != "ollama":
+    if prep["masked"]:
         from kage import gate
         q_for_answer, _req_map = gate.two_pass_gate(q_for_answer, source="chat", existing_mapping=_req_map)
         _masked = []
@@ -76,9 +84,9 @@ async def answer_once(question: str, history: list[dict], identity: str, project
         hist = _masked
         context, _req_map = gate.two_pass_gate(context, source="chat", existing_mapping=_req_map)
 
-    answer = next(iter(_cli._answer(q_for_answer, hist, context, destination, cfg)))
+    answer = next(iter(_cli._answer(q_for_answer, hist, context, destination, cfg, _cli._CHAT_SYSTEM_PROMPT)))
 
-    if destination != "ollama" and _req_map and answer:
+    if prep["masked"] and _req_map and answer:
         from kage.redact import restore as _restore
         answer = _restore(answer, _req_map)
 
@@ -86,5 +94,56 @@ async def answer_once(question: str, history: list[dict], identity: str, project
         used_provider = f"local:{cfg.get('ollama_model', 'qwen3:14b')}"
     else:
         used_provider = destination
+    return {"answer": answer, "sources": prep["sources"], "provider": used_provider, "withheld_count": prep["withheld_count"]}
 
-    return {"answer": answer, "sources": sources, "provider": used_provider, "withheld_count": withheld_count}
+
+def _stream_local(prep: dict, history: list[dict], cfg: dict):
+    import json
+    import urllib.request
+
+    context = prep["context"]
+    question = prep["q_for_answer"]
+    user_content = f"Context:\n{context}\n\nQuestion: {question}" if context else question
+    messages = [{"role": t["role"], "content": t["content"]} for t in history] + [{"role": "user", "content": user_content}]
+    payload = _cli._ollama_chat_payload(messages, cfg, True, _cli._CHAT_SYSTEM_PROMPT)
+    url = cfg.get("ollama_url", "http://localhost:11434") + "/api/chat"
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "User-Agent": "kage/0.32"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            for line in resp:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    o = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                msg = o.get("message", {})
+                th = msg.get("thinking")
+                if th:
+                    yield {"type": "reasoning", "delta": th}
+                ct = msg.get("content")
+                if ct:
+                    yield {"type": "content", "delta": ct}
+                if o.get("done"):
+                    _num_ctx = payload["options"]["num_ctx"]
+                    _peval = o.get("prompt_eval_count")
+                    if _peval is not None and _peval >= _num_ctx - 8:
+                        _cli._write_audit({"ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"), "type": "context_window_filled", "prompt_eval_count": _peval, "num_ctx": _num_ctx})
+    except Exception as exc:
+        yield {"type": "content", "delta": f"\n\n[kage: stream interrupted -- {exc}]"}
+
+
+async def answer_once(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str) -> dict:
+    prep = await _prepare(question, history, identity, project, cfg, destination)
+    return _finish_buffered(prep, history, destination, cfg)
+
+
+async def answer_stream(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str):
+    prep = await _prepare(question, history, identity, project, cfg, destination)
+    if not prep["masked"]:
+        for delta in _stream_local(prep, history, cfg):
+            yield delta
+    else:
+        result = _finish_buffered(prep, history, destination, cfg)
+        yield {"type": "content", "delta": result["answer"]}

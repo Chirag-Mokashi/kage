@@ -402,17 +402,52 @@ def _call_cloud_chat(provider_name: str, system: str, messages: list[dict], cfg:
     return runtime.cloud.complete(provider_name, system, messages, cfg)
 
 
+_LOCAL_SYSTEM_PROMPT = (
+    "You are kage, a local context broker. Answer the user question using the provided context. "
+    "Be concise and accurate. If the context does not contain relevant information, say so."
+)
+
+_CHAT_SYSTEM_PROMPT = (
+    "You are kage, the user's personal AI assistant. Answer helpfully and conversationally.\n"
+    "For GENERAL or creative questions (facts, explanations, ideas, writing, code), answer directly "
+    "from your own knowledge -- do not refuse just because your notes do not cover it.\n"
+    "For questions about the USER'S OWN data -- their calendar, email, notes, schedule, contacts, "
+    "files, or anything a connected tool would supply -- you may ONLY use the CONTEXT and live tool "
+    "data provided below. If that data is empty, missing, or a tool failed, say so plainly (e.g. "
+    "'your calendar shows no events today' or 'I couldn't reach your email'). NEVER invent, guess, or "
+    "fabricate personal data such as calendar events, emails, names, or appointments -- a made-up "
+    "answer about the user's life is worse than admitting you don't have it."
+)
+
+
+def _ollama_chat_payload(messages: list[dict], cfg: dict, stream: bool, system_prompt: str | None = None) -> dict:
+    """Shared /api/chat payload for _answer (buffered) and engine._stream_local (streaming)
+    -- one source of truth for model, system prompt, options budget, and the think flag."""
+    from kage import budget
+    system_prompt = system_prompt or _LOCAL_SYSTEM_PROMPT
+    _num_ctx = cfg.get("ollama_num_ctx", 16384)
+    _reserved = cfg.get("reserved_output", budget.DEFAULT_RESERVED_OUTPUT)
+    payload: dict = {
+        "model": cfg.get("ollama_model", "qwen3:14b"),
+        "messages": [{"role": "system", "content": system_prompt}] + messages,
+        "stream": stream,
+        "options": {"num_ctx": _num_ctx, "num_predict": budget.num_predict_for(_num_ctx, _reserved)},
+    }
+    think = cfg.get("ollama_think", False)
+    if think is not None:
+        payload["think"] = think
+    return payload
+
+
 def _answer(
     question: str,
     history: list[dict],
     context: str,
     destination: str,
     cfg: dict,
+    system_prompt: str | None = None,
 ) -> Iterator[str]:
-    system_prompt = (
-        "You are kage, a local context broker. Answer the user question using the provided context. "
-        "Be concise and accurate. If the context does not contain relevant information, say so."
-    )
+    system_prompt = system_prompt or _LOCAL_SYSTEM_PROMPT
     user_content = f"Context:\n{context}\n\nQuestion: {question}" if context else question
     messages = [
         {"role": t["role"], "content": t["content"]} for t in history
@@ -420,22 +455,7 @@ def _answer(
 
     if destination == "ollama":
         ollama_url = cfg.get("ollama_url", "http://localhost:11434") + "/api/chat"
-        model = cfg.get("ollama_model", "qwen3:14b")
-        think = cfg.get("ollama_think", False)
-        payload: dict = {
-            "model": model,
-            "messages": [{"role": "system", "content": system_prompt}] + messages,
-            "stream": False,
-        }
-        from kage import budget
-        _num_ctx = cfg.get("ollama_num_ctx", 16384)
-        _reserved = cfg.get("reserved_output", budget.DEFAULT_RESERVED_OUTPUT)
-        payload["options"] = {
-            "num_ctx": _num_ctx,
-            "num_predict": budget.num_predict_for(_num_ctx, _reserved),
-        }
-        if think is not None:
-            payload["think"] = think
+        payload = _ollama_chat_payload(messages, cfg, False, system_prompt)
         try:
             out = _post_json(ollama_url, payload)
             _num_ctx = payload["options"]["num_ctx"]

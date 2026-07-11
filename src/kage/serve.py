@@ -57,6 +57,10 @@ class _Handler(BaseHTTPRequestHandler):
             return
         question = messages[-1].get("content", "")
         history = [{"role": m["role"], "content": m["content"]} for m in messages[:-1] if m.get("role") in ("user", "assistant") and m.get("content")]
+        chat_id = self.headers.get("X-OpenWebUI-Chat-Id", "")
+        if body.get("stream"):
+            self._stream_response(question, history, chat_id)
+            return
         t0 = time.monotonic()
         result = asyncio.run(engine.answer_once(question, history, "personal", None, self.cfg, self.destination))
         latency_ms = int((time.monotonic() - t0) * 1000)
@@ -69,6 +73,55 @@ class _Handler(BaseHTTPRequestHandler):
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
         })
+        self._record(chat_id, question, result["answer"], result["sources"])
+
+    def _stream_response(self, question: str, history: list[dict], chat_id: str) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        t0 = time.monotonic()
+        parts: list[str] = []
+
+        def _emit(delta: dict) -> None:
+            chunk = {"id": "chatcmpl-kage", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta}]}
+            self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+            self.wfile.flush()
+
+        async def _run() -> None:
+            async for d in engine.answer_stream(question, history, "personal", None, self.cfg, self.destination):
+                if d["type"] == "reasoning":
+                    _emit({"reasoning_content": d["delta"]})
+                else:
+                    parts.append(d["delta"])
+                    _emit({"content": d["delta"]})
+
+        try:
+            try:
+                asyncio.run(_run())
+            except Exception as exc:
+                _emit({"content": f"\n\n[kage: stream interrupted -- {exc}]"})
+            latency_ms = int((time.monotonic() - t0) * 1000)
+            prov = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if self.destination == "ollama" else self.destination
+            _emit({"content": f"\n\n[{prov} · {latency_ms}ms]"})
+            stop = {"id": "chatcmpl-kage", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+            self.wfile.write(f"data: {json.dumps(stop)}\n\n".encode())
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+        except OSError:
+            pass
+        self._record(chat_id, question, "".join(parts), [])
+
+    def _record(self, chat_id: str, question: str, answer: str, sources: list) -> None:
+        if not chat_id or question.lstrip().startswith("### Task:") or not answer:
+            return
+        try:
+            from kage import session as _session
+            model = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if self.destination == "ollama" else self.destination
+            _session._record_owui_turn(f"owui-{chat_id}", "personal", None, self.destination, question, answer, sources, model)
+        except Exception:
+            pass
 
     def log_message(self, *args) -> None:
         pass

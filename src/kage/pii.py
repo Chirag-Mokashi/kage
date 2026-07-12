@@ -23,6 +23,11 @@ _PII_PATTERNS: list[dict] = [
     {"name": "Email",            "pattern": r"(?<!\[)[^\s@\[\]]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"},
     {"name": "Phone (IN)",       "pattern": r"\b(\+91[\s-]?)?[6-9]\d{9}\b"},
     {"name": "Phone (intl)",     "pattern": r"\+[1-9]\d{1,14}\b"},
+    # US formats (audit 2026-07-11: chat face egresses ad-hoc US PII; the IN-first set
+    # missed these). NANP phone: optional +1, area code 2-9, 3-3-4 with any separator;
+    # (?<!\d)/(?!\d) guards stop it matching inside longer digit runs (e.g. a 16-digit card).
+    {"name": "SSN (US)",         "pattern": r"\b\d{3}[- ]\d{2}[- ]\d{4}\b"},
+    {"name": "Phone (US)",       "pattern": r"(?<!\d)(?:\+?1[ .-]?)?\(?[2-9]\d{2}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)"},
     {"name": "Indian PIN code",  "pattern": r"(?i)\bpin\s*(?:code)?\s*[:=]?\s*[1-9][0-9]{5}\b"},
     # FINANCIAL
     {"name": "Credit/debit card", "pattern": r"\b(?:\d{4}[\s-]?){3}\d{4}\b"},

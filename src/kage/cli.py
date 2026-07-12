@@ -416,7 +416,13 @@ _CHAT_SYSTEM_PROMPT = (
     "data provided below. If that data is empty, missing, or a tool failed, say so plainly (e.g. "
     "'your calendar shows no events today' or 'I couldn't reach your email'). NEVER invent, guess, or "
     "fabricate personal data such as calendar events, emails, names, or appointments -- a made-up "
-    "answer about the user's life is worse than admitting you don't have it."
+    "answer about the user's life is worse than admitting you don't have it.\n"
+    "When the user EXPLICITLY asks you to use a tool -- search or look something up on the web, browse "
+    "a site, check email or calendar -- your answer MUST come from that tool's returned data in the "
+    "ARM DATA section below. If ARM DATA shows an error, block, CAPTCHA, an HTTP error such as 429, or "
+    "no results, tell the user plainly that the tool could not return results. Do NOT answer from your "
+    "own knowledge instead, and NEVER present remembered or guessed facts as if the tool returned them "
+    "-- for example, do not invent search results, news headlines, article text, prices, or links."
 )
 
 

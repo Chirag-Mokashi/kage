@@ -127,6 +127,45 @@ def test_builtin_transport_handlers_registered():
         assert transport in _arms._TRANSPORT_HANDLERS
 
 
+def test_browser_keywords_tightened_no_bare_terms():
+    # 2026-07-11: bare 'search'/'web'/'news'/'article'/'browse' false-fired a ~100s
+    # web crawl on generation & local-memory queries. They must stay gone; explicit
+    # web intent must still trigger.
+    kws = _arms.ARM_KEYWORDS["browser"]
+    for bare in ("search", "web", "news", "article", "browse"):
+        assert bare not in kws
+    assert "search the web" in kws and "browser" in kws
+
+
+def test_browser_does_not_fire_on_non_web_queries():
+    kws = _arms.ARM_KEYWORDS["browser"]
+    for q in ["write a short article about friendship",
+              "search your memory for my notes",
+              "summarize this news article i pasted",
+              "help me browse laptop options"]:
+        assert not any(k in q.lower() for k in kws), q
+
+
+def test_browser_fires_on_explicit_web_queries():
+    kws = _arms.ARM_KEYWORDS["browser"]
+    for q in ["use browser arm to get top animes",
+              "search the web for nasa news",
+              "look up online the weather"]:
+        assert any(k in q.lower() for k in kws), q
+
+
+def test_blocked_page_detected_and_clean_page_passes():
+    # A Brave 429 / CAPTCHA snapshot must be flagged so the arm returns a failure
+    # marker instead of a page the model can fabricate "results" from (live-test 2026-07-11).
+    blocked = "### Page\n- Page URL: https://search.brave.com/\n- HTTP status: 429\n- links..."
+    captcha = "Please verify you are human. Complete the CAPTCHA to continue."
+    clean   = "### Page\n- HTTP status: 200\n- Results: 1. Foo 2. Bar 3. Baz"
+    assert _arms._is_blocked_page(blocked)
+    assert _arms._is_blocked_page(captcha)
+    assert not _arms._is_blocked_page(clean)
+    assert not _arms._is_blocked_page(None)
+
+
 def test_register_arm_adds_keywords():
     async def _stub(_n, _c, _q, _i, _t): return None
     _arms.register_arm("test-arm-kw", ["zyx-unique-kw"], "test-transport-kw", _stub)

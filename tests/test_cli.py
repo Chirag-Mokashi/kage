@@ -5553,9 +5553,10 @@ def _arm_cfg(monkeypatch, arms_dict):
 
 
 def test_browser_arm_keyword_triggers_detect(monkeypatch):
-    """Browser arm fires when question contains a browser keyword."""
+    """Browser arm fires on explicit web intent (keywords tightened 2026-07-11 to
+    phrases; bare 'website'/'search' no longer auto-fire — see arms.py comment)."""
     _arm_cfg(monkeypatch, {'browser': {'enabled': True, 'identity': 'personal', 'permission': 'read'}})
-    result = arms._detect_arms('find me a website about machine learning', 'personal')
+    result = arms._detect_arms('search the web for machine learning papers', 'personal')
     assert result == ['browser']
 
 

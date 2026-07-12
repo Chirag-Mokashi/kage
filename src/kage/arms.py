@@ -157,6 +157,16 @@ async def _call_arm_mcp(
         return None
 
 
+def _is_blocked_page(snapshot: str | None) -> bool:
+    """True if a browser snapshot looks like an anti-bot / error page (Brave 429,
+    CAPTCHA, HTTP 4xx/5xx) rather than real results. Callers collapse these to a
+    terse failure marker so the model reports the failure instead of fabricating
+    'search results' from the block page's text (live-test 2026-07-11)."""
+    return bool(snapshot and re.search(
+        r'HTTP status:\s*(?:4\d\d|5\d\d)|too many requests|captcha|unusual traffic',
+        snapshot, re.I))
+
+
 async def _call_arm_browser(
     arm_name: str, _arm_cfg: dict, question: str, identity: str, timeout: float,
 ) -> str | None:
@@ -177,7 +187,10 @@ async def _call_arm_browser(
                         return None
                     result = await session.call_tool('browser_snapshot', {})
                     data = _serialize_arm_result(result)
-                    _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'browser_navigate+snapshot', 'identity': identity, 'ts': ts, 'success': data is not None})
+                    blocked = _is_blocked_page(data)
+                    if blocked:
+                        data = f'WEB SEARCH FAILED -- the page returned an error or bot-check (no results). url: {url}'
+                    _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'browser_navigate+snapshot', 'identity': identity, 'ts': ts, 'success': (not blocked) and data is not None})
                     return data
     except Exception:
         _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'browser', 'identity': identity, 'ts': ts, 'success': False})
@@ -204,8 +217,13 @@ _TRANSPORT_HANDLERS.setdefault('sse', _call_arm_mcp)
 
 register_arm(
     'browser',
-    ['search', 'browse', 'website', 'article', 'web', 'news',
-     'look up', 'find online', 'read about'],
+    # ponytail: substring keyword match (ceiling: no intent understanding). Tightened
+    # 2026-07-11 to explicit web-intent PHRASES — bare 'search'/'web'/'news'/'article'/
+    # 'browse' false-fired a ~100s crawl on generation & local-memory queries
+    # ("search your memory", "summarize this article"). Upgrade path: Layer-4 intent routing.
+    ['browser', 'search the web', 'search online', 'web search', 'on the web',
+     'on the internet', 'look up online', 'browse the web', 'browse to',
+     'the latest news', 'find online', 'read about', 'google '],
     'browser',
     _call_arm_browser,
 )

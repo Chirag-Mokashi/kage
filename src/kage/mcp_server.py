@@ -228,7 +228,11 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
             "Answer using MEMORY and ARM DATA. Clearly distinguish:\n"
             "- facts from saved notes (cite 'from your notes')\n"
             "- live data from a connected service (cite 'from your calendar' or 'from your email')\n"
-            "If neither contains the answer, say so explicitly."
+            "If neither contains the answer, say so explicitly.\n"
+            "If ARM DATA is empty, shows an error/block/CAPTCHA/HTTP error (e.g. 429), or a "
+            "'no results'/'unavailable' marker, tell the user plainly the tool returned nothing "
+            "-- do NOT answer from your own knowledge, and NEVER invent search results, "
+            "headlines, article text, prices, or links."
         )
         effective_context = ""
     else:

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import asyncio
+import inspect
 import re
 import sqlite3
 import subprocess
@@ -5711,6 +5712,13 @@ def test_call_arm_base_egresses_query_false_not_flipped_by_override(monkeypatch,
     monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'browser': fake_handler})
     asyncio.run(arms._call_arm('browser', 'contact leakme@synthetic.test please', 'override-test'))
     assert captured.get('question') == 'contact leakme@synthetic.test please'
+
+
+def test_ask_arm_branch_prompt_has_anti_fabrication_clause():
+    # D0 (33.1): kage ask's own arm-branch prompt (not just _CHAT_SYSTEM_PROMPT) must forbid
+    # answering from general knowledge when ARM DATA shows an error/empty/no-results marker.
+    src = inspect.getsource(cli.ask)
+    assert "NEVER invent search results" in src
 
 
 # ── --auto flag (Cycle 18) ────────────────────────────────────────────────────

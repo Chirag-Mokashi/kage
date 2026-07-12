@@ -2466,6 +2466,11 @@ def websearch_install() -> None:
     changed = _ws.ensure_json_format(settings_path)
     if changed:
         typer.echo(f"Patched {settings_path} to allow JSON output.")
+    try:
+        _ws.ensure_localhost_bind(settings_path)
+    except RuntimeError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
     home = str(Path.home())
     log_dir = Path.home() / ".kage" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)

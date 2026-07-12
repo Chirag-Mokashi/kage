@@ -27,6 +27,26 @@ def test_ensure_json_format_raises_on_unexpected_shape(tmp_path):
         ws.ensure_json_format(settings_path)
 
 
+def test_ensure_localhost_bind_passes_on_127_0_0_1(tmp_path):
+    settings_path = tmp_path / "settings.yml"
+    settings_path.write_text("server:\n  bind_address: 127.0.0.1\n  port: 8888\n")
+    ws.ensure_localhost_bind(settings_path)  # must not raise
+
+
+def test_ensure_localhost_bind_raises_on_other_address(tmp_path):
+    settings_path = tmp_path / "settings.yml"
+    settings_path.write_text("server:\n  bind_address: 0.0.0.0\n  port: 8888\n")
+    with pytest.raises(RuntimeError):
+        ws.ensure_localhost_bind(settings_path)
+
+
+def test_ensure_localhost_bind_raises_when_field_missing(tmp_path):
+    settings_path = tmp_path / "settings.yml"
+    settings_path.write_text("server:\n  port: 8888\n")
+    with pytest.raises(RuntimeError):
+        ws.ensure_localhost_bind(settings_path)
+
+
 def test_generate_websearch_plist_has_expected_fields():
     plist = ws.generate_websearch_plist("/usr/local/bin/simplexng", "/Users/x")
     assert "<string>/usr/local/bin/simplexng</string>" in plist

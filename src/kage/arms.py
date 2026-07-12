@@ -225,24 +225,30 @@ async def _call_arm_http(
             timeout=int(timeout),
         )
         data = json.loads(body)
+        # cold review (Cycle 33): shape-access must stay INSIDE this try -- a
+        # well-formed HTTP response with an unexpected JSON shape (null, a bare
+        # list, a string) previously raised an uncaught AttributeError past
+        # _call_arm (which has no try/except) up through cli.py/engine.py/
+        # mcp_server.py, crashing the whole request instead of returning the
+        # honest marker this handler exists to guarantee.
+        results = data.get('results') or []
+        answers = data.get('answers') or []
+        infoboxes = data.get('infoboxes') or []
+        if not (results or answers or infoboxes):
+            _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'http', 'identity': identity, 'ts': ts, 'success': True, 'results': 0})
+            return 'WEB SEARCH: no results found.'
+        lines = [_websearch_banner()]
+        for a in answers:
+            lines.append(f"Answer: {a if isinstance(a, str) else a.get('answer', '')}")
+        for i, r in enumerate(results[:n_results], 1):
+            title = r.get('title', '')
+            snippet = (r.get('content') or '')[:300]
+            lines.append(f"{i}. {title}\n   {snippet}\n   {r.get('url', '')}")
+        _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'http', 'identity': identity, 'ts': ts, 'success': True, 'results': len(results)})
+        return '\n'.join(lines)
     except Exception:
         _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'http', 'identity': identity, 'ts': ts, 'success': False})
         return 'WEB SEARCH UNAVAILABLE -- could not reach the local search engine.'
-    results = data.get('results') or []
-    answers = data.get('answers') or []
-    infoboxes = data.get('infoboxes') or []
-    if not (results or answers or infoboxes):
-        _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'http', 'identity': identity, 'ts': ts, 'success': True, 'results': 0})
-        return 'WEB SEARCH: no results found.'
-    lines = [_websearch_banner()]
-    for a in answers:
-        lines.append(f"Answer: {a if isinstance(a, str) else a.get('answer', '')}")
-    for i, r in enumerate(results[:n_results], 1):
-        title = r.get('title', '')
-        snippet = (r.get('content') or '')[:300]
-        lines.append(f"{i}. {title}\n   {snippet}\n   {r.get('url', '')}")
-    _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'http', 'identity': identity, 'ts': ts, 'success': True, 'results': len(results)})
-    return '\n'.join(lines)
 
 
 _TRANSPORT_HANDLERS: dict[str, Callable] = {}

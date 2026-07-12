@@ -5364,7 +5364,9 @@ def test_websearch_install_creates_plist_and_bootstraps(monkeypatch, tmp_path):
     from kage import websearch as _ws
     from kage.cli import websearch_install
     settings_path = tmp_path / "settings.yml"
-    settings_path.write_text("search:\n  formats:\n  - html\n  - json\n  safe_search: 0\n")
+    settings_path.write_text(
+        "server:\n  bind_address: 127.0.0.1\nsearch:\n  formats:\n  - html\n  - json\n  safe_search: 0\n"
+    )
     monkeypatch.setattr(_shutil, "which", lambda _x: "/usr/local/bin/simplexng")
     monkeypatch.setattr(_ws, "SETTINGS_PATH", settings_path)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
@@ -5375,6 +5377,24 @@ def test_websearch_install_creates_plist_and_bootstraps(monkeypatch, tmp_path):
     assert plist_path.exists()
     bootstrap_calls = [c for c in sp_calls if "bootstrap" in c and "bootout" not in c]
     assert len(bootstrap_calls) == 1
+
+
+def test_websearch_install_refuses_non_localhost_bind(monkeypatch, tmp_path):
+    # cold review (Cycle 33): install must verify server.bind_address, not just
+    # assume SimpleXNG's own default -- refuse rather than install a persistent
+    # LaunchAgent for an instance bound to something other than 127.0.0.1.
+    import shutil as _shutil
+    import typer as _typer
+    from kage import websearch as _ws
+    from kage.cli import websearch_install
+    settings_path = tmp_path / "settings.yml"
+    settings_path.write_text(
+        "server:\n  bind_address: 0.0.0.0\nsearch:\n  formats:\n  - html\n  - json\n  safe_search: 0\n"
+    )
+    monkeypatch.setattr(_shutil, "which", lambda _x: "/usr/local/bin/simplexng")
+    monkeypatch.setattr(_ws, "SETTINGS_PATH", settings_path)
+    with pytest.raises(_typer.Exit):
+        websearch_install()
 
 
 def test_websearch_uninstall_removes_plist(monkeypatch, tmp_path):
@@ -5821,6 +5841,17 @@ def test_call_arm_http_unreachable_returns_marker_not_none(monkeypatch):
     result = asyncio.run(arms._call_arm_http('websearch', {'url': 'http://127.0.0.1:8888'}, 'q', 'personal', 5.0))
     assert result is not None
     assert 'UNAVAILABLE' in result
+
+
+def test_call_arm_http_malformed_json_shape_returns_marker_not_crash(monkeypatch):
+    # cold review (Cycle 33): well-formed JSON with an unexpected shape (null, a bare
+    # list, a string, or non-dict result entries) previously raised an uncaught
+    # AttributeError that propagated past _call_arm all the way to the caller.
+    for bad_body in ('null', '[]', '"just a string"', '{"results": ["a string not a dict"]}'):
+        monkeypatch.setattr(arms._http, '_get', lambda *a, _b=bad_body, **kw: _b)
+        result = asyncio.run(arms._call_arm_http('websearch', {'url': 'http://127.0.0.1:8888'}, 'q', 'personal', 5.0))
+        assert result is not None, bad_body
+        assert 'UNAVAILABLE' in result, bad_body
 
 
 def test_call_arm_http_formats_top_n_with_banner(monkeypatch):

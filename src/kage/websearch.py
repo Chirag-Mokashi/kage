@@ -33,6 +33,21 @@ def ensure_json_format(settings_path: Path = SETTINGS_PATH) -> bool:
     return True
 
 
+def ensure_localhost_bind(settings_path: Path = SETTINGS_PATH) -> None:
+    """Refuse to install a persistent LaunchAgent for a SearXNG instance that
+    isn't bound to 127.0.0.1. Cold review (Cycle 33): kage's install previously
+    just assumed SimpleXNG's own default bind address rather than verifying it
+    -- a bare assumption on an external, unpinned dependency's default for a
+    real security property (no public network exposure). Raises RuntimeError
+    rather than silently installing against an unexpected bind address."""
+    text = settings_path.read_text()
+    if not re.search(r'^\s*bind_address:\s*127\.0\.0\.1\s*$', text, re.MULTILINE):
+        raise RuntimeError(
+            f'{settings_path} is not bound to 127.0.0.1 -- refusing to install a '
+            f'persistent LaunchAgent. Check server.bind_address in the settings file.'
+        )
+
+
 def generate_websearch_plist(simplexng_path: str, home: str) -> str:
     # ponytail: no --settings flag -- verified live (2026-07-12) that passing it
     # explicitly makes SimpleXNG re-validate against its own template defaults

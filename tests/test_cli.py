@@ -5319,6 +5319,26 @@ def test_check_arm_health_health_command_interpreter_blocked(monkeypatch):
     assert called["n"] == 0
 
 
+def test_check_arm_health_http_reachable(monkeypatch):
+    _mock_cfg = mock.Mock()
+    _mock_cfg.data = {"arms": {"websearch": {"transport": "http", "url": "http://127.0.0.1:8888"}}}
+    monkeypatch.setattr(runtime, "config", _mock_cfg)
+    monkeypatch.setattr(arms._http, "_get", lambda *a, **kw: "ok")
+    result = asyncio.run(arms._check_arm_health("websearch"))
+    assert result is True
+
+
+def test_check_arm_health_http_unreachable(monkeypatch):
+    _mock_cfg = mock.Mock()
+    _mock_cfg.data = {"arms": {"websearch": {"transport": "http", "url": "http://127.0.0.1:8888"}}}
+    monkeypatch.setattr(runtime, "config", _mock_cfg)
+    def _boom(*a, **kw):
+        raise OSError('refused')
+    monkeypatch.setattr(arms._http, "_get", _boom)
+    result = asyncio.run(arms._check_arm_health("websearch"))
+    assert result is False
+
+
 # ── Egress golden tests (Slice 1g) ──────────────────────────────────────────
 # Invariant: withheld note content must NEVER appear in runtime.cloud.complete() payloads.
 # RecordingCloud replaces the live seam; all_text() concatenates every complete() call.
@@ -5553,12 +5573,12 @@ def _arm_cfg(monkeypatch, arms_dict):
     monkeypatch.setattr(runtime, 'config', cfg)
 
 
-def test_browser_arm_keyword_triggers_detect(monkeypatch):
-    """Browser arm fires on explicit web intent (keywords tightened 2026-07-11 to
-    phrases; bare 'website'/'search' no longer auto-fire — see arms.py comment)."""
-    _arm_cfg(monkeypatch, {'browser': {'enabled': True, 'identity': 'personal', 'permission': 'read'}})
+def test_websearch_arm_keyword_triggers_detect(monkeypatch):
+    """Websearch arm fires on explicit web-search intent (Cycle 33: these phrases moved
+    off `browser`, which is now URL-fetch only — see arms.py comment)."""
+    _arm_cfg(monkeypatch, {'websearch': {'enabled': True, 'identity': 'personal', 'permission': 'read'}})
     result = arms._detect_arms('search the web for machine learning papers', 'personal')
-    assert result == ['browser']
+    assert result == ['websearch']
 
 
 def test_browser_arm_keyword_no_overlap_with_gmail(monkeypatch):
@@ -5712,6 +5732,47 @@ def test_call_arm_base_egresses_query_false_not_flipped_by_override(monkeypatch,
     monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'browser': fake_handler})
     asyncio.run(arms._call_arm('browser', 'contact leakme@synthetic.test please', 'override-test'))
     assert captured.get('question') == 'contact leakme@synthetic.test please'
+
+
+def test_call_arm_http_empty_results_returns_marker(monkeypatch):
+    fake_body = json.dumps({'results': [], 'answers': [], 'infoboxes': []})
+    monkeypatch.setattr(arms._http, '_get', lambda *a, **kw: fake_body)
+    result = asyncio.run(arms._call_arm_http('websearch', {'url': 'http://127.0.0.1:8888'}, 'asdkjfh', 'personal', 10.0))
+    assert result == 'WEB SEARCH: no results found.'
+
+
+def test_call_arm_http_unreachable_returns_marker_not_none(monkeypatch):
+    def _boom(*a, **kw):
+        raise OSError('refused')
+    monkeypatch.setattr(arms._http, '_get', _boom)
+    result = asyncio.run(arms._call_arm_http('websearch', {'url': 'http://127.0.0.1:8888'}, 'q', 'personal', 5.0))
+    assert result is not None
+    assert 'UNAVAILABLE' in result
+
+
+def test_call_arm_http_formats_top_n_with_banner(monkeypatch):
+    fake = {'results': [{'title': f'T{i}', 'url': f'https://x.test/{i}', 'content': 'c' * 500} for i in range(10)],
+            'answers': [], 'infoboxes': []}
+    monkeypatch.setattr(arms._http, '_get', lambda *a, **kw: json.dumps(fake))
+    result = asyncio.run(arms._call_arm_http('websearch', {'url': 'http://127.0.0.1:8888', 'results': 3}, 'q', 'personal', 10.0))
+    assert result.startswith(arms._websearch_banner())
+    assert 'T0' in result and 'T1' in result and 'T2' in result
+    assert 'T3' not in result
+
+
+def test_call_arm_http_masks_question_before_dispatch(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, 'config', Config(tmp_path))
+    (tmp_path / "config.json").write_text(json.dumps({
+        'arms': {'websearch': {'transport': 'http'}}
+    }))
+    captured = {}
+    async def fake_handler(_arm_name, _arm_cfg, question, _identity, _timeout):
+        captured['question'] = question
+        return 'ok'
+    monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'http': fake_handler})
+    asyncio.run(arms._call_arm('websearch', 'contact leakme@synthetic.test please', 'personal'))
+    assert 'leakme@synthetic.test' not in captured.get('question', '')
+    assert '[EMAIL_1]' in captured.get('question', '')
 
 
 def test_ask_arm_branch_prompt_has_anti_fabrication_clause():

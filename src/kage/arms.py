@@ -14,6 +14,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.client.sse import sse_client
 
+from kage import http as _http
 from kage import identity as _identity
 from kage import privacy as _privacy
 from kage import runtime
@@ -197,6 +198,53 @@ async def _call_arm_browser(
         return None
 
 
+_BROWSER_UA = (
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36'
+)
+
+
+def _websearch_banner() -> str:
+    return "[untrusted external content -- from a web search, not the user's own data]"
+
+
+async def _call_arm_http(
+    arm_name: str, arm_cfg: dict, question: str, identity: str, timeout: float,
+) -> str | None:
+    ts = _dt.datetime.now().astimezone().isoformat(timespec='seconds')
+    base_url = arm_cfg.get('url', 'http://127.0.0.1:8888')
+    n_results = arm_cfg.get('results', 5)
+    try:
+        # ponytail: blocking _http._get() inside async _call_arm -- tolerable for the
+        # sequential single-arm flow (precedent: _get_google_token, arms.py:56); ceiling:
+        # blocks the event loop up to `timeout`; wrap in asyncio.to_thread if concurrent
+        # arm calls are ever added.
+        body = _http._get(
+            f"{base_url}/search?q={urllib.parse.quote_plus(question)}&format=json",
+            headers={'User-Agent': _BROWSER_UA},
+            timeout=int(timeout),
+        )
+        data = json.loads(body)
+    except Exception:
+        _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'http', 'identity': identity, 'ts': ts, 'success': False})
+        return 'WEB SEARCH UNAVAILABLE -- could not reach the local search engine.'
+    results = data.get('results') or []
+    answers = data.get('answers') or []
+    infoboxes = data.get('infoboxes') or []
+    if not (results or answers or infoboxes):
+        _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'http', 'identity': identity, 'ts': ts, 'success': True, 'results': 0})
+        return 'WEB SEARCH: no results found.'
+    lines = [_websearch_banner()]
+    for a in answers:
+        lines.append(f"Answer: {a if isinstance(a, str) else a.get('answer', '')}")
+    for i, r in enumerate(results[:n_results], 1):
+        title = r.get('title', '')
+        snippet = (r.get('content') or '')[:300]
+        lines.append(f"{i}. {title}\n   {snippet}\n   {r.get('url', '')}")
+    _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'http', 'identity': identity, 'ts': ts, 'success': True, 'results': len(results)})
+    return '\n'.join(lines)
+
+
 _TRANSPORT_HANDLERS: dict[str, Callable] = {}
 
 
@@ -217,15 +265,25 @@ _TRANSPORT_HANDLERS.setdefault('sse', _call_arm_mcp)
 
 register_arm(
     'browser',
-    # ponytail: substring keyword match (ceiling: no intent understanding). Tightened
-    # 2026-07-11 to explicit web-intent PHRASES — bare 'search'/'web'/'news'/'article'/
-    # 'browse' false-fired a ~100s crawl on generation & local-memory queries
-    # ("search your memory", "summarize this article"). Upgrade path: Layer-4 intent routing.
-    ['browser', 'search the web', 'search online', 'web search', 'on the web',
-     'on the internet', 'look up online', 'browse the web', 'browse to',
-     'the latest news', 'find online', 'read about', 'google '],
+    # ponytail: substring keyword match (ceiling: no intent understanding). Explicit
+    # fetch-intent phrases only -- ambiguous *search* phrases moved to `websearch`
+    # (Cycle 33) so they query SearXNG instead of scraping search.brave.com.
+    ['browser', 'browse to'],
     'browser',
     _call_arm_browser,
+)
+
+register_arm(
+    'websearch',
+    # ponytail: substring keyword match (ceiling: no intent understanding, same as
+    # browser above). These were `browser`'s ambiguous *search* phrases before Cycle 33
+    # split them out -- kept identical wording so trigger behavior doesn't change from
+    # the user's perspective, only which arm (and which fabrication defenses) answer it.
+    ['search the web', 'search online', 'web search', 'on the web',
+     'on the internet', 'look up online', 'browse the web',
+     'the latest news', 'find online', 'read about', 'google '],
+    'http',
+    _call_arm_http,
 )
 
 
@@ -247,11 +305,12 @@ async def _call_arm(arm_name: str, question: str, identity: str, timeout: float 
         return None
     # 33.1: mask query before it egresses off-machine. Read from base `arm`, not `merged` --
     # an identity override cannot silently disable masking (mirrors the permission guard above).
-    # Default is transport-keyed (sse/browser mask; shell/stdio don't) so a fresh install with no
-    # egresses_query field in config.json still queues no local (gmail/calendar) PII, and a
-    # transport that genuinely sends the query off-machine can opt in explicitly.
+    # Default is transport-keyed (sse/browser/http mask; shell/stdio don't) so a fresh install
+    # with no egresses_query field in config.json still queues no local (gmail/calendar) PII,
+    # and a transport that genuinely sends the query off-machine can opt in explicitly. Cycle
+    # 33 added 'http' here for the websearch arm (search.brave.com -> SearXNG -> engines).
     base_transport = arm.get('transport', 'stdio')
-    if arm.get('egresses_query', base_transport in ('sse', 'browser')):
+    if arm.get('egresses_query', base_transport in ('sse', 'browser', 'http')):
         from kage import gate
         question = gate.two_pass_gate(question, source=f'{base_transport}-arm')[0]
     effective_timeout = merged.get('timeout', timeout)
@@ -261,14 +320,29 @@ async def _call_arm(arm_name: str, question: str, identity: str, timeout: float 
 def _detect_arms(question: str, identity: str) -> list[str]:
     arms = runtime.config.data.get('arms', {})
     q = question.lower()
-    return [
-        name for name, arm in arms.items()
-        if arm.get('enabled')
-        and isinstance(arm.get('identity'), str)
-        and (arm['identity'] == identity or _identity.identity_arm_overrides(identity, name) != {})
-        and not (_identity.active_class(identity) == 'read-only' and arm.get('permission') != 'read')
-        and any(kw in q for kw in ARM_KEYWORDS.get(name, []))
-    ]
+    has_url = bool(re.search(r'https?://', question))
+    detected = []
+    for name, arm in arms.items():
+        if not arm.get('enabled'):
+            continue
+        if not isinstance(arm.get('identity'), str):
+            continue
+        if not (arm['identity'] == identity or _identity.identity_arm_overrides(identity, name) != {}):
+            continue
+        if _identity.active_class(identity) == 'read-only' and arm.get('permission') != 'read':
+            continue
+        # A3/precedence (Cycle 33): a URL in the query always selects `browser` (fetch),
+        # never `websearch` -- avoids double egress (SearXNG *and* the fetched page) and
+        # the combined ~110s latency. Other arms (calendar/gmail/...) are unaffected --
+        # this precedence is browser-vs-websearch only.
+        if name == 'websearch' and has_url:
+            continue
+        if name == 'browser' and has_url:
+            detected.append(name)
+            continue
+        if any(kw in q for kw in ARM_KEYWORDS.get(name, [])):
+            detected.append(name)
+    return detected
 
 
 def _resolve_repo_root() -> str:
@@ -332,6 +406,13 @@ async def _check_arm_health(arm_name: str) -> bool:
                 return False
             proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=10.0)
             return proc.returncode == 0
+        except Exception:
+            return False
+    if arm.get('transport') == 'http':
+        base_url = arm.get('url', 'http://127.0.0.1:8888')
+        try:
+            _http._get(base_url, timeout=5)
+            return True
         except Exception:
             return False
     try:

@@ -130,15 +130,16 @@ def test_builtin_transport_handlers_registered():
 def test_browser_keywords_tightened_no_bare_terms():
     # 2026-07-11: bare 'search'/'web'/'news'/'article'/'browse' false-fired a ~100s
     # web crawl on generation & local-memory queries. They must stay gone; explicit
-    # web intent must still trigger.
-    kws = _arms.ARM_KEYWORDS["browser"]
+    # web intent must still trigger. Cycle 33: search phrases moved to `websearch`.
+    kws = _arms.ARM_KEYWORDS["browser"] + _arms.ARM_KEYWORDS["websearch"]
     for bare in ("search", "web", "news", "article", "browse"):
         assert bare not in kws
-    assert "search the web" in kws and "browser" in kws
+    assert "browser" in _arms.ARM_KEYWORDS["browser"]
+    assert "search the web" in _arms.ARM_KEYWORDS["websearch"]
 
 
-def test_browser_does_not_fire_on_non_web_queries():
-    kws = _arms.ARM_KEYWORDS["browser"]
+def test_browser_and_websearch_do_not_fire_on_non_web_queries():
+    kws = _arms.ARM_KEYWORDS["browser"] + _arms.ARM_KEYWORDS["websearch"]
     for q in ["write a short article about friendship",
               "search your memory for my notes",
               "summarize this news article i pasted",
@@ -146,11 +147,14 @@ def test_browser_does_not_fire_on_non_web_queries():
         assert not any(k in q.lower() for k in kws), q
 
 
-def test_browser_fires_on_explicit_web_queries():
+def test_browser_fires_on_url_fetch_queries():
     kws = _arms.ARM_KEYWORDS["browser"]
-    for q in ["use browser arm to get top animes",
-              "search the web for nasa news",
-              "look up online the weather"]:
+    assert any(k in "use browser arm to get top animes".lower() for k in kws)
+
+
+def test_websearch_fires_on_explicit_web_queries():
+    kws = _arms.ARM_KEYWORDS["websearch"]
+    for q in ["search the web for nasa news", "look up online the weather"]:
         assert any(k in q.lower() for k in kws), q
 
 
@@ -175,6 +179,24 @@ def test_register_arm_adds_keywords():
     finally:
         del _arms.ARM_KEYWORDS["test-arm-kw"]
         del _arms._TRANSPORT_HANDLERS["test-transport-kw"]
+
+
+def test_websearch_transport_and_arm_registered():
+    assert "http" in _arms._TRANSPORT_HANDLERS
+    assert "websearch" in _arms.ARM_KEYWORDS
+
+
+def test_detect_arms_url_selects_browser_not_websearch(monkeypatch, tmp_path):
+    from kage import runtime
+    from kage.config import Config
+    monkeypatch.setattr(runtime, 'config', Config(tmp_path))
+    (tmp_path / "config.json").write_text(json.dumps({'arms': {
+        'browser': {'transport': 'browser', 'enabled': True, 'identity': 'personal'},
+        'websearch': {'transport': 'http', 'enabled': True, 'identity': 'personal'},
+    }}))
+    assert _arms._detect_arms('search the web about https://example.com', 'personal') == ['browser']
+    assert _arms._detect_arms('search the web for nasa news', 'personal') == ['websearch']
+    assert _arms._detect_arms('check out https://example.com please', 'personal') == ['browser']
 
 
 def test_register_arm_custom_transport():

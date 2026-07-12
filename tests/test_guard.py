@@ -42,6 +42,55 @@ def test_neutralize_breakout_defense_strips_fake_sentinel():
     assert fake not in wrapped
 
 
+def test_neutralize_strips_tag_block_chars():
+    # C8 (Cycle 33): Unicode Tag block (U+E0000-U+E007F) is a steganographic
+    # instruction-hiding vector -- invisible characters riding inside normal text.
+    text = "hello\U000E0041\U000E0042world"
+    wrapped, _ = guard.neutralize(text, source="test")
+    assert "helloworld" in wrapped
+    assert "\U000E0041" not in wrapped
+
+
+def test_neutralize_strips_bidi_override_and_isolate_chars():
+    # C8: LRE/RLE/PDF/LRO/RLO (U+202A-U+202E) and LRI/RLI/FSI/PDI (U+2066-U+2069)
+    # can visually reorder text to spoof what the model "reads". Stripped.
+    text = "safe‮evil‬text⁦iso⁩here"
+    wrapped, _ = guard.neutralize(text, source="test")
+    assert "safeeviltextisohere" in wrapped
+
+
+def test_neutralize_preserves_legitimate_rtl_marks():
+    # C8: plain RLM/LRM (U+200E/U+200F) are NOT stripped -- they're legitimate
+    # marks inside real Arabic/Hebrew content, and neutralize() is shared by all
+    # 4 arm paths, so blanket bidi stripping would mangle it.
+    text = "hello‎world‏"
+    wrapped, _ = guard.neutralize(text, source="test")
+    assert "‎" in wrapped
+    assert "‏" in wrapped
+
+
+def test_neutralize_strips_control_chars():
+    # C8: C0 (minus tab/LF/CR) and C1 control characters have no legitimate role
+    # in fetched prose.
+    text = "foo\x07bar\x1bbaz\x0bqux"
+    wrapped, _ = guard.neutralize(text, source="test")
+    assert "foobarbazqux" in wrapped
+
+
+def test_neutralize_keeps_tab_newline_carriage_return():
+    text = "line1\nline2\ttabbed\r\n"
+    wrapped, _ = guard.neutralize(text, source="test")
+    assert "line1\nline2\ttabbed\r\n" in wrapped
+
+
+def test_sanitize_fact_also_strips_tag_and_bidi_and_control_chars():
+    # C8: sanitize_fact() shares neutralize()'s normalize step (same docstring
+    # claim) -- must get the same hardening, not drift out of sync.
+    text = "a\U000E0041b‮c\x07d"
+    sanitized, _ = guard.sanitize_fact(text, source="test")
+    assert sanitized == "abcd"
+
+
 def test_neutralize_empty_string_returns_unchanged():
     assert guard.neutralize("", source="test") == ("", [])
 

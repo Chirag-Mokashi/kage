@@ -41,6 +41,16 @@ _INJECTION_PATTERNS = [
 _ZERO_WIDTH_RE = re.compile(r"[​‌‍﻿]")
 _SENTINEL_SHAPE_RE = re.compile(r"UNTRUSTED-[0-9a-f]{8}")
 
+# C8 (Cycle 33): Unicode Tag block (steganographic instruction-hiding vector) and
+# bidi override/isolate controls (visual text-order spoofing). Deliberately NOT
+# plain RLM/LRM (U+200E/U+200F) -- those are legitimate marks inside real Arabic/
+# Hebrew content and guard.neutralize is shared by all 4 arm paths, so blanket bidi
+# stripping would mangle it. Control chars (C0 minus tab/LF/CR, plus C1) have no
+# legitimate role in fetched prose.
+_TAG_RE = re.compile(r"[\U000E0000-\U000E007F]")
+_BIDI_OVERRIDE_RE = re.compile(r"[\u202A-\u202E\u2066-\u2069]")
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]")
+
 _SCOUT_TRIAGE_CONTENT_CAP = 4000
 
 
@@ -57,6 +67,9 @@ def neutralize(text: str, source: str = "") -> tuple[str, list[dict]]:
 
     normalized = unicodedata.normalize("NFKC", text)
     normalized = _ZERO_WIDTH_RE.sub("", normalized)
+    normalized = _TAG_RE.sub("", normalized)
+    normalized = _BIDI_OVERRIDE_RE.sub("", normalized)
+    normalized = _CONTROL_CHAR_RE.sub("", normalized)
 
     findings: list[dict] = []
     for pattern in _INJECTION_PATTERNS:
@@ -89,6 +102,9 @@ def sanitize_fact(text: str, source: str = "") -> tuple[str, list[dict]]:
 
     normalized = unicodedata.normalize("NFKC", text)
     normalized = _ZERO_WIDTH_RE.sub("", normalized)
+    normalized = _TAG_RE.sub("", normalized)
+    normalized = _BIDI_OVERRIDE_RE.sub("", normalized)
+    normalized = _CONTROL_CHAR_RE.sub("", normalized)
 
     findings: list[dict] = []
     for pattern in _INJECTION_PATTERNS:

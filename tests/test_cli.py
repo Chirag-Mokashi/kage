@@ -5339,6 +5339,79 @@ def test_check_arm_health_http_unreachable(monkeypatch):
     assert result is False
 
 
+def test_websearch_install_missing_simplexng_errors(monkeypatch):
+    import shutil as _shutil
+    import typer as _typer
+    from kage.cli import websearch_install
+    monkeypatch.setattr(_shutil, "which", lambda _x: None)
+    with pytest.raises(_typer.Exit):
+        websearch_install()
+
+
+def test_websearch_install_missing_settings_file_errors(monkeypatch, tmp_path):
+    import shutil as _shutil
+    import typer as _typer
+    from kage import websearch as _ws
+    from kage.cli import websearch_install
+    monkeypatch.setattr(_shutil, "which", lambda _x: "/usr/local/bin/simplexng")
+    monkeypatch.setattr(_ws, "SETTINGS_PATH", tmp_path / "does_not_exist.yml")
+    with pytest.raises(_typer.Exit):
+        websearch_install()
+
+
+def test_websearch_install_creates_plist_and_bootstraps(monkeypatch, tmp_path):
+    import shutil as _shutil, subprocess as _sp
+    from kage import websearch as _ws
+    from kage.cli import websearch_install
+    settings_path = tmp_path / "settings.yml"
+    settings_path.write_text("search:\n  formats:\n  - html\n  - json\n  safe_search: 0\n")
+    monkeypatch.setattr(_shutil, "which", lambda _x: "/usr/local/bin/simplexng")
+    monkeypatch.setattr(_ws, "SETTINGS_PATH", settings_path)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    sp_calls = []
+    monkeypatch.setattr(_sp, "run", lambda cmd, **kw: sp_calls.append(cmd))
+    websearch_install()
+    plist_path = tmp_path / ".config" / "kage" / "dev.kage.websearch.plist"
+    assert plist_path.exists()
+    bootstrap_calls = [c for c in sp_calls if "bootstrap" in c and "bootout" not in c]
+    assert len(bootstrap_calls) == 1
+
+
+def test_websearch_uninstall_removes_plist(monkeypatch, tmp_path):
+    import subprocess as _sp
+    from kage.cli import websearch_uninstall
+    plist_path = tmp_path / ".config" / "kage" / "dev.kage.websearch.plist"
+    plist_path.parent.mkdir(parents=True)
+    plist_path.write_text("placeholder")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(_sp, "run", lambda cmd, **kw: None)
+    websearch_uninstall()
+    assert not plist_path.exists()
+
+
+def test_websearch_status_not_configured_errors(monkeypatch):
+    import typer as _typer
+    _mock_cfg = mock.Mock()
+    _mock_cfg.data = {"arms": {}}
+    monkeypatch.setattr(runtime, "config", _mock_cfg)
+    from kage.cli import websearch_status
+    with pytest.raises(_typer.Exit):
+        websearch_status()
+
+
+def test_websearch_status_shows_url_and_reachability(monkeypatch):
+    _mock_cfg = mock.Mock()
+    _mock_cfg.data = {"arms": {"websearch": {"transport": "http", "url": "http://127.0.0.1:8888"}}}
+    monkeypatch.setattr(runtime, "config", _mock_cfg)
+    monkeypatch.setattr(arms, "_check_arm_health", lambda _name: _async_true())
+    from kage.cli import websearch_status
+    websearch_status()
+
+
+async def _async_true():
+    return True
+
+
 # ── Egress golden tests (Slice 1g) ──────────────────────────────────────────
 # Invariant: withheld note content must NEVER appear in runtime.cloud.complete() payloads.
 # RecordingCloud replaces the live seam; all_text() concatenates every complete() call.

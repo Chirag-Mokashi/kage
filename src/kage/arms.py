@@ -239,15 +239,21 @@ async def _call_arm(arm_name: str, question: str, identity: str, timeout: float 
         return None
     overrides = _identity.identity_arm_overrides(identity, arm_name)
     # ponytail: merged['identity'] retains the base arm's label (e.g. 'personal'). Use the
-    # `identity` param — not merged['identity'] — for any identity-sensitive logic in handlers.
+    # `identity` param -- not merged['identity'] -- for any identity-sensitive logic in handlers.
     merged = {**arm, **overrides}
     transport = merged.get('transport', 'stdio')
     handler = _TRANSPORT_HANDLERS.get(transport)
     if handler is None:
         return None
-    if transport == 'sse':
-        from kage import gate  # B2: sse sends query off-machine; mask before dispatch
-        question = gate.two_pass_gate(question, source='sse-arm')[0]
+    # 33.1: mask query before it egresses off-machine. Read from base `arm`, not `merged` --
+    # an identity override cannot silently disable masking (mirrors the permission guard above).
+    # Default is transport-keyed (sse/browser mask; shell/stdio don't) so a fresh install with no
+    # egresses_query field in config.json still queues no local (gmail/calendar) PII, and a
+    # transport that genuinely sends the query off-machine can opt in explicitly.
+    base_transport = arm.get('transport', 'stdio')
+    if arm.get('egresses_query', base_transport in ('sse', 'browser')):
+        from kage import gate
+        question = gate.two_pass_gate(question, source=f'{base_transport}-arm')[0]
     effective_timeout = merged.get('timeout', timeout)
     return await handler(arm_name, merged, question, identity, effective_timeout)
 

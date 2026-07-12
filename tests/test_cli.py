@@ -5653,6 +5653,66 @@ def test_call_arm_sse_masks_question_before_dispatch(tmp_path, monkeypatch):
     assert '[EMAIL_1]' in captured.get('question', '')
 
 
+def test_call_arm_browser_masks_question_before_dispatch(tmp_path, monkeypatch):
+    # 33.1: browser transport sent queries to a search engine in cleartext (pre-existing gap).
+    import json as _json
+    from kage import runtime, arms
+    from kage.config import Config
+    monkeypatch.setattr(runtime, 'config', Config(tmp_path))
+    (tmp_path / "config.json").write_text(_json.dumps({
+        'arms': {'browser': {'transport': 'browser'}}
+    }))
+    captured = {}
+    async def fake_handler(_arm_name, _arm_cfg, question, _identity, _timeout):
+        captured['question'] = question
+        return 'ok'
+    monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'browser': fake_handler})
+    asyncio.run(arms._call_arm('browser', 'contact leakme@synthetic.test please', 'personal'))
+    assert 'leakme@synthetic.test' not in captured.get('question', '')
+    assert '[EMAIL_1]' in captured.get('question', '')
+
+
+def test_call_arm_shell_no_field_not_masked(tmp_path, monkeypatch):
+    # 33.1: shell/stdio default unmasked -- no config edit needed, no privacy_queue growth
+    # for local arms like gmail/calendar.
+    import json as _json
+    from kage import runtime, arms
+    from kage.config import Config
+    monkeypatch.setattr(runtime, 'config', Config(tmp_path))
+    (tmp_path / "config.json").write_text(_json.dumps({
+        'arms': {'gmail': {'transport': 'shell'}}
+    }))
+    captured = {}
+    async def fake_handler(_arm_name, _arm_cfg, question, _identity, _timeout):
+        captured['question'] = question
+        return 'ok'
+    monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'shell': fake_handler})
+    asyncio.run(arms._call_arm('gmail', 'contact leakme@synthetic.test please', 'personal'))
+    assert captured.get('question') == 'contact leakme@synthetic.test please'
+
+
+def test_call_arm_base_egresses_query_false_not_flipped_by_override(monkeypatch, tmp_path):
+    # 33.1: an identity override cannot re-enable masking the base arm explicitly disabled --
+    # egress-mask reads off the base `arm` dict, never `merged`.
+    h = _save_home(monkeypatch, tmp_path)
+    import json as _json
+    from kage import identity, arms
+    (h / "identities.json").write_text(_json.dumps({"identities": [
+        {"label": "override-test", "class": "normal", "accounts": [],
+         "arm_overrides": {"browser": {"egresses_query": True}}}
+    ]}))
+    (h / "config.json").write_text(_json.dumps({
+        'arms': {'browser': {'transport': 'browser', 'egresses_query': False}}
+    }))
+    captured = {}
+    async def fake_handler(_arm_name, _arm_cfg, question, _identity, _timeout):
+        captured['question'] = question
+        return 'ok'
+    monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'browser': fake_handler})
+    asyncio.run(arms._call_arm('browser', 'contact leakme@synthetic.test please', 'override-test'))
+    assert captured.get('question') == 'contact leakme@synthetic.test please'
+
+
 # ── --auto flag (Cycle 18) ────────────────────────────────────────────────────
 
 def test_ask_auto_routes_code_to_claude_opus(monkeypatch, tmp_path):

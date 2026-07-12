@@ -1,6 +1,6 @@
 # Cycle 33 — `websearch` arm: local SearXNG-backed web search
 
-*Status: **DRAFT v4** — 3 cold reviews done (all APPROVE-WITH-EDITS); all edits folded in. Build-ready via the 7-step gate once the §11 decisions are made — including the review-3 scoping question (Q5).*
+*Status: **DRAFT v6** — 4 cold reviews done on this pitch (all APPROVE / APPROVE-WITH-EDITS, all folded in), plus an independent cold review on the shipped **Cycle 33.1** hotfix (APPROVE, no blocking issues). Q1/Q2/Q5 resolved by the split + 33.1 shipping; Q3/Q4 locked 2026-07-12 (see §11). Review 4 (post-v5 truth-sync, 2026-07-12) verified the §6/D0 code claims byte-accurate against the real repo and caught one stale self-contradiction (D2's "thin" case still said the anti-fab clause lived only in `_CHAT_SYSTEM_PROMPT` after D0 shipped it more broadly) plus leftover pre-split "fabrication fix" phrasing in §5-D4/§8 — both fixed. **Build-ready.***
 *Author: cloud (session). Date: 2026-07-12.*
 *Cold reviews: 2 (independent subagents, 2026-07-12, both APPROVE-WITH-EDITS).*
 *— Review 1 (6 findings): required-fail-safe egress field; `http` health = new code; keyword-test enumeration; fabrication scope + answers/infoboxes; `_rerank` adapter; obfuscation-strip already partial.*
@@ -83,7 +83,7 @@ Two-step search/fetch separation is the 2026 standard: **search returns summarie
 - **A3** New `_call_arm_http` transport handler; reuses `_detect_arms` / `_call_arm` /
   `_TRANSPORT_HANDLERS`. The **search** phrases move `browser` → `websearch`; **browser keeps a
   residual trigger** or it becomes dead code (cold-review #2, blocking #3): `_detect_arms`
-  (arms.py:255-265) is pure substring match with **no URL detection**, and the browser's
+  (arms.py:261-271) is pure substring match with **no URL detection**, and the browser's
   URL-fetch branch (arms.py:179) only runs if `browser` was already selected. Resolution: add a
   **URL-regex branch to `_detect_arms`** that selects `browser` when the query contains
   `https?://…`, and keep explicit fetch phrases (`browse to`, `open the website`) on `browser`;
@@ -142,7 +142,7 @@ Two-step search/fetch separation is the 2026 standard: **search returns summarie
 - **C6** Write-after-search is already safe: write arms (calendar-write) are HITL
   propose→approve→execute and excluded from `_detect_arms`, so a search turn cannot auto-invoke
   a write (matches the 2026 "constrain tools after retrieved content" pattern by construction).
-- **C7** Health check: **NEW `http` branch in `_check_arm_health` (arms.py:318)** — cold-review
+- **C7** Health check: **NEW `http` branch in `_check_arm_health` (arms.py:324)** — cold-review
   found it reads `health_command` only under `transport=='shell'`, so an `http` arm falls to the
   MCP path and always reports "unreachable". This is **new code, not reuse**: add an `http`
   branch that curls `127.0.0.1:8888`. Surfaced via `kage doctor`/`status`; audit via
@@ -156,23 +156,12 @@ Two-step search/fetch separation is the 2026 standard: **search returns summarie
 
 ### D — The pipeline (sliced)
 
-**Slice 1 — snippet-only (validation + the fabrication fix):**
-- **D0** 🔒 **Propagate the anti-fabrication clause to the paths `websearch` actually runs on**
-  (cold-review #2, blocking #1). `_CHAT_SYSTEM_PROMPT` (cli.py:410-426) is used **only** on
-  chat/serve (`engine.py`). But `websearch` fires via the shared `_detect_arms`/`_call_arm`, so
-  `kage ask "search the web…"` (the *primary* CLI path) hits the inline prompt at
-  **cli.py:1301-1309** and MCP `kage_ask` hits **mcp_server.py:224-231** — **neither has the
-  "never invent search results / headlines / prices / links" language.** Fix: **append the
-  anti-fab sentence to the existing arm-branch prompt in place** — do NOT swap in
-  `_CHAT_SYSTEM_PROMPT` (cold-review #3): the arm-branch prompt *interpolates*
-  `{context}`/`{arm_context}`, but `_CHAT_SYSTEM_PROMPT` is a static constant with no such
-  placeholders, so swapping it ships the answer with **zero MEMORY and zero ARM DATA** (model
-  answers blind). Exact sentence to append at cli.py:1301-1309 and mcp_server.py:224-231: *"If
-  ARM DATA is empty, shows an error/block/CAPTCHA/HTTP error (e.g. 429), or a 'no
-  results'/'unavailable' marker, tell the user plainly the tool returned nothing — do NOT answer
-  from your own knowledge, and NEVER invent search results, headlines, article text, prices, or
-  links."* It lands **only** in the arm-branch, so it constrains only tool-sourced answers;
-  general `kage ask "explain X"` (no arm → else branch, cli.py:1312-1318) is untouched.
+**Slice 1 — snippet-only (validation, now that the fabrication fix is already in hand):**
+- ~~**D0**~~ **SHIPPED in Cycle 33.1** (commit `3781b38`) — the anti-fabrication sentence is
+  already appended in place at `cli.py:1301-1313` and `mcp_server.py:223-236`, guarded by
+  `test_ask_arm_branch_prompt_has_anti_fabrication_clause`, security cold-reviewed APPROVE.
+  `websearch` inherits it for free since it fires through the same shared `_detect_arms`/
+  `_call_arm` → arm-branch-prompt path. Nothing to build here.
 - **D1** SearXNG JSON → **top-5** results.
 - **D2** **VERIFY (three states → all honest):**
   - *empty* = **no `results` AND no `answers`/`infoboxes`** (SearXNG JSON carries those too;
@@ -183,13 +172,15 @@ Two-step search/fetch separation is the 2026 standard: **search returns summarie
     (cli.py:1312-1318) → a misleading *"nothing in your notes covers this"* refusal for a web
     query, tool failure invisible (violates Transparent/Aware). A marker keeps ARM DATA honest.
   - *thin* (1–2 low-relevance non-empty results) → NOT covered by the marker; relies on the
-    anti-fabrication prompt clause — **which today lives only in `_CHAT_SYSTEM_PROMPT` (chat/serve
-    path).** See D0.
+    anti-fabrication prompt clause — **which now covers chat/serve (`_CHAT_SYSTEM_PROMPT`) AND
+    the `ask`/`mcp` arm-branch prompts, per D0 above.** Still a *soft* guarantee either way (model
+    discipline, not a hard block).
   Honest scope: marker = *hard* guarantee for empty/unreachable; prompt clause = *soft* for thin.
 - **D3** Format: numbered summaries + banner, fit to qwen3's context via
   `budget.trim_notes_to_budget` (reuse, Cycle 31).
-- **D4** No deep-fetch / no rerank (SearXNG's own ranking suffices for snippets). Proves the
-  fabrication-fix + local search + **sub-10s** latency (vs the 100s Playwright path).
+- **D4** No deep-fetch / no rerank (SearXNG's own ranking suffices for snippets). Proves
+  **local search + sub-10s latency** (vs. the 100s Playwright path) — the fabrication fix itself
+  already shipped in 33.1; this slice is the reliability/latency win, not a second fabrication fix.
 
 **Slice 2 — deep-fetch quality (reuse existing machinery):**
 - **D5** Deep-fetch **top 1–3** URLs (selective — fetch, not search, is the latency bottleneck).
@@ -207,52 +198,53 @@ trafilatura (slice 2 only; reranker/sentence-transformers already present).
 
 ## 6. INVARIANT ENUMERATION — egress query-masking (🔒 the load-bearing security change)
 
-**Rule:** any transport whose handler sends the query text off the machine MUST mask it via
-`gate.two_pass_gate` first. The mask lives in `_call_arm` (`arms.py:248-250`). Real grep at
-draft time:
+**SHIPPED in Cycle 33.1** (commit `8ca9dbd`, independently security cold-reviewed APPROVE
+2026-07-12 — the reviewer re-ran this exact grep against the real code). This section now
+documents the mechanism Cycle 33 **inherits**; the only work left for Cycle 33 is item (3) below.
 
-```
-arms.py:248:    if transport == 'sse':
-arms.py:250:        question = gate.two_pass_gate(question, source='sse-arm')[0]
+**Rule:** any transport whose handler sends the query text off the machine must be masked via
+`gate.two_pass_gate` before dispatch. The chokepoint is `_call_arm` (`arms.py:253-256`):
+
+```python
+base_transport = arm.get('transport', 'stdio')
+if arm.get('egresses_query', base_transport in ('sse', 'browser')):
+    from kage import gate
+    question = gate.two_pass_gate(question, source=f'{base_transport}-arm')[0]
 ```
 
 Enumeration of every registered transport and whether the query egresses:
 
-| transport | handler            | query egresses? | masked today? |
-|-----------|--------------------|-----------------|---------------|
-| shell     | `_call_arm_shell`  | no (local osascript reads calendar/mail) | n/a |
-| stdio     | `_call_arm_mcp`    | no (local subprocess)                    | n/a |
-| sse       | `_call_arm_mcp`    | **yes** (remote MCP)                     | ✅ masked |
-| browser   | `_call_arm_browser`| **yes** — `arms.py:181` builds `search.brave.com/search?q=` + `quote_plus(question)` | ❌ **UNMASKED (pre-existing gap)** |
-| http (new)| `_call_arm_http`   | **yes** (SearXNG → engines)              | ❌ (to add) |
+| transport | handler            | query egresses? | masked? |
+|-----------|--------------------|-----------------|---------|
+| shell     | `_call_arm_shell`  | no (local osascript reads calendar/mail) | not masked by default — **no config field needed** |
+| stdio     | `_call_arm_mcp`    | no (local subprocess)                    | not masked by default — **no config field needed** |
+| sse       | `_call_arm_mcp`    | **yes** (remote MCP)                     | ✅ masked by default |
+| browser   | `_call_arm_browser`| **yes** — `arms.py:181` builds `search.brave.com/search?q=` + `quote_plus(question)` | ✅ **masked (33.1 closed the pre-existing gap)** |
+| http (new, Cycle 33)| `_call_arm_http` | **yes** (SearXNG → engines)         | ❌ not yet — Cycle 33 must add `'http'` to the default set below |
 
-**Finding:** the current `if transport == 'sse'` condition **misses `browser`** — the browser
-arm has been sending queries to Brave in cleartext. The fix must **NOT** be another transport
-`==` set: egress is a property of *the arm*, not its wire protocol (a future `stdio`/`http` arm
-that forwards the query would silently leak; `_call_arm_mcp` already sends `{'query': question}`
-to its subprocess). Nor can we mask-*always* — masking a local-by-query arm (e.g. "meetings with
-John" → calendar) would degrade it. And an **optional** `masks_query` flag is exactly how the
-browser gap happened. **Resolution: the `egresses_query` mechanism lands in Cycle 33.1** (transport-keyed default,
-`if arm.get('egresses_query', base_transport in ('sse','browser')):`, read off the **base `arm`,
-NOT `merged`** — see 33.1 §3 + its cold review for why `default=True` was wrong). **Cycle 33 just
-adds `'http'` to that default set** (or sets `egresses_query: true` on the `websearch` arm config)
-— the chokepoint already exists. This mirrors the existing read-only permission
-guard (arms.py:235 reads base `arm` "so arm_overrides cannot escalate permission"); reading
-`merged` would let a per-identity override set `egresses_query: false` and **silently disable
-masking** — an escalation channel. Default `True` = fail-safe on omission; an arm opts out only
-by *explicitly* declaring `egresses_query: false`. This covers sse + browser + http + any future
-egressing arm at one chokepoint. `shell` arms (calendar/gmail) **MUST
-set `egresses_query: false`** — they genuinely don't egress the query (`_call_arm_shell` takes
-`_question` unused, arms.py:96), and it is **not** a harmless no-op to mask them: `two_pass_gate`
-(gate.py:158) **`append_queue`s every PII span** it finds, so a query like `search inbox from
-john@example.com` — which never leaves the machine — would newly mask AND permanently queue the
-email for privacy review on every call (a regression vs today, where only `sse` touches the
-gate). So `false` on shell arms is *correct*, not cargo-cult (cold-review #3). Cold review must
-re-run the grep **and** confirm the read is off base `arm`, not `merged`.
+**Mechanism (as shipped):** the default is **transport-keyed**, not a plain `egresses_query: True`
+fail-safe as earlier drafts of this pitch proposed — that design was cold-reviewed and rejected
+(33.1's own review) because **no code seeds arm config**; arms live only in the user's
+`~/.kage/config.json`, so a `default=True` would have required every existing `shell` arm
+(gmail/calendar) to manually add `egresses_query: false`, an un-shippable migration, and would
+have broken on a fresh install in the meantime. `two_pass_gate` (`gate.py:158`)
+**`append_queue`s every PII span** it finds, so masking a local query like `search inbox from
+john@example.com` — which never leaves the machine — would newly mask **and permanently queue**
+the email for privacy review on every call. The transport-keyed default
+(`base_transport in ('sse', 'browser')`) needs **zero config changes** for shell/stdio arms to stay
+correct, while still failing safe: any *new* transport that isn't in the default set must
+explicitly opt in with `egresses_query: true`.
 
-**Cold-review must independently re-run this grep** and confirm no egressing transport is left
-unmasked (Cycle-28 shipped a broken invariant because the reviewer trusted the pitch's list; a
-list that undercounts reads just as confidently as a correct one).
+**Escalation resistance:** the read is off the **base `arm` dict** (`runtime.config.data['arms'][arm_name]`),
+**never `merged`** (`merged = {**arm, **overrides}`, the identity-override-applied dict actually
+passed to the handler) — mirroring the read-only permission guard just above it (arms.py reads
+base `arm` "so arm_overrides cannot escalate permission"). An identity override can still change
+transport, timeout, etc. via `merged`, but cannot silently flip `egresses_query` off. Proven by
+`test_call_arm_base_egresses_query_false_not_flipped_by_override` (`tests/test_cli.py:5695`).
+
+**Cycle 33's remaining work here:** add `'http'` to the default set (or set
+`egresses_query: true` on the `websearch` arm's own config entry) — the chokepoint, the
+escalation-resistant read, and the fail-safe default all already exist; nothing else to build.
 
 ## 7. Security & egress analysis
 
@@ -271,9 +263,10 @@ list that undercounts reads just as confidently as a correct one).
 
 ## 8. Slice plan
 
-- **Slice 1** (this cycle): SearXNG deploy (native + launchd) · `_call_arm_http` · egress-mask
-  generalization (§6) · verify-marker · top-5 summary formatting · obfuscation-char stripping ·
-  health/audit · keyword move. Ships the fabrication fix + local search.
+- **Slice 1** (this cycle): SearXNG deploy (native + launchd) · `_call_arm_http` · add `'http'` to
+  the egress-mask default set (§6 — the mechanism itself already shipped in 33.1) · verify-marker
+  · top-5 summary formatting · obfuscation-char stripping · health/audit · keyword move. Ships
+  local search + reliability/latency (the fabrication fix already shipped in 33.1).
 - **Slice 2** (next): deep-fetch top 1–3 · Crawl4AI/trafilatura extract · chunk → bge-rerank →
   budget. Ships answer quality.
 - **Deferred:** managed-API fallback (build the arm **source-agnostic** so it slots in; vendor
@@ -301,18 +294,20 @@ Local (Qwen3) writes all code/tests; cloud plans + reviews; local runs. Coverage
     5555/5560 in the uncommitted tree) → repoint to `websearch`.
   - **NOT** `test_browser_arm_keyword_no_overlap_with_gmail` (asserts `'browser' not in` for
     "check my inbox" — stays true).
-- 🔒 **NEW regression tests (cold-review #3 — these guard the blocking fixes):**
-  - **anti-fab clause present (guards D0/B1):** assert the arm-branch system prompt built in
-    cli.py (~1301) AND mcp_server.py (~224) contains "never invent … search results … prices …
-    links". Without this, a future edit silently reverts the fabrication fix.
+- 🔒 **Already shipped in 33.1 — inherited, not rebuilt:** anti-fab clause presence
+  (`test_ask_arm_branch_prompt_has_anti_fabrication_clause`), egress fail-safe for
+  shell/browser/sse (`test_call_arm_browser_masks_question_before_dispatch`,
+  `test_call_arm_shell_no_field_not_masked`,
+  `test_call_arm_base_egresses_query_false_not_flipped_by_override`, all in
+  `tests/test_cli.py`, all cold-reviewed APPROVE). Cycle 33 only needs an **`http`-transport
+  variant** of the egress test (question masked before the SearXNG GET) — same pattern, new
+  transport.
   - **URL precedence (guards B3):** `_detect_arms("… https://x …")` selects `browser`, not
     `websearch`.
   - **over-trigger negative:** `websearch` does NOT fire on the non-web queries
     `test_seams.py:141` guards ("summarize this news article i pasted", …).
-  - **egress fail-safe (guards B2):** an arm config omitting `egresses_query` still gets masked;
-    a `shell` arm with `egresses_query: false` does not.
 - **Cold reviews:** pitch (this doc, ≥1 independent subagent) + a security subagent pass on the
-  egress-mask change (C4/§6) and the fabrication guarantee before the PR.
+  `http` egress-mask addition (C4/§6) and the fabrication guarantee before the PR.
 
 ## 10. Ponytail notes / residual risks
 
@@ -334,9 +329,9 @@ Local (Qwen3) writes all code/tests; cloud plans + reviews; local runs. Coverage
 - Honest tension (cold-review #2): an always-on SearXNG web server is the **heaviest always-on
   dependency kage carries** — defensible for the capability, but not free against
   Silent/Invisible/minimal. Name it, don't hide it.
-- B2 bootstraps a **security-sensitive egress path on SimpleXNG (10★, single-maintainer)**. Fine
-  to *validate* on; make the graduation to official-native SearXNG a **slice-1 exit criterion**,
-  not a vague "if it proves flaky."
+- B2 bootstraps a **security-sensitive egress path on SimpleXNG (10★, single-maintainer)**. §11
+  Q4 locks the concrete graduation criterion (one week of `KeepAlive` uptime with no manual
+  restart) rather than a vague "if it proves flaky."
 - **Reconcile the three fabrication defenses (cold-review #3).** After this cycle there are: the
   committed browser `_is_blocked_page` marker, the new `websearch` "no results/unavailable"
   marker (D2), and the D0 prompt clause. Keep `_is_blocked_page` (a URL-fetch can also 429) but
@@ -351,25 +346,31 @@ Local (Qwen3) writes all code/tests; cloud plans + reviews; local runs. Coverage
   *search term*. Consider a `source='websearch'` tag and/or not queueing arm-query hits, so a
   transient sensitive query doesn't become a permanent review entry with no notice.
 
-## 11. Open questions for cold review
+## 11. Open questions — status
 
-1. ~~Egress mask: transport set vs flag~~ — **RESOLVED (reviews #1+#2):** `if
-   arm.get('egresses_query', True):` at the `_call_arm` chokepoint, read off the **base `arm`**
-   (not `merged`), default-mask / explicit opt-out. See §6. Fully settled.
-2. Should the `browser` egress gap be fixed **in this cycle** (bundled) or split into its own
-   tiny hotfix PR for a clean audit trail?
-3. Slice-1 result count (5) and slice-2 deep-fetch depth (1–3) — confirm defaults.
-4. SimpleXNG vs official-native venv for the *first* deploy — accept the 10★ wrapper to move
-   fast, or start on the robust path?
-5. **(cold-review #3 — the big one) Split the cycle?** The committed `_is_blocked_page` marker +
-   the D0 prompt clause already convert block-page fabrication into an honest failure on the
-   *existing* browser search — i.e. **most of the trust/fabrication fix is achievable as a tiny
-   hotfix today**, without SearXNG. SearXNG's real value is then *reliability* (killing the block
-   rate), *clean JSON*, and *sub-10s latency* — a quality cycle, not the fabrication cure §1/§2
-   imply. And slice 1 as written bundles a lot for one 7-step gate (launchd deploy + install CLI +
-   settings/secret gen + `_call_arm_http` + egress generalization + verify-marker + formatting +
-   http-health branch + keyword move + D0 + C8). **Option A:** ship *marker + D0 + keyword-tighten
-   + egress-mask fix* as a small hotfix now; make SearXNG its own later cycle. **Option B:** keep
-   as one cycle but drop C8 (obfuscation-strip, unrelated to fabrication) to a follow-up. This
-   reframes §1/§2: SearXNG is the *reliability/latency* play; the *fabrication* fix is largely
-   already in hand.
+1. ~~Egress mask: transport set vs flag~~ — **RESOLVED & SHIPPED.** Not a plain
+   `egresses_query: True` fail-safe (that design was superseded in review #3 — see §6) but a
+   **transport-keyed default** (`base_transport in ('sse', 'browser')`), read off the base `arm`
+   dict. Landed in Cycle 33.1, security cold-reviewed APPROVE. Cycle 33 just adds `'http'`.
+2. ~~Fix the `browser` egress gap in this cycle or split into a hotfix?~~ — **RESOLVED: split.**
+   Shipped as Cycle 33.1 (commit `8ca9dbd`), its own clean audit trail, its own cold review.
+3. ~~Slice-1 result count / slice-2 deep-fetch depth~~ — **LOCKED 2026-07-12: 5 / 1–3, as
+   originally proposed (D1/D5).** 5 matches the SearXNG/search-UI convention and stays within
+   context budget once summaries + banner are added; 1–3 deep-fetch matches the personal,
+   <50/day scale (§3) — more would multiply Crawl4AI/trafilatura latency for marginal grounding
+   gain, and `budget.trim_notes_to_budget` caps what reaches qwen3 regardless. Both remain plain
+   config knobs (`results:`, `deepfetch:`), not architecture — revisit only if slice-2 usage shows
+   otherwise.
+4. ~~SimpleXNG vs. official-native for the first deploy~~ — **LOCKED 2026-07-12: start with
+   SimpleXNG (B2), but with a concrete exit criterion, not the vague "if it proves flaky" §10
+   flagged.** Jugaad — validate the native-no-Docker design cheaply before investing in the
+   heavier official deploy; the exposure is bounded (127.0.0.1-only, read-only, no credentials,
+   no write path — SimpleXNG's immaturity is a *reliability* risk, not a *security* one).
+   **Exit criterion: if SimpleXNG cannot stay up under launchd `KeepAlive` for one week of daily
+   use without a manual restart, graduate to official SearXNG (uv venv + granian) before slice 2
+   ships.** Update B2 in the build to track this as a checkable condition, not a feeling.
+5. ~~Split the cycle?~~ — **RESOLVED: yes, Option A.** Executed 2026-07-12 — see the split note
+   at the top of this doc and `docs/cycle-33.1-arm-trust-hotfix.md`.
+
+**All five resolved. Nothing left blocking the build — next step is executing the 7-step gate
+on §5 A/B/C/D1–D8 (slice 1) whenever this cycle is picked back up.**

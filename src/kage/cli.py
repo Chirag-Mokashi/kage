@@ -2463,14 +2463,14 @@ def websearch_install() -> None:
     if not settings_path.exists():
         typer.echo(f"Error: {settings_path} not found. Run `simplexng` once manually first to generate it.", err=True)
         raise typer.Exit(1)
-    changed = _ws.ensure_json_format(settings_path)
-    if changed:
-        typer.echo(f"Patched {settings_path} to allow JSON output.")
     try:
+        changed = _ws.ensure_json_format(settings_path)
         _ws.ensure_localhost_bind(settings_path)
     except RuntimeError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1)
+    if changed:
+        typer.echo(f"Patched {settings_path} to allow JSON output.")
     home = str(Path.home())
     log_dir = Path.home() / ".kage" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)

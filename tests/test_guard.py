@@ -91,6 +91,22 @@ def test_sanitize_fact_also_strips_tag_and_bidi_and_control_chars():
     assert sanitized == "abcd"
 
 
+def test_neutralize_steganographic_only_payload_produces_finding():
+    # cold review (Cycle 33): a Tag-block-only payload (no plaintext injection phrase)
+    # must still produce a finding -- the character strip used to happen silently,
+    # leaving zero audit trail for exactly the attack class C8 exists to catch.
+    text = "hello\U000E0041world"
+    _, findings = guard.neutralize(text, source="test")
+    assert findings
+    assert findings[0]["pattern"] == "unicode-tag-block"
+
+
+def test_sanitize_fact_steganographic_only_payload_produces_finding():
+    text = "hello\U000E0041world"
+    _, findings = guard.sanitize_fact(text, source="test")
+    assert findings
+
+
 def test_neutralize_empty_string_returns_unchanged():
     assert guard.neutralize("", source="test") == ("", [])
 

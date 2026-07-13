@@ -67,11 +67,22 @@ def neutralize(text: str, source: str = "") -> tuple[str, list[dict]]:
 
     normalized = unicodedata.normalize("NFKC", text)
     normalized = _ZERO_WIDTH_RE.sub("", normalized)
+    # cold review (Cycle 33): detect BEFORE stripping so a steganographic-only
+    # injection (no plaintext phrase matching _INJECTION_PATTERNS) still produces a
+    # finding -- previously these characters were silently removed with no audit
+    # trail, so a Tag-block/bidi-override-only payload left zero trace even though
+    # C8 hardening exists specifically to catch this class of attack.
+    findings: list[dict] = []
+    if _TAG_RE.search(normalized):
+        findings.append({"source": source, "pattern": "unicode-tag-block"})
+    if _BIDI_OVERRIDE_RE.search(normalized):
+        findings.append({"source": source, "pattern": "bidi-override"})
+    if _CONTROL_CHAR_RE.search(normalized):
+        findings.append({"source": source, "pattern": "control-char"})
     normalized = _TAG_RE.sub("", normalized)
     normalized = _BIDI_OVERRIDE_RE.sub("", normalized)
     normalized = _CONTROL_CHAR_RE.sub("", normalized)
 
-    findings: list[dict] = []
     for pattern in _INJECTION_PATTERNS:
         if pattern.search(normalized):
             findings.append({"source": source, "pattern": pattern.pattern})
@@ -102,11 +113,17 @@ def sanitize_fact(text: str, source: str = "") -> tuple[str, list[dict]]:
 
     normalized = unicodedata.normalize("NFKC", text)
     normalized = _ZERO_WIDTH_RE.sub("", normalized)
+    findings: list[dict] = []
+    if _TAG_RE.search(normalized):
+        findings.append({"source": source, "pattern": "unicode-tag-block"})
+    if _BIDI_OVERRIDE_RE.search(normalized):
+        findings.append({"source": source, "pattern": "bidi-override"})
+    if _CONTROL_CHAR_RE.search(normalized):
+        findings.append({"source": source, "pattern": "control-char"})
     normalized = _TAG_RE.sub("", normalized)
     normalized = _BIDI_OVERRIDE_RE.sub("", normalized)
     normalized = _CONTROL_CHAR_RE.sub("", normalized)
 
-    findings: list[dict] = []
     for pattern in _INJECTION_PATTERNS:
         if pattern.search(normalized):
             findings.append({"source": source, "pattern": pattern.pattern})

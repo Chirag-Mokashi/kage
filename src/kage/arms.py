@@ -163,9 +163,20 @@ def _is_blocked_page(snapshot: str | None) -> bool:
     CAPTCHA, HTTP 4xx/5xx) rather than real results. Callers collapse these to a
     terse failure marker so the model reports the failure instead of fabricating
     'search results' from the block page's text (live-test 2026-07-11)."""
-    return bool(snapshot and re.search(
-        r'HTTP status:\s*(?:4\d\d|5\d\d)|too many requests|captcha|unusual traffic',
-        snapshot, re.I))
+    if not snapshot:
+        return False
+    status_match = re.search(r'HTTP status:\s*(\d\d\d)', snapshot, re.I)
+    if status_match:
+        code = int(status_match.group(1))
+        if 200 <= code < 300:
+            # cold review (Cycle 33): an explicit success status is authoritative --
+            # without this, a genuinely fetched 200 page whose real content merely
+            # discusses "too many requests" or "captcha" (e.g. a news article about
+            # rate limiting) was misclassified as blocked and its real text discarded.
+            return False
+        if 400 <= code < 600:
+            return True
+    return bool(re.search(r'too many requests|captcha|unusual traffic', snapshot, re.I))
 
 
 async def _call_arm_browser(
@@ -215,11 +226,13 @@ async def _call_arm_http(
     base_url = arm_cfg.get('url', 'http://127.0.0.1:8888')
     n_results = arm_cfg.get('results', 5)
     try:
-        # ponytail: blocking _http._get() inside async _call_arm -- tolerable for the
-        # sequential single-arm flow (precedent: _get_google_token, arms.py:56); ceiling:
-        # blocks the event loop up to `timeout`; wrap in asyncio.to_thread if concurrent
-        # arm calls are ever added.
-        body = _http._get(
+        # ponytail: run the blocking _http._get() in a thread so it doesn't stall the
+        # event loop -- needed because the MCP server dispatches concurrent tool calls
+        # via anyio.create_task_group() on ONE loop (cold review, Cycle 33); a bare
+        # blocking urlopen call here would freeze sibling MCP requests for up to
+        # `timeout`.
+        body = await asyncio.to_thread(
+            _http._get,
             f"{base_url}/search?q={urllib.parse.quote_plus(question)}&format=json",
             headers={'User-Agent': _BROWSER_UA},
             timeout=int(timeout),
@@ -285,9 +298,12 @@ register_arm(
     # browser above). These were `browser`'s ambiguous *search* phrases before Cycle 33
     # split them out -- kept identical wording so trigger behavior doesn't change from
     # the user's perspective, only which arm (and which fabrication defenses) answer it.
+    # cold review (Cycle 33): dropped bare 'google ' -- it over-triggered on any mention
+    # of a Google product ("google calendar password", "google drive sync"), not just
+    # search requests; the remaining phrases already cover explicit search intent.
     ['search the web', 'search online', 'web search', 'on the web',
      'on the internet', 'look up online', 'browse the web',
-     'the latest news', 'find online', 'read about', 'google '],
+     'the latest news', 'find online', 'read about'],
     'http',
     _call_arm_http,
 )
@@ -309,18 +325,32 @@ async def _call_arm(arm_name: str, question: str, identity: str, timeout: float 
     handler = _TRANSPORT_HANDLERS.get(transport)
     if handler is None:
         return None
-    # 33.1: mask query before it egresses off-machine. Read from base `arm`, not `merged` --
-    # an identity override cannot silently disable masking (mirrors the permission guard above).
-    # Default is transport-keyed (sse/browser/http mask; shell/stdio don't) so a fresh install
-    # with no egresses_query field in config.json still queues no local (gmail/calendar) PII,
-    # and a transport that genuinely sends the query off-machine can opt in explicitly. Cycle
-    # 33 added 'http' here for the websearch arm (search.brave.com -> SearXNG -> engines).
+    # 33.1: mask query before it egresses off-machine. Read the `egresses_query` FLAG
+    # from base `arm`, not `merged` -- an identity override cannot silently disable
+    # masking (mirrors the permission guard above). The egressing-DEFAULT is computed
+    # from BOTH the base and the actually-dispatched (merged) transport (cold review,
+    # Cycle 33): an override that changes `transport` itself -- not just
+    # `egresses_query` -- must not escape the default-mask net just because the base
+    # arm's own declared transport doesn't egress.
     base_transport = arm.get('transport', 'stdio')
-    if arm.get('egresses_query', base_transport in ('sse', 'browser', 'http')):
+    egressing_default = base_transport in ('sse', 'browser', 'http') or transport in ('sse', 'browser', 'http')
+    if arm.get('egresses_query', egressing_default):
         from kage import gate
-        question = gate.two_pass_gate(question, source=f'{base_transport}-arm')[0]
+        question = gate.two_pass_gate(question, source=f'{transport}-arm')[0]
     effective_timeout = merged.get('timeout', timeout)
     return await handler(arm_name, merged, question, identity, effective_timeout)
+
+
+# cold review (Cycle 33): lightweight, substring-based negation guard for the
+# URL-forces-browser precedence below -- a URL alone is treated as fetch intent even
+# when the question says not to visit it (e.g. "is https://x legit, don't visit it").
+# Ceiling: this is NOT real intent understanding, just a nearby-negation-word check;
+# a differently-worded negation can still slip through. Upgrade path: Layer-4 intent
+# routing (same upgrade path already named for the plain keyword-match ceiling above).
+_FETCH_NEGATION_RE = re.compile(
+    r"\b(?:don'?t|do not|never|without)\b(?:\s+\w+){0,3}\s+(?:visit|fetch|open|browse|navigate|go\s+to)\b",
+    re.I,
+)
 
 
 def _detect_arms(question: str, identity: str) -> list[str]:
@@ -344,10 +374,18 @@ def _detect_arms(question: str, identity: str) -> list[str]:
         if name == 'websearch' and has_url:
             continue
         if name == 'browser' and has_url:
-            detected.append(name)
+            if not _FETCH_NEGATION_RE.search(question):
+                detected.append(name)
             continue
         if any(kw in q for kw in ARM_KEYWORDS.get(name, [])):
             detected.append(name)
+    # cold review (Cycle 33): browser-vs-websearch mutual exclusivity must also hold
+    # when BOTH fire via their own keywords with no URL present (e.g. "browse to the
+    # news site and search the web for updates") -- not just the URL-forced case
+    # above. Prefer browser (explicit fetch intent) to avoid the same combined-latency
+    # problem the URL-precedence rule exists to prevent.
+    if 'browser' in detected and 'websearch' in detected:
+        detected = [n for n in detected if n != 'websearch']
     return detected
 
 

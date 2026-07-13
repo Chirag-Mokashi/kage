@@ -158,6 +158,14 @@ def test_websearch_fires_on_explicit_web_queries():
         assert any(k in q.lower() for k in kws), q
 
 
+def test_websearch_does_not_fire_on_google_product_mentions():
+    # cold review (Cycle 33): bare 'google ' over-triggered on any mention of a
+    # Google product, not just search requests.
+    kws = _arms.ARM_KEYWORDS['websearch']
+    for q in ["what is my google calendar password", "set up google drive sync"]:
+        assert not any(kw in q.lower() for kw in kws), q
+
+
 def test_blocked_page_detected_and_clean_page_passes():
     # A Brave 429 / CAPTCHA snapshot must be flagged so the arm returns a failure
     # marker instead of a page the model can fabricate "results" from (live-test 2026-07-11).
@@ -168,6 +176,14 @@ def test_blocked_page_detected_and_clean_page_passes():
     assert _arms._is_blocked_page(captcha)
     assert not _arms._is_blocked_page(clean)
     assert not _arms._is_blocked_page(None)
+
+
+def test_is_blocked_page_200_status_overrides_phrase_match():
+    # cold review (Cycle 33): an explicit success status is authoritative -- a real
+    # 200 page whose content merely discusses "too many requests" must not be
+    # misclassified as blocked.
+    clean_but_mentions_phrase = "### Page\n- HTTP status: 200\n- Title: Why You're Seeing Too Many Requests Errors\n"
+    assert not _arms._is_blocked_page(clean_but_mentions_phrase)
 
 
 def test_register_arm_adds_keywords():

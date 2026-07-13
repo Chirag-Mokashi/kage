@@ -5397,6 +5397,19 @@ def test_websearch_install_refuses_non_localhost_bind(monkeypatch, tmp_path):
         websearch_install()
 
 
+def test_websearch_install_ensure_json_format_failure_is_clean_exit(monkeypatch, tmp_path):
+    import shutil as _shutil
+    import typer as _typer
+    from kage import websearch as _ws
+    from kage.cli import websearch_install
+    settings_path = tmp_path / "settings.yml"
+    settings_path.write_text("not a searxng settings file at all\n")
+    monkeypatch.setattr(_shutil, "which", lambda _x: "/usr/local/bin/simplexng")
+    monkeypatch.setattr(_ws, "SETTINGS_PATH", settings_path)
+    with pytest.raises(_typer.Exit):
+        websearch_install()
+
+
 def test_websearch_uninstall_removes_plist(monkeypatch, tmp_path):
     import subprocess as _sp
     from kage.cli import websearch_uninstall
@@ -5827,6 +5840,48 @@ def test_call_arm_base_egresses_query_false_not_flipped_by_override(monkeypatch,
     assert captured.get('question') == 'contact leakme@synthetic.test please'
 
 
+def test_call_arm_egress_mask_covers_override_that_changes_transport(monkeypatch, tmp_path):
+    # cold review (Cycle 33): an override that changes `transport` itself (not just
+    # egresses_query) must not bypass the default mask -- the default now considers
+    # BOTH the base and the actually-dispatched transport.
+    h = _save_home(monkeypatch, tmp_path)
+    import json as _json
+    from kage import arms
+    (h / "identities.json").write_text(_json.dumps({"identities": [
+        {"label": "override-test", "class": "normal", "accounts": [],
+         "arm_overrides": {"gmail": {"transport": "http", "url": "http://127.0.0.1:8888"}}}
+    ]}))
+    (h / "config.json").write_text(_json.dumps({
+        'arms': {'gmail': {'transport': 'shell', 'command': 'echo hi'}}
+    }))
+    captured = {}
+    async def fake_handler(_arm_name, _arm_cfg, question, _identity, _timeout):
+        captured['question'] = question
+        return 'ok'
+    monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'http': fake_handler})
+    asyncio.run(arms._call_arm('gmail', 'contact leakme@synthetic.test please', 'override-test'))
+    assert 'leakme@synthetic.test' not in captured.get('question', '')
+
+
+def test_detect_arms_url_negation_guard_skips_browser(monkeypatch, tmp_path):
+    monkeypatch.setattr(runtime, 'config', Config(tmp_path))
+    (tmp_path / "config.json").write_text(json.dumps({'arms': {
+        'browser': {'transport': 'browser', 'enabled': True, 'identity': 'personal'},
+    }}))
+    result = arms._detect_arms("is https://evil-looking-site.com legit, don't visit it", 'personal')
+    assert result == []
+
+
+def test_detect_arms_browser_wins_over_websearch_without_url(monkeypatch, tmp_path):
+    monkeypatch.setattr(runtime, 'config', Config(tmp_path))
+    (tmp_path / "config.json").write_text(json.dumps({'arms': {
+        'browser': {'transport': 'browser', 'enabled': True, 'identity': 'personal'},
+        'websearch': {'transport': 'http', 'enabled': True, 'identity': 'personal'},
+    }}))
+    result = arms._detect_arms('browse to the news site and also search the web for updates', 'personal')
+    assert result == ['browser']
+
+
 def test_call_arm_http_empty_results_returns_marker(monkeypatch):
     fake_body = json.dumps({'results': [], 'answers': [], 'infoboxes': []})
     monkeypatch.setattr(arms._http, '_get', lambda *a, **kw: fake_body)
@@ -5862,6 +5917,21 @@ def test_call_arm_http_formats_top_n_with_banner(monkeypatch):
     assert result.startswith(arms._websearch_banner())
     assert 'T0' in result and 'T1' in result and 'T2' in result
     assert 'T3' not in result
+
+
+def test_call_arm_http_runs_get_in_thread(monkeypatch):
+    # cold review (Cycle 33): the MCP server dispatches concurrent tool calls on one
+    # event loop (anyio.create_task_group) -- a blocking urlopen call here would
+    # stall sibling requests, so it must run via asyncio.to_thread.
+    calls = []
+    async def fake_to_thread(fn, *a, **kw):
+        calls.append((fn, a, kw))
+        return fn(*a, **kw)
+    monkeypatch.setattr(asyncio, 'to_thread', fake_to_thread)
+    monkeypatch.setattr(arms._http, '_get', lambda *a, **kw: json.dumps({'results': [], 'answers': [], 'infoboxes': []}))
+    asyncio.run(arms._call_arm_http('websearch', {'url': 'http://127.0.0.1:8888'}, 'q', 'personal', 5.0))
+    assert len(calls) == 1
+    assert calls[0][0] is arms._http._get
 
 
 def test_call_arm_http_masks_question_before_dispatch(tmp_path, monkeypatch):

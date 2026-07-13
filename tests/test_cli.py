@@ -6110,6 +6110,31 @@ def test_triage_simple_passes_configured_timeout(monkeypatch):
     assert captured["timeout"] == 7
 
 
+def test_triage_simple_foundation_models_backend_used(monkeypatch):
+    monkeypatch.setattr(cli._fm, "_call_fm", lambda *a, **kw: "1")
+    assert cli._triage_simple("q", {"auto_triage_backend": "foundation_models"}) is True
+
+
+def test_triage_simple_default_backend_never_calls_fm(monkeypatch):
+    def fail_if_called(*a, **kw):
+        raise AssertionError("_call_fm must not be called when backend is unset (qwen3 default)")
+    monkeypatch.setattr(cli._fm, "_call_fm", fail_if_called)
+    monkeypatch.setattr(cli, "_post_json", lambda *a, **kw: {"response": "1"})
+    assert cli._triage_simple("q", {}) is True
+
+
+def test_triage_simple_foundation_models_empty_response_fails_closed(monkeypatch):
+    monkeypatch.setattr(cli._fm, "_call_fm", lambda *a, **kw: "")
+    assert cli._triage_simple("q", {"auto_triage_backend": "foundation_models"}) is False
+
+
+def test_triage_simple_foundation_models_exception_fails_closed(monkeypatch):
+    def raise_err(*a, **kw):
+        raise TimeoutError("fm timeout")
+    monkeypatch.setattr(cli._fm, "_call_fm", raise_err)
+    assert cli._triage_simple("q", {"auto_triage_backend": "foundation_models"}) is False
+
+
 def test_ask_auto_downroutes_simple_code_to_local(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])

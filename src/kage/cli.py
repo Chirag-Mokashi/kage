@@ -31,6 +31,7 @@ from kage import privacy as _privacy
 from kage import retrieval as _retrieval
 from kage import session as _session
 from kage import arms as _arms
+from kage import fm as _fm
 
 
 # CloudError + DEFAULT_PROVIDERS now live in kage.cloud (Cycle 12 Slice 1); re-export so
@@ -1041,14 +1042,14 @@ def arm_auth() -> None:
 
 
 def _triage_simple(question: str, cfg: dict) -> bool:
-    """Local Qwen3 rates query difficulty 1-5; True = simple enough to answer locally
+    """Local model rates query difficulty 1-5; True = simple enough to answer locally
     instead of cloud (Cycle 30.1). Fail-closed: any error, timeout, or unparseable
     reply routes to cloud (today's behavior) rather than risk a bad local answer or
     a hang -- Ollama can hang past a configured timeout with no exception ever
     raised (see kage-corrections memory, 2026-07-07), so a short timeout here is a
-    mitigation, not a guarantee; the except clause is the real safety net."""
-    model = cfg.get("model", "qwen3:14b")
-    url = cfg.get("ollama_url", "http://localhost:11434") + "/api/generate"
+    mitigation, not a guarantee; the except clause is the real safety net.
+    Backend is config-selectable (Cycle 34): "qwen3" (default, unchanged) or
+    "foundation_models" (opt-in, macOS 27+ only, see fm.py)."""
     max_simple = cfg.get("auto_triage_max_simple", 2)
     timeout = cfg.get("auto_triage_timeout", 15)
     prompt = (
@@ -1057,13 +1058,19 @@ def _triage_simple(question: str, cfg: dict) -> bool:
         "Reply with only the digit, nothing else.\n\n"
         f"Q: {question}"
     )
+    backend = cfg.get("auto_triage_backend", "qwen3")
     try:
-        out = _post_json(
-            url,
-            {"model": model, "prompt": prompt, "stream": False, "think": False},
-            timeout=timeout,
-        )
-        response = out.get("response", "").strip()
+        if backend == "foundation_models":
+            response = _fm._call_fm(prompt, timeout)
+        else:
+            model = cfg.get("model", "qwen3:14b")
+            url = cfg.get("ollama_url", "http://localhost:11434") + "/api/generate"
+            out = _post_json(
+                url,
+                {"model": model, "prompt": prompt, "stream": False, "think": False},
+                timeout=timeout,
+            )
+            response = out.get("response", "").strip()
         for ch in response:
             if ch.isdigit():
                 return int(ch) <= max_simple

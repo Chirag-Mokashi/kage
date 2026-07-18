@@ -1,5 +1,6 @@
 from __future__ import annotations
 import datetime
+import fcntl
 import json
 import os
 import sqlite3
@@ -257,3 +258,78 @@ def save_learned_prompt(
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n")
     os.replace(tmp, path)
+
+
+def _learn_lock(home: Path):
+    """Exclusive inter-process lock for the learned-prompt read-modify-write, so two
+    concurrent accept/rollback callers can't double-apply a version bump."""
+    home.mkdir(parents=True, exist_ok=True)
+    f = open(home / "learn.lock", "a+")
+    fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+    return f
+
+
+def accept_pending(task_class: str | None = None, home: Path = KAGE_HOME) -> dict:
+    pending_path = home / "pending_learned.json"
+    learned_path = home / "learned_prompts.json"
+    if not pending_path.exists():
+        return {"ok": False, "reason": "no_pending"}
+    with _learn_lock(home):
+        try:
+            pending = json.loads(pending_path.read_text())
+        except (OSError, ValueError):
+            return {"ok": False, "reason": "corrupted"}
+        targets = [task_class] if task_class else list(pending.keys())
+        if task_class and task_class not in pending:
+            return {"ok": False, "reason": "class_not_pending", "task_class": task_class}
+        accepted = []
+        try:
+            for cls in targets:
+                data = pending[cls]
+                save_learned_prompt(
+                    cls, data["prompt"], data["trace"],
+                    data["source_note_ids"], data["correction_count"],
+                    home=home,
+                )
+                pending.pop(cls, None)  # remove only after a successful save -- a mid-loop failure must not leave a saved class still pending (double-apply on retry)
+                _lp = json.loads(learned_path.read_text())
+                active_ver = _lp.get(cls, {}).get("active", "?")
+                accepted.append({
+                    "task_class": cls,
+                    "version": active_ver,
+                    "correction_count": data["correction_count"]
+                })
+        finally:
+            # persist the remaining pending set even when an exception is propagating,
+            # so already-saved classes are durably removed and never re-applied
+            if pending:
+                tmp = pending_path.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps(pending, indent=2) + "\n")
+                os.replace(tmp, pending_path)
+            else:
+                pending_path.unlink(missing_ok=True)
+        return {"ok": True, "accepted": accepted}
+
+
+def rollback(task_class: str, home: Path = KAGE_HOME) -> dict:
+    learned_path = home / "learned_prompts.json"
+    if not learned_path.exists():
+        return {"ok": False, "reason": "nothing"}
+    with _learn_lock(home):
+        try:
+            data = json.loads(learned_path.read_text())
+        except (OSError, ValueError):
+            return {"ok": False, "reason": "corrupted"}
+        if task_class not in data or len(data[task_class].get("versions", {})) < 2:
+            return {"ok": False, "reason": "nothing"}
+        versions = sorted(data[task_class]["versions"].keys(), key=lambda x: int(x[1:]))
+        current = data[task_class]["active"]
+        current_idx = versions.index(current)
+        if current_idx == 0:
+            return {"ok": False, "reason": "already_oldest", "task_class": task_class, "current": current}
+        prev_version = versions[current_idx - 1]
+        data[task_class]["active"] = prev_version
+        tmp = learned_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, indent=2) + "\n")
+        os.replace(tmp, learned_path)
+        return {"ok": True, "task_class": task_class, "from": current, "to": prev_version}

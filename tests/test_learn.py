@@ -12,6 +12,8 @@ from kage.learn import (
     _count_corrections,
     _build_librarian_meta_prompt,
     run_librarian_learning_pass,
+    accept_pending,
+    rollback,
 )
 
 
@@ -308,3 +310,65 @@ def test_run_learning_pass_gates_pii_before_cloud(tmp_path, monkeypatch):
     run_learning_pass("code", fake_cloud, cfg, home=tmp_path)
     assert "secret@synthetic.test" not in captured["user_msg"]   # B4: PII gated before cloud
     assert "[EMAIL_1]" in captured["user_msg"]                    # redacted to anonymous placeholder
+
+
+def test_accept_pending_no_pending_file(tmp_path):
+    result = accept_pending(None, home=tmp_path)
+    assert result == {"ok": False, "reason": "no_pending"}
+
+
+def test_accept_pending_corrupted_file(tmp_path):
+    (tmp_path / "pending_learned.json").write_text("invalid json")
+    result = accept_pending(None, home=tmp_path)
+    assert result == {"ok": False, "reason": "corrupted"}
+
+
+def test_accept_pending_class_not_present(tmp_path):
+    (tmp_path / "pending_learned.json").write_text('{"code": {"prompt": "- x", "trace": "t", "source_note_ids": [], "correction_count": 1}}')
+    result = accept_pending("reasoning", home=tmp_path)
+    assert result == {"ok": False, "reason": "class_not_pending", "task_class": "reasoning"}
+
+
+def test_accept_pending_saves_and_clears_all(tmp_path):
+    (tmp_path / "pending_learned.json").write_text('{"code": {"prompt": "- rule", "trace": "t", "source_note_ids": ["n1"], "correction_count": 7}}')
+    result = accept_pending(None, home=tmp_path)
+    assert result["ok"] is True
+    assert result["accepted"] == [{"task_class": "code", "version": "v1", "correction_count": 7}]
+    assert not (tmp_path / "pending_learned.json").exists()
+    data = json.loads((tmp_path / "learned_prompts.json").read_text())
+    assert data["code"]["versions"]["v1"]["prompt"] == "- rule"
+
+
+def test_accept_pending_class_filter_leaves_others_pending(tmp_path):
+    (tmp_path / "pending_learned.json").write_text('{"code": {"prompt": "- c", "trace": "t", "source_note_ids": [], "correction_count": 5}, "reasoning": {"prompt": "- r", "trace": "t", "source_note_ids": [], "correction_count": 3}}')
+    result = accept_pending("code", home=tmp_path)
+    assert result["ok"] is True
+    assert "code" not in (tmp_path / "pending_learned.json").read_text()
+    assert "reasoning" in (tmp_path / "pending_learned.json").read_text()
+
+
+def test_accept_pending_all_partial_failure_no_double_apply(tmp_path):
+    pending = {
+        "router": {"prompt": "- rule", "trace": "t", "source_note_ids": [], "correction_count": 1},
+        "code": {"trace": "t", "source_note_ids": [], "correction_count": 1},
+    }
+    (tmp_path / "pending_learned.json").write_text(json.dumps(pending))
+    with pytest.raises(KeyError):
+        accept_pending(None, home=tmp_path)
+    learned = json.loads((tmp_path / "learned_prompts.json").read_text())
+    assert "router" in learned
+    remaining = json.loads((tmp_path / "pending_learned.json").read_text())
+    assert list(remaining.keys()) == ["code"]
+
+
+def test_rollback_nothing_when_file_missing(tmp_path):
+    result = rollback("code", home=tmp_path)
+    assert result == {"ok": False, "reason": "nothing"}
+
+
+def test_rollback_sets_previous_version(tmp_path):
+    (tmp_path / "learned_prompts.json").write_text('{"code": {"active": "v2", "versions": {"v1": {"date": "2026-06-30", "correction_count": 5, "source_note_ids": [], "prompt": "- old", "trace": "t"}, "v2": {"date": "2026-07-01", "correction_count": 10, "source_note_ids": [], "prompt": "- new", "trace": "t"}}}}')
+    result = rollback("code", home=tmp_path)
+    assert result == {"ok": True, "task_class": "code", "from": "v2", "to": "v1"}
+    data = json.loads((tmp_path / "learned_prompts.json").read_text())
+    assert data["code"]["active"] == "v1"

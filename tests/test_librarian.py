@@ -205,6 +205,23 @@ def test_write_note_writes_db_and_file(lib_env, monkeypatch):
     assert "Paris Capital Of France" in mem_path.read_text()
 
 
+def test_write_note_wildcard_id_does_not_match_arbitrary_approval(lib_env, monkeypatch):
+    monkeypatch.setattr(runtime, "embed",
+                        type("E", (), {"embed": lambda self, *a, **kw: [0.1] * 384})())
+    fake_coll = MagicMock()
+    monkeypatch.setattr(runtime, "vector",
+                        type("V", (), {"collection": lambda self, *a, **kw: fake_coll})())
+    staging_id = deposit_to_queue("Secret fact", "scout")
+    note_json = {"title": "Secret", "body": "Secret fact.",
+                 "tags": [], "project": None, "identity": "personal", "source": "scout"}
+    request_approval(staging_id, "promote", "x", note_json, "Secret fact.")
+    assert write_note("%") is False
+    conn = _connect()
+    row = conn.execute("SELECT id FROM memories WHERE source='scout'").fetchone()
+    conn.close()
+    assert row is None
+
+
 def test_reject_approval_updates_queues(lib_env):
     """reject_approval must mark approval_queue decision='rejected' and update the
     linked staging_queue row. Returns True when the approval id exists."""
@@ -220,6 +237,54 @@ def test_reject_approval_updates_queues(lib_env):
     conn.close()
     assert aq[0] == "rejected"
     assert sq[0] == "rejected"
+
+
+def test_write_note_concurrent_calls_write_note_once(lib_env, monkeypatch):
+    import threading
+    from kage import runtime
+    from unittest.mock import MagicMock
+    monkeypatch.setattr(runtime, "embed",
+                        type("E", (), {"embed": lambda self, *a, **kw: [0.1] * 384})())
+    monkeypatch.setattr(runtime, "vector",
+                        type("V", (), {"collection": lambda self, *a, **kw: MagicMock()})())
+    staging_id = deposit_to_queue("race content", "scout")
+    note_json = {"title": "RaceNote", "body": "race body", "tags": [], "project": None, "identity": "personal", "source": "scout"}
+    approval_id = request_approval(staging_id, "promote", "race test", note_json, "race body")
+    N = 8
+    results = []
+    barrier = threading.Barrier(N)
+    def worker():
+        barrier.wait()
+        results.append(write_note(approval_id))
+    threads = [threading.Thread(target=worker) for _ in range(N)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+    assert all(results), "All threads must succeed"
+    conn = _connect()
+    count = conn.execute("SELECT COUNT(*) FROM memories WHERE source='scout' AND project IS NULL").fetchone()[0]
+    assert count == 1, "Only one note should be written"
+    chunk_count = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    assert chunk_count == 1, "Only one chunk should be inserted"
+    conn.close()
+
+
+def test_reject_approval_is_idempotent_after_already_decided(lib_env):
+    staging_id = deposit_to_queue("dup content", "user")
+    note_json = {"title": "N2", "body": "B2", "tags": [], "project": None, "identity": "personal", "source": "user"}
+    approval_id = request_approval(staging_id, "promote", "test", note_json, "B2")
+    ok = reject_approval(approval_id, "first rejection")
+    assert ok is True
+    conn = _connect()
+    count_after_first = conn.execute("SELECT COUNT(*) FROM memories WHERE project='kage-corrections-librarian'").fetchone()[0]
+    conn.close()
+    ok = reject_approval(approval_id, "second rejection")
+    assert ok is True
+    conn = _connect()
+    count_after_second = conn.execute("SELECT COUNT(*) FROM memories WHERE project='kage-corrections-librarian'").fetchone()[0]
+    conn.close()
+    assert count_after_second == count_after_first
 
 
 def test_write_note_inherits_project_from_staging(lib_env, monkeypatch):

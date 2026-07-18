@@ -11,6 +11,7 @@ from uuid import uuid4
 from datetime import datetime
 import json
 import os
+import fcntl
 
 from kage.redact import substitute
 from kage.pii import _PII_PATTERNS
@@ -75,6 +76,14 @@ def allowlist_values() -> set[str]:
     data = load_allowlist()
     return {_normalize(entry["value"]) for entry in data["values"]}
 
+def _stable_queue_id(entry: dict) -> str:
+    """Deterministic id for a legacy queue entry written before the 'id' field
+    existed -- stable across loads so the get_queue -> vault/skip round-trip
+    matches without needing to rewrite the file first."""
+    import hashlib
+    basis = json.dumps({k: entry[k] for k in sorted(entry) if k not in ("id", "status")}, sort_keys=True, default=str)
+    return "bf-" + hashlib.sha1(basis.encode()).hexdigest()[:8]
+
 def load_queue() -> list[dict]:
     """Read the privacy queue; skip malformed lines. Missing file -> []."""
     entries: list[dict] = []
@@ -90,17 +99,21 @@ def load_queue() -> list[dict]:
                     continue
     except (FileNotFoundError, OSError):
         return []
+    for entry in entries:
+        if not entry.get("id"):
+            entry["id"] = _stable_queue_id(entry)
     return entries
 
 def append_queue(entry: dict) -> None:
     path = _stores_dir() / "privacy_queue.jsonl"
-    existed = path.exists()
     os.makedirs(path.parent, exist_ok=True)
-    with open(path, "a") as f:
-        f.write(json.dumps(entry) + "\n")
-    from kage import runtime
-    if not existed:
-        runtime._chmod600(path)
+    with _queue_lock():  # serialize with vault/skip's load->rewrite so a concurrent append isn't dropped
+        existed = path.exists()
+        with open(path, "a") as f:
+            f.write(json.dumps(entry) + "\n")
+        from kage import runtime
+        if not existed:
+            runtime._chmod600(path)
 
 def save_queue(entries: list[dict]) -> None:
     """Rewrite the entire privacy queue (used after review to update statuses)."""
@@ -156,6 +169,7 @@ def two_pass_gate(text: str, *, interactive: bool = False, source: str = "", exi
             continue
         else:
             append_queue({
+                "id": uuid4().hex[:8],
                 "value": value,
                 "type": prefix,
                 "placeholder": ph,
@@ -166,3 +180,36 @@ def two_pass_gate(text: str, *, interactive: bool = False, source: str = "", exi
             queued.add(norm)
 
     return text, mapping
+
+
+def _queue_lock():
+    path = _stores_dir() / "privacy_queue.lock"
+    f = open(path, "a+")
+    fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+    return f
+
+
+def vault_queue_entry(entry_id: str) -> dict:
+    with _queue_lock():
+        entries = load_queue()
+        entry = next((e for e in entries if e.get("id") == entry_id and e.get("status") == "pending"), None)
+        if not entry:
+            return {"ok": False, "error": "no pending entry with that id"}
+        import re
+        from kage.sensitive import add_pattern
+        label = f"review-{entry['type'].lower()}"
+        add_pattern(label, re.escape(entry["value"]))
+        entry["status"] = "vaulted"
+        save_queue(entries)
+    return {"ok": True, "id": entry_id, "label": label}
+
+
+def skip_queue_entry(entry_id: str) -> dict:
+    with _queue_lock():
+        entries = load_queue()
+        entry = next((e for e in entries if e.get("id") == entry_id and e.get("status") == "pending"), None)
+        if not entry:
+            return {"ok": False, "error": "no pending entry with that id"}
+        entry["status"] = "skipped"
+        save_queue(entries)
+    return {"ok": True, "id": entry_id}

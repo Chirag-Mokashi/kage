@@ -19,6 +19,7 @@ import psutil
 import urllib.request
 
 import os
+import subprocess
 
 from kage import runtime
 from kage.arms import _call_internal_arm, _INTERNAL_ARMS, _SHELL_INTERPRETERS
@@ -792,3 +793,55 @@ def _digest_impl(cfg: dict) -> None:
             pass  # ponytail: non-critical; digest already written
 
     _maybe_trigger_learn(Path(runtime.config.home))
+
+
+# ── Monitor on/off control (Cycle 35) — pause = unload launchd jobs but KEEP plists; resume = reload them ──
+# Logic written by local Qwen3 via the 7-step gate. `runner` is injected so this is unit-testable without a
+# real launchctl. MONITOR_JOBS is the single source of truth for the label↔generator pairing; every other
+# site derives from it (install iterates .items(); uninstall/pause/resume/is_installed use MONITOR_LABELS).
+MONITOR_JOBS = {
+    "dev.kage.monitor.ax": _generate_ax_plist,
+    "dev.kage.monitor.observe": _generate_observe_plist,
+    "dev.kage.monitor.digest": _generate_digest_plist,
+}
+
+MONITOR_LABELS = tuple(MONITOR_JOBS)
+
+
+def _plist_path(label, home):
+    return home / ".config" / "kage" / f"{label}.plist"
+
+
+def _domain():
+    return f"gui/{os.getuid()}"
+
+
+def is_installed(home):
+    return all(_plist_path(label, home).exists() for label in MONITOR_LABELS)
+
+
+def is_running(home, runner=subprocess.run):
+    # any of the three jobs still loaded means the Monitor is still watching -- pause's
+    # self-verify must not report success while observe/digest remain up after an ax-only bootout.
+    return any(
+        runner(["launchctl", "print", f"{_domain()}/{label}"], capture_output=True, check=False).returncode == 0
+        for label in MONITOR_LABELS
+    )
+
+
+def pause(home, runner=subprocess.run):
+    # bootout uses check=False (needed for idempotency), so self-verify via is_running — this is the one
+    # command whose entire job is to STOP watching, and a silent no-op there would be the worst outcome.
+    for label in MONITOR_LABELS:
+        runner(["launchctl", "bootout", _domain(), str(_plist_path(label, home))], check=False, capture_output=True)
+    return not is_running(home, runner)
+
+
+def resume(home, runner=subprocess.run):
+    # bootstrap check=True self-verifies (raises on failure); the loop is not atomic (identical to install
+    # today, so no regression) — a failure on job #2 leaves #1 loaded.
+    for label in MONITOR_LABELS:
+        p = str(_plist_path(label, home))
+        runner(["launchctl", "bootout", _domain(), p], check=False, capture_output=True)
+        runner(["launchctl", "bootstrap", _domain(), p], check=True)
+    return is_running(home, runner)

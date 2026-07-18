@@ -623,16 +623,20 @@ def write_note(approval_id: str) -> bool:
     conn = _connect()
     try:
         row = conn.execute(
-            "SELECT note_json, staging_id, decision FROM approval_queue WHERE id = ? OR id LIKE ?",
-            (approval_id, approval_id + "%"),
+            "SELECT id, note_json, staging_id, decision FROM approval_queue WHERE id = ? OR id LIKE ? ESCAPE '\\'",
+            (approval_id, approval_id.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"),
         ).fetchone()
         if not row:
             return False
         # Idempotency: if already decided, don't create a duplicate note.
-        if row[2] is not None:
-            return row[2] == "approved"
-        note = json.loads(row[0])
-        staging_id = row[1]
+        # Fast-path only -- the real race is closed by the atomic claim before Step 4 below.
+        if row[3] is not None:
+            return row[3] == "approved"
+        resolved_id = row[0]  # approval_id may be a caller-supplied prefix (LIKE match above);
+        # everything downstream must act on the resolved full id, or an exact WHERE id=?
+        # would silently match zero rows for a prefix caller.
+        note = json.loads(row[1])
+        staging_id = row[2]
     finally:
         conn.close()
 
@@ -665,7 +669,7 @@ def write_note(approval_id: str) -> bool:
     try:
         identity = _identity_mod.resolve_write_identity(note.get("identity") or "personal")
     except _identity_mod.ReadOnlyIdentityError:
-        reject_approval(approval_id, reason="read-only identity")
+        reject_approval(resolved_id, reason="read-only identity")
         return False
     except _identity_mod.RegistryCorruptError as e:
         print(f"[kage] librarian write_note: identities.json corrupt, leaving "
@@ -681,6 +685,30 @@ def write_note(approval_id: str) -> bool:
     rel_path = f"memory/{mem_id}.md"
     mem_path = runtime.config.home / rel_path
     chunk_id = f"{mem_id}_c0"
+
+    # Step 3.5 — atomic claim: only the caller that flips decision NULL->'approved' may
+    # proceed to write the note; a losing concurrent caller (e.g. a cockpit double-click)
+    # re-reads the outcome and returns without duplicating work.
+    conn = _connect()
+    try:
+        cur = conn.execute(
+            "UPDATE approval_queue SET decision='approved', decided_at=? WHERE id=? AND decision IS NULL",
+            (ts, resolved_id),
+        )
+        conn.commit()
+        claimed = cur.rowcount == 1
+    finally:
+        conn.close()
+    if not claimed:
+        conn = _connect()
+        try:
+            row2 = conn.execute(
+                "SELECT decision FROM approval_queue WHERE id=?",
+                (resolved_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+        return bool(row2) and row2[0] == "approved"
 
     # Step 4 — INSERT into memories FIRST (before file write)
     # DB row before file: stale pointer (missing file) surfaces in 'kage reindex' warning;
@@ -713,6 +741,17 @@ def write_note(approval_id: str) -> bool:
         conn.commit()
     except Exception:
         conn.rollback()
+        # Revert the Step 3.5 claim so the approval can be retried later --
+        # otherwise it's stuck permanently marked 'approved' with no note ever written.
+        _revert_conn = _connect()
+        try:
+            _revert_conn.execute(
+                "UPDATE approval_queue SET decision=NULL, decided_at=NULL WHERE id=?",
+                (resolved_id,),
+            )
+            _revert_conn.commit()
+        finally:
+            _revert_conn.close()
         return False
     finally:
         conn.close()
@@ -761,7 +800,7 @@ def write_note(approval_id: str) -> bool:
             )
         conn.execute(
             "UPDATE approval_queue SET decision='approved', decided_at=? WHERE id=?",
-            (ts, approval_id),
+            (ts, resolved_id),
         )
         conn.commit()
     finally:
@@ -973,10 +1012,14 @@ def reject_approval(approval_id: str, reason: str = "") -> bool:
     conn = _connect()
     try:
         row = conn.execute(
-            "SELECT staging_id FROM approval_queue WHERE id = ?", (approval_id,)
+            "SELECT staging_id, decision FROM approval_queue WHERE id = ?",
+            (approval_id,),
         ).fetchone()
         if not row:
             return False
+        # Idempotency: if already decided, don't re-process or duplicate the correction note.
+        if row[1] is not None:
+            return row[1] == "rejected"
         conn.execute(
             "UPDATE approval_queue SET decision='rejected', decided_at=? WHERE id=?",
             (ts, approval_id),

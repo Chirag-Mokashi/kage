@@ -7178,6 +7178,85 @@ def test_doctor_identity_check_fails_with_orphan_tag(monkeypatch, tmp_path):
     assert "personal-us" in result.output
 
 
+# ── Cycle 36 Slice 1: identity bootstrap + serve.py declared identity ────────
+
+
+def test_identity_bootstrap_adds_burner_and_seeds_accounts_from_vault(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    vault = {
+        "patterns": [
+            {"id": "a1", "label": "EMAIL1", "pattern": "one@example\\.com", "added_at": "2026-07-03"},
+            {"id": "a2", "label": "EMAIL2", "pattern": "two@example\\.com", "added_at": "2026-07-03"},
+            {"id": "a3", "label": "EMAIL3", "pattern": "three@example\\.com", "added_at": "2026-07-03"},
+            {"id": "a4", "label": "EMAIL4", "pattern": "four@example\\.com", "added_at": "2026-07-03"},
+            {"id": "a5", "label": "EMAIL5", "pattern": "five@example\\.com", "added_at": "2026-07-03"},
+        ]
+    }
+    (h / "sensitive.json").write_text(json.dumps(vault))
+    result = CliRunner().invoke(cli.app, ["identity", "bootstrap"])
+    assert result.exit_code == 0
+    from kage import identity as _id
+    data = _id.load_identities()
+    by_label = {e["label"]: e for e in data["identities"]}
+    assert set(by_label.keys()) == {"personal", "school", "family", "burner"}
+    assert by_label["burner"]["class"] == "read-only"
+    assert by_label["burner"]["arm_overrides"] == {}
+    assert set(by_label["personal"]["accounts"]) == {"one@example.com", "two@example.com"}
+    assert by_label["school"]["accounts"] == ["three@example.com"]
+    assert by_label["family"]["accounts"] == ["four@example.com"]
+    assert by_label["burner"]["accounts"] == ["five@example.com"]
+
+
+def test_identity_bootstrap_idempotent_no_duplicate_accounts(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    vault = {"patterns": [{"id": "a1", "label": "EMAIL1", "pattern": "one@example\\.com", "added_at": "2026-07-03"}]}
+    (h / "sensitive.json").write_text(json.dumps(vault))
+    CliRunner().invoke(cli.app, ["identity", "bootstrap"])
+    CliRunner().invoke(cli.app, ["identity", "bootstrap"])
+    from kage import identity as _id
+    data = _id.load_identities()
+    by_label = {e["label"]: e for e in data["identities"]}
+    assert len(data["identities"]) == 4
+    assert by_label["personal"]["accounts"] == ["one@example.com"]
+
+
+def test_serve_chat_completions_threads_declared_identity(monkeypatch):
+    import json as _json
+    import threading as _threading
+    import urllib.request as _urllib_request
+    from http.server import HTTPServer as _HTTPServer
+    from kage import serve as _serve
+
+    calls = []
+
+    async def fake_answer_once(question, history, identity, project, cfg, destination):
+        calls.append({"identity": identity})
+        return {"answer": "OK", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
+
+    monkeypatch.setattr(_serve.engine, "answer_once", fake_answer_once)
+    _serve._Handler.cfg = {}
+    _serve._Handler.token = "tok"
+    _serve._Handler.destination = "ollama"
+    server = _HTTPServer(("127.0.0.1", 0), _serve._Handler)
+    port = server.server_address[1]
+    _serve._Handler.allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    thread = _threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        body = _json.dumps({"model": "kage", "messages": [{"role": "user", "content": "hi"}]}).encode()
+        req = _urllib_request.Request(
+            f"http://127.0.0.1:{port}/v1/chat/completions", data=body,
+            headers={"Authorization": "Bearer tok", "Content-Type": "application/json", "X-Kage-Identity": "school"},
+        )
+        _urllib_request.urlopen(req, timeout=5)
+        assert calls[0]["identity"] == "school"
+    finally:
+        server.shutdown()
+        thread.join(timeout=2)
+
+
 # ── Librarian HITL (Cycle 29) ───────────────────────────────────────────────
 
 def test_librarian_queue_shows_awaiting_approval_section(monkeypatch):
@@ -7255,3 +7334,49 @@ def test_scout_run_yes_flag_skips_prompt(monkeypatch):
     assert len(calls) == 1
     assert 'run' in calls[0]
     assert 'Proceed' not in result.output
+
+
+def test_resolve_chat_destination_kage_uses_default(monkeypatch):
+    assert cli._resolve_chat_destination("kage", "any question", {}, "ollama") == "ollama"
+    assert cli._resolve_chat_destination("", "any question", {}, "ollama") == "ollama"
+    assert cli._resolve_chat_destination(None, "any question", {}, "ollama") == "ollama"
+
+
+def test_resolve_chat_destination_auto_routes_cloud_when_complex(monkeypatch):
+    monkeypatch.setattr(cli, "_classify", lambda q: "code")
+    monkeypatch.setattr(cli, "_candidates", lambda task_class, cfg: ["openrouter-reason"])
+    monkeypatch.setattr(cli, "_local_eligible", lambda task_class: False)
+    assert cli._resolve_chat_destination("auto", "write a function", {}, "ollama") == "openrouter-reason"
+
+
+def test_resolve_chat_destination_auto_routes_local_when_simple(monkeypatch):
+    monkeypatch.setattr(cli, "_classify", lambda q: "chat")
+    monkeypatch.setattr(cli, "_candidates", lambda task_class, cfg: [])
+    assert cli._resolve_chat_destination("auto", "hi", {}, "ollama") == "ollama"
+
+
+def test_resolve_chat_destination_auto_routes_local_when_triage_simple(monkeypatch):
+    monkeypatch.setattr(cli, "_classify", lambda q: "code")
+    monkeypatch.setattr(cli, "_candidates", lambda task_class, cfg: ["openrouter-reason"])
+    monkeypatch.setattr(cli, "_local_eligible", lambda task_class: True)
+    monkeypatch.setattr(cli, "_triage_simple", lambda q, cfg: True)
+    assert cli._resolve_chat_destination("auto", "what is 2+2", {}, "ollama") == "ollama"
+
+
+def test_resolve_chat_destination_explicit_provider_name_passthrough(monkeypatch):
+    assert cli._resolve_chat_destination("openrouter-reason", "q", {"providers": {"openrouter-reason": {}}}, "ollama") == "openrouter-reason"
+    assert cli._resolve_chat_destination("ollama", "q", {}, "claude") == "ollama"
+
+
+def test_resolve_chat_destination_unrecognized_model_falls_back_to_default(monkeypatch):
+    assert cli._resolve_chat_destination("some-bogus-model-name", "q", {"providers": {"openrouter-reason": {}}}, "ollama") == "ollama"
+
+
+def test_resolve_chat_destination_non_string_model_falls_back_safely(monkeypatch):
+    assert cli._resolve_chat_destination(["not", "a", "string"], "hello", {"providers": {}}, "ollama") == "ollama"
+
+
+def test_resolve_chat_destination_auto_with_non_string_question_falls_back_safely(monkeypatch):
+    monkeypatch.setattr(cli, "_classify", lambda q: "chat")
+    monkeypatch.setattr(cli, "_candidates", lambda task_class, cfg: [])
+    assert cli._resolve_chat_destination("auto", [{"type": "text", "text": "hi"}], {}, "ollama") == "ollama"

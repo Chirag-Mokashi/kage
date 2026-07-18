@@ -748,152 +748,167 @@ def import_(
     typer.echo("  → run: kage reindex to enable semantic search")
 
 
+def _reindex_force() -> dict:
+    lines = []
+    import chromadb as _chromadb
+    client = _chromadb.PersistentClient(path=str(CHROMA_DIR))
+    try:
+        client.delete_collection("chunks")
+    except Exception:
+        pass
+
+    conn = _connect()
+    try:
+        conn.execute("DELETE FROM chunks")
+        conn.commit()
+        note_rows = conn.execute(
+            "SELECT id, content_path, project, created_at FROM memories"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    total = len(note_rows)
+    if total == 0:
+        lines.append("  ✓ nothing to reindex")
+        return {"ok": True, "reason": "nothing", "count": 0, "lines": lines}
+
+    try:
+        coll = _get_chroma()
+    except OllamaUnavailable:
+        lines.append("  ✗ start Ollama first: ollama serve")
+        return {"ok": False, "reason": "ollama_down", "lines": lines}
+
+    for n, (mem_id, rel_path, project, created_at) in enumerate(note_rows, 1):
+        lines.append(f"  [{n}/{total}] {mem_id}")
+        try:
+            body = _read_body(rel_path)
+        except OSError:
+            lines.append(f"  ⚠ missing file, skipping: {rel_path}")
+            continue
+
+        chunks = _chunk_note(body)
+        chunk_ids = [f"{mem_id}_c{i}" for i in range(len(chunks))]
+
+        conn = _connect()
+        try:
+            for i, chunk in enumerate(chunks):
+                conn.execute(
+                    "INSERT INTO chunks (id, note_id, section_title, char_start, char_end, needs_embed) "
+                    "VALUES (?, ?, ?, ?, ?, 1)",
+                    (chunk_ids[i], mem_id, chunk["title"], chunk["char_start"], chunk["char_end"]),
+                )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+        for i, chunk in enumerate(chunks):
+            chunk_text = body[chunk["char_start"]:chunk["char_end"]]
+            try:
+                vec = _embed(chunk_text)
+            except OllamaUnavailable:
+                lines.append("  ✗ start Ollama first: ollama serve")
+                return {"ok": False, "reason": "ollama_down", "lines": lines}
+            coll.add(
+                ids=[chunk_ids[i]],
+                embeddings=[vec],
+                metadatas=[{
+                    "note_id": mem_id,
+                    "project": project or "",
+                    "created_at": created_at or "",
+                    "content_path": rel_path,
+                    "section_title": chunk["title"],
+                    "char_start": chunk["char_start"],
+                    "char_end": chunk["char_end"],
+                }],
+            )
+            conn2 = _connect()
+            try:
+                conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_ids[i],))
+                conn2.commit()
+            finally:
+                conn2.close()
+
+    lines.append(f"  ✓ reindexed {total} note(s)")
+    return {"ok": True, "count": total, "lines": lines}
+
+
+def _reindex_pending() -> dict:
+    lines = []
+    conn = _connect()
+    try:
+        pending = conn.execute(
+            "SELECT c.id, c.note_id, c.char_start, c.char_end, "
+            "m.content_path, m.project, m.created_at, c.section_title "
+            "FROM chunks c JOIN memories m ON m.id = c.note_id "
+            "WHERE c.needs_embed = 1"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    total = len(pending)
+    if total == 0:
+        lines.append("  ✓ nothing to reindex")
+        return {"ok": True, "reason": "nothing", "count": 0, "lines": lines}
+
+    try:
+        coll = _get_chroma()
+    except OllamaUnavailable:
+        lines.append("  ✗ start Ollama first: ollama serve")
+        return {"ok": False, "reason": "ollama_down", "lines": lines}
+
+    for n, (chunk_id, note_id, char_start, char_end, rel_path, project, created_at, section_title) in enumerate(pending, 1):
+        lines.append(f"  [{n}/{total}] {chunk_id}")
+        chunk_text = _read_section(rel_path, char_start, char_end)
+        if not chunk_text:
+            lines.append(f"  ⚠ empty section, skipping: {rel_path}")
+            continue
+        try:
+            vec = _embed(chunk_text)
+        except OllamaUnavailable:
+            lines.append("  ✗ start Ollama first: ollama serve")
+            return {"ok": False, "reason": "ollama_down", "lines": lines}
+        coll.add(
+            ids=[chunk_id],
+            embeddings=[vec],
+            metadatas=[{
+                "note_id": note_id,
+                "project": project or "",
+                "created_at": created_at or "",
+                "content_path": rel_path,
+                "section_title": section_title or "",
+                "char_start": char_start,
+                "char_end": char_end,
+            }],
+        )
+        conn2 = _connect()
+        try:
+            conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_id,))
+            conn2.commit()
+        finally:
+            conn2.close()
+
+    lines.append(f"  ✓ reindexed {total} chunk(s)")
+    return {"ok": True, "count": total, "lines": lines}
+
+
+def _reindex_run(force: bool = False) -> dict:
+    return _reindex_force() if force else _reindex_pending()
+
+
 @app.command()
 def reindex(
     force: bool = typer.Option(False, "--force", help="Rechunk and re-embed all notes from scratch."),
 ) -> None:
     """Embed pending chunks (or rechunk + re-embed everything with --force)."""
     _require_init()
-
-    if force:
-        import chromadb as _chromadb
-        client = _chromadb.PersistentClient(path=str(CHROMA_DIR))
-        try:
-            client.delete_collection("chunks")
-        except Exception:
-            pass
-
-        conn = _connect()
-        try:
-            conn.execute("DELETE FROM chunks")
-            conn.commit()
-            note_rows = conn.execute(
-                "SELECT id, content_path, project, created_at FROM memories"
-            ).fetchall()
-        finally:
-            conn.close()
-
-        total = len(note_rows)
-        if total == 0:
-            typer.echo("  ✓ nothing to reindex")
-            return
-
-        try:
-            coll = _get_chroma()
-        except OllamaUnavailable:
-            typer.echo("  ✗ start Ollama first: ollama serve", err=True)
-            raise typer.Exit(code=1)
-
-        for n, (mem_id, rel_path, project, created_at) in enumerate(note_rows, 1):
-            typer.echo(f"  [{n}/{total}] {mem_id}")
-            try:
-                body = _read_body(rel_path)
-            except OSError:
-                typer.echo(f"  ⚠ missing file, skipping: {rel_path}", err=True)
-                continue
-
-            chunks = _chunk_note(body)
-            chunk_ids = [f"{mem_id}_c{i}" for i in range(len(chunks))]
-
-            conn = _connect()
-            try:
-                for i, chunk in enumerate(chunks):
-                    conn.execute(
-                        "INSERT INTO chunks (id, note_id, section_title, char_start, char_end, needs_embed) "
-                        "VALUES (?, ?, ?, ?, ?, 1)",
-                        (chunk_ids[i], mem_id, chunk["title"], chunk["char_start"], chunk["char_end"]),
-                    )
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                raise
-            finally:
-                conn.close()
-
-            for i, chunk in enumerate(chunks):
-                chunk_text = body[chunk["char_start"]:chunk["char_end"]]
-                try:
-                    vec = _embed(chunk_text)
-                except OllamaUnavailable:
-                    typer.echo("  ✗ start Ollama first: ollama serve", err=True)
-                    raise typer.Exit(code=1)
-                coll.add(
-                    ids=[chunk_ids[i]],
-                    embeddings=[vec],
-                    metadatas=[{
-                        "note_id": mem_id,
-                        "project": project or "",
-                        "created_at": created_at or "",
-                        "content_path": rel_path,
-                        "section_title": chunk["title"],
-                        "char_start": chunk["char_start"],
-                        "char_end": chunk["char_end"],
-                    }],
-                )
-                conn2 = _connect()
-                try:
-                    conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_ids[i],))
-                    conn2.commit()
-                finally:
-                    conn2.close()
-
-        typer.echo(f"  ✓ reindexed {total} note(s)")
-
-    else:
-        conn = _connect()
-        try:
-            pending = conn.execute(
-                "SELECT c.id, c.note_id, c.char_start, c.char_end, "
-                "m.content_path, m.project, m.created_at, c.section_title "
-                "FROM chunks c JOIN memories m ON m.id = c.note_id "
-                "WHERE c.needs_embed = 1"
-            ).fetchall()
-        finally:
-            conn.close()
-
-        total = len(pending)
-        if total == 0:
-            typer.echo("  ✓ nothing to reindex")
-            return
-
-        try:
-            coll = _get_chroma()
-        except OllamaUnavailable:
-            typer.echo("  ✗ start Ollama first: ollama serve", err=True)
-            raise typer.Exit(code=1)
-
-        for n, (chunk_id, note_id, char_start, char_end, rel_path, project, created_at, section_title) in enumerate(pending, 1):
-            typer.echo(f"  [{n}/{total}] {chunk_id}")
-            chunk_text = _read_section(rel_path, char_start, char_end)
-            if not chunk_text:
-                typer.echo(f"  ⚠ empty section, skipping: {rel_path}", err=True)
-                continue
-            try:
-                vec = _embed(chunk_text)
-            except OllamaUnavailable:
-                typer.echo("  ✗ start Ollama first: ollama serve", err=True)
-                raise typer.Exit(code=1)
-            coll.add(
-                ids=[chunk_id],
-                embeddings=[vec],
-                metadatas=[{
-                    "note_id": note_id,
-                    "project": project or "",
-                    "created_at": created_at or "",
-                    "content_path": rel_path,
-                    "section_title": section_title or "",
-                    "char_start": char_start,
-                    "char_end": char_end,
-                }],
-            )
-            conn2 = _connect()
-            try:
-                conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_id,))
-                conn2.commit()
-            finally:
-                conn2.close()
-
-        typer.echo(f"  ✓ reindexed {total} chunk(s)")
+    result = _reindex_run(force=force)
+    for line in result["lines"]:
+        typer.echo(line)
+    if not result["ok"] and result["reason"] == "ollama_down":
+        raise typer.Exit(code=1)
 
 
 @app.command(name="list")
@@ -1077,6 +1092,32 @@ def _triage_simple(question: str, cfg: dict) -> bool:
         return False
     except Exception:
         return False
+
+
+def _resolve_chat_destination(model: str, question: str, cfg: dict, default_destination: str) -> str:
+    """Interpret the OpenAI-compat 'model' field from a /v1/chat/completions request
+    as an engine-override for kage serve. 'kage' (or empty/missing) = the server's
+    configured default destination, unchanged. 'auto' = classify + triage exactly
+    like `kage ask --auto` (Cycle 30.1) to pick local vs the first cloud candidate.
+    Any other value = used directly IF it matches a configured provider name or
+    'ollama'; otherwise falls back to default_destination (never let a bogus
+    client-supplied model string silently misroute or crash)."""
+    if not isinstance(model, str):
+        return default_destination
+    if not model or model == "kage":
+        return default_destination
+    if model == "auto":
+        if not isinstance(question, str):
+            question = ""
+        task_class = _classify(question)
+        candidates = _candidates(task_class, cfg)
+        if candidates and not (_local_eligible(task_class) and _triage_simple(question, cfg)):
+            return candidates[0]
+        else:
+            return "ollama"
+    if model == "ollama" or model in cfg.get("providers", {}):
+        return model
+    return default_destination
 
 
 @app.command()
@@ -2394,6 +2435,12 @@ def monitor_last() -> None:
 @_monitor_app.command("status")
 def monitor_status() -> None:
     """Print Monitor state.json summary: health, queue, alerts, active model."""
+    from kage import monitor as _mon
+    home = Path.home()
+    if _mon.is_installed(home):
+        typer.echo(f"watching:      {'yes' if _mon.is_running(home) else 'no (paused)'}")
+    else:
+        typer.echo("watching:      not installed")
     state_path = KAGE_HOME / "monitor" / "state.json"
     if not state_path.exists():
         typer.echo("No Monitor state found. Run: kage monitor run")
@@ -2427,11 +2474,7 @@ def monitor_install() -> None:
     log_dir = Path.home() / ".kage" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     uid = f"gui/{_os.getuid()}"
-    for gen_fn, label in [
-        (_mon._generate_ax_plist,      "dev.kage.monitor.ax"),
-        (_mon._generate_observe_plist, "dev.kage.monitor.observe"),
-        (_mon._generate_digest_plist,  "dev.kage.monitor.digest"),
-    ]:
+    for label, gen_fn in _mon.MONITOR_JOBS.items():
         plist_path = Path.home() / ".config" / "kage" / f"{label}.plist"
         plist_path.parent.mkdir(parents=True, exist_ok=True)
         plist_path.write_text(gen_fn(uv_path, project_root, home))
@@ -2447,12 +2490,39 @@ def monitor_install() -> None:
 def monitor_uninstall() -> None:
     """Unload Monitor from launchd and remove both plists."""
     import subprocess as _sp, os as _os
+    from kage import monitor as _mon
     uid = f"gui/{_os.getuid()}"
-    for label in ["dev.kage.monitor.ax", "dev.kage.monitor.observe", "dev.kage.monitor.digest"]:
+    for label in _mon.MONITOR_LABELS:
         plist_path = Path.home() / ".config" / "kage" / f"{label}.plist"
         _sp.run(["launchctl", "bootout", uid, str(plist_path)], check=False)
         plist_path.unlink(missing_ok=True)
     typer.echo("Monitor uninstalled.")
+
+
+@_monitor_app.command("pause")
+def monitor_pause() -> None:
+    """Stop Monitor watching (unload launchd jobs; plists kept)."""
+    from kage import monitor as _mon
+    home = Path.home()
+    if not _mon.is_installed(home):
+        typer.echo("Monitor is not installed. Run: kage monitor install", err=True)
+        raise typer.Exit(1)
+    if not _mon.pause(home):
+        typer.echo("Warning: Monitor may still be running — launchctl bootout did not stop it.", err=True)
+        raise typer.Exit(1)
+    typer.echo("Monitor paused — not watching. Resume: kage monitor resume")
+
+
+@_monitor_app.command("resume")
+def monitor_resume() -> None:
+    """Resume Monitor watching (reload the installed launchd jobs)."""
+    from kage import monitor as _mon
+    home = Path.home()
+    if not _mon.is_installed(home):
+        typer.echo("Monitor is not installed. Run: kage monitor install", err=True)
+        raise typer.Exit(1)
+    _mon.resume(home)
+    typer.echo("Monitor resumed — watching.")
 
 
 @_websearch_app.command("install")
@@ -2714,6 +2784,7 @@ def learn(
         run_learning_pass, save_learned_prompt, load_learned_prompt,
         _count_total_corrections, ALL_CLASSES,
         run_librarian_learning_pass, _count_corrections,
+        accept_pending, rollback as _learn_rollback,
     )
 
     cfg = _config()
@@ -2721,36 +2792,20 @@ def learn(
     learned_path = KAGE_HOME / "learned_prompts.json"
 
     if accept:
-        if not pending_path.exists():
-            typer.echo("[kage] No pending learned prompts. Run 'kage learn' first.")
-            raise typer.Exit(code=0)
-        try:
-            pending = json.loads(pending_path.read_text())
-        except (OSError, ValueError):
-            typer.echo("[kage] Corrupted pending_learned.json.")
-            raise typer.Exit(code=1)
-        targets = [task_class] if task_class else list(pending.keys())
-        if task_class and task_class not in pending:
-            typer.echo(f"[kage] No pending prompt for class '{task_class}'.")
-            raise typer.Exit(code=0)
-        for cls in targets:
-            data = pending[cls]
-            save_learned_prompt(
-                cls, data["prompt"], data["trace"],
-                data["source_note_ids"], data["correction_count"],
-                home=KAGE_HOME,
-            )
-            _lp = json.loads(learned_path.read_text())
-            active_ver = _lp.get(cls, {}).get("active", "?")
-            typer.echo(f"[kage] Saved {cls} rules → {active_ver} ({data['correction_count']} corrections)")
-        for cls in targets:
-            pending.pop(cls, None)
-        if pending:
-            tmp = pending_path.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(pending, indent=2) + "\n")
-            os.replace(tmp, pending_path)
+        result = accept_pending(task_class, home=KAGE_HOME)
+        if not result["ok"]:
+            if result["reason"] == "no_pending":
+                typer.echo("[kage] No pending learned prompts. Run 'kage learn' first.")
+                raise typer.Exit(code=0)
+            elif result["reason"] == "corrupted":
+                typer.echo("[kage] Corrupted pending_learned.json.")
+                raise typer.Exit(code=1)
+            elif result["reason"] == "class_not_pending":
+                typer.echo(f"[kage] No pending prompt for class '{result['task_class']}'.")
+                raise typer.Exit(code=0)
         else:
-            pending_path.unlink(missing_ok=True)
+            for item in result["accepted"]:
+                typer.echo(f"[kage] Saved {item['task_class']} rules → {item['version']} ({item['correction_count']} corrections)")
 
     elif status:
         if not learned_path.exists():
@@ -2785,29 +2840,19 @@ def learn(
             pass
 
     elif rollback:
-        if not learned_path.exists():
-            typer.echo(f"[kage] Nothing to roll back for '{rollback}'.")
-            raise typer.Exit(code=0)
-        try:
-            data = json.loads(learned_path.read_text())
-        except (OSError, ValueError):
-            typer.echo("[kage] Corrupted learned_prompts.json.")
-            raise typer.Exit(code=1)
-        if rollback not in data or len(data[rollback].get("versions", {})) < 2:
-            typer.echo(f"[kage] Nothing to roll back for '{rollback}'.")
-            raise typer.Exit(code=0)
-        versions = sorted(data[rollback]["versions"].keys(), key=lambda x: int(x[1:]))
-        current = data[rollback]["active"]
-        current_idx = versions.index(current)
-        if current_idx == 0:
-            typer.echo(f"[kage] {rollback}: already at oldest version ({current}).")
-            raise typer.Exit(code=0)
-        prev_version = versions[current_idx - 1]
-        data[rollback]["active"] = prev_version
-        tmp = learned_path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(data, indent=2) + "\n")
-        os.replace(tmp, learned_path)
-        typer.echo(f"[kage] {rollback}: rolled back from {current} → {prev_version}")
+        result = _learn_rollback(rollback, home=KAGE_HOME)
+        if not result["ok"]:
+            if result["reason"] == "nothing":
+                typer.echo(f"[kage] Nothing to roll back for '{rollback}'.")
+                raise typer.Exit(code=0)
+            elif result["reason"] == "corrupted":
+                typer.echo("[kage] Corrupted learned_prompts.json.")
+                raise typer.Exit(code=1)
+            elif result["reason"] == "already_oldest":
+                typer.echo(f"[kage] {result['task_class']}: already at oldest version ({result['current']}).")
+                raise typer.Exit(code=0)
+        else:
+            typer.echo(f"[kage] {result['task_class']}: rolled back from {result['from']} → {result['to']}")
 
     else:
         if librarian:
@@ -2928,12 +2973,13 @@ def identity_add_account(
 
 @_identity_app.command("bootstrap")
 def identity_bootstrap():
-    """Seed identities.json with personal/school/family labels (empty accounts). Safe to re-run."""
+    """Seed identities.json with personal/school/family/burner labels, then seed each identity's accounts from the PII vault (EMAIL1/2→personal, EMAIL3→school, EMAIL4→family, EMAIL5→burner). Safe to re-run -- both labels and accounts are added idempotently."""
     from kage import identity as _id
     DEFAULT_LABELS = [
         {"label": "personal", "class": "normal",    "accounts": [], "arm_overrides": {"gmail": {}, "calendar": {}}},
         {"label": "school",   "class": "normal",    "accounts": [], "arm_overrides": {"gmail": {}}},
         {"label": "family",   "class": "read-only", "accounts": [], "arm_overrides": {"gmail": {}}},
+        {"label": "burner",   "class": "read-only", "accounts": [], "arm_overrides": {}},
     ]
     data = _id.load_identities()
     existing = {e["label"] for e in data["identities"]}
@@ -2943,10 +2989,36 @@ def identity_bootstrap():
             data["identities"].append(entry)
             added.append(entry["label"])
     _id.save_identities(data)
+    from kage import sensitive as _sensitive
+    vault_map = {"EMAIL1": "personal", "EMAIL2": "personal", "EMAIL3": "school", "EMAIL4": "family", "EMAIL5": "burner"}
+    vault = _sensitive.load_vault()
+    data = _id.load_identities()
+    accounts_added = []
+    for pattern in vault.get("patterns", []):
+        if pattern["label"] in vault_map:
+            target_label = vault_map[pattern["label"]]
+            # ponytail: naive unescape -- only handles literal "\." (the shape
+            # every real vault email pattern has today, e.g. re.escape()'d).
+            # An email containing another regex-special char (e.g. "+") would
+            # round-trip wrong. Upgrade path if that ever happens: store the
+            # plain email alongside the pattern in sensitive.json instead of
+            # re-deriving it here.
+            email = pattern["pattern"].replace("\\.", ".")
+            for entry in data["identities"]:
+                if entry["label"] == target_label:
+                    if email not in entry["accounts"]:
+                        entry["accounts"].append(email)
+                        accounts_added.append(f"{target_label}: {email}")
+                    break
+    _id.save_identities(data)
     if added:
         typer.echo(f"[kage] bootstrapped: {', '.join(added)}")
     else:
         typer.echo("[kage] all default identities already present")
+    if accounts_added:
+        typer.echo(f"[kage] accounts seeded: {', '.join(accounts_added)}")
+    else:
+        typer.echo("[kage] no new accounts to seed from vault")
 
 
 @_identity_app.command("repair")

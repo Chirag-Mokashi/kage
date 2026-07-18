@@ -1,0 +1,570 @@
+"""kage webapi -- read-only JSON assembly for the cockpit's /kage/* endpoints (Cycle 36 Slice 0)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sqlite3
+from pathlib import Path
+
+from kage.cli import _connect, KAGE_HOME, MEMORY_DIR, INDEX_DIR, DB_PATH, CONFIG_PATH, _reindex_run
+from kage import identity as _id
+from kage import librarian as _lib
+from kage import gate as _gate
+from kage import context as _context
+from kage import calendar_write as _calendar_write
+from kage import monitor as _monitor
+from kage import learn as _learn
+from kage import runtime as _runtime
+from kage import warm as _warm
+from kage import arms as _arms
+import datetime as _dt
+
+
+def get_status(cfg: dict) -> dict:
+    identity, project, source = _context._resolve_context(None, None)
+    conn = None
+    session_turns = 0
+    try:
+        conn = _connect()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM session_turns WHERE deleted=0")
+        result = cursor.fetchone()
+        if result:
+            session_turns = result[0]
+    except sqlite3.Error:
+        session_turns = 0
+    finally:
+        if conn:
+            conn.close()
+    try:
+        import psutil
+        ram_percent = psutil.virtual_memory().percent
+    except Exception:
+        ram_percent = None
+    try:
+        monitor_running = _monitor.is_running(Path.home())
+    except Exception:
+        monitor_running = False
+    mask_restored_count = 0
+    for rec in _read_audit_lines():
+        if rec.get("type") != "chat_dispatch":
+            continue
+        ts = rec.get("ts", "")
+        if ts and ts >= _PROCESS_START_ISO:
+            mask_restored_count += rec.get("substitution_count", 0)
+    return {"identity": identity, "project": project, "project_source": source, "session_turns": session_turns, "ram_percent": ram_percent, "monitor_running": monitor_running, "mask_restored_count": mask_restored_count}
+
+
+def get_doctor() -> dict:
+    checks = []
+    # a. store layout
+    store_layout_ok = KAGE_HOME.exists() and MEMORY_DIR.exists() and INDEX_DIR.exists()
+    checks.append({"ok": store_layout_ok, "label": "store layout (~/.kage)", "detail": "run: kage init" if not store_layout_ok else ""})
+
+    # b. config readable
+    try:
+        json.loads(CONFIG_PATH.read_text())
+        config_readable_ok = True
+    except (OSError, ValueError):
+        config_readable_ok = False
+    checks.append({"ok": config_readable_ok, "label": "config.json readable", "detail": "run: kage init" if not config_readable_ok else ""})
+
+    # c. database + schema
+    db_ok = False
+    idx_count = 0
+    try:
+        if DB_PATH.exists():
+            conn = _connect()
+            cursor = conn.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")
+            tables = {row[0] for row in cursor.fetchall()}
+            if {"memories", "memory_fts"}.issubset(tables):
+                cursor.execute("SELECT count(*) FROM memories")
+                idx_count = cursor.fetchone()[0]
+                db_ok = True
+            conn.close()
+    except sqlite3.Error:
+        db_ok = False
+    checks.append({"ok": db_ok, "label": "database + schema", "detail": "run: kage init" if not db_ok else ""})
+
+    # d. markdown<->index consistency
+    if MEMORY_DIR.exists():
+        md_count = sum(1 for _ in MEMORY_DIR.glob("*.md"))
+    else:
+        md_count = 0
+    consistent = db_ok and md_count == idx_count
+    checks.append({"ok": consistent, "label": f"markdown <-> index consistent ({md_count} files / {idx_count} rows)", "detail": "index drifted -- run: kage reindex" if not consistent else ""})
+
+    # e. identity tags canonical
+    if db_ok:
+        orphans = []
+        try:
+            conn = _connect()
+            cursor = conn.cursor()
+            cursor.execute("SELECT DISTINCT identity FROM memory_identities")
+            tags = [row[0] for row in cursor.fetchall()]
+            conn.close()
+            for tag in tags:
+                entry = _id.get_identity(tag)
+                canonical = tag if entry is None else entry.get("group", tag)
+                if tag != canonical:
+                    orphans.append(tag)
+            if orphans:
+                checks.append({"ok": False, "label": "identity tags canonical", "detail": f"Found {len(orphans)} orphan tags: {', '.join(orphans)}. Run 'kage identity repair'."})
+            else:
+                checks.append({"ok": True, "label": "identity tags canonical", "detail": ""})
+        except _id.RegistryCorruptError as e:
+            checks.append({"ok": False, "label": "identity tags canonical", "detail": f"Registry is corrupt: {e}."})
+        except sqlite3.Error:
+            checks.append({"ok": True, "label": "identity tags canonical", "detail": ""})
+    else:
+        checks.append({"ok": True, "label": "identity tags canonical", "detail": ""})
+
+    # f. disk space
+    if KAGE_HOME.exists():
+        free_gb = shutil.disk_usage(KAGE_HOME).free / 1e9
+    else:
+        free_gb = shutil.disk_usage(Path.home()).free / 1e9
+    disk_space_ok = free_gb >= 1.0
+    checks.append({"ok": disk_space_ok, "label": f"disk space ({free_gb:.1f} GB free)", "detail": "low disk -- free up space" if not disk_space_ok else ""})
+
+    # alerts
+    alerts = []
+    try:
+        conn = _connect()
+        cursor = conn.cursor()
+        cursor.execute("SELECT level, msg, created_at FROM monitor_alerts WHERE resolved=0 ORDER BY created_at DESC LIMIT 5")
+        alerts = [{"level": row[0], "msg": row[1], "ts": row[2]} for row in cursor.fetchall()]
+        conn.close()
+    except sqlite3.Error:
+        alerts = []
+
+    return {"checks": checks, "alerts": alerts}
+
+
+def get_audit(day: str | None = None, kind: str | None = None, fail_only: bool = False, limit: int = 200) -> dict:
+    path = KAGE_HOME / "audit.jsonl"
+    if not path.exists():
+        return {"rows": [], "total": 0}
+    rows = []
+    try:
+        with open(path, "r") as f:
+            for line in reversed(f.readlines()):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                ts = record.get("ts", "")
+                if day is not None and not ts.startswith(day):
+                    continue
+                rec_type = record.get("type") or record.get("event") or ""
+                if kind is not None and kind not in rec_type:
+                    continue
+                if fail_only:
+                    is_failure = (record.get("ok") is False) or ("fail" in rec_type) or ("block" in rec_type) or ("dropped" in rec_type)
+                    if not is_failure:
+                        continue
+                rows.append(record)
+                if len(rows) >= limit:
+                    break
+    except OSError:
+        return {"rows": [], "total": 0}
+    return {"rows": rows, "total": len(rows)}
+
+
+def get_sessions(identity: str = "personal", limit: int = 50) -> dict:
+    conn = None
+    try:
+        conn = _connect()
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute(
+            "SELECT st.content, st.role, st.destination, st.model, st.ts, s.identity, s.project "
+            "FROM session_turns st JOIN sessions s ON s.session_id = st.session_id "
+            "WHERE s.identity = ? AND st.deleted = 0 AND s.deleted = 0 "
+            "ORDER BY st.ts DESC LIMIT ?",
+            (identity, limit),
+        )
+        turns = [dict(row) for row in cursor.fetchall()]
+        return {"turns": turns}
+    except sqlite3.Error:
+        return {"turns": []}
+    finally:
+        if conn:
+            conn.close()
+
+
+def get_queue() -> dict:
+    try:
+        librarian_items = _lib.list_pending_approvals()
+    except Exception:
+        librarian_items = []
+    try:
+        privacy_items = [p for p in _gate.load_queue() if p.get("status") == "pending"]
+    except Exception:
+        privacy_items = []
+    learn_items = []
+    pending_path = KAGE_HOME / "pending_learned.json"
+    if pending_path.exists():
+        try:
+            pending = json.loads(pending_path.read_text())
+            for task_class_key, prompt_data in pending.items():
+                one_item = {"task_class": task_class_key}
+                one_item.update(prompt_data)
+                learn_items.append(one_item)
+        except (OSError, ValueError):
+            learn_items = []
+    try:
+        calendar_items = _calendar_write.get_queue()
+    except Exception:
+        calendar_items = []
+    return {
+        "librarian": librarian_items,
+        "calendar": calendar_items,
+        "privacy": privacy_items,
+        "learn": learn_items,
+    }
+
+
+def post_queue_approve(approval_id: str) -> dict:
+    try:
+        result = _lib.write_note(approval_id)
+        return {"ok": result}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_queue_reject(approval_id: str, reason: str = "") -> dict:
+    try:
+        result = _lib.reject_approval(approval_id, reason)
+        return {"ok": result}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_calendar_approve(proposal_id: str) -> dict:
+    if "/" in proposal_id or ".." in proposal_id:
+        return {"ok": False, "error": "invalid proposal_id"}
+    try:
+        result = _calendar_write.approve(proposal_id)
+        return {"ok": True, "proposal": result}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_calendar_reject(proposal_id: str) -> dict:
+    if "/" in proposal_id or ".." in proposal_id:
+        return {"ok": False, "error": "invalid proposal_id"}
+    try:
+        result = _calendar_write.reject(proposal_id)
+        return {"ok": True, "proposal": result}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_monitor_pause() -> dict:
+    try:
+        result = _monitor.pause(Path.home())
+        return {"ok": result}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_monitor_resume() -> dict:
+    try:
+        result = _monitor.resume(Path.home())
+        return {"ok": result}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def get_learn() -> dict:
+    learned_path = KAGE_HOME / "learned_prompts.json"
+    state_path = KAGE_HOME / "learn_state.json"
+    pending_path = KAGE_HOME / "pending_learned.json"
+
+    learned = {}
+    if learned_path.exists():
+        try:
+            learned = json.loads(learned_path.read_text())
+        except (OSError, ValueError):
+            learned = {}
+
+    state = {}
+    if state_path.exists():
+        try:
+            state = json.loads(state_path.read_text())
+        except (OSError, ValueError):
+            state = {}
+
+    pending_count = 0
+    if pending_path.exists():
+        try:
+            pending_count = len(json.loads(pending_path.read_text()))
+        except (OSError, ValueError):
+            pending_count = 0
+
+    versions = {task_class: data.get("active") for task_class, data in learned.items()}
+    return {
+        "versions": versions,
+        "last_learn_correction_count": state.get("last_learn_correction_count", 0),
+        "pending_count": pending_count,
+    }
+
+
+def post_learn_accept(task_class: str | None = None) -> dict:
+    try:
+        result = _learn.accept_pending(task_class, home=KAGE_HOME)
+        return result
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_learn_rollback(task_class: str) -> dict:
+    try:
+        result = _learn.rollback(task_class, home=KAGE_HOME)
+        return result
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_reindex(force: bool = False) -> dict:
+    try:
+        result = _reindex_run(force=force)
+        return result
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_privacy_vault(entry_id: str) -> dict:
+    try:
+        result = _gate.vault_queue_entry(entry_id)
+        return result
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def post_privacy_skip(entry_id: str) -> dict:
+    try:
+        result = _gate.skip_queue_entry(entry_id)
+        return result
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def _parse_calendar_events(raw: str | None) -> list[dict]:
+    """Parse calendar_arm.scpt's raw text output into structured {time, title, tag}
+    entries, keeping only events whose start date is today (the script also
+    returns tomorrow's events for the warm-tier producer's use)."""
+    # ponytail: parses AppleScript's locale-formatted "date as string" output
+    # (e.g. "Wednesday, July 15, 2026 at 2:00:00 PM"). Ceiling: only correct on
+    # an en-US-formatted Mac; a parse failure silently drops the event (honest
+    # empty, never fabricated) rather than raising. Upgrade: switch
+    # calendar_arm.scpt to emit numeric/ISO fields instead of a display string.
+    if not raw or raw.strip() == "No events today or tomorrow.":
+        return []
+    today = _dt.datetime.now().date()
+    events = []
+    blocks = raw.strip().split("\n\n")
+    for block in blocks:
+        lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        title = lines[0]
+        start = None
+        end = None
+        for ln in lines[1:]:
+            if ln.startswith("start:"):
+                start = ln.split(":", 1)[1].strip()
+            elif ln.startswith("end:"):
+                end = ln.split(":", 1)[1].strip()
+        if not start:
+            continue
+        try:
+            start_dt = _dt.datetime.strptime(start, "%A, %B %d, %Y at %I:%M:%S %p")
+        except ValueError:
+            continue
+        if start_dt.date() != today:
+            continue
+        tag = ""
+        if end:
+            try:
+                end_dt = _dt.datetime.strptime(end, "%A, %B %d, %Y at %I:%M:%S %p")
+                mins = int((end_dt - start_dt).total_seconds() // 60)
+                if mins >= 60:
+                    hours = mins // 60
+                    rem = mins % 60
+                    tag = f"{hours}h{rem}m" if rem else f"{hours}h"
+                elif mins > 0:
+                    tag = f"{mins}m"
+            except ValueError:
+                tag = ""
+        events.append({"time": start_dt.strftime("%H:%M"), "title": title, "tag": tag})
+    events.sort(key=lambda e: e["time"])
+    return events
+
+
+def get_warm(identity: str = "personal") -> dict:
+    try:
+        facts = _warm.active_facts(_runtime.config.warm_path, identity)
+    except Exception:
+        facts = []
+    return {"facts": [f.to_dict() for f in facts]}
+
+
+async def get_today(identity: str = "personal") -> dict:
+    try:
+        raw = await _arms._call_arm("calendar", "today's events", identity)
+    except Exception:
+        raw = None
+    events = _parse_calendar_events(raw)
+    return {"events": events, "todos": [], "todos_synthetic": True}
+
+
+_PROCESS_START_ISO = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _read_audit_lines() -> list[dict]:
+    path = KAGE_HOME / "audit.jsonl"
+    if not path.exists():
+        return []
+    records = []
+    try:
+        with open(path, "r") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    records.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+    except OSError:
+        return []
+    return records
+
+
+def _read_assistant_turns() -> list[tuple]:
+    conn = None
+    try:
+        conn = _connect()
+        return conn.execute(
+            "SELECT destination, ts FROM session_turns WHERE role='assistant' AND deleted=0"
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        if conn:
+            conn.close()
+
+
+def get_limits() -> list[dict]:
+    """Cloud provider call-counts (session/week/total) from session_turns --
+    kage chat/serve turns only (kage ask is not tracked in session_turns).
+    Local (ollama) destinations are excluded -- this panel is cloud-only,
+    a call-count readout, never a %-of-quota claim (kage keeps no quota ledger).
+    """
+    cfg_providers = {}
+    try:
+        cfg_providers = json.loads(CONFIG_PATH.read_text()).get("providers", {})
+    except (OSError, ValueError):
+        cfg_providers = {}
+
+    now = _dt.datetime.now().astimezone()
+    week_cutoff = (now - _dt.timedelta(days=7)).isoformat(timespec="seconds")
+
+    counts: dict[str, dict[str, int]] = {}
+    for destination, ts in _read_assistant_turns():
+        if not destination or destination == "ollama":
+            continue
+        bucket = counts.setdefault(destination, {"session": 0, "week": 0, "total": 0})
+        bucket["total"] += 1
+        if ts and ts >= week_cutoff:
+            bucket["week"] += 1
+        if ts and ts >= _PROCESS_START_ISO:
+            bucket["session"] += 1
+
+    # ponytail: vendor family is derived from the config-key naming CONVENTION
+    # (split on first "-", e.g. "openrouter-reason" -> family "openrouter"), not
+    # from real vendor metadata -- kage has none. Ceiling: a provider key added
+    # without a "-" separator groups as its own single-model family (matches
+    # today's "mistral"/"fireworks" single-model providers). Upgrade: an explicit
+    # "vendor" field per provider in config.json if this heuristic ever misgroups.
+    families: dict[str, dict] = {}
+    for provider_key, win_counts in counts.items():
+        family = provider_key.split("-", 1)[0] if "-" in provider_key else provider_key
+        model_label = provider_key.split("-", 1)[1] if "-" in provider_key else provider_key
+        entry = families.setdefault(family, {"provider": family, "models": []})
+        entry["models"].append({"m": model_label, "configured": provider_key in cfg_providers, **win_counts})
+
+    return [families[name] for name in sorted(families)]
+
+
+def get_moving_line() -> list[dict]:
+    """Weekly %-local buckets from session_turns (kage chat/serve turns only)."""
+    weekly: dict[str, dict[str, int]] = {}
+    for destination, ts in _read_assistant_turns():
+        if not ts:
+            continue
+        try:
+            dt = _dt.datetime.fromisoformat(ts)
+        except ValueError:
+            continue
+        iso_year, iso_week, _ = dt.isocalendar()
+        week_key = f"{iso_year}-W{iso_week:02d}"
+        bucket = weekly.setdefault(week_key, {"local": 0, "total": 0})
+        bucket["total"] += 1
+        if destination == "ollama":
+            bucket["local"] += 1
+
+    return [
+        {"week": week, "pct_local": round(counts["local"] / counts["total"] * 100)}
+        for week, counts in sorted(weekly.items())
+    ]
+
+
+def get_cloud_sparkline(hours: int = 24, buckets: int = 8) -> list[int]:
+    """Cloud-call counts bucketed evenly across the last `hours`, oldest->newest --
+    reuses the same session_turns source as get_limits/get_moving_line."""
+    now = _dt.datetime.now().astimezone()
+    start = now - _dt.timedelta(hours=hours)
+    bucket_seconds = (hours * 3600) / buckets
+    counts = [0] * buckets
+    for destination, ts in _read_assistant_turns():
+        if not destination or destination == "ollama" or not ts:
+            continue
+        try:
+            dt = _dt.datetime.fromisoformat(ts)
+        except ValueError:
+            continue
+        if dt < start or dt > now:
+            continue
+        elapsed = (dt - start).total_seconds()
+        idx = min(buckets - 1, int(elapsed // bucket_seconds))
+        counts[idx] += 1
+    return counts
+
+
+def get_wall_integrity() -> list[dict]:
+    """arm_blocked events per identity from audit.jsonl, zero-filled for every
+    registered identity so a clean wall shows 0, not an absent row."""
+    counts: dict[str, int] = {}
+    for rec in _read_audit_lines():
+        if rec.get("type") != "arm_blocked":
+            continue
+        identity = rec.get("identity", "")
+        if not identity:
+            continue
+        counts[identity] = counts.get(identity, 0) + 1
+
+    try:
+        registry_identities = [e["label"] for e in _id.load_identities().get("identities", [])]
+    except Exception:
+        registry_identities = []
+    for identity in registry_identities:
+        counts.setdefault(identity, 0)
+
+    return [{"identity": identity, "blocked_n": n} for identity, n in sorted(counts.items())]

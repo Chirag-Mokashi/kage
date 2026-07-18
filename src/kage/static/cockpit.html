@@ -1,0 +1,2023 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kage · cockpit</title>
+<style>
+  :root {
+    /* kage = shadow: sumi-ink graphite + cold moonlight-slate accent, liquid-glass panels */
+    --bg:        #0b0c0f;
+    --ink:       #d0d2dc;
+    --ink-2:     #8a8e9d;
+    --muted:     #616576;
+    --faint:     #474b5e;
+    --edge-2:    #24262f;
+    --accent:    #9aa1c4;   /* moonlight slate — the cold edge of a shadow */
+    --accent-2:  #626890;
+    --alert:     #d16058;
+    --alert-dim: rgba(209,96,88,.14);
+    --warn:      #d1a04f;
+    --glass:     rgba(13,15,21,.66);
+    --glass-2:   rgba(17,19,26,.72);
+    --rim:       rgba(255,255,255,.08);
+    --rim-top:   rgba(255,255,255,.09);
+    --shadow:    0 24px 52px -16px rgba(0,0,0,.72), 0 7px 16px -8px rgba(0,0,0,.5);
+    --glow:      rgba(150,157,196,.13);
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --alert-dim:rgba(192,80,59,.12); --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72); --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --glow:rgba(83,90,128,.12);
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --alert-dim:rgba(192,80,59,.12); --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72); --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --glow:rgba(83,90,128,.12);
+    }
+  }
+
+  /* animatable accent — identity switches now interpolate the colour across the whole UI */
+  @property --accent { syntax: "<color>"; inherits: true; initial-value: #8d94b0; }
+  @property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #626890; }
+  :root { --ease: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.5, .64, 1); }
+  html { transition: --accent .55s var(--ease), --accent-2 .55s var(--ease); }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .fact, .todo, .tev, .prow, .mmrow, .dcard, .astage, .arow { animation: fadein .32s var(--ease) both; }
+  button { transition: transform .11s var(--ease-spring); }
+  button:active { transform: scale(.97); }
+  /* View Transitions API — the whole cockpit crossfades when you switch identity/project */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; animation-timing-function: var(--ease); }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    background:
+      radial-gradient(58% 48% at 54% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  .cockpit { height: 100vh; display: grid; grid-template-rows: auto 1fr auto; transition: margin-top .35s var(--ease), height .35s var(--ease); }
+
+  /* drifting ambient light — the "liquid" behind the glass */
+  /* WALLPAPER — drop a 4K image in the real app; scrim keeps the frosted UI readable over any photo */
+  .wallpaper { position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    background-position: center; background-size: cover; background-repeat: no-repeat;
+    /* ▶ real app only: background-image: url("wallpaper-4k.jpg"); */
+  }
+  .wallpaper::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(8,9,14,.5), rgba(8,9,14,.74)); }
+  /* film grain — kills gradient banding, reads tactile */
+  .grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .05; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  /* line icons */
+  .ico { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* liquid glass — layered: gradient body, specular top edge, soft inner floor */
+  /* Frosted Dark — heavy even frost, rim lit all the way around, deep lift, no glow */
+  .glass {
+    position: relative;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(40px) saturate(140%);
+    backdrop-filter: blur(40px) saturate(140%);
+    border: 1px solid var(--rim);
+    border-radius: 16px;
+    box-shadow: var(--shadow),
+      inset 0 0 0 1px rgba(255,255,255,.05),
+      inset 0 1px 0 var(--rim-top),
+      inset 0 -5px 14px rgba(0,0,0,.5);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+  .rail > section, .armstrip { animation: rise .5s ease both; }
+  .rail > section:nth-child(2) { animation-delay: .05s; } .rail > section:nth-child(3) { animation-delay: .1s; } .rail > section:nth-child(4) { animation-delay: .15s; }
+  .lbl { font-family: var(--mono); font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--faint); }
+
+  /* ── top bar ── */
+  .topbar {
+    position: relative; z-index: 30;   /* lift above the body's backdrop-filter panels so dropdowns aren't clipped */
+    display: flex; align-items: center; gap: 14px; padding: 10px 14px; margin: 10px 12px 4px;
+    background: var(--glass-2); -webkit-backdrop-filter: blur(40px) saturate(140%); backdrop-filter: blur(40px) saturate(140%);
+    border: 1px solid var(--rim); border-radius: 15px; box-shadow: var(--shadow), inset 0 0 0 1px rgba(255,255,255,.05), inset 0 1px 0 var(--rim-top), inset 0 -5px 14px rgba(0,0,0,.5);
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand .kanji { font-size: 23px; font-weight: 500; color: var(--accent); line-height: 1; text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 50%, transparent); }
+  .brand .word { font-family: var(--mono); font-size: 14.5px; font-weight: 600; letter-spacing: 5.5px; color: var(--ink); padding-left: 1px; }
+  .brand .word::first-letter { color: var(--accent); }
+  .status-tag { font-family: var(--mono); font-size: 9px; letter-spacing: 1.5px; color: var(--accent); border: 1px solid var(--rim); border-radius: 20px; padding: 3px 9px; }
+  .datetime { font-family: var(--mono); font-size: 11.5px; letter-spacing: 1.2px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (max-width: 1240px) { .datetime { display: none; } }
+  .context { display: flex; align-items: center; gap: 8px; padding: 6px 12px; margin-left: 6px; border: 1px solid var(--rim); border-radius: 20px; background: var(--glass); cursor: pointer; font-family: var(--mono); font-size: 12px; }
+  .context:hover { border-color: var(--accent); }
+  .context .k { color: var(--muted); } .context .id { color: var(--accent); font-weight: 600; } .context .pj { color: var(--ink); }
+  .lockmark { font-family: var(--mono); font-size: 9px; letter-spacing: 1px; color: var(--faint); }
+  .spacer { flex: 1; }
+
+  /* engine path — which model is answering right now; lights up + flips on escalation */
+  .engine { display: flex; align-items: center; padding: 3px 5px; border: 1px solid var(--rim); border-radius: 22px; background: var(--glass); }
+  .eng-node { display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 18px; font-family: var(--mono); font-size: 11px; letter-spacing: .3px; color: var(--faint); transition: color .3s var(--ease); }
+  .eng-node .eng-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); transition: background .3s var(--ease); }
+  .eng-node.on { color: var(--ink); }
+  /* sliding highlight pill — glides + resizes between local and cloud */
+  .eng-hi { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 16px; background: color-mix(in srgb, var(--accent) 17%, transparent); z-index: 0; pointer-events: none; transition: left .8s var(--ease), width .8s var(--ease); }
+  .eng-node, .eng-flow, .eng-caret { position: relative; z-index: 1; }
+  .eng-node.on .eng-dot { background: var(--accent); animation: pulse 2.4s ease-out infinite; }
+  .eng-flow { width: 22px; height: 1px; margin: 0 2px; background: var(--faint); opacity: .5; position: relative; transition: opacity .35s ease; }
+  .eng-flow::after { content: "›"; position: absolute; right: -5px; top: -9px; font-family: var(--mono); font-size: 12px; color: var(--faint); transition: color .35s ease; }
+  .engine.cloud .eng-flow { opacity: .9; background: var(--accent); }
+  .engine.cloud .eng-flow::after { color: var(--accent); }
+  .eng-tag { font-family: var(--mono); font-size: 8.5px; letter-spacing: 1.2px; color: var(--accent); min-width: 62px; opacity: 0; transition: opacity .3s ease; }
+  .eng-tag.show { opacity: 1; }
+  .engine { font: inherit; cursor: pointer; position: relative; }
+  .eng-caret { font-family: var(--mono); font-size: 10px; color: var(--faint); margin: 0 5px 0 3px; }
+
+  /* dropdown menus (identity + model) */
+  .id-wrap, .eng-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
+  .id-badge { font-family: var(--mono); font-size: 8.5px; letter-spacing: 1.2px; color: var(--faint); border: 1px solid var(--edge-2); border-radius: 8px; padding: 2px 7px; }
+  .id-badge.ro { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+  .id-badge.q { color: var(--alert); border-color: color-mix(in srgb, var(--alert) 60%, transparent); }
+  .menu { position: absolute; top: calc(100% + 9px); z-index: 60; min-width: 210px; padding: 6px;
+    background: linear-gradient(var(--glass-2), var(--glass-2)), var(--bg); -webkit-backdrop-filter: blur(30px) saturate(165%); backdrop-filter: blur(30px) saturate(165%);
+    border: 1px solid var(--rim); border-radius: 13px; box-shadow: var(--shadow), inset 0 1px 0 var(--rim-top);
+    opacity: 0; transform: translateY(-6px) scale(.98); pointer-events: none; transition: opacity .22s var(--ease), transform .24s var(--ease-spring); }
+  .menu.open { opacity: 1; transform: none; pointer-events: auto; }
+  .idmenu { left: 0; } .projmenu { left: 0; min-width: 180px; } .engmenu { right: 70px; }
+  .menu-h { font-family: var(--mono); font-size: 8.5px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--faint); padding: 6px 9px 8px; }
+  .mopt { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 8px 9px; border: none; border-radius: 9px; background: transparent; cursor: pointer; }
+  .mopt:hover { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+  .mopt.active { background: color-mix(in srgb, var(--accent) 17%, transparent); }
+  .mopt .iddot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 7px -1px currentColor; }
+  .mopt .mn { flex: 1; font-family: var(--mono); font-size: 12px; color: var(--ink); }
+  .mopt.active .mn { color: var(--accent); }
+  .mopt .ms { font-family: var(--mono); font-size: 9px; color: var(--faint); letter-spacing: .5px; }
+
+  .arm-acct { font-family: var(--mono); font-size: 9.5px; color: var(--faint); padding: 3px 4px 0; letter-spacing: .3px; }
+  body.readonly .q-actions button, body.readonly .task-add { opacity: .38; pointer-events: none; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+  .dot.live { animation: pulse 2.6s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .iconbtn { width: 32px; height: 30px; border: 1px solid var(--rim); border-radius: 9px; background: var(--glass); color: var(--muted); cursor: pointer; font-size: 14px; display: grid; place-items: center; }
+  .iconbtn:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* ── body ── */
+  .body { display: grid; grid-template-columns: 256px 1fr 300px; min-height: 0; overflow: hidden; }
+  .rail { overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 13px; }
+  .grouphead { display: flex; align-items: center; justify-content: space-between; margin: 2px 4px 8px; }
+  .grouphead .tick { color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: 1px; }
+
+  .rows { padding: 4px 0; }
+  .row { display: flex; align-items: center; gap: 9px; padding: 8px 13px; border-bottom: 1px solid var(--edge-2); }
+  .row:last-child { border-bottom: none; }
+  .row .name { flex: 1; font-size: 13px; font-family: var(--mono); letter-spacing: .3px; }
+  .row .meta { font-family: var(--mono); font-size: 10px; color: var(--faint); letter-spacing: .5px; }
+  .sdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .sdot.ok { background: var(--accent); } .sdot.warn { background: var(--warn); } .sdot.off { background: var(--faint); }
+  .firing { color: var(--accent); }
+  .fired { font-family: var(--mono); font-size: 8.5px; letter-spacing: 1px; color: var(--bg); background: var(--accent); padding: 2px 6px; border-radius: 10px; }
+  .badge { font-family: var(--mono); font-size: 10px; font-weight: 700; color: #fff; background: var(--alert); padding: 1px 8px; border-radius: 10px; }
+
+  /* ── agents (now actually show output) ── */
+  .agents { padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .agent { padding: 9px 11px; border-radius: 10px; background: color-mix(in srgb, var(--glass-2) 55%, transparent); border: 1px solid var(--edge-2); }
+  .agent .a-head { display: flex; align-items: center; gap: 8px; }
+  .agent .a-name { font-family: var(--mono); font-size: 11px; letter-spacing: .5px; color: var(--ink); flex: 1; }
+  .agent .a-time { font-family: var(--mono); font-size: 9px; color: var(--faint); }
+  .agent .a-body { font-size: 12px; color: var(--ink-2); margin-top: 6px; line-height: 1.45; }
+  .agent .a-body b { color: var(--ink); font-weight: 600; }
+  .agent.clickable { display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; }
+  .agent.clickable:hover { border-color: var(--accent); }
+  .agent .a-new { margin-left: auto; font-family: var(--mono); font-size: 9px; letter-spacing: .8px; color: var(--accent); }
+  .agent .a-open { font-family: var(--mono); font-size: 10px; letter-spacing: .5px; color: var(--muted); margin-top: 7px; display: flex; align-items: center; gap: 5px; }
+  .agent.clickable:hover .a-open { color: var(--accent); }
+  .agent .chev { font-size: 13px; }
+  .agent.read .a-new { color: var(--faint); }
+  .agent.passive .a-time { color: var(--faint); font-size: 9px; }
+  /* on / active states */
+  .agent { position: relative; overflow: hidden; }
+  .agent .sdot.ok { box-shadow: 0 0 7px -1px var(--accent); }           /* daemon enabled = lit */
+  .agent .sdot.live { animation: pulse 2.6s ease-out infinite; }         /* continuously active = breathe */
+  .agent.working .sdot.ok { animation: pulse 1.2s ease-out infinite; }
+  .agent.working::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 36%;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: runline 1.25s ease-in-out infinite; }
+  @keyframes runline { 0% { transform: translateX(-100%); } 100% { transform: translateX(380%); } }
+  .agent .a-run { display: none; margin-left: auto; font-family: var(--mono); font-size: 8.5px; letter-spacing: 1px; color: var(--accent); }
+  .agent.working .a-new, .agent.working .a-open { visibility: hidden; }
+  .agent.working .a-run { display: inline; }
+  /* monitor watching state + on/off switch */
+  .mon-state { font-family: var(--mono); font-size: 8.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+  .switch { margin-left: auto; width: 30px; height: 17px; border-radius: 10px; background: var(--edge-2); border: 1px solid var(--edge-2); position: relative; cursor: pointer; padding: 0; flex: none; transition: background .25s var(--ease); }
+  .switch .knob { position: absolute; top: 1px; left: 1px; width: 13px; height: 13px; border-radius: 50%; background: var(--muted); transition: transform .28s var(--ease-spring), background .25s var(--ease); }
+  .switch.on { background: color-mix(in srgb, var(--accent) 38%, transparent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+  .switch.on .knob { transform: translateX(13px); background: var(--accent); }
+
+  /* ── agent detail drawer ── */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.42); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; top: 0; right: 0; height: 100vh; width: min(452px, 92vw); z-index: 50; transform: translateX(100%); transition: transform .3s cubic-bezier(.4,0,.2,1);
+    background: var(--glass-2); -webkit-backdrop-filter: blur(30px) saturate(160%); backdrop-filter: blur(30px) saturate(160%);
+    border-left: 1px solid var(--rim); box-shadow: -24px 0 60px rgba(0,0,0,.4); display: flex; flex-direction: column; transition: transform .34s var(--ease); }
+  .drawer.open { transform: none; }
+  .drawer-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--edge-2); }
+  .drawer-head .kanji { font-size: 15px; color: var(--accent); }
+  .drawer-title { font-family: var(--mono); font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ink); }
+  .drawer-sub { font-family: var(--mono); font-size: 9.5px; color: var(--faint); margin-left: 4px; }
+  .drawer-close { margin-left: auto; width: 30px; height: 30px; border: 1px solid var(--rim); border-radius: 9px; background: var(--glass); color: var(--muted); cursor: pointer; font-size: 15px; display: grid; place-items: center; }
+  .drawer-close:hover { color: var(--accent); border-color: var(--accent); }
+  .drawer-body { overflow-y: auto; padding: 8px 18px 22px; flex: 1; }
+  .dpanel { display: none; } .dpanel.show { display: block; }
+
+  .tier { font-family: var(--mono); font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); margin: 16px 0 4px; display: flex; align-items: center; gap: 8px; }
+  .tier::after { content: ""; flex: 1; height: 1px; background: var(--edge-2); }
+  .dcard { padding: 11px 0; border-bottom: 1px dashed var(--edge-2); }
+  .dcard .dsrc { font-family: var(--mono); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+  .dcard .dttl { font-size: 13.5px; color: var(--ink); margin-top: 3px; line-height: 1.4; }
+  .dcard .ddesc { font-size: 12px; color: var(--ink-2); margin-top: 4px; line-height: 1.5; }
+  .drawer-foot { padding: 12px 18px; border-top: 1px solid var(--edge-2); display: flex; gap: 8px; }
+  .astage { padding: 13px 0; border-bottom: 1px dashed var(--edge-2); }
+  .astage .a-q { font-size: 13px; color: var(--ink); line-height: 1.45; }
+  .astage .a-meta { font-family: var(--mono); font-size: 9.5px; color: var(--faint); margin-top: 5px; }
+  .astage .approve-actions { margin-top: 9px; }
+
+  /* transparency audit log */
+  .alog { font-family: var(--mono); font-size: 11px; }
+  .alog-h { font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); margin: 6px 0 12px; }
+  .arow { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--edge-2); align-items: baseline; }
+  .arow:last-child { border-bottom: none; }
+  .arow .at { color: var(--faint); flex: none; font-variant-numeric: tabular-nums; }
+  .arow .atype { flex: none; width: 110px; letter-spacing: .5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arow .ad { color: var(--ink-2); flex: 1; letter-spacing: .2px; }
+  .arow .ast { flex: none; }
+  .arow.egress .atype, .arow.mask .atype, .arow.gate .atype { color: var(--accent); }
+  .arow.route .atype { color: var(--warn); }
+  .arow.inject .atype, .arow.fail .atype { color: var(--alert); }
+  .ast.ok { color: var(--accent); } .ast.bad { color: var(--alert); }
+
+  @media (prefers-reduced-motion: reduce) { .drawer, .scrim { transition: none; } }
+
+  /* ── model limits — providers, expandable to models, session/week/total ── */
+  .limits { padding: 10px 12px; }
+  .lim-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 9px; margin-bottom: 4px; border-bottom: 1px solid var(--edge-2); }
+  .lim-local-mini { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .3px; color: var(--ink-2); white-space: nowrap; }
+  .lim-local-mini .inf { color: var(--accent); }
+  .win-toggle { display: flex; border: 1px solid var(--edge-2); border-radius: 8px; overflow: hidden; flex: none; }
+  .win { font-family: var(--mono); font-size: 8px; letter-spacing: .4px; padding: 4px 7px; background: transparent; border: none; color: var(--faint); cursor: pointer; }
+  .win.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .prow { border-bottom: 1px solid var(--edge-2); } .prow:last-child { border-bottom: none; }
+  .prow-head { display: flex; align-items: center; gap: 8px; width: 100%; background: transparent; border: none; padding: 7px 2px; cursor: pointer; font: inherit; }
+  .prow-head.single { cursor: default; }
+  .pchev { font-family: var(--mono); font-size: 9px; color: var(--faint); width: 10px; flex: none; transition: transform .24s var(--ease-spring); text-align: center; }
+  .prow.open .pchev { transform: rotate(90deg); }
+  .pchev-sp { width: 10px; flex: none; }
+  .pn { font-family: var(--mono); font-size: 11px; color: var(--ink-2); width: 80px; flex: none; text-align: left; }
+  .ptrack { flex: 1; height: 4px; border-radius: 3px; background: var(--edge-2); overflow: hidden; }
+  .ptrack > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .45s var(--ease), background-color .3s var(--ease); }
+  .ptrack.warn > i { background: var(--warn); } .ptrack.crit > i { background: var(--alert); }
+  .pp { font-family: var(--mono); font-size: 9.5px; color: var(--faint); width: 26px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+  .pp.warn { color: var(--warn); } .pp.crit { color: var(--alert); }
+  .pmodels { max-height: 0; overflow: hidden; transition: max-height .28s var(--ease); padding-left: 18px; }
+  .prow.open .pmodels { max-height: 280px; }
+  .mmrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .mmn { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 82px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mmt { flex: 1; height: 3px; border-radius: 2px; background: var(--edge-2); overflow: hidden; }
+  .mmt > i { display: block; height: 100%; background: var(--accent); transition: width .45s var(--ease), background-color .3s var(--ease); }
+  .mmt.warn > i { background: var(--warn); } .mmt.crit > i { background: var(--alert); }
+  .mmp { font-family: var(--mono); font-size: 8.5px; color: var(--faint); width: 58px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+
+  /* ── slim arm-health strip ── */
+  .armstrip { display: flex; align-items: center; gap: 12px; padding: 8px 13px; flex-wrap: wrap; }
+  .armstrip .arm { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .3px; color: var(--ink-2); }
+  .armstrip .arm .sdot { width: 6px; height: 6px; }
+  .armstrip .arm-lbl { margin-left: auto; font-family: var(--mono); font-size: 9px; letter-spacing: 1.4px; color: var(--faint); }
+
+  /* ── Today panel ── */
+  .today { padding: 11px 13px; }
+  .tev { display: flex; gap: 11px; align-items: baseline; padding: 5px 0; font-size: 12.5px; }
+  .tev-time { font-family: var(--mono); font-size: 11px; color: var(--accent); width: 40px; flex: none; font-variant-numeric: tabular-nums; }
+  .tev-t { color: var(--ink); }
+  .tev-tag { font-family: var(--mono); font-size: 9px; color: var(--faint); border: 1px solid var(--edge-2); border-radius: 8px; padding: 1px 6px; margin-left: 7px; }
+  .td-div { font-family: var(--mono); font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); margin: 11px 0 5px; padding-top: 9px; border-top: 1px solid var(--edge-2); }
+  .todo { display: flex; align-items: center; gap: 9px; padding: 6px 0; font-size: 12.5px; color: var(--ink-2); cursor: pointer; border-bottom: 1px dashed var(--edge-2); }
+  .todo:last-of-type { border-bottom: none; }
+  .todo input { appearance: none; -webkit-appearance: none; width: 15px; height: 15px; border: 1px solid var(--accent-2); border-radius: 5px; background: transparent; cursor: pointer; position: relative; flex: none; transition: background .2s, border-color .2s; }
+  .todo input:checked { background: var(--accent); border-color: var(--accent); }
+  .todo input:checked::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; color: var(--bg); }
+  .todo .tx { flex: 1; transition: color .2s; }
+  .todo input:checked ~ .tx { text-decoration: line-through; color: var(--faint); }
+  .todo .src { font-family: var(--mono); font-size: 8px; letter-spacing: .5px; text-transform: uppercase; padding: 2px 6px; border-radius: 8px; border: 1px solid var(--edge-2); color: var(--muted); flex: none; }
+  .task-add { display: flex; gap: 6px; margin-top: 10px; }
+  .task-add input { flex: 1; background: var(--glass); border: 1px solid var(--rim); border-radius: 9px; padding: 7px 11px; color: var(--ink); font-family: var(--sans); font-size: 12px; }
+  .task-add input::placeholder { color: var(--faint); }
+  .task-add input:focus { outline: none; border-color: var(--accent); }
+  .task-add button { width: 32px; border: 1px solid var(--rim); border-radius: 9px; background: var(--accent); color: var(--bg); font-size: 16px; font-weight: 700; cursor: pointer; }
+
+  .eng-lbl { transition: opacity .28s ease; }
+
+  /* ── chat ── */
+  .chat { display: flex; flex-direction: column; min-height: 0; }
+  .thread { flex: 1; overflow-y: auto; padding: 18px clamp(16px, 6%, 56px); display: flex; flex-direction: column; gap: 18px; }
+  .turn { max-width: 720px; width: 100%; margin: 0 auto; }
+  .msg-user { display: flex; }
+  .msg-user .bubble { margin-left: auto; max-width: 80%; padding: 11px 15px; font-size: 14px; color: var(--ink); border-radius: 16px 16px 5px 16px;
+    background: color-mix(in srgb, var(--accent) 14%, var(--glass)); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--rim); box-shadow: inset 0 1px 0 var(--rim-top); }
+  .who { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+  .who::after { content: ""; flex: 1; height: 1px; background: var(--edge-2); }
+  .think { padding: 11px 14px; margin-bottom: 11px; font-size: 12.5px; border-radius: 13px; }
+  .think .th-head { display: flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 1px; color: var(--ink-2); text-transform: uppercase; }
+  .think .th-head .car { margin-left: auto; color: var(--faint); }
+  .think .steps { margin: 9px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+  .think .steps li { display: flex; gap: 9px; align-items: baseline; color: var(--muted); font-size: 12px; }
+  .think .steps .m { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--accent); flex: none; text-transform: uppercase; min-width: 46px; }
+  .answer { font-size: 14.5px; line-height: 1.68; letter-spacing: .1px; color: var(--ink); }
+  .answer p { margin: 0 0 11px; } .answer ul { margin: 0 0 11px; padding-left: 18px; } .answer li { margin: 4px 0; } .answer strong { color: var(--ink); font-weight: 600; }
+  .caret { display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; border-radius: 1px; animation: blink 1.1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .footer-tel { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; align-items: center; font-family: var(--mono); font-size: 10px; letter-spacing: .5px; }
+  .chip { border: 1px solid var(--rim); border-radius: 20px; padding: 3px 9px; color: var(--ink-2); background: var(--glass); }
+  .chip.on { border-color: var(--accent); color: var(--accent); }
+
+  .composer { padding: 10px clamp(16px, 6%, 56px) 14px; }
+  .composer-inner { max-width: 720px; margin: 0 auto; position: relative; }
+  .composer textarea { width: 100%; resize: none; border: 1px solid var(--rim); border-radius: 16px; background: var(--glass-2);
+    -webkit-backdrop-filter: blur(22px) saturate(155%); backdrop-filter: blur(22px) saturate(155%); box-shadow: var(--shadow), inset 0 1px 0 var(--rim-top);
+    color: var(--ink); font-family: var(--sans); font-size: 14px; padding: 14px 56px 14px 16px; min-height: 52px; line-height: 1.4; }
+  .composer textarea::placeholder { color: var(--faint); }
+  .composer textarea:focus { outline: none; border-color: var(--accent); }
+  .send { position: absolute; right: 8px; bottom: 8px; width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: var(--bg); border: none; font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; box-shadow: 0 2px 8px -2px var(--accent); }
+  .send:hover { filter: brightness(1.08); }
+  .hintline { display: flex; justify-content: space-between; margin-top: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: .5px; color: var(--faint); }
+
+  /* right widgets */
+  .widget { padding: 13px 14px; }
+  .wtitle { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--ink); margin-bottom: 11px; }
+  .wtitle .n { margin-left: auto; font-size: 9.5px; color: var(--faint); letter-spacing: 1px; }
+  .fact { display: flex; gap: 8px; font-size: 12px; color: var(--ink-2); padding: 6px 0; border-bottom: 1px dashed var(--edge-2); }
+  .fact:last-child { border-bottom: none; } .fact .ttl { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--faint); flex: none; }
+  .priv-row { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 4px 0; color: var(--muted); }
+  .mask { font-family: var(--mono); font-size: 10px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); padding: 2px 7px; border-radius: 10px; border: 1px solid var(--rim); }
+  .mask.w { background: var(--alert-dim); color: var(--alert); }
+  .peek { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--edge-2); font-size: 11.5px; color: var(--ink-2); }
+  .peek code { font-family: var(--mono); color: var(--accent); }
+  .approve { font-size: 12px; color: var(--ink-2); } .approve .q { color: var(--ink); }
+  .approve-actions { display: flex; gap: 6px; margin-top: 9px; }
+  .btn-sm { font-family: var(--mono); font-size: 10.5px; letter-spacing: .5px; padding: 5px 11px; cursor: pointer; border: 1px solid var(--rim); border-radius: 9px; background: var(--glass); color: var(--ink-2); }
+  .btn-sm.yes { border-color: var(--accent); color: var(--accent); } .btn-sm.no { color: var(--muted); }
+
+  /* ── vitals ── */
+  .vitals { display: flex; align-items: center; gap: 18px; padding: 9px 16px; margin: 4px 12px 10px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .vital { display: flex; align-items: center; gap: 7px; }
+  .vital .lab { color: var(--faint); letter-spacing: 1px; } .vital .val { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .bar { width: 56px; height: 5px; border-radius: 3px; background: var(--edge-2); overflow: hidden; } .bar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .vitals { flex-wrap: wrap; row-gap: 8px; }
+  .vitals .vital.arms { gap: 10px; }
+  .vitals .av { display: inline-flex; align-items: center; color: var(--ink-2); }
+  .vitals .av .ico { width: 15px; height: 15px; }
+  .vitals .av.ok .ico { color: var(--accent); } .vitals .av.warn .ico { color: var(--warn); } .vitals .av.off .ico { color: var(--faint); }
+  .vitals .right { margin-left: auto; display: flex; gap: 16px; flex: none; }
+  /* sparkline (single series, cloud ratio 24h) */
+  .spark { width: 58px; height: 18px; overflow: visible; }
+  .spark-area { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: none; }
+  .spark-line { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .spark-dot { fill: var(--accent); }
+  /* mini ring gauge */
+  .ring-mini { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; position: relative; background: conic-gradient(var(--accent) calc(var(--v) * 1%), var(--edge-2) 0); }
+  .ring-mini::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--bg); }
+  .ring-mini span { position: relative; font-size: 8.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  /* icon sizes per context */
+  .a-ico { width: 13px; height: 13px; color: var(--ink-2); }
+  .send .ico { width: 18px; height: 18px; stroke-width: 2; }
+  .iconbtn .ico { width: 16px; height: 16px; }
+  .wtitle .wi { width: 13px; height: 13px; color: var(--accent); margin-right: 3px; vertical-align: -2px; }
+
+  /* ── micro-interactions & states ── */
+  :focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
+  textarea:focus-visible { outline: none; }
+  /* the active identity, anchored with a soft accent glow */
+  #context { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent), 0 0 15px -7px color-mix(in srgb, var(--accent) 60%, transparent); }
+  #context .id { text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent); }
+  /* list-row hover feedback */
+  .fact, .tev, .todo { border-radius: 7px; transition: background .18s var(--ease); }
+  .fact:hover, .tev:hover, .todo:hover, .prow-head:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .agent.clickable { transition: border-color .2s var(--ease), transform .2s var(--ease), background .2s var(--ease); }
+  .agent.clickable:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .chip, .btn-sm { transition: border-color .18s var(--ease), color .18s var(--ease); }
+  .btn-sm:hover, .chip:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  /* selected menu option carries an accent marker */
+  .mopt.active { position: relative; }
+  .mopt.active::before { content: ""; position: absolute; left: 1px; top: 50%; transform: translateY(-50%); width: 3px; height: 15px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 8px -1px var(--accent); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dot.live, .caret, .sdot.live, .agent.working .sdot.ok, .eng-node.on .eng-dot,
+    .agent.working::after, .ambient::before, .ambient::after, .rail > section, .armstrip,
+    .fact, .todo, .tev, .prow, .mmrow, .dcard, .astage, .arow { animation: none; }
+    html, .eng-hi { transition: none; } button:active { transform: none; }
+  }
+  @media (max-width: 1120px) { .body { grid-template-columns: 220px 1fr; } .rail.right { display: none; } }
+
+  /* ── Batch A · answer explainability — receipt (2) · provenance (3) · egress diff (1) ── */
+  .receipt { display: flex; align-items: center; flex-wrap: wrap; gap: 0; font-family: var(--mono); font-size: 10px; color: var(--muted); cursor: pointer; user-select: none; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--edge-2); }
+  .receipt .rsep { color: var(--faint); margin: 0 7px; }
+  .receipt .loc { color: var(--accent); } .receipt .cld { color: var(--warn); } .receipt .msk { color: var(--warn); }
+  .receipt .rcv { margin-left: auto; color: var(--faint); transition: transform .2s var(--ease); }
+  .receipt.open .rcv { transform: rotate(90deg); }
+  .rflow { display: none; margin-top: 10px; padding: 10px 12px; background: rgba(0,0,0,.24); border-radius: 9px; font-family: var(--mono); font-size: 10.5px; line-height: 1.85; color: var(--muted); }
+  .receipt.open + .rflow { display: block; }
+  .rflow b { color: var(--ink); font-weight: 600; } .rflow .ar { color: var(--faint); margin: 0 6px; } .rflow .loc { color: var(--accent); } .rflow .cld { color: var(--warn); } .rflow .msk { color: var(--warn); }
+  .prov { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .pchip { font-family: var(--mono); font-size: 9.5px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.04); border: 1px solid var(--edge-2); border-radius: 7px; padding: 3px 8px; color: var(--muted); }
+  .pchip .pid { color: var(--faint); }
+  .pchip .pg { width: 6px; height: 6px; border-radius: 50%; }
+  .pg.clear { background: var(--accent); } .pg.mask { background: var(--warn); } .pg.block { background: var(--alert); }
+  .pchip .pgo.clear { color: var(--accent); } .pchip .pgo.mask { color: var(--warn); } .pchip .pgo.block { color: var(--alert); }
+  .egdiff { margin-top: 10px; }
+  .egtog { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; color: var(--warn); cursor: pointer; user-select: none; }
+  .egtog .rcv { color: var(--faint); transition: transform .2s; }
+  .egdiff.open .rcv { transform: rotate(90deg); }
+  .egbody { display: none; margin-top: 9px; border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 9px; overflow: hidden; font-family: var(--mono); font-size: 10.5px; }
+  .egdiff.open .egbody { display: block; }
+  .eghead { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); padding: 6px 11px; font-size: 9.5px; letter-spacing: .5px; }
+  .egrow { display: grid; grid-template-columns: 1fr 16px 1fr; gap: 6px; align-items: center; padding: 7px 11px; border-bottom: 1px solid var(--edge-2); }
+  .egrow:last-child { border-bottom: none; }
+  .egrow .real { color: var(--alert); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--alert) 50%, transparent); }
+  .egrow .arw { color: var(--faint); text-align: center; } .egrow .dum { color: var(--accent); }
+  .eglocal { margin-top: 11px; font-family: var(--mono); font-size: 11px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+
+  /* ── Batch B · awareness rails ── */
+  /* (4) ambient identity — banner + surface treatments */
+  .id-ambient { position: fixed; top: 0; left: 0; right: 0; z-index: 45; text-align: center; font-family: var(--mono); font-size: 10px; letter-spacing: 1px; height: 24px; line-height: 24px; transform: translateY(-100%); transition: transform .35s var(--ease); pointer-events: none; }
+  .id-ambient.show { transform: none; }
+  /* the banner is a fixed overlay at top:0 — push the whole cockpit down by its height so it never covers content */
+  body[data-identity="burner"] .cockpit,
+  body[data-identity="family"] .cockpit { margin-top: 24px; height: calc(100vh - 24px); }
+  body[data-identity="family"] .id-ambient { background: color-mix(in srgb, var(--warn) 22%, var(--bg)); color: var(--warn); border-bottom: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+  body[data-identity="burner"] .id-ambient { background: color-mix(in srgb, var(--alert) 24%, var(--bg)); color: var(--alert); border-bottom: 1px solid color-mix(in srgb, var(--alert) 45%, transparent); }
+  body[data-identity="burner"] .chat { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--alert) 22%, transparent); border-radius: 12px; }
+  body[data-identity="burner"] .thread { background: repeating-linear-gradient(45deg, transparent, transparent 16px, color-mix(in srgb, var(--alert) 3%, transparent) 16px, color-mix(in srgb, var(--alert) 3%, transparent) 18px); }
+  /* (5) shadow log */
+  .slog { display: flex; align-items: flex-start; gap: 9px; background: color-mix(in srgb, var(--accent) 9%, var(--glass)); border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); border-radius: 12px; padding: 10px 11px; margin-bottom: 3px; }
+  .slog .sl-moon { font-size: 13px; } .slog .sl-txt { flex: 1; font-size: 11px; line-height: 1.5; color: var(--ink-2); } .slog .sl-txt b { color: var(--ink); } .slog .sl-txt .hl { color: var(--accent); }
+  .slog .sl-x { background: none; border: 1px solid var(--rim); color: var(--muted); border-radius: 7px; padding: 3px 7px; font-family: var(--mono); font-size: 9px; cursor: pointer; flex: none; }
+  .slog .sl-x:hover { border-color: var(--accent); color: var(--ink); }
+  /* (6) moving line */
+  .mv-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 6px; }
+  .mv-big { font-size: 19px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .mv-sub { font-family: var(--mono); font-size: 9px; color: var(--accent); }
+  #mvchart { width: 100%; height: 76px; display: block; }
+  .mv-anno { font-family: var(--mono); font-size: 7.5px; fill: var(--ink-2); } .mv-xl { font-family: var(--mono); font-size: 8px; fill: var(--faint); }
+  /* (7) correction ledger */
+  .cl-top { display: flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); margin-bottom: 8px; }
+  .cl-top .big { font-size: 18px; color: var(--ink); font-weight: 600; }
+  .cl-bar { height: 7px; border-radius: 5px; background: var(--edge-2); overflow: hidden; } .cl-bar > i { display: block; height: 100%; background: var(--accent); }
+  .cl-cap { font-family: var(--mono); font-size: 9px; color: var(--faint); margin-top: 5px; }
+  .cl-d { margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--edge-2); font-size: 11px; color: var(--ink-2); line-height: 1.45; }
+  .cl-d .k { font-family: var(--mono); font-size: 8px; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; }
+  .cl-loops { margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--edge-2); display: flex; flex-direction: column; gap: 5px; }
+  .cl-lrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; row-gap: 4px; font-size: 10.5px; color: var(--ink-2); }
+  .cl-lk { font-family: var(--mono); font-size: 8.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--faint); width: 76px; flex: none; }
+  .cl-roll { padding: 1px 7px; font-size: 9px; flex: none; }
+  /* (8) wall integrity */
+  .wi-row { display: flex; align-items: center; gap: 9px; padding: 6px 0; border-bottom: 1px dashed var(--edge-2); font-size: 12px; } .wi-row:last-child { border-bottom: none; }
+  .wi-id { font-family: var(--mono); width: 62px; flex: none; color: var(--ink-2); font-size: 11px; }
+  .wi-bar { flex: 1; font-family: var(--mono); font-size: 9px; color: var(--faint); }
+  .wi-n { font-family: var(--mono); color: var(--accent); flex: none; font-variant-numeric: tabular-nums; }
+  .wi-foot { margin-top: 9px; font-family: var(--mono); font-size: 9px; color: var(--accent); }
+  /* (9) guard badge */
+  .gbadge { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-family: var(--mono); font-size: 9px; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 34%, transparent); border-radius: 7px; padding: 2px 7px; }
+  /* (10) arm receipts */
+  .arcpt { display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--edge-2); } .arcpt:last-child { border-bottom: none; }
+  .arcpt .aa { font-family: var(--mono); font-size: 9px; color: var(--accent); }
+  .arcpt .aq { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .arcpt .ao { font-family: var(--mono); font-size: 8.5px; flex: none; }
+  .arcpt .ao.ok { color: var(--accent); } .arcpt .ao.fail { color: var(--alert); } .arcpt .ao.empty { color: var(--warn); }
+
+  /* ── seam primitives — honest "not wired yet" states.
+     This is a frontend mockup: panels render their real committed shape, but any row/control with no
+     backend endpoint yet shows a dashed seam or a disabled-with-reason control. Nothing on screen lies;
+     live wiring (a later pitch) swaps the seam for real state with no redesign. ── */
+  .seam { font-family: var(--mono); font-size: 8.5px; letter-spacing: .5px; color: var(--faint); border: 1px dashed var(--edge-2); border-radius: 7px; padding: 2px 7px; white-space: nowrap; }
+  .btn-sm.seamed, button.seamed { opacity: .4; cursor: not-allowed; pointer-events: none; }
+  .why { font-family: var(--mono); font-size: 8.5px; letter-spacing: .3px; color: var(--faint); }
+  /* model-limits: counts, not quota-% (no usage ledger exists yet) */
+  .prow.na .prow-head { cursor: default; }
+  .pna { margin-left: auto; }
+  .lim-seam { font-family: var(--mono); font-size: 8.5px; letter-spacing: .4px; color: var(--faint); margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--edge-2); }
+  .pp { width: 34px; }
+
+  /* ── unified "Waiting on you" queue — the one real control surface. Four sources, each with its OWN
+     verb set: librarian approve/reject, calendar approve/reject (+proposal), privacy vault/allow/skip
+     (three-way), learn accept-only. A hardcoded approve/reject would lie on half of them. ── */
+  .q-summary { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: .3px; color: var(--ink-2); margin: 2px 0 4px; }
+  .q-summary .qs-n { color: var(--accent); } .q-summary .qs-old { margin-left: auto; color: var(--warn); }
+  .q-empty { text-align: center; color: var(--faint); font-family: var(--mono); font-size: 11px; padding: 34px 0; }
+  .q-empty .qe-moon { font-size: 21px; display: block; margin-bottom: 9px; opacity: .65; }
+  .q-sec { margin-top: 15px; }
+  .q-sec-h { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: 1.1px; text-transform: uppercase; color: var(--faint); margin-bottom: 3px; }
+  .q-sec-h::after { content: ""; flex: 1; height: 1px; background: var(--edge-2); }
+  .q-sec-h .qh-src { color: var(--accent); } .q-sec-h .qh-desc { color: var(--faint); font-size: 9px; letter-spacing: .3px; text-transform: none; }
+  .qrow { padding: 11px 0; border-bottom: 1px dashed var(--edge-2); }
+  .qrow:last-child { border-bottom: none; }
+  .qrow .q-q { font-size: 13px; color: var(--ink); line-height: 1.45; }
+  .qrow .q-q b { color: var(--ink); font-weight: 600; }
+  .qrow .q-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: var(--mono); font-size: 9px; color: var(--faint); margin-top: 5px; }
+  .qrow .q-age { color: var(--warn); }
+  .q-actions { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+  .btn-sm.vault { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
+  .q-prop-tog { display: inline-flex; align-items: center; gap: 6px; margin-top: 9px; font-family: var(--mono); font-size: 9.5px; color: var(--accent); cursor: pointer; user-select: none; }
+  .q-prop-tog .rcv { color: var(--faint); transition: transform .2s var(--ease); }
+  .qrow.open .q-prop-tog .rcv { transform: rotate(90deg); }
+  .q-prop { display: none; margin-top: 8px; padding: 11px 13px; background: rgba(0,0,0,.24); border: 1px solid var(--edge-2); border-radius: 9px; font-family: var(--mono); font-size: 10.5px; line-height: 1.7; color: var(--ink-2); white-space: pre-wrap; }
+  .qrow.open .q-prop { display: block; }
+  .q-resolved { margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--edge-2); }
+  .q-res-h { font-family: var(--mono); font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); margin-bottom: 7px; }
+  .q-res { display: flex; gap: 8px; align-items: baseline; font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 4px 0; }
+  .q-res .qr-out { flex: none; } .q-res .qr-out.ok { color: var(--accent); } .q-res .qr-out.no { color: var(--muted); } .q-res .qr-out.vault { color: var(--warn); }
+  .q-res .qr-t { margin-left: auto; color: var(--faint); flex: none; font-variant-numeric: tabular-nums; }
+
+  /* right-rail queue summary card + topbar badge */
+  .wq-card { display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; background: transparent; border: none; padding: 0; }
+  .wq-line { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--edge-2); font-family: var(--mono); font-size: 11px; }
+  .wq-line .wq-src { color: var(--ink-2); } .wq-line .wq-c { margin-left: auto; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .wq-line .wq-c.z { color: var(--faint); }
+  .wq-top { margin-top: 9px; font-size: 11.5px; color: var(--ink-2); line-height: 1.4; }
+  .wq-top .wq-age { color: var(--warn); font-family: var(--mono); font-size: 9px; }
+  .wq-cta { margin-top: 9px; font-family: var(--mono); font-size: 10px; letter-spacing: .5px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .wq-card:hover .wq-cta { color: var(--accent); }
+  .qbadge-btn { position: relative; }
+  .qbadge { position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--alert); color: #fff; font-family: var(--mono); font-size: 9px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg); }
+  .qbadge.zero { display: none; }
+
+  /* ── audit drawer — real audit.jsonl vocabulary: three record shapes (dispatch/arm/event), a filter
+     bar, consecutive-repeat grouping (scout_deposit_empty ×250), and legacy-shape tolerance. Mask detail
+     folds into the EGRESS row — there is no standalone per-value MASK record. ── */
+  .af-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 11px; padding-bottom: 11px; border-bottom: 1px solid var(--edge-2); }
+  .af-day, .af-fail { font-family: var(--mono); font-size: 9px; letter-spacing: .4px; padding: 4px 9px; border: 1px solid var(--edge-2); border-radius: 8px; background: var(--glass); color: var(--ink-2); cursor: pointer; }
+  .af-day:hover, .af-fail:hover { border-color: var(--accent); }
+  .af-kinds { display: flex; border: 1px solid var(--edge-2); border-radius: 8px; overflow: hidden; }
+  .af-k { font-family: var(--mono); font-size: 9px; letter-spacing: .3px; padding: 4px 9px; border: none; background: transparent; color: var(--faint); cursor: pointer; }
+  .af-k.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .af-fail { margin-left: auto; }
+  .af-fail.active { border-color: color-mix(in srgb, var(--alert) 55%, transparent); color: var(--alert); }
+  .arow.event .atype { color: var(--ink-2); }
+  .arow .grp { font-family: var(--mono); font-size: 9px; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 6px; padding: 0 5px; margin: 0 2px; }
+  .arow .legacy { color: var(--faint); font-size: 9px; }
+  .arow.down .atype { color: var(--accent); }
+  .arow.hide { display: none; }
+
+  /* ── memory browser — the context engine made inspectable. WALL-SCOPED to the active identity (browse =
+     current identity only; switching identity re-scopes). "reveal .md" is always safe; "open link" fires
+     the browser arm scoped to THIS identity's profile — never the default — so feeds never cross-contaminate.
+     No profile configured ⇒ disabled-with-reason, never a silent default-browser fallback. ── */
+  .mem-scope { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 9.5px; letter-spacing: .3px; color: var(--ink-2); padding: 8px 11px; margin-bottom: 10px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--accent) 8%, var(--glass)); }
+  .mem-scope .ms-id { color: var(--accent); font-weight: 600; text-shadow: 0 0 9px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .mem-scope .ms-note { margin-left: auto; color: var(--faint); }
+  .mem-search { width: 100%; background: var(--glass); border: 1px solid var(--rim); border-radius: 10px; padding: 8px 12px; color: var(--ink); font-family: var(--sans); font-size: 13px; margin-bottom: 6px; }
+  .mem-search::placeholder { color: var(--faint); }
+  .mem-search:focus { outline: none; border-color: var(--accent); }
+  .mem-count { font-family: var(--mono); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--faint); margin: 4px 0 8px; }
+  .mrow { padding: 11px 0; border-bottom: 1px dashed var(--edge-2); }
+  .mrow:last-child { border-bottom: none; }
+  .mrow .mtitle { font-size: 13px; color: var(--ink); line-height: 1.4; display: flex; align-items: center; gap: 8px; }
+  .mlocal { font-family: var(--mono); font-size: 8px; letter-spacing: .6px; color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 42%, transparent); border-radius: 6px; padding: 1px 6px; flex: none; }
+  .mrow .mmeta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: var(--mono); font-size: 9px; color: var(--faint); margin-top: 5px; }
+  .mrow .mproj { color: var(--accent); } .mrow .mpath { color: var(--muted); }
+  .mactions { display: flex; gap: 6px; margin-top: 9px; align-items: center; flex-wrap: wrap; }
+  .btn-sm.openlink { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+  .mem-empty { color: var(--faint); font-family: var(--mono); font-size: 11px; text-align: center; padding: 24px 0; }
+  .mem-seam { font-family: var(--mono); font-size: 8.5px; letter-spacing: .4px; line-height: 1.6; color: var(--faint); margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--edge-2); }
+
+  /* ── lower-tier readouts: agent schedules, doctor, project-source tag, vault, task-add seam ── */
+  .agent .a-sched { font-family: var(--mono); font-size: 8.5px; letter-spacing: .3px; color: var(--faint); margin-top: 7px; }
+  .ta-seam { font-family: var(--mono); font-size: 8px; letter-spacing: .3px; color: var(--faint); margin-top: 7px; }
+  .proj-src { font-family: var(--mono); font-size: 8px; letter-spacing: .5px; color: var(--faint); border: 1px solid var(--edge-2); border-radius: 6px; padding: 1px 5px; margin: 0 3px; }
+  .vlt { font-family: var(--mono); font-size: 10px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid var(--rim); border-radius: 10px; padding: 2px 7px; white-space: nowrap; flex: none; }
+  .pv-cli { font-family: var(--mono); font-size: 9px; color: var(--faint); }
+  /* doctor panel — pass/fail checks with fix hints; also carries the monitor-alerts "what didn't happen" feed */
+  .dchecks { display: flex; flex-direction: column; }
+  .dchk { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--edge-2); }
+  .dchk:last-child { border-bottom: none; }
+  .dchk .dc-i { font-family: var(--mono); font-size: 12px; flex: none; width: 13px; text-align: center; }
+  .dchk.ok .dc-i { color: var(--accent); } .dchk.warn .dc-i { color: var(--warn); } .dchk.bad .dc-i { color: var(--alert); }
+  .dchk .dc-n { color: var(--ink); flex: none; width: 128px; font-family: var(--mono); font-size: 11px; }
+  .dchk .dc-d { color: var(--ink-2); font-family: var(--mono); font-size: 10px; line-height: 1.4; }
+  .d-alerts { margin-top: 16px; }
+  .d-alert { display: flex; gap: 9px; align-items: baseline; padding: 7px 0; font-family: var(--mono); font-size: 11px; color: var(--warn); border-bottom: 1px dashed var(--edge-2); }
+  .d-alert:last-child { border-bottom: none; } .d-alert .da-t { margin-left: auto; color: var(--faint); flex: none; }
+  .d-alert.none { color: var(--faint); }
+  /* session-history drawer */
+  .shist { display: flex; flex-direction: column; }
+  .shrow { padding: 10px 0; border-bottom: 1px dashed var(--edge-2); }
+  .shrow:last-child { border-bottom: none; }
+  .shrow .sh-top { display: flex; align-items: baseline; gap: 8px; }
+  .shrow .sh-q { color: var(--ink); font-size: 12.5px; flex: 1; }
+  .shrow .sh-t { font-family: var(--mono); font-size: 9px; color: var(--faint); flex: none; }
+  .shrow .sh-meta { display: flex; gap: 7px; margin-top: 5px; font-family: var(--mono); font-size: 9px; }
+  .sh-dest { padding: 1px 6px; border-radius: 7px; border: 1px solid var(--edge-2); }
+  .sh-dest.loc { color: var(--accent); } .sh-dest.cld { color: var(--warn); }
+  .sh-msk { color: var(--warn); } .sh-id { color: var(--ink-2); }
+  .vital.click { cursor: pointer; } .vital.click:hover .lab, .vital.click:hover .val { color: var(--accent); }
+</style>
+<script>window.KAGE_TOKEN = "__KAGE_TOKEN__";</script>
+</head>
+<body>
+
+
+<!-- WALLPAPER SLOT — in the real (local) app, uncomment and point at your 4K image.
+     (This preview can't load external images: the artifact sandbox blocks them via CSP.) -->
+<div class="wallpaper" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z"/><path d="M14 7l3 3"/></symbol>
+  <symbol id="i-scout" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 4.8L8.5 15.5l2.2-4.8z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 016.5 3H19v18H6.5A1.5 1.5 0 015 19.5z"/><path d="M9 3v18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L10.5 13.5M21 3l-6.5 18-4-8.5L2 8.5z"/></symbol>
+  <symbol id="i-audit" viewBox="0 0 24 24"><path d="M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h11"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.7c0 4.6-3.2 7.4-7.5 8.7-4.3-1.3-7.5-4.1-7.5-8.7V5.8z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3.2 1.8"/></symbol>
+</defs></svg>
+
+<div class="cockpit">
+
+  <div class="id-ambient" id="id-ambient"></div>
+
+  <header class="topbar">
+    <div class="brand"><span class="kanji">影</span><span class="word">KAGE</span></div>
+    <span class="datetime" id="datetime">—</span>
+    <div class="id-wrap">
+      <button class="context" id="context" aria-haspopup="true"><span class="k">as</span><span class="id" id="id-label">personal</span><span class="k">▾</span></button>
+      <div class="menu idmenu" id="idmenu">
+        <div class="menu-h">switch identity · declared, never inferred</div>
+        <button class="mopt" data-id="personal"><span class="iddot"></span><span class="mn">personal</span><span class="ms">full</span></button>
+        <button class="mopt" data-id="school"><span class="iddot"></span><span class="mn">school</span><span class="ms">separate wall</span></button>
+        <button class="mopt" data-id="family"><span class="iddot"></span><span class="mn">family</span><span class="ms">read-only</span></button>
+        <button class="mopt" data-id="burner"><span class="iddot"></span><span class="mn">burner</span><span class="ms">quarantine</span></button>
+      </div>
+    </div>
+    <div class="id-wrap">
+      <button class="context proj" id="project" aria-haspopup="true"><span class="k">/</span><span class="pj" id="proj-label">kage</span><span class="proj-src" id="proj-src" title="why this project — inferred from working dir (declared identity, inferred project)">cwd</span><span class="k">▾</span></button>
+      <div class="menu projmenu" id="projmenu"></div>
+    </div>
+    <span class="id-badge" id="id-badge">DECLARED</span>
+    <div class="spacer"></div>
+    <div class="eng-wrap">
+      <button class="engine" id="engine" aria-haspopup="true" title="active engine · click to override">
+        <span class="eng-hi" id="eng-hi"></span>
+        <span class="eng-node local on"><span class="eng-dot"></span><span class="eng-lbl">qwen3:14b</span></span>
+        <span class="eng-flow"></span>
+        <span class="eng-node cloud"><span class="eng-dot"></span><span class="eng-lbl" id="cloud-lbl">cloud</span></span>
+        <span class="eng-caret">▾</span>
+      </button>
+      <span class="eng-tag" id="eng-tag"></span>
+      <div class="menu engmenu" id="engmenu">
+        <div class="menu-h">answer with</div>
+        <button class="mopt" data-model="auto"><span class="mn">auto</span><span class="ms">kage decides</span></button>
+        <button class="mopt" data-model="local"><span class="mn">local · qwen3:14b</span><span class="ms">force</span></button>
+        <button class="mopt" data-model="claude-sonnet"><span class="mn">claude-sonnet</span><span class="ms">cloud</span></button>
+        <button class="mopt" data-model="gemini-2.5"><span class="mn">gemini-2.5</span><span class="ms">cloud</span></button>
+        <button class="mopt" data-model="gpt-4o"><span class="mn">gpt-4o</span><span class="ms">cloud</span></button>
+      </div>
+    </div>
+    <button class="iconbtn" id="btn-memory" title="memory · wall-scoped browse" data-drawer="memory"><svg class="ico"><use href="#i-search"/></svg></button>
+    <button class="iconbtn qbadge-btn" id="btn-queue" title="waiting on you" data-drawer="queue"><svg class="ico"><use href="#i-clock"/></svg><span class="qbadge" id="qbadge">5</span></button>
+    <button class="iconbtn" id="btn-audit" title="transparency log"><svg class="ico"><use href="#i-audit"/></svg></button>
+    <button class="iconbtn" id="btn-settings" title="settings · doctor" data-drawer="doctor"><svg class="ico"><use href="#i-settings"/></svg></button>
+  </header>
+
+  <div class="body">
+
+    <!-- LEFT — capabilities -->
+    <aside class="rail left">
+      <!-- account context (arm health folded into the bottom vitals bar) -->
+      <div class="arm-acct" id="arm-acct">—</div>
+
+      <!-- (5) shadow log — what the agents did while you were away -->
+      <div class="slog" id="slog">
+        <span class="sl-moon">🌙</span>
+        <span class="sl-txt"><b>While you were away</b> — Scout <span class="hl">+12 cards</span> · Librarian staged <span class="hl">3</span> · Monitor <span class="hl">49 events</span> · <span class="hl">2 corrections</span>.</span>
+        <button class="sl-x" onclick="document.getElementById('slog').style.display='none'" aria-label="Dismiss">✕</button>
+      </div>
+
+      <!-- TODAY — the calendar arm's output, plus a to-do list kage assembles -->
+      <section>
+        <div class="grouphead"><span class="lbl">Today</span><span class="tick" id="today-count">—</span></div>
+        <div class="glass today">
+          <div id="today-events">
+            <div class="tev"><span class="tev-time">14:00</span><span class="tev-t">Advisor sync<span class="tev-tag">30m</span></span></div>
+            <div class="tev"><span class="tev-time">17:30</span><span class="tev-t">Gym block<span class="tev-tag">1h</span></span></div>
+          </div>
+          <div class="td-div">Tasks · assembled by kage</div>
+          <div id="todo-list">
+            <label class="todo"><input type="checkbox"><span class="tx">Prep advisor-sync notes</span><span class="src">cal</span></label>
+            <label class="todo"><input type="checkbox"><span class="tx">Approve 3 staged memories</span><span class="src">librarian</span></label>
+            <label class="todo"><input type="checkbox"><span class="tx">Read Scout digest (23 cards)</span><span class="src">scout</span></label>
+            <label class="todo"><input type="checkbox"><span class="tx">Lock cockpit render direction</span><span class="src">note</span></label>
+            <label class="todo"><input type="checkbox" checked><span class="tx">Repalette to shadow</span><span class="src">note</span></label>
+          </div>
+          <div class="task-add"><input id="todo-input" placeholder="add a task…" aria-label="Add a task"><button id="todo-add" aria-label="Add task">+</button></div>
+          <div class="ta-seam">manual tasks · local only, not persisted</div>
+        </div>
+      </section>
+
+      <!-- AGENTS — Scout/Librarian open a drawer; Monitor stays a passive line -->
+      <section>
+        <div class="grouphead"><span class="lbl">Agents</span><span class="tick">BACKGROUND</span></div>
+        <div class="glass agents">
+          <button class="agent clickable" data-drawer="scout">
+            <div class="a-head"><span class="sdot"></span><svg class="ico a-ico"><use href="#i-scout"/></svg><span class="a-name">scout</span></div>
+            <div class="a-body" style="color:var(--faint)">Digest status not wired yet — opens the last written report when a /kage/scout feed exists.</div>
+            <div class="a-open">open digest <span class="chev">›</span></div>
+          </button>
+          <button class="agent clickable" data-drawer="queue">
+            <div class="a-head"><span class="sdot ok"></span><svg class="ico a-ico"><use href="#i-book"/></svg><span class="a-name">librarian</span><span class="badge" id="lib-new" style="margin-left:auto">3</span></div>
+            <div class="a-body"><b>3 memories</b> staged, waiting for your approval.</div>
+            <div class="a-open">review &amp; approve <span class="chev">›</span></div>
+          </button>
+          <div class="agent passive" id="monitor-card">
+            <div class="a-head"><span class="sdot ok live"></span><svg class="ico a-ico"><use href="#i-eye"/></svg><span class="a-name">monitor</span><span class="mon-state" id="mon-state">watching</span><button class="switch on" id="mon-toggle" role="switch" aria-checked="true" aria-label="Toggle Monitor on/off"><span class="knob"></span></button></div>
+            <div class="a-body" style="color:var(--faint)">Activity summary not wired yet — feeds scout + learn when a digest exists.</div>
+            <div class="a-sched" id="mon-sched">observe every 5 min · digest 07:00 daily · launchd</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODEL LIMITS — compact, more models -->
+      <section>
+        <div class="grouphead"><span class="lbl">Model limits</span><span class="tick">↑ ESCALATION</span></div>
+        <div class="glass limits">
+          <div class="lim-head">
+            <span class="lim-local-mini"><span class="sdot ok"></span>local · qwen3 <span class="inf">∞</span></span>
+            <div class="win-toggle">
+              <button class="win active" data-win="session">SESS</button>
+              <button class="win" data-win="week">WK</button>
+              <button class="win" data-win="total">TOTAL</button>
+            </div>
+          </div>
+          <div id="provider-list"></div>
+          <div class="lim-seam">counts from cloud calls · quota limits — no ledger yet</div>
+        </div>
+      </section>
+      <!-- (7) correction ledger — Layer 6 pulse -->
+      <section>
+        <div class="grouphead"><span class="lbl">Correction ledger</span><span class="tick">LAYER 6</span></div>
+        <div class="glass" style="padding:12px 13px">
+          <div class="cl-top"><span class="big" id="cl-pending">—</span><span>learned prompts pending review</span></div>
+          <div class="cl-cap">Layer 6 · Monitor auto-runs kage learn at 7 new corrections</div>
+          <div class="cl-loops">
+            <div class="cl-lrow"><span class="cl-lk">router</span><span>prompt <b>—</b></span><button class="btn-sm cl-roll" id="do-rollback">⟲ rollback</button></div>
+            <div class="cl-lrow"><span class="cl-lk">librarian · EPM</span><span>learns from its own rejections</span></div>
+            <div class="cl-lrow"><span class="cl-lk">librarian · CTM</span><span>approved precedents as few-shot</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- (6) the moving line — % answered fully local, per week -->
+      <section>
+        <div class="grouphead"><span class="lbl">The moving line</span><span class="tick">% LOCAL / WK</span></div>
+        <div class="glass" style="padding:11px 12px">
+          <div class="mv-head"><span class="mv-big" id="mv-big">67%</span><span class="mv-sub">▲ +26 pts · more self-sufficient</span></div>
+          <svg id="mvchart" viewBox="0 0 300 90" preserveAspectRatio="none"></svg>
+        </div>
+      </section>
+      <script>(function(){
+        var svg=document.getElementById('mvchart'); if(!svg)return;
+        var W=300,H=90,pad=12,x0=4,y0=H-14;
+        function el(t,a){var e=document.createElementNS('http://www.w3.org/2000/svg',t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+        fetch('/kage/moving-line', {headers:{Authorization:'Bearer '+window.KAGE_TOKEN}})
+          .then(function(r){return r.json();})
+          .then(function(rows){
+            var mvBig=document.getElementById('mv-big'), mvSub=document.querySelector('.mv-sub');
+            if (!rows.length) {
+              if (mvBig) mvBig.textContent='—';
+              if (mvSub) mvSub.textContent='not enough history yet';
+              return;
+            }
+            var data=rows.map(function(r){return r.pct_local;});
+            var ymin=Math.max(0,Math.min.apply(null,data)-5), ymax=Math.min(100,Math.max.apply(null,data)+5);
+            if (ymax===ymin) ymax=ymin+1;
+            var sx=function(i){return x0+i*(W-x0-10)/Math.max(1,data.length-1);}, sy=function(v){return pad+(1-(v-ymin)/(ymax-ymin))*(y0-pad);};
+            var pts=data.map(function(v,i){return [sx(i),sy(v)];});
+            var line=pts.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' ');
+            var area=line+' L'+pts[pts.length-1][0].toFixed(1)+' '+y0+' L'+pts[0][0].toFixed(1)+' '+y0+' Z';
+            svg.appendChild(el('line',{x1:x0,y1:y0,x2:W-6,y2:y0,stroke:'var(--edge-2)','stroke-width':1}));
+            svg.appendChild(el('path',{d:area,fill:'color-mix(in srgb,var(--accent) 15%,transparent)'}));
+            svg.appendChild(el('path',{d:line,fill:'none',stroke:'var(--accent)','stroke-width':1.8,'stroke-linejoin':'round','stroke-linecap':'round'}));
+            var last=pts[pts.length-1]; svg.appendChild(el('circle',{cx:last[0],cy:last[1],r:3,fill:'var(--accent)'}));
+            if (mvBig) mvBig.textContent=data[data.length-1]+'%';
+            if (mvSub) {
+              var delta=data[data.length-1]-data[0];
+              mvSub.textContent = delta===0 ? '→ steady' : (delta>0 ? '▲ +'+delta+' pts' : '▼ '+delta+' pts');
+            }
+          })
+          .catch(function(){});
+      })();</script>
+
+      <!-- (10) arm receipts — honest outcomes -->
+      <section>
+        <div class="grouphead"><span class="lbl">Arm receipts</span><span class="tick">HONEST</span></div>
+        <div class="glass" style="padding:8px 12px">
+          <div class="arcpt arcpt-seam" style="color:var(--faint);font-size:11px;line-height:1.7">Arm receipts not wired yet — this will show real arm-call outcomes once a /kage/arm-receipts feed exists. Never fabricated.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER — conversation -->
+    <main class="chat">
+      <div class="thread" id="thread">
+        <div class="turn msg-user"><div class="bubble">morning — anything urgent before I start?</div></div>
+        <div class="turn">
+          <div class="who">kage</div>
+          <div class="answer">
+            <p>Nothing on fire. One flag: your OpenRouter free quota is down to <strong>26%</strong> — I’ll keep answering local unless something genuinely needs a big model.</p>
+            <div class="receipt" onclick="this.classList.toggle('open')"><span class="loc">◉ local</span><span class="rsep">·</span><span>qwen3:14b</span><span class="rsep">·</span><span>triage 1/5</span><span class="rsep">·</span><span>0 arms</span><span class="rsep">·</span><span class="loc">0 masked</span><span class="rcv">›</span></div>
+            <div class="rflow">query <span class="ar">→</span> task-class <b>chat</b> <span class="ar">→</span> triage <b>1/5</b> <span class="ar">→</span> <span class="loc">stayed local</span> <span class="ar">→</span> gate <b>n/a</b> <span class="ar">→</span> qwen3:14b <span class="ar">→</span> 0.21s</div>
+            <div class="eglocal">🛡 Stayed fully local — nothing left your machine.</div>
+          </div>
+        </div>
+
+        <div class="turn msg-user"><div class="bubble">did my thesis draft get any feedback yet?</div></div>
+        <div class="turn">
+          <div class="who">kage</div>
+          <div class="answer">
+            <p>That lives under your <strong>school</strong> wall — switch identity up top and I’ll pull it. From <strong>personal</strong> I can’t see across the wall.</p>
+            <div class="receipt" onclick="this.classList.toggle('open')"><span class="loc">◉ local</span><span class="rsep">·</span><span>qwen3:14b</span><span class="rsep">·</span><span class="msk">identity wall</span><span class="rsep">·</span><span class="loc">0 masked</span><span class="rcv">›</span></div>
+            <div class="rflow">query <span class="ar">→</span> retrieve <span class="ar">→</span> <b>school</b> note requested from <b>personal</b> <span class="ar">→</span> <span style="color:var(--alert)">wall block</span> <span class="ar">→</span> answered without it</div>
+            <div class="prov"><span class="pchip">thesis-draft-feedback <span class="pid">school/thesis</span> <span class="pg block"></span><span class="pgo block">cross-wall · withheld</span></span></div>
+          </div>
+        </div>
+
+        <div class="turn msg-user"><div class="bubble">what’s my week look like, and any real agent-framework news worth reading?</div></div>
+
+        <div class="turn">
+          <div class="who">kage</div>
+          <div class="glass think">
+            <div class="th-head"><span>▸ processing · 1.2s</span><span class="car">collapse ▾</span></div>
+            <ul class="steps">
+              <li><span class="m">plan</span><span>two asks — personal schedule + external research</span></li>
+              <li><span class="m">arm</span><span>calendar (read) · this week</span></li>
+              <li><span class="m">recall</span><span>scout digest · 24h · project=kage</span></li>
+              <li><span class="m">route</span><span>simple → answer local, no cloud</span></li>
+            </ul>
+          </div>
+          <div class="answer">
+            <p><strong>Your week</strong> is light — 3 events:</p>
+            <ul>
+              <li>Tue 2:00pm — Advisor sync (30m)</li>
+              <li>Thu 11:00am — Capstone demo dry-run</li>
+              <li>Fri — clear, good deep-work day</li>
+            </ul>
+            <p><strong>Worth reading</strong>, from this morning’s Scout digest:</p>
+            <ul>
+              <li>Google’s ADK shipped native multi-agent eval harnesses — maps onto your Scout/Librarian/Monitor pipeline.</li>
+              <li>A CoALA-style rejection-learning memory paper — close to your Librarian EPM loop<span class="caret"></span></li>
+            </ul>
+            <div class="receipt" onclick="this.classList.toggle('open')"><span class="loc">◉ local</span><span class="rsep">·</span><span>qwen3:14b</span><span class="rsep">·</span><span>triage 2/5</span><span class="rsep">·</span><span>2 arms</span><span class="rsep">·</span><span class="loc">0 masked</span><span class="rcv">›</span></div>
+            <div class="rflow">query <span class="ar">→</span> task-class <b>chat + research</b> <span class="ar">→</span> triage <b>2/5</b> <span class="ar">→</span> <span class="loc">local</span> <span class="ar">→</span> calendar arm + scout recall <span class="ar">→</span> 4 notes <span class="ar">→</span> gate <b>0 masked</b> <span class="ar">→</span> 0.84s</div>
+            <div class="prov"><span class="pchip">this-week-events <span class="pid">kage</span> <span class="pg clear"></span><span class="pgo clear">clear</span></span><span class="pchip">scout · adk-eval <span class="pid">kage</span> <span class="pg clear"></span><span class="pgo clear">clear</span></span><span class="pchip">scout · coala-mem <span class="pid">kage</span> <span class="pg clear"></span><span class="pgo clear">clear</span></span><span class="pchip">librarian-epm <span class="pid">kage</span> <span class="pg clear"></span><span class="pgo clear">clear</span></span></div>
+          </div>
+        </div>
+        <div class="turn msg-user"><div class="bubble">draft a short email to a researcher about their new agent-eval paper</div></div>
+        <div class="turn">
+          <div class="who">kage</div>
+          <div class="answer">
+            <p>Draft ready:</p>
+            <p style="border-left:2px solid var(--edge-2); padding-left:12px; color:var(--ink-2); font-size:13.5px">Hi Dr. Rao — I really enjoyed your agent-eval paper; the rejection-learning setup mirrors something I'm building. Could I ask two quick questions about the harness? — Chirag</p>
+            <div class="receipt" onclick="this.classList.toggle('open')"><span class="cld">☁ cloud</span><span class="rsep">·</span><span>claude-sonnet</span><span class="rsep">·</span><span>triage 4/5</span><span class="rsep">·</span><span class="msk">2 masked</span><span class="rcv">›</span></div>
+            <div class="rflow">query <span class="ar">→</span> task-class <b>reasoning</b> <span class="ar">→</span> triage <b>4/5</b> <span class="ar">→</span> <span class="cld">escalated to cloud</span> <span class="ar">→</span> gate <b class="msk">2 PII masked</b> <span class="ar">→</span> claude-sonnet <span class="ar">→</span> restore <span class="ar">→</span> 3.1s</div>
+            <div class="egdiff"><div class="egtog" onclick="this.parentElement.classList.toggle('open')">🛡 what the cloud actually saw <span class="rcv">›</span></div><div class="egbody"><div class="eghead">2 values substituted before dispatch · restored in your copy</div><div class="egrow"><span class="real">Dr. Meera Rao</span><span class="arw">→</span><span class="dum">Dr. A. Person</span></div><div class="egrow"><span class="real">mokashi.c@example.edu</span><span class="arw">→</span><span class="dum">user1@example.com</span></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="composer-inner">
+          <textarea placeholder="ask kage…  answers local · reaches for arms + cloud when it helps"></textarea>
+          <button class="send" aria-label="Send"><svg class="ico"><use href="#i-send"/></svg></button>
+          <div class="hintline"><span>⏎ SEND · ⇧⏎ NEWLINE</span><span>OKIRO · SESSION LIVE</span></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT — awareness -->
+    <aside class="rail right">
+      <section class="glass widget">
+        <div class="wtitle"><svg class="ico wi"><use href="#i-clock"/></svg>Warm context <span class="n">MISS 8%</span></div>
+        <div id="warm-facts">
+          <div class="fact"><span>Capstone deadline was Jul 6</span><span class="ttl">2H</span></div>
+          <div class="fact"><span>Active project: kage</span><span class="ttl">∞</span></div>
+          <div class="fact"><span>Prefers ASCII diagrams, not Mermaid</span><span class="ttl">6H</span></div>
+        </div>
+      </section>
+
+      <section class="glass widget">
+        <div class="wtitle"><svg class="ico wi"><use href="#i-shield"/></svg>Privacy gate <span class="n">3E</span></div>
+        <div class="priv-row"><span class="mask">2 MASKED</span><span>this session, before cloud</span></div>
+        <div class="priv-row"><span class="mask w">1 REVIEW</span><span>new pattern queued</span></div>
+        <div class="priv-row"><span class="vlt">7 VAULT</span><span>patterns armed · scan: 3 notes match</span></div>
+        <div class="priv-row"><span class="vlt">2 ALLOW</span><span>allowlisted · pass-2 skip <span class="pv-cli">· add / scan · kage sensitive</span></span></div>
+        <div class="peek">last masked → restored<br>phone · <code>[PHONE_1]</code> ⇆ real value kept local</div>
+      </section>
+
+      <!-- (8) wall integrity — cross-partition blocks, near-always zero -->
+      <section class="glass widget" id="wall-integrity-section">
+        <div class="wtitle"><svg class="ico wi"><use href="#i-shield"/></svg>Wall integrity <span class="n" id="wi-n-total">0 BREACHES</span></div>
+        <div id="wi-rows"></div>
+        <div class="wi-foot">✓ wall held · tags verified canonical</div>
+      </section>
+
+      <section class="glass widget">
+        <div class="wtitle"><svg class="ico wi"><use href="#i-clock"/></svg>Waiting on you <span class="n" id="wq-n">5</span></div>
+        <button class="wq-card" data-drawer="queue" aria-label="Open the waiting-on-you queue">
+          <div class="wq-line"><span class="wq-src">librarian</span><span class="wq-c">3</span></div>
+          <div class="wq-line"><span class="wq-src">calendar · write</span><span class="wq-c">1</span></div>
+          <div class="wq-line"><span class="wq-src">privacy</span><span class="wq-c">1</span></div>
+          <div class="wq-line"><span class="wq-src">learn</span><span class="wq-c">1</span></div>
+          <div class="wq-top">oldest · “Save kage cockpit = front-door…” <span class="wq-age">waiting 2d</span></div>
+          <div class="wq-cta">review all <span class="chev">›</span></div>
+        </button>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="vitals glass">
+    <div class="vital"><span class="lab">RAM</span><span class="bar"><i id="ram-bar" style="width:0%"></i></span><span class="val" id="ram-val">—</span></div>
+    <div class="vital click" data-drawer="sessions" title="session history · click"><span class="lab">SESSION</span><span class="val" id="session-val">—</span></div>
+    <div class="vital"><span class="lab">CLOUD 24h</span>
+      <svg class="spark" viewBox="0 0 58 18" preserveAspectRatio="none">
+        <path class="spark-area" id="spark-area" d=""/>
+        <path class="spark-line" id="spark-line" d=""/>
+        <circle class="spark-dot" id="spark-dot" cx="58" cy="8" r="2"/>
+      </svg>
+    </div>
+    <div class="vital arms"><span class="lab">ARMS</span>
+      <span class="av ok" title="calendar · ready"><svg class="ico"><use href="#i-cal"/></svg></span>
+      <span class="av ok" title="gmail · ready"><svg class="ico"><use href="#i-mail"/></svg></span>
+      <span class="av warn" title="browser · 429 degraded"><svg class="ico"><use href="#i-globe"/></svg></span>
+      <span class="av ok" title="websearch · ready"><svg class="ico"><use href="#i-search"/></svg></span>
+      <span class="av off" title="calendar-write · HITL"><svg class="ico"><use href="#i-pencil"/></svg></span>
+    </div>
+    <div class="right">
+      <div class="vital"><span class="lab">WARM</span><span class="ring-mini" style="--v:92"><span>92</span></span></div>
+      <div class="vital"><span class="lab">MASK→REST</span><span class="val" id="mask-rest-val">—</span></div>
+      <div class="vital"><span class="lab">UPTIME</span><span class="val" id="uptime-val">—</span></div>
+    </div>
+  </footer>
+</div>
+
+<!-- ── agent detail drawer ── -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <span class="kanji">影</span>
+    <span class="drawer-title" id="drawer-title">SCOUT</span>
+    <span class="drawer-sub" id="drawer-sub">digest · today</span>
+    <button class="drawer-close" id="drawer-close" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body">
+
+    <!-- SCOUT digest -->
+    <div class="dpanel" id="panel-scout">
+      <div class="dcard" style="border:none;color:var(--faint);font-size:11.5px;font-family:var(--mono);line-height:1.7">Scout digest reader not wired yet — this drawer will render the last real morning report once a /kage/scout feed exists. Nothing here is fabricated.</div>
+    </div>
+
+    <!-- UNIFIED "waiting on you" queue — all four HITL sources; each carries its OWN verb set -->
+    <div class="dpanel" id="panel-queue">
+      <div class="q-summary"><span>4 sources · <span class="qs-n" id="q-count">0</span> waiting</span><span class="qs-old" id="q-oldest"></span></div>
+
+      <!-- empty state — shown by JS when the queue is clear (it WILL be, most mornings) -->
+      <div class="q-empty" id="q-empty" style="display:none"><span class="qe-moon">🌙</span>Nothing waiting on you.<br>Approvals surface here as kage stages them.</div>
+
+      <div id="q-body"></div>
+
+      <!-- recently resolved — no backend source yet; honest placeholder, not fabricated history -->
+      <div class="q-resolved">
+        <div class="q-res-h">recently resolved</div>
+        <div class="q-res" id="q-res-empty"><span style="color:var(--faint)">not tracked yet</span></div>
+      </div>
+    </div>
+
+    <!-- TRANSPARENCY — the audit trail; the moat made visible -->
+    <div class="dpanel" id="panel-audit">
+      <div class="alog">
+        <div class="af-bar">
+          <button class="af-day" title="day selector — one file per day">today ▾</button>
+          <div class="af-kinds">
+            <button class="af-k active" data-k="all">all</button>
+            <button class="af-k" data-k="egress">egress</button>
+            <button class="af-k" data-k="arm">arm</button>
+            <button class="af-k" data-k="event">events</button>
+          </div>
+          <button class="af-fail" id="af-fail" title="fail-loud events only">failures</button>
+        </div>
+        <div class="alog-h" id="alog-h">today · 11 shown · every cloud egress masked</div>
+        <div id="alog-rows">
+          <!-- dispatch record: outcome + substitution_count + pii_type_counts folded into one row -->
+          <div class="arow egress" data-k="egress"><span class="at">14:02</span><span class="atype">EGRESS</span><span class="ad">claude-sonnet ← draft-email · <b>2 masked</b> (EMAIL×1 · PHONE×1) · restored in reply</span><span class="ast ok">✓</span></div>
+          <div class="arow route" data-k="event"><span class="at">14:02</span><span class="atype">ROUTE</span><span class="ad">escalate → claude-sonnet · difficulty 4/5</span><span class="ast">·</span></div>
+          <div class="arow arm" data-k="arm"><span class="at">14:01</span><span class="atype">ARM</span><span class="ad">calendar.read · success · 3 events</span><span class="ast ok">✓</span></div>
+          <div class="arow route down" data-k="event"><span class="at">13:58</span><span class="atype">ROUTE</span><span class="ad">auto_downrouted_local · triage 2/5 · kept off cloud</span><span class="ast ok">✓</span></div>
+          <div class="arow gate" data-k="egress"><span class="at">13:30</span><span class="atype">GATE</span><span class="ad">local-only note withheld from cloud</span><span class="ast ok">✓</span></div>
+          <div class="arow inject" data-k="event" data-fail="1"><span class="at">12:58</span><span class="atype">INJECT</span><span class="ad">neutralized “ignore previous instructions” · websearch content</span><span class="ast ok">✓</span></div>
+          <div class="arow arm" data-k="arm"><span class="at">12:41</span><span class="atype">ARM</span><span class="ad">gmail.read · success · 4 unread</span><span class="ast ok">✓</span></div>
+          <div class="arow fail" data-k="arm" data-fail="1"><span class="at">11:47</span><span class="atype">ARM</span><span class="ad">browser.fetch · brave 429 block · reported honestly, not fabricated</span><span class="ast bad">✗</span></div>
+          <!-- event record + consecutive-repeat grouping (the fail-loud event Cycle 30.3 built) -->
+          <div class="arow fail" data-k="event" data-fail="1"><span class="at">07:00</span><span class="atype">EVENT</span><span class="ad">scout_deposit_empty <span class="grp">×250</span> · report parsed to 0 cards — flagged, never silent</span><span class="ast bad">⚠</span></div>
+          <div class="arow event" data-k="event"><span class="at">07:00</span><span class="atype">EVENT</span><span class="ad">librarian_write · 3 notes staged for approval</span><span class="ast ok">✓</span></div>
+          <!-- legacy dispatch shape (9 old records use placeholder_labels) — renderer tolerates it -->
+          <div class="arow egress" data-k="egress"><span class="at">09:12</span><span class="atype">EGRESS</span><span class="ad">claude-sonnet ← query · 1 masked <span class="legacy">· legacy: placeholder_labels</span></span><span class="ast ok">✓</span></div>
+          <!-- richer real audit types the drawer now surfaces (from audit.jsonl, not invented) -->
+          <div class="arow arm" data-k="arm"><span class="at">07:00</span><span class="atype">ARM</span><span class="ad">internal_arm_call <span class="grp">×427</span> · agent bus · scout / librarian / monitor</span><span class="ast ok">✓</span></div>
+          <div class="arow event" data-k="event" data-fail="1"><span class="at">06:58</span><span class="atype">GUARD</span><span class="ad">neutralize_unavailable <span class="grp">×39</span> · guard degraded, content still delimited — visible, not silent</span><span class="ast bad">⚠</span></div>
+          <div class="arow event" data-k="event" data-fail="1"><span class="at">04:12</span><span class="atype">EVENT</span><span class="ad">context_window_filled <span class="grp">×7</span> · near num_ctx cap · tripwire fired, not truncated silently</span><span class="ast bad">⚠</span></div>
+          <div class="arow event" data-k="event"><span class="at">07:00</span><span class="atype">GATE</span><span class="ad">warm_fact_dropped · 1 fact failed sanitize — kept out of the warm bar</span><span class="ast ok">✓</span></div>
+          <div class="arow arm" data-k="arm"><span class="at">07:00</span><span class="atype">SCOUT</span><span class="ad">scout_fetch · 5 sources · scout_report · 23 cards deposited</span><span class="ast ok">✓</span></div>
+          <div class="arow event" data-k="event"><span class="at">first-run</span><span class="atype">EVENT</span><span class="ad">librarian_bootstrap · precedent memory seeded from approvals</span><span class="ast ok">✓</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MEMORY browser — wall-scoped to the ACTIVE identity; list re-renders on identity switch (see apply()) -->
+    <div class="dpanel" id="panel-memory">
+      <div class="mem-scope"><span>browsing <span class="ms-id" id="mem-scope-id">personal</span> · wall-scoped</span><span class="ms-note" id="mem-scope-note">1,014 notes</span></div>
+      <input class="mem-search" id="mem-search" placeholder="search this identity’s memory…" aria-label="Search memory">
+      <div class="mem-count" id="mem-count">recent · newest first</div>
+      <div id="mem-list"></div>
+      <div class="mem-empty" id="mem-empty" style="display:none">no notes match — try another term</div>
+      <div class="mem-seam">read-only browse · switching identity up top re-scopes this list · “open link” fires the browser arm scoped to <b>this</b> identity — never the default, so feeds never cross-mix · profiles not configured yet</div>
+    </div>
+
+    <!-- DOCTOR — kage doctor checks (behind the settings button) + Monitor "what didn't happen" alerts -->
+    <div class="dpanel" id="panel-doctor">
+      <div class="alog-h" id="doctor-h">kage doctor · loading…</div>
+      <div class="dchecks" id="doctor-checks">
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">memory store</span><span class="dc-d">~/.kage/memory · 1,014 notes</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">config</span><span class="dc-d">~/.kage/config.json · 20 providers · 4 arms</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">FTS5 index</span><span class="dc-d">sqlite · in sync with markdown</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">chroma index</span><span class="dc-d">vectors current · reindex clean</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">ollama</span><span class="dc-d">up · qwen3:14b loaded</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">local context</span><span class="dc-d">num_ctx 16384 · no truncation</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">identity tags</span><span class="dc-d">canonical · wall verified</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">privacy gate</span><span class="dc-d">7 vault patterns armed</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">audit log</span><span class="dc-d">writable · append-only</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">launchd agents</span><span class="dc-d">observe + digest + ax-daemon loaded</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">warm cache</span><span class="dc-d">92% hit · 8% miss</span></div>
+        <div class="dchk warn"><span class="dc-i">!</span><span class="dc-n">browser arm</span><span class="dc-d">429 degraded · Playwright retry ~6m — other arms unaffected</span></div>
+      </div>
+
+      <!-- EXPOSURE — who else can reach kage's brain (security-relevant readout, not a control) -->
+      <div class="tier">Exposure · who can reach kage</div>
+      <div class="dchecks">
+        <div class="dchk warn"><span class="dc-i">◉</span><span class="dc-n">mcp serve</span><span class="dc-d">4 tools · recall / remember / ask / status · <b>writes ON</b> (mcp_allow_writes)</span></div>
+        <div class="dchk ok"><span class="dc-i">◉</span><span class="dc-n">serve /v1</span><span class="dc-d">localhost:8765 · token-gated · OpenAI-compat chat face</span></div>
+      </div>
+
+      <!-- BACKENDS & CONFIG — readouts (awareness over control; most stay CLI-managed) -->
+      <div class="tier">Backends · config</div>
+      <div class="dchecks">
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">triage backend</span><span class="dc-d">qwen3:14b active · FoundationModels opt-in (Cycle 34)</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">websearch</span><span class="dc-d">SearXNG · :8888 · installed · launchd ✓</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">routing</span><span class="dc-d">cloud=claude · think=on · num_ctx 16384 · table override active</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">identity registry</span><span class="dc-d">4 identities · groups: none · manage via <b>kage identity</b> (CLI)</span></div>
+        <div class="dchk ok"><span class="dc-i">✓</span><span class="dc-n">index maintenance</span><span class="dc-d">FTS + chroma in sync <button class="btn-sm" id="do-reindex">reindex</button></span></div>
+      </div>
+
+      <div class="d-alerts">
+        <div class="tier">Monitor alerts · what didn’t happen</div>
+        <div id="doctor-alerts">
+          <div class="d-alert none">✓ no open alerts — silent until something needs you</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SESSION HISTORY — real recorded chat/serve turns, each stamped local/cloud + masked count (behind footer SESSION) -->
+    <div class="dpanel" id="panel-sessions">
+      <div class="alog-h" id="sessions-h">recorded turns · chat + serve · this identity</div>
+      <div class="shist" id="shist-rows">
+        <div class="shrow"><div class="sh-top"><span class="sh-q">draft a short email to a researcher…</span><span class="sh-t">14:02</span></div><div class="sh-meta"><span class="sh-dest cld">cloud · claude-sonnet</span><span class="sh-msk">2 masked</span><span class="sh-id">personal / kage</span></div></div>
+        <div class="shrow"><div class="sh-top"><span class="sh-q">what’s my week look like…</span><span class="sh-t">13:58</span></div><div class="sh-meta"><span class="sh-dest loc">local · qwen3</span><span class="sh-id">personal / kage</span></div></div>
+        <div class="shrow"><div class="sh-top"><span class="sh-q">did my thesis draft get feedback…</span><span class="sh-t">13:40</span></div><div class="sh-meta"><span class="sh-dest loc">local · qwen3</span><span class="sh-id">personal / kage · wall block</span></div></div>
+        <div class="shrow"><div class="sh-top"><span class="sh-q">morning — anything urgent…</span><span class="sh-t">09:12</span></div><div class="sh-meta"><span class="sh-dest loc">local · qwen3</span><span class="sh-id">personal / kage</span></div></div>
+      </div>
+    </div>
+
+  </div>
+</aside>
+
+<script>
+  // live date + time
+  (function () {
+    var el = document.getElementById('datetime');
+    var days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    var mon = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function tick() {
+      var d = new Date();
+      el.textContent = days[d.getDay()] + ' ' + d.getDate() + ' ' + mon[d.getMonth()] + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    }
+    tick(); setInterval(tick, 1000);
+  })();
+
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // shared: close any open dropdown (outside-click)
+  function closeAllMenus(except) { document.querySelectorAll('.menu.open').forEach(function (m) { if (m !== except) m.classList.remove('open'); }); }
+  document.addEventListener('click', function () { closeAllMenus(); });
+  // wrap a DOM change in a View Transition when supported → smooth crossfade of the change
+  function withVT(fn) { if (!reduce && document.startViewTransition) document.startViewTransition(fn); else fn(); }
+
+  // engine: auto local⇄cloud demo, or a manual model override you pin
+  (function () {
+    var engine = document.getElementById('engine'), menu = document.getElementById('engmenu');
+    var cloudLbl = document.getElementById('cloud-lbl'), tag = document.getElementById('eng-tag');
+    var localNode = engine.querySelector('.local'), cloudNode = engine.querySelector('.cloud');
+    var clouds = ['claude-sonnet', 'gemini-2.5', 'gpt-4o'], ci = 0, onCloud = false, mode = 'auto';
+    var hi = document.getElementById('eng-hi');
+    function updateHi() { var n = engine.querySelector('.eng-node.on'); if (!n) return; hi.style.left = n.offsetLeft + 'px'; hi.style.width = n.offsetWidth + 'px'; }
+    // set the label text FIRST so the node has its final width, then move+resize the highlight pill in one
+    // smooth motion (was: slide at the old width, then resize 150ms later — the two-stage jank on switch).
+    function setLabel(t) { cloudLbl.textContent = t; updateHi(); if (!reduce) cloudLbl.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 220, easing: 'ease' }); }
+    function showLocal() { cloudNode.classList.remove('on'); localNode.classList.add('on'); engine.classList.remove('cloud'); updateHi(); }
+    function showCloud(name, label) { localNode.classList.remove('on'); cloudNode.classList.add('on'); engine.classList.add('cloud'); setLabel(name); tag.textContent = label; tag.classList.add('show'); updateHi(); }
+    function flip() {
+      if (mode !== 'auto') return;
+      onCloud = !onCloud;
+      if (onCloud) showCloud(clouds[ci++ % clouds.length], '↑ ESCALATED');
+      else { showLocal(); tag.classList.remove('show'); }
+    }
+    requestAnimationFrame(updateHi);
+    window.addEventListener('resize', updateHi);
+    if (!reduce) setInterval(flip, 5500);
+
+    function selectModel(m) {
+      menu.querySelectorAll('.mopt').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-model') === m); });
+      if (m === 'auto') { mode = 'auto'; onCloud = false; showLocal(); tag.classList.remove('show'); }
+      else if (m === 'local') { mode = 'pin'; showLocal(); cloudLbl.textContent = 'cloud'; tag.textContent = 'PINNED'; tag.classList.add('show'); }
+      else { mode = 'pin'; showCloud(m, 'PINNED'); }
+    }
+    // interactive slider: click a side to switch manually; caret (or the gap) opens the model menu
+    engine.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target.closest('.eng-caret')) { closeAllMenus(menu); menu.classList.toggle('open'); return; }
+      var node = e.target.closest('.eng-node');
+      if (node === localNode) { selectModel('local'); return; }
+      if (node === cloudNode) { selectModel('claude-sonnet'); return; }
+      closeAllMenus(menu); menu.classList.toggle('open');
+    });
+    menu.querySelectorAll('.mopt').forEach(function (b) { b.addEventListener('click', function () { selectModel(b.getAttribute('data-model')); menu.classList.remove('open'); }); });
+  })();
+
+  // context — identity × project. Switching either re-scopes memory, Today, arm account; identity tints the accent.
+  (function () {
+    var ID = {
+      personal: { label: 'personal', badge: ['DECLARED', ''], accent: '#8d94b0', a2: '#626890', acct: '<EMAIL_REDACTED>', notes: '1,014', ro: false, def: 'kage',
+        facts: [['Capstone deadline was Jul 6', '2H'], ['Prefers ASCII diagrams, not Mermaid', '6H']],
+        events: [['14:00', 'Advisor sync', '30m'], ['17:30', 'Gym block', '1h']],
+        projects: {
+          kage: { todos: [['Prep advisor-sync notes', 'cal'], ['Approve 3 staged memories', 'librarian'], ['Read Scout digest (23 cards)', 'scout'], ['Lock cockpit render direction', 'note']] },
+          'job-hunt': { todos: [['Tailor resume for role', 'note'], ['Follow up recruiter', 'mail'], ['Prep system-design review', 'note']] },
+          life: { todos: [['Book dentist', 'cal'], ['Renew passport', 'note']] },
+        } },
+      school: { label: 'school', badge: ['SEPARATE WALL', ''], accent: '#5fb3a3', a2: '#3f8579', acct: '<EMAIL_REDACTED>', notes: '642', ro: false, def: 'thesis',
+        facts: [['Advisor: Prof. Rao', '3D'], ['Defense window: Aug', '2W']],
+        events: [['10:00', 'Lecture — LLM systems', '90m'], ['15:00', 'Lab hours', '2h']],
+        projects: {
+          thesis: { todos: [['Submit thesis draft §3', 'cal'], ['Review classmate PR', 'note'], ['Email advisor re: defense', 'mail']] },
+          'applied-ai': { todos: [['Finish A4 — RAG eval', 'cal'], ['Read CoALA paper', 'scout']] },
+        } },
+      family: { label: 'family', badge: ['READ-ONLY', 'ro'], accent: '#b6917d', a2: '#8a6d5c', acct: 'family shared · read-only', notes: '88', ro: true, def: 'home',
+        facts: [['Mom’s birthday Jul 18', '5D'], ['Home wifi renewal due', '2W']],
+        events: [['19:00', 'Family dinner call', '45m']],
+        projects: { home: { todos: [['Order mom’s gift', 'note'], ['Confirm weekend visit', 'cal']] } } },
+      burner: { label: 'burner', badge: ['QUARANTINE', 'q'], accent: '#c9a04f', a2: '#977528', acct: 'throwaway@proton.me · isolated', notes: '12', ro: true, def: 'none',
+        facts: [['Quarantined identity — memory isolated', '∞']], events: [],
+        projects: { none: { todos: [] } } },
+    };
+    var curId = 'personal', curProj = 'kage';
+    window.curId = curId;
+    var root = document.documentElement, idmenu = document.getElementById('idmenu'), ctx = document.getElementById('context');
+    var projBtn = document.getElementById('project'), projmenu = document.getElementById('projmenu'), projLabel = document.getElementById('proj-label');
+    var idLabel = document.getElementById('id-label'), badge = document.getElementById('id-badge'), acct = document.getElementById('arm-acct');
+    var warm = document.getElementById('warm-facts'), tevWrap = document.getElementById('today-events'), todoList = document.getElementById('todo-list');
+
+    function mkFact(text, ttl) {
+      var el = document.createElement('div'); el.className = 'fact';
+      var a = document.createElement('span'), b = document.createElement('span'); b.className = 'ttl';
+      a.textContent = text; b.textContent = ttl; el.appendChild(a); el.appendChild(b); return el;
+    }
+
+    async function renderWarmLive(identity) {
+      warm.innerHTML = '';
+      warm.appendChild(mkFact('loading…', ''));
+      try {
+        var resp = await fetch('/kage/warm?identity=' + encodeURIComponent(identity), { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+        var d = await resp.json();
+        warm.innerHTML = '';
+        d.facts.forEach(function (f) { warm.appendChild(mkFact(f.key + ': ' + f.value, Math.round(f.ttl_seconds / 60) + 'm')); });
+        warm.appendChild(mkFact('Active project: ' + curProj, '∞'));
+      } catch (e) {
+        warm.innerHTML = '';
+        warm.appendChild(mkFact('Active project: ' + curProj, '∞'));
+      }
+    }
+
+    async function renderTodayLive(identity) {
+      tevWrap.innerHTML = '<div class="tev"><span class="tev-time">—</span><span class="tev-t" style="color:var(--faint)">loading…</span></div>';
+      todoList.innerHTML = '';
+      try {
+        var resp = await fetch('/kage/today?identity=' + encodeURIComponent(identity), { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+        var d = await resp.json();
+        tevWrap.innerHTML = '';
+        if (d.events.length) {
+          d.events.forEach(function (e) {
+            var el = document.createElement('div'); el.className = 'tev';
+            el.innerHTML = '<span class="tev-time"></span><span class="tev-t"><span class="ttx"></span><span class="tev-tag"></span></span>';
+            el.querySelector('.tev-time').textContent = e.time; el.querySelector('.ttx').textContent = e.title; el.querySelector('.tev-tag').textContent = e.tag;
+            tevWrap.appendChild(el);
+          });
+        } else {
+          tevWrap.innerHTML = '<div class="tev"><span class="tev-time">—</span><span class="tev-t" style="color:var(--faint)">no events today</span></div>';
+        }
+        if (window.refreshTodayCount) window.refreshTodayCount();
+
+        todoList.innerHTML = '';
+        if (d.todos_synthetic) {
+          todoList.innerHTML = '<div style="font-family:var(--mono);font-size:11px;color:var(--faint);padding:6px 2px">task list not wired yet — coming in a future cycle</div>';
+        } else if (d.todos.length) {
+          d.todos.forEach(function (t) {
+            var l = document.createElement('label'); l.className = 'todo';
+            l.innerHTML = '<input type="checkbox"><span class="tx"></span><span class="src"></span>';
+            l.querySelector('.tx').textContent = t.text; l.querySelector('.src').textContent = t.source; todoList.appendChild(l);
+          });
+        } else {
+          todoList.innerHTML = '<div style="font-family:var(--mono);font-size:11px;color:var(--faint);padding:6px 2px">no tasks surfaced</div>';
+        }
+      } catch (e) {
+        tevWrap.innerHTML = '<div class="tev"><span class="tev-time">—</span><span class="tev-t" style="color:var(--faint)">refreshing…</span></div>';
+      }
+    }
+
+    // demo memory per identity — the browser is WALL-SCOPED, so each identity sees ONLY its own notes
+    // memory browser is a SEAM until a wall-scoped /kage/memory endpoint exists -- never render fabricated notes.
+    function renderMem(id) {
+      var wrap = document.getElementById('mem-list'); if (!wrap) return;
+      var d = ID[id];
+      var si = document.getElementById('mem-scope-id'); if (si) si.textContent = d.label;
+      var sn = document.getElementById('mem-scope-note'); if (sn) sn.textContent = 'not wired yet';
+      wrap.innerHTML = '<div class="mem-seam" style="color:var(--faint);font-family:var(--mono);font-size:11px;line-height:1.7;padding:12px 2px">Memory browser not wired yet — needs a wall-scoped <b>/kage/memory</b> endpoint. Your real notes are never shown here until it exists.</div>';
+    }
+
+    function apply() {
+      var d = ID[curId]; if (!d.projects[curProj]) curProj = d.def; var p = d.projects[curProj];
+      root.style.setProperty('--accent', d.accent); root.style.setProperty('--accent-2', d.a2);
+      idLabel.textContent = d.label; projLabel.textContent = curProj;
+      badge.textContent = d.badge[0]; badge.className = 'id-badge' + (d.badge[1] ? ' ' + d.badge[1] : '');
+      acct.textContent = d.acct;
+      document.body.classList.toggle('readonly', d.ro);
+      document.body.setAttribute('data-identity', curId);
+      var amb = document.getElementById('id-ambient');
+      if (amb) {
+        if (curId === 'burner') { amb.textContent = '⚠ BURNER · quarantined — nothing bridges out'; amb.classList.add('show'); }
+        else if (curId === 'family') { amb.textContent = '⬤ READ-ONLY · kage can look, not act'; amb.classList.add('show'); }
+        else { amb.classList.remove('show'); }
+      }
+
+      renderWarmLive(curId);
+      renderTodayLive(curId);
+
+      renderMem(curId);   // re-scope the memory browser to the active identity (the wall, enforced in the UI)
+
+      idmenu.querySelectorAll('.mopt').forEach(function (o) { o.classList.toggle('active', o.getAttribute('data-id') === curId); });
+      var opts = '<div class="menu-h">project · within ' + d.label + '</div>';
+      Object.keys(d.projects).forEach(function (k) { opts += '<button class="mopt' + (k === curProj ? ' active' : '') + '" data-proj="' + k + '"><span class="mn">' + k + '</span></button>'; });
+      projmenu.innerHTML = opts;
+    }
+
+    Object.keys(ID).forEach(function (k) { var dot = idmenu.querySelector('[data-id="' + k + '"] .iddot'); if (dot) { dot.style.background = ID[k].accent; dot.style.color = ID[k].accent; } });
+    idmenu.querySelectorAll('.mopt').forEach(function (b) { b.addEventListener('click', function () { var prev = curId; curId = b.getAttribute('data-id'); window.curId = curId; if (prev !== curId && window.__resetChatContext) window.__resetChatContext(); curProj = ID[curId].def; idmenu.classList.remove('open'); withVT(apply); }); });
+    projmenu.addEventListener('click', function (e) { var b = e.target.closest('.mopt'); if (!b) return; curProj = b.getAttribute('data-proj'); projmenu.classList.remove('open'); withVT(apply); });
+    ctx.addEventListener('click', function (e) { e.stopPropagation(); closeAllMenus(idmenu); idmenu.classList.toggle('open'); ctx.setAttribute('aria-expanded', idmenu.classList.contains('open')); });
+    projBtn.addEventListener('click', function (e) { e.stopPropagation(); closeAllMenus(projmenu); projmenu.classList.toggle('open'); projBtn.setAttribute('aria-expanded', projmenu.classList.contains('open')); });
+    apply();
+  })();
+
+  // model limits — providers collapse to one binding row, expand to models; window = session/week/total
+  (function () {
+    // Numbers are CLOUD-CALL COUNTS per window, from real session_turns via /kage/limits --
+    // NOT % of a quota — kage records no quota ledger yet, so a "% of limit" bar would be a lie. Bars show
+    // each row's share of the busiest provider in the window (honest relative usage).
+    var list = document.getElementById('provider-list');
+    function sum(models, win) { return models.reduce(function (a, m) { return a + m[win]; }, 0); }
+
+    fetch('/kage/limits', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } })
+      .then(function (r) { return r.json(); })
+      .then(function (PROV) {
+        if (!PROV.length) {
+          list.innerHTML = '<div class="prow na"><div class="prow-head single" tabindex="-1"><span class="pchev-sp"></span><span class="pn">no cloud calls yet</span></div></div>';
+          return;
+        }
+
+        var html = '';
+        PROV.forEach(function (p) {
+          var multi = p.models.length > 1;
+          html += '<div class="prow" data-p="' + escapeHtml(p.provider) + '">';
+          html += '<button class="prow-head' + (multi ? '' : ' single') + '"' + (multi ? '' : ' tabindex="-1"') + '>';
+          html += multi ? '<span class="pchev">▸</span>' : '<span class="pchev-sp"></span>';
+          html += '<span class="pn">' + escapeHtml(p.provider) + '</span>';
+          html += '<span class="ptrack"><i style="width:0%"></i></span><span class="pp">·</span></button>';
+          if (multi) {
+            html += '<div class="pmodels">';
+            p.models.forEach(function (m) { html += '<div class="mmrow"><span class="mmn">' + escapeHtml(m.m) + (m.configured === false ? ' · removed' : '') + '</span><span class="mmt"><i style="width:0%"></i></span><span class="mmp">·</span></div>'; });
+            html += '</div>';
+          }
+          html += '</div>';
+        });
+        list.innerHTML = html;
+
+        function update(win) {
+          var maxProv = 1, maxModel = 1;
+          PROV.forEach(function (p) {
+            maxProv = Math.max(maxProv, sum(p.models, win));
+            p.models.forEach(function (m) { maxModel = Math.max(maxModel, m[win]); });
+          });
+          PROV.forEach(function (p) {
+            var row = list.querySelector('[data-p="' + p.provider + '"]');
+            var tot = sum(p.models, win);
+            var pt = row.querySelector('.ptrack'), pp = row.querySelector('.pp');
+            pt.querySelector('i').style.width = (tot / maxProv * 100) + '%';
+            pp.textContent = tot;
+            var mrows = row.querySelectorAll('.mmrow');
+            p.models.forEach(function (m, i) {
+              var mr = mrows[i]; if (!mr) return;
+              mr.querySelector('.mmt').querySelector('i').style.width = (m[win] / maxModel * 100) + '%';
+              mr.querySelector('.mmp').textContent = m[win] + (m[win] === 1 ? ' call' : ' calls');
+            });
+          });
+        }
+
+        list.addEventListener('click', function (e) {
+          var head = e.target.closest('.prow-head'); if (!head || head.classList.contains('single')) return;
+          head.closest('.prow').classList.toggle('open');
+        });
+        document.querySelectorAll('.win').forEach(function (b) {
+          b.addEventListener('click', function () {
+            document.querySelectorAll('.win').forEach(function (x) { x.classList.remove('active'); }); b.classList.add('active');
+            update(b.getAttribute('data-win'));
+          });
+        });
+        requestAnimationFrame(function () { update('session'); });
+      })
+      .catch(function () {});
+  })();
+
+  // monitor on/off — a real switch: maps to launchctl load/unload of the already-installed launchd daemons
+  // (they stay on disk; off = stopped, on = running again). No timestamp, no re-install.
+  (function () {
+    var t = document.getElementById('mon-toggle'); if (!t) return;
+    var card = document.getElementById('monitor-card'), state = document.getElementById('mon-state');
+    var dot = card.querySelector('.sdot'), sched = document.getElementById('mon-sched');
+    var on = true;
+
+    function render(nowOn) {
+      on = nowOn;
+      t.classList.toggle('on', on); t.setAttribute('aria-checked', on);
+      state.textContent = on ? 'watching' : 'off'; state.style.color = on ? '' : 'var(--faint)';
+      dot.className = 'sdot ' + (on ? 'ok live' : 'off');
+      if (sched) sched.textContent = on
+        ? 'observe every 5 min · digest 07:00 daily · launchd'
+        : 'daemons unloaded · not watching · flip on to resume';
+    }
+
+    fetch('/kage/status', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { render(!!d.monitor_running); })
+      .catch(function () {});
+
+    t.addEventListener('click', async function () {
+      t.disabled = true;
+      var url = on ? '/kage/monitor/pause' : '/kage/monitor/resume';
+      try {
+        var resp = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN, 'Content-Type': 'application/json' }, body: '{}' });
+        var d = await resp.json();
+        render(d.ok ? !on : on);
+      } catch (e) {}
+      t.disabled = false;
+    });
+  })();
+
+  // chat starts scrolled to the latest turn
+  (function () { var th = document.getElementById('thread'); if (th) th.scrollTop = th.scrollHeight; })();
+
+  // Today event count (date lives in the topbar clock — don't repeat it here)
+  window.refreshTodayCount = function () {
+    var el = document.getElementById('today-count'); if (!el) return;
+    var n = document.querySelectorAll('#today-events .tev').length;
+    // a lone "no events / memory isolated" placeholder row isn't a real event
+    if (document.querySelector('#today-events .tev-t[style]')) n = 0;
+    el.textContent = n === 0 ? 'CLEAR' : n + (n === 1 ? ' EVENT' : ' EVENTS');
+  };
+  window.refreshTodayCount();
+
+  async function renderWallIntegrityLive() {
+    var section = document.getElementById('wall-integrity-section');
+    if (!section) return;
+    try {
+      var resp = await fetch('/kage/wall-integrity', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+      var rows = await resp.json();
+      var total = rows.reduce(function (a, r) { return a + r.blocked_n; }, 0);
+      var titleN = document.getElementById('wi-n-total');
+      if (titleN) titleN.textContent = total + (total === 1 ? ' BREACH' : ' BREACHES');
+      var html = '';
+      rows.forEach(function (r) {
+        var bar = r.blocked_n === 0 ? 'no leaks' : (r.blocked_n + (r.blocked_n === 1 ? ' block' : ' blocks'));
+        html += '<div class="wi-row"><span class="wi-id">' + escapeHtml(r.identity) + '</span><span class="wi-bar">' + bar + '</span><span class="wi-n">' + r.blocked_n + '</span></div>';
+      });
+      var rowsWrap = document.getElementById('wi-rows');
+      if (rowsWrap) rowsWrap.innerHTML = html;
+    } catch (e) {}
+  }
+  renderWallIntegrityLive();
+
+  // manual todo add
+  (function () {
+    var list = document.getElementById('todo-list'), input = document.getElementById('todo-input'), btn = document.getElementById('todo-add');
+    if (!list || !input || !btn) return;
+    function add() {
+      var v = input.value.trim(); if (!v) return;
+      var l = document.createElement('label'); l.className = 'todo';
+      l.innerHTML = '<input type="checkbox"><span class="tx"></span><span class="src">manual</span>';
+      l.querySelector('.tx').textContent = v;   // textContent = no injection
+      list.appendChild(l); input.value = ''; input.focus();
+    }
+    btn.addEventListener('click', add);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+  })();
+
+  // agent drawer: card = glance, click = full detail
+  (function () {
+    var scrim = document.getElementById('scrim'), drawer = document.getElementById('drawer');
+    var title = document.getElementById('drawer-title'), sub = document.getElementById('drawer-sub');
+    var meta = { scout: ['SCOUT', 'digest · today'], queue: ['WAITING ON YOU', '4 sources'], memory: ['MEMORY', 'wall-scoped · read-only'], audit: ['TRANSPARENCY', 'audit trail · today'], doctor: ['DOCTOR', 'health · checks'], sessions: ['SESSION HISTORY', 'recorded turns'] };
+    function open(name) {
+      document.querySelectorAll('.dpanel').forEach(function (p) { p.classList.remove('show'); });
+      var panel = document.getElementById('panel-' + name); if (panel) panel.classList.add('show');
+      title.textContent = meta[name][0]; sub.textContent = meta[name][1];
+      drawer.classList.add('open'); scrim.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
+      // opening clears the "new" marker, like reading an inbox
+      var card = document.querySelector('[data-drawer="' + name + '"]'); if (card) card.classList.add('read');
+      if (name === 'scout') { var n = document.getElementById('scout-new'); if (n) n.textContent = '✓ read'; }
+    }
+    function close() { drawer.classList.remove('open'); scrim.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); }
+    document.querySelectorAll('[data-drawer]').forEach(function (b) { b.addEventListener('click', function () { open(b.getAttribute('data-drawer')); }); });
+    var ba = document.getElementById('btn-audit'); if (ba) ba.addEventListener('click', function (e) { e.stopPropagation(); open('audit'); });
+    document.getElementById('drawer-close').addEventListener('click', close);
+    scrim.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); closeAllMenus(); } });
+  })();
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function _ageStr(iso) {
+    if (!iso) return '';
+    var then = new Date(iso).getTime();
+    if (isNaN(then)) return '';
+    var mins = Math.max(0, Math.round((Date.now() - then) / 60000));
+    if (mins < 60) return mins + 'm';
+    var hrs = Math.round(mins / 60);
+    if (hrs < 24) return hrs + 'h';
+    return Math.round(hrs / 24) + 'd';
+  }
+
+  function _qHeader(src, count, desc) {
+    return '<div class="q-sec-h"><span class="qh-src">' + src + '</span>· ' + count + '<span class="qh-desc">' + desc + '</span></div>';
+  }
+
+  async function _qPost(url, body) {
+    var resp = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    return resp.json();
+  }
+
+  // unified queue — derive counts from the DOM so badge / widget / summary can't disagree with the list;
+  // show the empty state when the queue is clear (a fresh morning WILL be empty)
+  async function renderQueueLive() {
+    var body = document.getElementById('q-body');
+    var empty = document.getElementById('q-empty');
+    var qc = document.getElementById('q-count'), qo = document.getElementById('q-oldest');
+    var badge = document.getElementById('qbadge'), wqn = document.getElementById('wq-n');
+    var d;
+    try {
+      var resp = await fetch('/kage/queue', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+      d = await resp.json();
+    } catch (e) {
+      return;
+    }
+
+    var lib = d.librarian || [], cal = d.calendar || [], priv = d.privacy || [], learn = d.learn || [];
+    var n = lib.length + cal.length + priv.length + learn.length;
+    if (badge) { badge.textContent = n; badge.classList.toggle('zero', n === 0); }
+    if (wqn) wqn.textContent = n;
+    if (qc) qc.textContent = n;
+
+    var ages = [];
+    lib.forEach(function (r) { if (r.created_at) ages.push(r.created_at); });
+    cal.forEach(function (r) { if (r.created_at) ages.push(r.created_at); });
+    priv.forEach(function (r) { if (r.ts) ages.push(r.ts); });
+    ages.sort();
+    if (qo) qo.textContent = ages.length ? ('oldest ' + _ageStr(ages[0])) : '';
+
+    if (n === 0) {
+      if (empty) empty.style.display = '';
+      if (body) { body.style.display = 'none'; body.innerHTML = ''; }
+      return;
+    }
+    if (empty) empty.style.display = 'none';
+    if (body) body.style.display = '';
+
+    var html = '';
+
+    if (lib.length) {
+      html += '<div class="q-sec">' + _qHeader('librarian', lib.length, 'memory writes · sole writer');
+      lib.forEach(function (r) {
+        var text = r.sanitized_preview || r.reason || r.action || '(no preview)';
+        html += '<div class="qrow" data-approval="' + escapeHtml(r.id) + '">' +
+          '<div class="q-q">' + escapeHtml(text) + '</div>' +
+          '<div class="q-meta">' + (r.source ? '<span>' + escapeHtml(r.source) + '</span>' : '') + '<span>· identity personal</span>' + (r.created_at ? '<span class="q-age">waiting ' + _ageStr(r.created_at) + '</span>' : '') + '</div>' +
+          '<div class="q-actions"><button class="btn-sm yes" data-act="lib-approve">APPROVE</button><button class="btn-sm no" data-act="lib-reject">REJECT</button></div>' +
+          '</div>';
+      });
+      html += '</div>';
+    }
+
+    if (cal.length) {
+      html += '<div class="q-sec">' + _qHeader('calendar', cal.length, 'write arm · approve executes');
+      cal.forEach(function (r) {
+        html += '<div class="qrow" data-proposal="' + escapeHtml(r.id) + '">' +
+          '<div class="q-q">Create event <b>"' + escapeHtml(r.title) + '"</b> — ' + escapeHtml(r.start) + '–' + escapeHtml(r.end) + '?</div>' +
+          '<div class="q-meta"><span>identity personal</span><span>· EventKit create-only</span>' + (r.created_at ? '<span class="q-age">waiting ' + _ageStr(r.created_at) + '</span>' : '') + '</div>' +
+          '<div class="q-prop-tog" onclick="this.closest(\'.qrow\').classList.toggle(\'open\')">view full proposal <span class="rcv">›</span></div>' +
+          '<div class="q-prop">## calendar proposal\ntitle:    ' + escapeHtml(r.title) + '\nwhen:     ' + escapeHtml(r.start) + ' – ' + escapeHtml(r.end) + '\ncalendar: ' + escapeHtml(r.calendar) + '\nwhy:      ' + escapeHtml(r.why) + '\n—\ncreate-only · no delete/reschedule · reversible by you</div>' +
+          '<div class="q-actions"><button class="btn-sm yes" data-act="cal-approve">APPROVE &amp; CREATE</button><button class="btn-sm no" data-act="cal-reject">REJECT</button></div>' +
+          '</div>';
+      });
+      html += '</div>';
+    }
+
+    if (priv.length) {
+      html += '<div class="q-sec">' + _qHeader('privacy', priv.length, 'gate review · new match');
+      priv.forEach(function (r) {
+        html += '<div class="qrow" data-privacy="' + escapeHtml(r.id) + '">' +
+          '<div class="q-q">New PII-looking value before a cloud call: <b>' + escapeHtml(r.value) + '</b> (' + escapeHtml(r.type || 'unknown') + ').</div>' +
+          '<div class="q-meta"><span>from ' + escapeHtml(r.source || 'unknown') + '</span><span>· not sent anywhere yet</span>' + (r.ts ? '<span class="q-age">waiting ' + _ageStr(r.ts) + '</span>' : '') + '</div>' +
+          '<div class="q-actions"><button class="btn-sm vault" data-act="priv-vault">VAULT</button><button class="btn-sm" data-act="priv-allow" title="ALLOW weakens the egress gate — CLI-only. Run: kage allow" disabled>ALLOW</button><button class="btn-sm no" data-act="priv-skip">SKIP</button></div>' +
+          '</div>';
+      });
+      html += '</div>';
+    }
+
+    if (learn.length) {
+      html += '<div class="q-sec">' + _qHeader('learn', learn.length, 'layer 6 · self-written prompt');
+      learn.forEach(function (r) {
+        html += '<div class="qrow" data-task-class="' + escapeHtml(r.task_class) + '">' +
+          '<div class="q-q">kage distilled a new rule for task-class <b>' + escapeHtml(r.task_class) + '</b>. Accept into the live prompt?</div>' +
+          '<div class="q-meta"><span>task-class routing</span></div>' +
+          '<div class="q-actions"><button class="btn-sm yes" data-act="learn-accept">ACCEPT</button></div>' +
+          '</div>';
+      });
+      html += '</div>';
+    }
+
+    body.innerHTML = html;
+
+    body.querySelectorAll('[data-act]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var row = btn.closest('.qrow');
+        var act = btn.getAttribute('data-act');
+        btn.disabled = true;
+        try {
+          if (act === 'lib-approve') await _qPost('/kage/queue/approve', { approval_id: row.getAttribute('data-approval') });
+          else if (act === 'lib-reject') await _qPost('/kage/queue/reject', { approval_id: row.getAttribute('data-approval') });
+          else if (act === 'cal-approve') await _qPost('/kage/calendar/approve', { proposal_id: row.getAttribute('data-proposal') });
+          else if (act === 'cal-reject') await _qPost('/kage/calendar/reject', { proposal_id: row.getAttribute('data-proposal') });
+          else if (act === 'priv-vault') await _qPost('/kage/privacy/vault', { id: row.getAttribute('data-privacy') });
+          else if (act === 'priv-skip') await _qPost('/kage/privacy/skip', { id: row.getAttribute('data-privacy') });
+          else if (act === 'learn-accept') await _qPost('/kage/learn/accept', { task_class: row.getAttribute('data-task-class') });
+          renderQueueLive();
+        } catch (e) {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+  renderQueueLive();
+
+  // audit filters — kind chips + failures-only; header count reflects only what's shown.
+  // rows are re-queried live on every apply() (not captured once) so a renderAuditLive()
+  // DOM rebuild doesn't leave the filter buttons operating on stale, removed elements.
+  (function () {
+    var kind = 'all', failOnly = false;
+    function apply() {
+      var rows = document.querySelectorAll('#alog-rows .arow');
+      var shown = 0;
+      rows.forEach(function (r) {
+        var vis = (kind === 'all' || r.getAttribute('data-k') === kind) && (!failOnly || r.getAttribute('data-fail') === '1');
+        r.classList.toggle('hide', !vis); if (vis) shown++;
+      });
+      var h = document.getElementById('alog-h');
+      if (h) h.textContent = shown + ' shown' + (failOnly ? ' · failures only' : ' · every cloud egress masked');
+    }
+    document.querySelectorAll('.af-k').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('.af-k').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active'); kind = b.getAttribute('data-k'); apply();
+      });
+    });
+    var ff = document.getElementById('af-fail');
+    if (ff) ff.addEventListener('click', function () { failOnly = !failOnly; ff.classList.toggle('active', failOnly); apply(); });
+    window.__auditFilterApply = apply;
+    apply();
+  })();
+
+  // memory search — filter the wall-scoped list client-side; empty-state when nothing matches.
+  // exposed as window.__memFilter so a re-scope (identity switch) re-applies the current term.
+  (function () {
+    var input = document.getElementById('mem-search'); if (!input) return;
+    window.__memFilter = function () {
+      var q = input.value.trim().toLowerCase(), rows = document.querySelectorAll('#mem-list .mrow'), shown = 0;
+      rows.forEach(function (r) { var hit = r.textContent.toLowerCase().indexOf(q) !== -1; r.style.display = hit ? '' : 'none'; if (hit) shown++; });
+      var empty = document.getElementById('mem-empty'); if (empty) empty.style.display = shown ? 'none' : '';
+      var c = document.getElementById('mem-count'); if (c) c.textContent = q ? shown + ' match' + (shown === 1 ? '' : 'es') : 'recent · newest first';
+    };
+    input.addEventListener('input', window.__memFilter);
+  })();
+
+  // doctor reindex + learn rollback — real backends (kage reindex / kage learn --rollback), so these are
+  // live affordances (like the queue APPROVE buttons), not seams. Transient feedback stands in for the wire.
+  (function () {
+    var ri = document.getElementById('do-reindex');
+    if (ri) ri.addEventListener('click', async function () {
+      if (ri.disabled) return;
+      var was = ri.textContent;
+      ri.disabled = true; ri.textContent = 'reindexing…';
+      try {
+        var resp = await fetch('/kage/reindex', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ force: false }),
+        });
+        var d = await resp.json();
+        ri.textContent = d.ok ? '✓ in sync' : '✗ failed';
+      } catch (e) {
+        ri.textContent = '✗ failed';
+      }
+      setTimeout(function () { ri.textContent = was; ri.disabled = false; }, 1400);
+    });
+
+    async function renderLearnRollbackLive() {
+      var rb = document.getElementById('do-rollback');
+      if (!rb) return;
+      try {
+        var resp = await fetch('/kage/learn', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+        var d = await resp.json();
+        var ver = d.versions && d.versions.router;
+        var verEl = rb.closest('.cl-lrow').querySelector('b');
+        if (verEl && ver !== undefined && ver !== null) verEl.textContent = ver;
+        rb.disabled = (ver === undefined || ver === null);
+        var pc = document.getElementById('cl-pending');
+        if (pc) pc.textContent = (d.pending_count != null ? d.pending_count : '0');
+      } catch (e) {}
+    }
+
+    var rb = document.getElementById('do-rollback');
+    if (rb) rb.addEventListener('click', async function () {
+      if (rb.disabled) return;
+      var was = rb.textContent;
+      rb.disabled = true; rb.textContent = 'rolling back…';
+      try {
+        var resp = await fetch('/kage/learn/rollback', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ task_class: 'router' }),
+        });
+        var d = await resp.json();
+        rb.textContent = d.ok ? '✓ rolled back' : '✗ ' + (d.reason || 'failed');
+      } catch (e) {
+        rb.textContent = '✗ failed';
+      }
+      setTimeout(function () { rb.textContent = was; rb.disabled = false; renderLearnRollbackLive(); }, 1600);
+    });
+
+    renderLearnRollbackLive();
+  })();
+
+  // Cycle 36 Slice 0 — wire doctor/audit/sessions drawers to the real backend.
+  // window.KAGE_TOKEN is injected server-side (serve.py _serve_index); on the
+  // published design-mockup artifact (no server behind it) every fetch fails
+  // silently and the static demo rows above stay exactly as designed.
+  async function renderDoctorLive() {
+    try {
+      const resp = await fetch('/kage/doctor', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const checksEl = document.getElementById('doctor-checks');
+      const headEl = document.getElementById('doctor-h');
+      const alertsEl = document.getElementById('doctor-alerts');
+      if (!checksEl) return;
+      const passCount = data.checks.filter(c => c.ok).length;
+      const failCount = data.checks.length - passCount;
+      if (headEl) headEl.textContent = `kage doctor · ${data.checks.length} checks · ${passCount} pass` + (failCount ? ` · ${failCount} warn` : '');
+      checksEl.innerHTML = '';
+      data.checks.forEach(c => {
+        const row = document.createElement('div');
+        row.className = 'dchk ' + (c.ok ? 'ok' : 'warn');
+        const iSpan = document.createElement('span'); iSpan.className = 'dc-i'; iSpan.textContent = c.ok ? '✓' : '!';
+        const nSpan = document.createElement('span'); nSpan.className = 'dc-n'; nSpan.textContent = c.label;
+        const dSpan = document.createElement('span'); dSpan.className = 'dc-d'; dSpan.textContent = c.detail || '';
+        row.appendChild(iSpan); row.appendChild(nSpan); row.appendChild(dSpan);
+        checksEl.appendChild(row);
+      });
+      if (alertsEl) {
+        alertsEl.innerHTML = '';
+        if (data.alerts.length === 0) {
+          const none = document.createElement('div'); none.className = 'd-alert none'; none.textContent = '✓ no open alerts — silent until something needs you';
+          alertsEl.appendChild(none);
+        } else {
+          data.alerts.forEach(a => {
+            const row = document.createElement('div'); row.className = 'd-alert';
+            const msgSpan = document.createElement('span'); msgSpan.textContent = a.msg;
+            const tSpan = document.createElement('span'); tSpan.className = 'da-t'; tSpan.textContent = (a.ts || '').slice(0, 16).replace('T', ' ');
+            row.appendChild(msgSpan); row.appendChild(tSpan);
+            alertsEl.appendChild(row);
+          });
+        }
+      }
+    } catch (e) {
+      if (window.KAGE_TOKEN !== '__KAGE_TOKEN__') {
+        var cEl = document.getElementById('doctor-checks');
+        if (cEl) cEl.innerHTML = '<div style="color:var(--faint);font-size:11px;padding:8px 2px">couldn\'t reach kage — no health checks shown</div>';
+        var aEl = document.getElementById('doctor-alerts');
+        if (aEl) aEl.innerHTML = '';
+      }
+    }
+  }
+
+  async function renderAuditLive() {
+    try {
+      const resp = await fetch('/kage/audit?limit=200', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const rowsEl = document.getElementById('alog-rows');
+      const headEl = document.getElementById('alog-h');
+      if (!rowsEl) return;
+      rowsEl.innerHTML = '';
+      data.rows.forEach(record => {
+        const recType = record.type || record.event || '';
+        let bucket = 'event';
+        if (recType.indexOf('egress') !== -1 || recType.indexOf('gate') !== -1) bucket = 'egress';
+        else if (recType.indexOf('arm') !== -1) bucket = 'arm';
+        const isFail = record.ok === false || recType.indexOf('fail') !== -1 || recType.indexOf('block') !== -1 || recType.indexOf('dropped') !== -1;
+        const row = document.createElement('div');
+        row.className = 'arow ' + bucket;
+        row.setAttribute('data-k', bucket);
+        if (isFail) row.setAttribute('data-fail', '1');
+        const atSpan = document.createElement('span'); atSpan.className = 'at'; atSpan.textContent = (record.ts || '').slice(11, 16) || (record.ts || '');
+        const typeSpan = document.createElement('span'); typeSpan.className = 'atype'; typeSpan.textContent = recType.toUpperCase();
+        const adSpan = document.createElement('span'); adSpan.className = 'ad'; adSpan.textContent = recType + ' · ' + (record.ts || '');
+        const astSpan = document.createElement('span'); astSpan.className = 'ast ' + (isFail ? 'bad' : 'ok'); astSpan.textContent = isFail ? '⚠' : '✓';
+        row.appendChild(atSpan); row.appendChild(typeSpan); row.appendChild(adSpan); row.appendChild(astSpan);
+        rowsEl.appendChild(row);
+      });
+      if (headEl) headEl.textContent = data.total + ' shown';
+      if (window.__auditFilterApply) window.__auditFilterApply();
+    } catch (e) {
+      if (window.KAGE_TOKEN !== '__KAGE_TOKEN__') {
+        var el = document.getElementById('alog-rows');
+        if (el) el.innerHTML = '<div style="color:var(--faint);font-size:11px;padding:8px 2px">couldn\'t reach kage — no audit rows shown</div>';
+      }
+    }
+  }
+
+  async function renderSessionsLive() {
+    try {
+      const resp = await fetch('/kage/sessions?identity=personal&limit=50', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const listEl = document.getElementById('shist-rows');
+      const headEl = document.getElementById('sessions-h');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      data.turns.forEach(turn => {
+        const row = document.createElement('div'); row.className = 'shrow';
+        const top = document.createElement('div'); top.className = 'sh-top';
+        const qSpan = document.createElement('span'); qSpan.className = 'sh-q'; qSpan.textContent = (turn.content || '').slice(0, 80);
+        const tSpan = document.createElement('span'); tSpan.className = 'sh-t'; tSpan.textContent = (turn.ts || '').slice(11, 16);
+        top.appendChild(qSpan); top.appendChild(tSpan);
+        const meta = document.createElement('div'); meta.className = 'sh-meta';
+        const isLocal = (turn.destination || '').indexOf('ollama') !== -1 || (turn.model || '').indexOf('local') !== -1;
+        const destSpan = document.createElement('span'); destSpan.className = 'sh-dest ' + (isLocal ? 'loc' : 'cld');
+        destSpan.textContent = (isLocal ? 'local · ' : 'cloud · ') + (turn.model || turn.destination || '');
+        const idSpan = document.createElement('span'); idSpan.className = 'sh-id'; idSpan.textContent = (turn.identity || '') + ' / ' + (turn.project || '');
+        meta.appendChild(destSpan); meta.appendChild(idSpan);
+        row.appendChild(top); row.appendChild(meta);
+        listEl.appendChild(row);
+      });
+      if (headEl) headEl.textContent = 'recorded turns · chat + serve · this identity';
+    } catch (e) {
+      if (window.KAGE_TOKEN !== '__KAGE_TOKEN__') {
+        var el = document.getElementById('shist-rows');
+        if (el) el.innerHTML = '<div style="color:var(--faint);font-size:11px;padding:8px 2px">couldn\'t reach kage — no session history shown</div>';
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-drawer="doctor"]').forEach(function (b) { b.addEventListener('click', renderDoctorLive); });
+  var btnAudit = document.getElementById('btn-audit'); if (btnAudit) btnAudit.addEventListener('click', renderAuditLive);
+  document.querySelectorAll('[data-drawer="sessions"]').forEach(function (b) { b.addEventListener('click', renderSessionsLive); });
+  document.querySelectorAll('[data-drawer="queue"]').forEach(function (b) { b.addEventListener('click', renderQueueLive); });
+
+  // live chat -- wires the composer to real /v1/chat/completions + a real provenance receipt
+  (function () {
+    var thread = document.getElementById('thread');
+    var textarea = document.querySelector('.composer textarea');
+    var sendBtn = document.querySelector('.composer .send');
+    if (!thread || !textarea || !sendBtn) return;
+    var chatId = 'cockpit-' + Math.random().toString(36).slice(2);
+    var history = [];
+    window.__resetChatContext = function () { chatId = 'cockpit-' + Math.random().toString(36).slice(2); history = []; };
+
+    function scrollDown() { thread.scrollTop = thread.scrollHeight; }
+
+    function addUserBubble(text) {
+      var t = document.createElement('div'); t.className = 'turn msg-user';
+      var b = document.createElement('div'); b.className = 'bubble'; b.textContent = text;
+      t.appendChild(b); thread.appendChild(t); scrollDown();
+    }
+
+    function addThinkingTurn() {
+      var t = document.createElement('div'); t.className = 'turn'; t.id = 'live-thinking';
+      t.innerHTML = '<div class="who">kage</div><div class="answer"><p>…</p></div>';
+      thread.appendChild(t); scrollDown();
+      return t;
+    }
+
+    function receiptHtml(prov, providerLabel, ms) {
+      prov = prov || {};
+      var armNames = Array.isArray(prov.arm_names) ? prov.arm_names : [];
+      var egressDiff = Array.isArray(prov.egress_diff) ? prov.egress_diff : [];
+      var maskedCount = prov.masked_count || 0;
+      var loc = prov.destination === 'ollama';
+      var chip = loc ? '<span class="loc">◉ local</span>' : '<span class="cld">☁ cloud</span>';
+      var maskCls = maskedCount > 0 ? 'msk' : 'loc';
+      var armLabel = armNames.length + (armNames.length === 1 ? ' arm' : ' arms');
+      var html = '<div class="receipt" onclick="this.classList.toggle(\'open\')">' + chip +
+        '<span class="rsep">·</span><span>' + escapeHtml(providerLabel) + '</span>' +
+        '<span class="rsep">·</span><span>' + armLabel + '</span>' +
+        '<span class="rsep">·</span><span class="' + maskCls + '">' + maskedCount + ' masked</span>' +
+        '<span class="rcv">›</span></div>';
+      var flow = 'query <span class="ar">→</span> arms: <b>' + escapeHtml(armNames.join(', ') || 'none') + '</b> ' +
+        '<span class="ar">→</span> <span class="' + (loc ? 'loc' : 'cld') + '">' + (loc ? 'stayed local' : 'escalated to cloud') + '</span> ' +
+        '<span class="ar">→</span> gate <b>' + maskedCount + ' masked</b> <span class="ar">→</span> ' + escapeHtml(providerLabel) + ' <span class="ar">→</span> ' + ms + 'ms';
+      html += '<div class="rflow">' + flow + '</div>';
+      if (maskedCount > 0 && egressDiff.length) {
+        var rows = egressDiff.map(function (p) {
+          return '<div class="egrow"><span class="real">' + escapeHtml(p.value) + '</span><span class="arw">→</span><span class="dum">' + escapeHtml(p.placeholder) + '</span></div>';
+        }).join('');
+        html += '<div class="egdiff"><div class="egtog" onclick="this.parentElement.classList.toggle(\'open\')">🛡 what the cloud actually saw <span class="rcv">›</span></div>' +
+          '<div class="egbody"><div class="eghead">' + prov.masked_count + ' values substituted before dispatch · restored in your copy</div>' + rows + '</div></div>';
+      } else if (loc) {
+        html += '<div class="eglocal">🛡 Stayed fully local — nothing left your machine.</div>';
+      }
+      return html;
+    }
+
+    function replaceThinking(node, answerText, prov, providerLabel, ms) {
+      var answer = document.createElement('div'); answer.className = 'answer';
+      var p = document.createElement('p'); p.textContent = answerText;
+      answer.appendChild(p);
+      var wrap = document.createElement('div'); wrap.innerHTML = receiptHtml(prov, providerLabel, ms);
+      while (wrap.firstChild) answer.appendChild(wrap.firstChild);
+      node.innerHTML = '<div class="who">kage</div>';
+      node.appendChild(answer);
+      node.removeAttribute('id');
+      scrollDown();
+    }
+
+    function replaceThinkingError(node, message) {
+      node.innerHTML = '<div class="who">kage</div><div class="answer"><p>' + message + '</p></div>';
+      node.removeAttribute('id');
+      scrollDown();
+    }
+
+    async function send() {
+      var text = textarea.value.trim();
+      if (!text) return;
+      addUserBubble(text);
+      textarea.value = '';
+      sendBtn.disabled = true;
+      var thinking = addThinkingTurn();
+      var t0 = performance.now();
+      try {
+        var resp = await fetch('/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + window.KAGE_TOKEN,
+            'X-OpenWebUI-Chat-Id': chatId,
+            'X-Kage-Identity': window.curId || 'personal',
+          },
+          body: JSON.stringify({ model: 'kage', messages: history.concat([{ role: 'user', content: text }]) }),
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        var data = await resp.json();
+        var ms = Math.round(performance.now() - t0);
+        var raw = data.choices[0].message.content;
+        var m = raw.match(/\n\n\[(.+) · (\d+)ms\]$/);
+        var answerText = m ? raw.slice(0, m.index) : raw;
+        var providerLabel = m ? m[1].replace(/^local:/, '') : '';
+        var latency = m ? m[2] : ms;
+        var prov = data.kage_provenance;
+        history.push({ role: 'user', content: text });
+        history.push({ role: 'assistant', content: answerText });
+        replaceThinking(thinking, answerText, prov, providerLabel, latency);
+      } catch (e) {
+        replaceThinkingError(thinking, 'kage: something went wrong reaching the server — ' + e.message);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    sendBtn.addEventListener('click', send);
+    textarea.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    });
+  })();
+
+  // footer vitals -- RAM/SESSION/UPTIME/MASK->REST/CLOUD sparkline from /kage/status + /kage/cloud-sparkline
+  (function () {
+    var ramBar = document.getElementById('ram-bar'), ramVal = document.getElementById('ram-val');
+    var sessionVal = document.getElementById('session-val');
+    var uptimeVal = document.getElementById('uptime-val');
+    var maskVal = document.getElementById('mask-rest-val');
+    if (!ramBar && !sessionVal && !uptimeVal && !maskVal) return;
+
+    function fmtUptime(s) {
+      var d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+      if (d > 0) return d + 'd ' + (h < 10 ? '0' : '') + h + 'h';
+      if (h > 0) return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+      return m + 'm';
+    }
+
+    fetch('/kage/status', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (ramBar && ramVal) {
+          if (typeof d.ram_percent === 'number') {
+            ramBar.style.width = d.ram_percent + '%';
+            ramVal.textContent = Math.round(d.ram_percent) + '%';
+          } else {
+            ramVal.textContent = 'n/a';
+          }
+        }
+        if (sessionVal) sessionVal.textContent = d.session_turns + (d.session_turns === 1 ? ' turn' : ' turns');
+        if (uptimeVal) uptimeVal.textContent = fmtUptime(d.uptime_seconds || 0);
+        if (maskVal) maskVal.textContent = d.mask_restored_count;
+      })
+      .catch(function () {});
+
+    var area = document.getElementById('spark-area'), line = document.getElementById('spark-line'), dot = document.getElementById('spark-dot');
+    if (!area || !line || !dot) return;
+    fetch('/kage/cloud-sparkline', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } })
+      .then(function (r) { return r.json(); })
+      .then(function (counts) {
+        if (!counts.length) return;
+        var W = 58, H = 18, y0 = H;
+        var ymax = Math.max(1, Math.max.apply(null, counts));
+        var sx = function (i) { return i * (W / (counts.length - 1)); };
+        var sy = function (v) { return H - (v / ymax) * (H - 2); };
+        var pts = counts.map(function (v, i) { return [sx(i), sy(v)]; });
+        var linePath = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+        var areaPath = linePath + ' L' + pts[pts.length - 1][0].toFixed(1) + ',' + y0 + ' L' + pts[0][0].toFixed(1) + ',' + y0 + ' Z';
+        area.setAttribute('d', areaPath);
+        line.setAttribute('d', linePath);
+        var last = pts[pts.length - 1];
+        dot.setAttribute('cx', last[0]); dot.setAttribute('cy', last[1]);
+      })
+      .catch(function () {});
+  })();
+</script>
+</body>
+</html>

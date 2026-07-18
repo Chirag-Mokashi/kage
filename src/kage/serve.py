@@ -1,23 +1,30 @@
 """kage serve — local OpenAI-compatible chat endpoint (the face's spine).
 
-Single-threaded, localhost-only, token-gated. Non-streaming (slice 1).
+Threaded (Cycle 36), localhost-only, Host-checked, token-gated. Serves the cockpit UI at / and /kage/* read endpoints alongside the existing /v1/* chat API.
 """
 from __future__ import annotations
 import asyncio
 import json
 import secrets
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
+from kage import cli as _cli
 from kage import engine
+from kage import webapi
+
+_STATIC_DIR = Path(__file__).parent / "static"
 
 
 class _Handler(BaseHTTPRequestHandler):
     cfg: dict = {}
     token: str = ""
     destination: str = "ollama"
+    allowed_hosts: set[str] = set()
+    start_time: float = 0.0
 
-    def _send_json(self, code: int, obj: dict) -> None:
+    def _send_json(self, code: int, obj: dict | list) -> None:
         body = json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -26,23 +33,107 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _authed(self) -> bool:
-        return self.headers.get("Authorization", "") == f"Bearer {self.token}"
+        return secrets.compare_digest(self.headers.get("Authorization", ""), f"Bearer {self.token}")
+
+    def _host_ok(self) -> bool:
+        return self.headers.get("Host", "") in self.allowed_hosts
+
+    def _serve_index(self) -> None:
+        try:
+            html = (_STATIC_DIR / "cockpit.html").read_text()
+        except OSError:
+            self._send_json(404, {"error": "cockpit UI not found"})
+            return
+        html = html.replace("__KAGE_TOKEN__", self.token)
+        body = html.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _query(self) -> dict:
+        from urllib.parse import urlsplit, parse_qs
+        qs = parse_qs(urlsplit(self.path).query)
+        return {k: v[0] for k, v in qs.items()}
 
     def do_GET(self) -> None:
+        from urllib.parse import urlsplit
+        if not self._host_ok():
+            self._send_json(403, {"error": "forbidden host"})
+            return
+        path = urlsplit(self.path).path.rstrip("/")
+        if path == "":
+            self._serve_index()
+            return
         if not self._authed():
             self._send_json(401, {"error": "unauthorized"})
             return
-        if self.path.rstrip("/") == "/v1/models":
+        if path == "/v1/models":
             self._send_json(200, {"object": "list", "data": [{"id": "kage", "object": "model", "created": int(time.time()), "owned_by": "kage"}]})
+            return
+        elif path == "/kage/status":
+            result = webapi.get_status(self.cfg)
+            result["uptime_seconds"] = int(time.monotonic() - self.start_time)
+            self._send_json(200, result)
+            return
+        elif path == "/kage/warm":
+            q = self._query()
+            identity = q.get("identity", "personal")
+            self._send_json(200, webapi.get_warm(identity))
+            return
+        elif path == "/kage/today":
+            q = self._query()
+            identity = q.get("identity", "personal")
+            self._send_json(200, asyncio.run(webapi.get_today(identity)))
+            return
+        elif path == "/kage/limits":
+            self._send_json(200, webapi.get_limits())
+            return
+        elif path == "/kage/moving-line":
+            self._send_json(200, webapi.get_moving_line())
+            return
+        elif path == "/kage/wall-integrity":
+            self._send_json(200, webapi.get_wall_integrity())
+            return
+        elif path == "/kage/cloud-sparkline":
+            self._send_json(200, webapi.get_cloud_sparkline())
+            return
+        elif path == "/kage/doctor":
+            self._send_json(200, webapi.get_doctor())
+            return
+        elif path == "/kage/audit":
+            q = self._query()
+            fail_only = q.get("fail", "").lower() in ("1", "true")
+            limit = int(q["limit"]) if q.get("limit", "").isdigit() else 200
+            self._send_json(200, webapi.get_audit(day=q.get("day"), kind=q.get("kind"), fail_only=fail_only, limit=limit))
+            return
+        elif path == "/kage/sessions":
+            q = self._query()
+            identity = q.get("identity", "personal")
+            limit = int(q["limit"]) if q.get("limit", "").isdigit() else 50
+            self._send_json(200, webapi.get_sessions(identity=identity, limit=limit))
+            return
+        elif path == "/kage/queue":
+            self._send_json(200, webapi.get_queue())
+            return
+        elif path == "/kage/learn":
+            self._send_json(200, webapi.get_learn())
+            return
         else:
             self._send_json(404, {"error": "not found"})
+            return
 
     def do_POST(self) -> None:
+        if not self._host_ok():
+            self._send_json(403, {"error": "forbidden host"})
+            return
         if not self._authed():
             self._send_json(401, {"error": "unauthorized"})
             return
-        if self.path.rstrip("/") != "/v1/chat/completions":
-            self._send_json(404, {"error": "not found"})
+        path = self.path.rstrip("/")
+        if path != "/v1/chat/completions":
+            self._handle_kage_write(path)
             return
         length = int(self.headers.get("Content-Length", 0))
         try:
@@ -56,13 +147,15 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": "no messages"})
             return
         question = messages[-1].get("content", "")
+        destination = _cli._resolve_chat_destination(model, question, self.cfg, self.destination)
         history = [{"role": m["role"], "content": m["content"]} for m in messages[:-1] if m.get("role") in ("user", "assistant") and m.get("content")]
         chat_id = self.headers.get("X-OpenWebUI-Chat-Id", "")
+        identity = self.headers.get("X-Kage-Identity", "personal")
         if body.get("stream"):
-            self._stream_response(question, history, chat_id)
+            self._stream_response(question, history, chat_id, identity, destination)
             return
         t0 = time.monotonic()
-        result = asyncio.run(engine.answer_once(question, history, "personal", None, self.cfg, self.destination))
+        result = asyncio.run(engine.answer_once(question, history, identity, None, self.cfg, destination))
         latency_ms = int((time.monotonic() - t0) * 1000)
         content = f"{result['answer']}\n\n[{result['provider']} · {latency_ms}ms]"
         self._send_json(200, {
@@ -72,10 +165,114 @@ class _Handler(BaseHTTPRequestHandler):
             "model": model,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"]},
         })
-        self._record(chat_id, question, result["answer"], result["sources"])
+        self._record(chat_id, question, result["answer"], result["sources"], identity, result["destination"])
 
-    def _stream_response(self, question: str, history: list[dict], chat_id: str) -> None:
+    def _read_json_body(self) -> dict | None:
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            self._send_json(400, {"error": "invalid json"})
+            return None
+        return body
+
+    def _handle_kage_write(self, path: str) -> None:
+        if path == "/kage/queue/approve":
+            body = self._read_json_body()
+            if body is None:
+                return
+            approval_id = body.get("approval_id", "")
+            if not approval_id:
+                self._send_json(400, {"error": "approval_id required"})
+                return
+            self._send_json(200, webapi.post_queue_approve(approval_id))
+            return
+        if path == "/kage/queue/reject":
+            body = self._read_json_body()
+            if body is None:
+                return
+            approval_id = body.get("approval_id", "")
+            if not approval_id:
+                self._send_json(400, {"error": "approval_id required"})
+                return
+            reason = body.get("reason", "")
+            self._send_json(200, webapi.post_queue_reject(approval_id, reason))
+            return
+        if path == "/kage/calendar/approve":
+            body = self._read_json_body()
+            if body is None:
+                return
+            proposal_id = body.get("proposal_id", "")
+            if not proposal_id:
+                self._send_json(400, {"error": "proposal_id required"})
+                return
+            self._send_json(200, webapi.post_calendar_approve(proposal_id))
+            return
+        if path == "/kage/calendar/reject":
+            body = self._read_json_body()
+            if body is None:
+                return
+            proposal_id = body.get("proposal_id", "")
+            if not proposal_id:
+                self._send_json(400, {"error": "proposal_id required"})
+                return
+            self._send_json(200, webapi.post_calendar_reject(proposal_id))
+            return
+        if path == "/kage/monitor/pause":
+            self._send_json(200, webapi.post_monitor_pause())
+            return
+        if path == "/kage/monitor/resume":
+            self._send_json(200, webapi.post_monitor_resume())
+            return
+        if path == "/kage/learn/accept":
+            body = self._read_json_body()
+            if body is None:
+                return
+            task_class = body.get("task_class")
+            self._send_json(200, webapi.post_learn_accept(task_class))
+            return
+        if path == "/kage/learn/rollback":
+            body = self._read_json_body()
+            if body is None:
+                return
+            task_class = body.get("task_class", "")
+            if not task_class:
+                self._send_json(400, {"error": "task_class required"})
+                return
+            self._send_json(200, webapi.post_learn_rollback(task_class))
+            return
+        if path == "/kage/reindex":
+            body = self._read_json_body()
+            if body is None:
+                return
+            force = bool(body.get("force", False))
+            self._send_json(200, webapi.post_reindex(force=force))
+            return
+        if path == "/kage/privacy/vault":
+            body = self._read_json_body()
+            if body is None:
+                return
+            entry_id = body.get("id", "")
+            if not entry_id:
+                self._send_json(400, {"error": "id required"})
+                return
+            self._send_json(200, webapi.post_privacy_vault(entry_id))
+            return
+        if path == "/kage/privacy/skip":
+            body = self._read_json_body()
+            if body is None:
+                return
+            entry_id = body.get("id", "")
+            if not entry_id:
+                self._send_json(400, {"error": "id required"})
+                return
+            self._send_json(200, webapi.post_privacy_skip(entry_id))
+            return
+        self._send_json(404, {"error": "not found"})
+
+    def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str) -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -90,7 +287,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
 
         async def _run() -> None:
-            async for d in engine.answer_stream(question, history, "personal", None, self.cfg, self.destination):
+            async for d in engine.answer_stream(question, history, identity, None, self.cfg, destination):
                 if d["type"] == "reasoning":
                     _emit({"reasoning_content": d["delta"]})
                 else:
@@ -103,7 +300,7 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 _emit({"content": f"\n\n[kage: stream interrupted -- {exc}]"})
             latency_ms = int((time.monotonic() - t0) * 1000)
-            prov = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if self.destination == "ollama" else self.destination
+            prov = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if destination == "ollama" else destination
             _emit({"content": f"\n\n[{prov} · {latency_ms}ms]"})
             stop = {"id": "chatcmpl-kage", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
             self.wfile.write(f"data: {json.dumps(stop)}\n\n".encode())
@@ -111,15 +308,15 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
         except OSError:
             pass
-        self._record(chat_id, question, "".join(parts), [])
+        self._record(chat_id, question, "".join(parts), [], identity, destination)
 
-    def _record(self, chat_id: str, question: str, answer: str, sources: list) -> None:
+    def _record(self, chat_id: str, question: str, answer: str, sources: list, identity: str, destination: str) -> None:
         if not chat_id or question.lstrip().startswith("### Task:") or not answer:
             return
         try:
             from kage import session as _session
-            model = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if self.destination == "ollama" else self.destination
-            _session._record_owui_turn(f"owui-{chat_id}", "personal", None, self.destination, question, answer, sources, model)
+            model = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if destination == "ollama" else destination
+            _session._record_owui_turn(f"owui-{chat_id}", identity, None, destination, question, answer, sources, model)
         except Exception:
             pass
 
@@ -133,8 +330,11 @@ def run(cfg: dict, host: str = "127.0.0.1", port: int | None = None, token: str 
     _Handler.cfg = cfg
     _Handler.token = token
     _Handler.destination = cfg.get("serve_destination", "ollama")
-    server = HTTPServer((host, port), _Handler)
-    print(f"kage serving on http://{host}:{port}/v1  (destination: {_Handler.destination})")
+    _Handler.start_time = time.monotonic()
+    server = ThreadingHTTPServer((host, port), _Handler)
+    bound_port = server.server_address[1]
+    _Handler.allowed_hosts = {f"127.0.0.1:{bound_port}", f"localhost:{bound_port}"}
+    print(f"kage serving on http://{host}:{bound_port}/v1  (destination: {_Handler.destination})")
     print(f"Bearer token: {token}")
     try:
         server.serve_forever()

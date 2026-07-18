@@ -56,6 +56,7 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
         context = (context + "\n\nARM DATA:\n" + arm_context) if context else ("ARM DATA:\n" + arm_context)
 
     context_bar = ""
+    warm_facts_count = 0
     if cfg.get("warm_context", False):
         from kage import warm, warm_producers
         try:
@@ -63,10 +64,11 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
         except Exception:
             pass
         _facts = {f.key: f.value for f in warm.active_facts(runtime.config.warm_path, identity) if f.value}
+        warm_facts_count = len(_facts)
         context_bar = warm_producers.render_s(identity, project, False, _facts)
 
     q_for_answer = f"[{context_bar}]\n{question}" if context_bar else question
-    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked}
+    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "warm_facts_count": warm_facts_count}
 
 
 def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dict) -> dict:
@@ -89,12 +91,26 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
     if prep["masked"] and _req_map and answer:
         from kage.redact import restore as _restore
         answer = _restore(answer, _req_map)
+        pii_type_counts = {t: sum(1 for k in _req_map if k.lstrip("[").rsplit("_", 1)[0] == t) for t in sorted({k.lstrip("[").rsplit("_", 1)[0] for k in _req_map})}
+        _cli._write_audit({"ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"), "type": "chat_dispatch", "destination": destination, "substitution_count": len(_req_map), "pii_type_counts": pii_type_counts})
+
+    egress_diff = [{"placeholder": k, "value": v} for k, v in _req_map.items()] if prep["masked"] else []
 
     if destination == "ollama":
         used_provider = f"local:{cfg.get('ollama_model', 'qwen3:14b')}"
     else:
         used_provider = destination
-    return {"answer": answer, "sources": prep["sources"], "provider": used_provider, "withheld_count": prep["withheld_count"]}
+    return {
+        "answer": answer,
+        "sources": prep["sources"],
+        "provider": used_provider,
+        "withheld_count": prep["withheld_count"],
+        "destination": destination,
+        "arm_names": prep["arm_names"],
+        "warm_facts_count": prep["warm_facts_count"],
+        "masked_count": len(_req_map),
+        "egress_diff": egress_diff
+    }
 
 
 def _stream_local(prep: dict, history: list[dict], cfg: dict):

@@ -88,7 +88,7 @@ def stream_server(monkeypatch):
     monkeypatch.setattr(serve.engine, "answer_stream", fake_answer_stream)
 
     async def fake_answer_once(question, history, identity, project, cfg, destination):
-        return {"answer": "buffered answer", "sources": [], "provider": "local:test", "withheld_count": 0}
+        return {"answer": "buffered answer", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 
     serve._Handler.cfg = {}
@@ -96,6 +96,7 @@ def stream_server(monkeypatch):
     serve._Handler.destination = "ollama"
     server = HTTPServer(("127.0.0.1", 0), serve._Handler)
     port = server.server_address[1]
+    serve._Handler.allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

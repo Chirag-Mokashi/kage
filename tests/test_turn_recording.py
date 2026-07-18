@@ -75,17 +75,17 @@ def test_identity_bound_at_session_create(rec_store):
 
 
 def test_no_chat_id_no_recording(rec_store):
-    serve._Handler._record(_fake_handler(), "", "hello?", "hi", [])
+    serve._Handler._record(_fake_handler(), "", "hello?", "hi", [], "personal", "ollama")
     assert _turns(rec_store, "owui-") == []
 
 
 def test_title_gen_filtered(rec_store):
-    serve._Handler._record(_fake_handler(), "c9", "### Task:\nGenerate a title\n### Chat History:\n...", "Some Title", [])
+    serve._Handler._record(_fake_handler(), "c9", "### Task:\nGenerate a title\n### Chat History:\n...", "Some Title", [], "personal", "ollama")
     assert _turns(rec_store, "owui-c9") == []
 
 
 def test_empty_answer_not_recorded(rec_store):
-    serve._Handler._record(_fake_handler(), "c10", "hello?", "", [])
+    serve._Handler._record(_fake_handler(), "c10", "hello?", "", [], "personal", "ollama")
     assert _turns(rec_store, "owui-c10") == []
 
 
@@ -101,6 +101,7 @@ def stream_rec_server(monkeypatch, rec_store):
     serve._Handler.destination = "ollama"
     server = HTTPServer(("127.0.0.1", 0), serve._Handler)
     port = server.server_address[1]
+    serve._Handler.allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     try:

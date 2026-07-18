@@ -1,19 +1,24 @@
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
+import http.client
 from http.server import HTTPServer
 
 import pytest
 
 from kage import serve
+from kage import webapi
 
 
 @pytest.fixture
 def live_server(monkeypatch):
     """Spin up serve._Handler on an OS-assigned free port (port=0), with
     engine.answer_once faked so no real model/network call happens. Single-
-    threaded HTTPServer matches slice-1's design (concurrency is slice 4)."""
+    threaded HTTPServer matches slice-1's design (concurrency is slice 4).
+    allowed_hosts is populated to match the bound port, mirroring what
+    serve.run() does in production -- otherwise every request would 403."""
     calls = []
 
     async def fake_answer_once(question, history, identity, project, cfg, destination):
@@ -21,15 +26,17 @@ def live_server(monkeypatch):
             "question": question, "history": history,
             "identity": identity, "project": project, "destination": destination,
         })
-        return {"answer": "FAKE ANSWER", "sources": [], "provider": "local:test", "withheld_count": 0}
+        return {"answer": "FAKE ANSWER", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
 
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 
     serve._Handler.cfg = {}
     serve._Handler.token = "testtoken123"
     serve._Handler.destination = "ollama"
+    serve._Handler.start_time = time.monotonic()
     server = HTTPServer(("127.0.0.1", 0), serve._Handler)
     port = server.server_address[1]
+    serve._Handler.allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -111,3 +118,591 @@ def test_serve_chat_completions_rejects_empty_messages(live_server):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req, timeout=5)
     assert exc_info.value.code == 400
+
+
+def test_serve_status_includes_uptime_seconds(live_server):
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/kage/status", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert isinstance(resp["uptime_seconds"], int)
+    assert resp["uptime_seconds"] >= 0
+
+
+def test_serve_warm_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_warm", lambda identity: {"facts": [{"key": "timezone", "value": "PST"}]})
+    req = urllib.request.Request(f"{base_url}/kage/warm?identity=personal", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"facts": [{"key": "timezone", "value": "PST"}]}
+
+
+def test_serve_today_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+
+    async def fake_get_today(identity):
+        return {"events": [], "todos": [], "todos_synthetic": True}
+
+    monkeypatch.setattr(webapi, "get_today", fake_get_today)
+    req = urllib.request.Request(f"{base_url}/kage/today?identity=personal", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"events": [], "todos": [], "todos_synthetic": True}
+
+
+def test_serve_warm_requires_auth(live_server):
+    base_url, _ = live_server
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(f"{base_url}/kage/warm", timeout=5)
+    assert exc_info.value.code == 401
+
+
+def test_serve_today_requires_auth(live_server):
+    base_url, _ = live_server
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(f"{base_url}/kage/today", timeout=5)
+    assert exc_info.value.code == 401
+
+
+def test_serve_limits_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_limits", lambda: [{"provider": "claude", "models": []}])
+    req = urllib.request.Request(f"{base_url}/kage/limits", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == [{"provider": "claude", "models": []}]
+
+
+def test_serve_moving_line_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_moving_line", lambda: [{"week": "2026-W29", "pct_local": 80}])
+    req = urllib.request.Request(f"{base_url}/kage/moving-line", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == [{"week": "2026-W29", "pct_local": 80}]
+
+
+def test_serve_wall_integrity_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_wall_integrity", lambda: [{"identity": "family", "blocked_n": 2}])
+    req = urllib.request.Request(f"{base_url}/kage/wall-integrity", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == [{"identity": "family", "blocked_n": 2}]
+
+
+def test_serve_limits_requires_auth(live_server):
+    base_url, _ = live_server
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(f"{base_url}/kage/limits", timeout=5)
+    assert exc_info.value.code == 401
+
+
+def test_serve_cloud_sparkline_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_cloud_sparkline", lambda: [0, 1, 2, 0, 0, 3, 1, 0])
+    req = urllib.request.Request(f"{base_url}/kage/cloud-sparkline", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == [0, 1, 2, 0, 0, 3, 1, 0]
+
+
+def test_serve_cloud_sparkline_requires_auth(live_server):
+    base_url, _ = live_server
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(f"{base_url}/kage/cloud-sparkline", timeout=5)
+    assert exc_info.value.code == 401
+
+
+def test_serve_rejects_bad_host_header(live_server):
+    """DNS-rebinding defense: a forged Host header must be rejected with 403,
+    even with a correct token -- this is the single most important hardening
+    in the Cycle 36 wiring pitch."""
+    base_url, _ = live_server
+    port = int(base_url.rsplit(":", 1)[1])
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    conn.putrequest("GET", "/v1/models", skip_host=True)
+    conn.putheader("Host", "evil.com")
+    conn.putheader("Authorization", "Bearer testtoken123")
+    conn.endheaders()
+    resp = conn.getresponse()
+    assert resp.status == 403
+    conn.close()
+
+
+def test_serve_index_returns_cockpit_html_with_token_substituted(live_server):
+    """GET / is host-checked but NOT token-gated (the browser has no token
+    until this page loads) -- it serves the real static/cockpit.html with the
+    __KAGE_TOKEN__ placeholder substituted for this server's real token."""
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/")
+    resp = urllib.request.urlopen(req, timeout=5)
+    assert resp.status == 200
+    assert resp.headers.get("Content-Type", "").startswith("text/html")
+    body = resp.read().decode()
+    assert "__KAGE_TOKEN__" not in body
+    assert "testtoken123" in body
+    assert "kage · cockpit" in body
+
+
+def test_serve_index_requires_no_auth_but_respects_host_check(live_server):
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/")
+    resp = urllib.request.urlopen(req, timeout=5)
+    assert resp.status == 200
+
+
+def test_serve_kage_endpoints_require_auth(live_server):
+    base_url, _ = live_server
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(f"{base_url}/kage/status", timeout=5)
+    assert exc_info.value.code == 401
+
+
+def test_serve_kage_status_endpoint(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_status", lambda cfg: {"identity": "personal", "session_turns": 3})
+    req = urllib.request.Request(f"{base_url}/kage/status", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    uptime = resp.pop("uptime_seconds")
+    assert isinstance(uptime, int) and uptime >= 0
+    assert resp == {"identity": "personal", "session_turns": 3}
+
+
+def test_serve_kage_doctor_endpoint(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_doctor", lambda: {"checks": [], "alerts": []})
+    req = urllib.request.Request(f"{base_url}/kage/doctor", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"checks": [], "alerts": []}
+
+
+def test_serve_kage_queue_endpoint(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_queue", lambda: {"librarian": [], "calendar": [], "privacy": [], "learn": []})
+    req = urllib.request.Request(f"{base_url}/kage/queue", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"librarian": [], "calendar": [], "privacy": [], "learn": []}
+
+
+def test_serve_kage_audit_endpoint_forwards_query_params(live_server, monkeypatch):
+    captured = {}
+
+    def fake_get_audit(day=None, kind=None, fail_only=False, limit=200):
+        captured["day"] = day
+        captured["kind"] = kind
+        captured["fail_only"] = fail_only
+        captured["limit"] = limit
+        return {"rows": [], "total": 0}
+
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_audit", fake_get_audit)
+    req = urllib.request.Request(
+        f"{base_url}/kage/audit?day=2026-07-17&kind=egress&fail=true&limit=5",
+        headers={"Authorization": "Bearer testtoken123"},
+    )
+    urllib.request.urlopen(req, timeout=5)
+    assert captured["day"] == "2026-07-17"
+    assert captured["kind"] == "egress"
+    assert captured["fail_only"] is True
+    assert captured["limit"] == 5
+
+
+def test_serve_kage_audit_endpoint_default_params(live_server, monkeypatch):
+    captured = {}
+
+    def fake_get_audit(day=None, kind=None, fail_only=False, limit=200):
+        captured["day"] = day
+        captured["kind"] = kind
+        captured["fail_only"] = fail_only
+        captured["limit"] = limit
+        return {"rows": [], "total": 0}
+
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_audit", fake_get_audit)
+    req = urllib.request.Request(f"{base_url}/kage/audit", headers={"Authorization": "Bearer testtoken123"})
+    urllib.request.urlopen(req, timeout=5)
+    assert captured["day"] is None
+    assert captured["kind"] is None
+    assert captured["fail_only"] is False
+    assert captured["limit"] == 200
+
+
+def test_serve_kage_sessions_endpoint_forwards_query_params(live_server, monkeypatch):
+    captured = {}
+
+    def fake_get_sessions(identity="personal", limit=50):
+        captured["identity"] = identity
+        captured["limit"] = limit
+        return {"turns": []}
+
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_sessions", fake_get_sessions)
+    req = urllib.request.Request(
+        f"{base_url}/kage/sessions?identity=school&limit=10",
+        headers={"Authorization": "Bearer testtoken123"},
+    )
+    urllib.request.urlopen(req, timeout=5)
+    assert captured["identity"] == "school"
+    assert captured["limit"] == 10
+
+
+def test_serve_kage_sessions_endpoint_default_params(live_server, monkeypatch):
+    captured = {}
+
+    def fake_get_sessions(identity="personal", limit=50):
+        captured["identity"] = identity
+        captured["limit"] = limit
+        return {"turns": []}
+
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_sessions", fake_get_sessions)
+    req = urllib.request.Request(f"{base_url}/kage/sessions", headers={"Authorization": "Bearer testtoken123"})
+    urllib.request.urlopen(req, timeout=5)
+    assert captured["identity"] == "personal"
+    assert captured["limit"] == 50
+
+
+def test_serve_kage_learn_endpoint(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_learn", lambda: {"versions": {}, "last_learn_correction_count": 0, "pending_count": 0})
+    req = urllib.request.Request(f"{base_url}/kage/learn", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"versions": {}, "last_learn_correction_count": 0, "pending_count": 0}
+
+
+def test_serve_unknown_kage_path_returns_404(live_server):
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/kage/nonexistent", headers={"Authorization": "Bearer testtoken123"})
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 404
+
+
+def test_serve_post_queue_approve_success(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "post_queue_approve", lambda approval_id: {"ok": True})
+    body = json.dumps({"approval_id": "a1"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/queue/approve", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"ok": True}
+
+
+def test_serve_post_queue_approve_missing_id_returns_400(live_server, monkeypatch):
+    base_url, _ = live_server
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/queue/approve", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 400
+
+
+def test_serve_post_queue_reject_forwards_reason(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {}
+    def fake(approval_id, reason):
+        captured["approval_id"] = approval_id
+        captured["reason"] = reason
+        return {"ok": True}
+    monkeypatch.setattr(webapi, "post_queue_reject", fake)
+    body = json.dumps({"approval_id": "a1", "reason": "bad note"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/queue/reject", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    urllib.request.urlopen(req, timeout=5).read()
+    assert captured == {"approval_id": "a1", "reason": "bad note"}
+
+
+def test_serve_post_queue_reject_defaults_empty_reason(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {}
+    def fake(approval_id, reason):
+        captured["approval_id"] = approval_id
+        captured["reason"] = reason
+        return {"ok": True}
+    monkeypatch.setattr(webapi, "post_queue_reject", fake)
+    body = json.dumps({"approval_id": "a1"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/queue/reject", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    urllib.request.urlopen(req, timeout=5).read()
+    assert captured == {"approval_id": "a1", "reason": ""}
+
+
+def test_serve_post_calendar_approve_success(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "post_calendar_approve", lambda proposal_id: {"ok": True, "proposal": {"id": proposal_id}})
+    body = json.dumps({"proposal_id": "p1"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/calendar/approve", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"ok": True, "proposal": {"id": "p1"}}
+
+
+def test_serve_post_calendar_approve_missing_id_returns_400(live_server, monkeypatch):
+    base_url, _ = live_server
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/calendar/approve", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 400
+
+
+def test_serve_post_calendar_reject_success(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "post_calendar_reject", lambda proposal_id: {"ok": True, "proposal": {"id": proposal_id, "status": "rejected"}})
+    body = json.dumps({"proposal_id": "p1"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/calendar/reject", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"ok": True, "proposal": {"id": "p1", "status": "rejected"}}
+
+
+def test_serve_post_monitor_pause_success(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "post_monitor_pause", lambda: {"ok": True})
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/monitor/pause", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"ok": True}
+
+
+def test_serve_post_monitor_resume_success(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "post_monitor_resume", lambda: {"ok": False, "error": "launchctl failed"})
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/monitor/resume", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"ok": False, "error": "launchctl failed"}
+
+
+def test_serve_post_requires_auth(live_server, monkeypatch):
+    base_url, _ = live_server
+    body = json.dumps({"approval_id": "a1"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/queue/approve", data=body, method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 401
+
+
+def test_serve_post_learn_accept_forwards_task_class(live_server, monkeypatch):
+    captured = {"task_class": None}
+    monkeypatch.setattr(webapi, "post_learn_accept", lambda task_class: captured.update({"task_class": task_class}) or {"ok": True, "accepted": []})
+    base_url, calls = live_server
+    body = json.dumps({"task_class": "code"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/learn/accept", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    urllib.request.urlopen(req, timeout=5).read()
+    assert captured["task_class"] == "code"
+
+
+def test_serve_post_learn_accept_defaults_none_task_class(live_server, monkeypatch):
+    captured = {"task_class": None}
+    monkeypatch.setattr(webapi, "post_learn_accept", lambda task_class: captured.update({"task_class": task_class}) or {"ok": True, "accepted": []})
+    base_url, calls = live_server
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/learn/accept", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    urllib.request.urlopen(req, timeout=5).read()
+    assert captured["task_class"] is None
+
+
+def test_serve_post_learn_rollback_success(live_server, monkeypatch):
+    monkeypatch.setattr(webapi, "post_learn_rollback", lambda task_class: {"ok": True, "task_class": task_class, "from": "v2", "to": "v1"})
+    base_url, calls = live_server
+    body = json.dumps({"task_class": "code"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/learn/rollback", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"ok": True, "task_class": "code", "from": "v2", "to": "v1"}
+
+
+def test_serve_post_learn_rollback_missing_task_class_returns_400(live_server, monkeypatch):
+    base_url, calls = live_server
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/learn/rollback", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as excinfo:
+        urllib.request.urlopen(req, timeout=5)
+    assert excinfo.value.code == 400
+
+
+def test_serve_post_reindex_forwards_force_true(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {"force": False}
+    def fake(force):
+        captured["force"] = force
+        return {"ok": True, "count": 1, "lines": []}
+    monkeypatch.setattr(webapi, "post_reindex", fake)
+    body = json.dumps({"force": True}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/reindex", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    urllib.request.urlopen(req, timeout=5).read()
+    assert captured["force"] is True
+
+
+def test_serve_post_reindex_defaults_force_false(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {"force": False}
+    def fake(force):
+        captured["force"] = force
+        return {"ok": True, "count": 1, "lines": []}
+    monkeypatch.setattr(webapi, "post_reindex", fake)
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/reindex", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    urllib.request.urlopen(req, timeout=5).read()
+    assert captured["force"] is False
+
+
+def test_serve_post_privacy_vault_success(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "post_privacy_vault", lambda entry_id: {"ok": True, "id": entry_id, "label": "review-email"})
+    body = json.dumps({"id": "abc123"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/privacy/vault", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"ok": True, "id": "abc123", "label": "review-email"}
+
+
+def test_serve_post_privacy_vault_missing_id_returns_400(live_server):
+    base_url, _ = live_server
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/privacy/vault", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 400
+
+
+def test_serve_post_privacy_skip_success(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "post_privacy_skip", lambda entry_id: {"ok": True, "id": entry_id})
+    body = json.dumps({"id": "def456"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/privacy/skip", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp == {"ok": True, "id": "def456"}
+
+
+def test_serve_post_privacy_skip_missing_id_returns_400(live_server):
+    base_url, _ = live_server
+    body = json.dumps({}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/kage/privacy/skip", data=body, method="POST",
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 400
+
+
+def test_serve_chat_completions_response_includes_kage_provenance(live_server):
+    base_url, calls = live_server
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "hello"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert "kage_provenance" in resp
+    assert resp["kage_provenance"]["destination"] == "ollama"
+    assert resp["kage_provenance"]["arm_names"] == []
+    assert resp["kage_provenance"]["egress_diff"] == []
+
+
+def test_serve_chat_completions_model_auto_overrides_destination(live_server, monkeypatch):
+    from kage import cli
+    base_url, calls = live_server
+    captured = {}
+    def fake(model, question, cfg, default_destination):
+        captured["model"] = model
+        captured["default"] = default_destination
+        return "openrouter-reason"
+    monkeypatch.setattr(cli, "_resolve_chat_destination", fake)
+    body = json.dumps({"model": "auto", "messages": [{"role": "user", "content": "hello"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    urllib.request.urlopen(req, timeout=5).read()
+    assert captured["model"] == "auto"
+    assert captured["default"] == "ollama"
+    assert calls[-1]["destination"] == "openrouter-reason"
+
+
+def test_serve_chat_completions_masked_turn_never_persists_egress_diff(live_server, monkeypatch):
+    base_url, calls = live_server
+    async def fake_answer_once(question, history, identity, project, cfg, destination):
+        return {"answer": "the answer", "sources": ["note1"], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "warm_facts_count": 0, "masked_count": 1, "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "realsecret@example.test"}]}
+    monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
+    import kage.session as _session_mod
+    captured_record_args = {}
+    def fake_record(*args, **kwargs):
+        captured_record_args["args"] = args
+        captured_record_args["kwargs"] = kwargs
+    monkeypatch.setattr(_session_mod, "_record_owui_turn", fake_record)
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "hello"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json", "X-OpenWebUI-Chat-Id": "c1"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert "realsecret@example.test" in resp["kage_provenance"]["egress_diff"][0]["value"]
+    assert "realsecret@example.test" not in str(captured_record_args)
+
+
+def test_serve_record_persists_resolved_destination_not_server_default(live_server, monkeypatch):
+    from kage import cli
+    base_url, calls = live_server
+    captured_record = {}
+    monkeypatch.setattr(cli, "_resolve_chat_destination", lambda model, question, cfg, default_destination: "openrouter-reason")
+    import kage.session as _session_mod
+    def fake_record_owui_turn(session_id, identity, project, destination, question, answer, sources, model):
+        captured_record["destination"] = destination
+        captured_record["model"] = model
+    monkeypatch.setattr(_session_mod, "_record_owui_turn", fake_record_owui_turn)
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "hello"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json", "X-OpenWebUI-Chat-Id": "c1"},
+    )
+    urllib.request.urlopen(req, timeout=5).read()
+    assert captured_record["destination"] == "openrouter-reason"
+    assert captured_record["model"] == "openrouter-reason"

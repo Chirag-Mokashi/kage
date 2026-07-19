@@ -114,6 +114,7 @@ async def _call_arm_shell(
         )
         chunks: list[bytes] = []
         assert proc.stdout is not None
+        timeout_occurred = False
         try:
             # ponytail: chunk-read so output already received survives a hang timeout.
             # Ceiling: output must be fully written before timeout fires.
@@ -127,9 +128,12 @@ async def _call_arm_shell(
         except asyncio.TimeoutError:
             proc.kill()
             await proc.wait()
+            timeout_occurred = True
         stdout = b"".join(chunks)
         data = stdout.decode().strip() if stdout else None
-        _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'shell', 'identity': identity, 'ts': ts, 'success': bool(data)})
+        if timeout_occurred and data:
+            data += "\n[TRUNCATED -- arm timed out]"
+        _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'shell', 'identity': identity, 'ts': ts, 'success': bool(data), 'timeout': timeout_occurred})
         return data
     except Exception:
         _privacy._write_audit({'type': 'arm_call', 'arm': arm_name, 'tool': 'shell', 'identity': identity, 'ts': ts, 'success': False})

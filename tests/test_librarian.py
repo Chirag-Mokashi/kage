@@ -205,6 +205,46 @@ def test_write_note_writes_db_and_file(lib_env, monkeypatch):
     assert "Paris Capital Of France" in mem_path.read_text()
 
 
+def test_write_note_chunks_long_body(lib_env, monkeypatch):
+    """Fix 2: a >6000-char body must be split into multiple chunk rows covering
+    the whole body (via _chunk_note), not embedded as one head-clipped pseudo-chunk."""
+    monkeypatch.setattr(runtime, "embed",
+                        type("E", (), {"embed": lambda self, *a, **kw: [0.1] * 384})())
+    fake_coll = MagicMock()
+    monkeypatch.setattr(runtime, "vector",
+                        type("V", (), {"collection": lambda self, *a, **kw: fake_coll})())
+
+    long_body = "".join(
+        f"Fact number {i} about topic X is true and notable for several reasons "
+        "that make it worth remembering in detail.\n\n"
+        for i in range(1, 61)
+    ).rstrip()
+    assert len(long_body) > 6000
+    staging_id = deposit_to_queue(long_body, "scout")
+    note_json = {"title": "Long Body Test",
+                 "body": long_body,
+                 "tags": [], "project": None, "identity": "personal", "source": "scout"}
+    approval_id = request_approval(staging_id, "promote", "long body test", note_json, long_body)
+    ok = write_note(approval_id)
+    assert ok is True
+
+    conn = _connect()
+    row = conn.execute("SELECT id FROM memories WHERE source='scout'").fetchone()
+    conn.close()
+    mem_id = row[0]
+
+    conn = _connect()
+    rows = conn.execute(
+        "SELECT char_start, char_end FROM chunks WHERE note_id=? ORDER BY char_start", (mem_id,)
+    ).fetchall()
+    conn.close()
+
+    assert len(rows) > 1
+    assert rows[0][0] == 0
+    assert rows[-1][1] == len(long_body)
+    assert fake_coll.add.call_count == len(rows)
+
+
 def test_write_note_wildcard_id_does_not_match_arbitrary_approval(lib_env, monkeypatch):
     monkeypatch.setattr(runtime, "embed",
                         type("E", (), {"embed": lambda self, *a, **kw: [0.1] * 384})())

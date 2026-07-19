@@ -676,6 +676,81 @@ def test_digest_impl_caps_at_50k(monkeypatch, tmp_path):
     assert captured[0].parts[0].text != "No observations recorded today."
 
 
+def test_digest_impl_deposit_error_is_audited_not_crashed(monkeypatch, tmp_path):
+    """Fix 1: a raising _deposit_context_snapshot must not crash the digest run
+    and must produce a visible monitor_deposit_error audit record."""
+    import datetime as _dt, json as _json, google.adk.runners as _runners
+    today = _dt.datetime.now().strftime("%Y-%m-%d")
+    monitor_dir = tmp_path / "monitor"
+    monitor_dir.mkdir(parents=True, exist_ok=True)
+    obs_path = monitor_dir / f"observations-{today}.jsonl"
+    obs_path.write_text(_json.dumps({"ts": "2026-06-29T07:00:00+00:00", "findings": "all ok"}) + "\n")
+    class FakeSess:
+        id = "s1"
+        state = {"monitor_digest": "some real digest text"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+    class FakeConfig:
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+    monkeypatch.setattr(monitor, "runtime", FakeRuntime())
+    monkeypatch.setattr(monitor, "build_monitor_digest", lambda cfg: None)
+    monkeypatch.setattr(_runners, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    def _raise_boom(s):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(monitor, "_deposit_context_snapshot", _raise_boom)
+    audit_calls = []
+    monkeypatch.setattr(monitor._privacy, "_write_audit", lambda d: audit_calls.append(d))
+    monitor._digest_impl({})
+    md_path = monitor_dir / f"{today}.md"
+    assert md_path.exists()
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["event"] == "monitor_deposit_error"
+    assert audit_calls[0]["error_type"] == "RuntimeError"
+
+
+def test_digest_impl_skips_malformed_observation_line(monkeypatch, tmp_path):
+    """Fix 4: a valid-JSON observation line missing 'findings' must be skipped,
+    not crash the whole digest run with a KeyError."""
+    import datetime as _dt, json as _json, google.adk.runners as _runners
+    today = _dt.datetime.now().strftime("%Y-%m-%d")
+    monitor_dir = tmp_path / "monitor"
+    monitor_dir.mkdir(parents=True, exist_ok=True)
+    obs_path = monitor_dir / f"observations-{today}.jsonl"
+    obs_path.write_text(
+        _json.dumps({"ts": "2026-06-29T07:00:00+00:00"}) + "\n"
+        + _json.dumps({"ts": "2026-06-29T07:00:00+00:00", "findings": "all ok"}) + "\n"
+    )
+    captured = []
+    class FakeSess:
+        id = "s1"
+        state = {"monitor_digest": "some real digest text"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw):
+            captured.append(kw.get("new_message"))
+            return iter([])
+    class FakeConfig:
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+    monkeypatch.setattr(monitor, "runtime", FakeRuntime())
+    monkeypatch.setattr(monitor, "build_monitor_digest", lambda cfg: None)
+    monkeypatch.setattr(_runners, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(monitor, "_deposit_context_snapshot", lambda s: None)
+    monkeypatch.setattr(monitor, "_maybe_trigger_learn", lambda p: None)
+    monitor._digest_impl({})
+    assert len(captured) == 1
+
+
 # ── Cycle 20: CLI commands ────────────────────────────────────────────────────
 
 def test_monitor_run_calls_both(monkeypatch):

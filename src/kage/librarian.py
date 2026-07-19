@@ -8,6 +8,7 @@ from google.genai import types
 from kage import runtime
 from kage.cloud import DEFAULT_PROVIDERS
 from kage.privacy import _write_audit
+from kage.chunk import _chunk_note
 
 _LIBRARIAN_LAST_RUN = pathlib.Path.home() / ".kage" / "librarian_last_run"
 _LOCKFILE = pathlib.Path.home() / ".kage" / "librarian.lock"
@@ -684,7 +685,8 @@ def write_note(approval_id: str) -> bool:
     state = "scoped" if project else "baseline"
     rel_path = f"memory/{mem_id}.md"
     mem_path = runtime.config.home / rel_path
-    chunk_id = f"{mem_id}_c0"
+    chunks = _chunk_note(body)
+    chunk_ids = [f"{mem_id}_c{i}" for i in range(len(chunks))]
 
     # Step 3.5 — atomic claim: only the caller that flips decision NULL->'approved' may
     # proceed to write the note; a losing concurrent caller (e.g. a cockpit double-click)
@@ -732,12 +734,13 @@ def write_note(approval_id: str) -> bool:
                 (mem_id, project),
             )
         conn.execute("INSERT INTO memory_fts (id, body) VALUES (?, ?)", (mem_id, body))
-        # Single chunk = whole body (Librarian notes are 200-500 words; no sectioning needed)
-        conn.execute(
-            "INSERT INTO chunks (id, note_id, section_title, char_start, char_end, needs_embed)"
-            " VALUES (?, ?, '', 0, ?, 1)",
-            (chunk_id, mem_id, len(body)),
-        )
+        # chunks come from _chunk_note, like every other memory writer
+        for i, chunk in enumerate(chunks):
+            conn.execute(
+                "INSERT INTO chunks (id, note_id, section_title, char_start, char_end, needs_embed)"
+                " VALUES (?, ?, ?, ?, ?, 1)",
+                (chunk_ids[i], mem_id, chunk["title"], chunk["char_start"], chunk["char_end"]),
+            )
         conn.commit()
     except Exception:
         conn.rollback()
@@ -766,23 +769,28 @@ def write_note(approval_id: str) -> bool:
     # Step 6 — embed and add to ChromaDB (graceful fallback: needs_embed=1 stays)
     try:
         from kage.embed import OllamaUnavailable
-        vec = runtime.embed.embed(body, runtime.config.data)
-        coll = runtime.vector.collection(
-            runtime.config.home / "chroma",
-            runtime.config.data.get("embed_model", "nomic-embed-text"),
-        )
-        coll.add(
-            ids=[chunk_id],
-            embeddings=[vec],
-            metadatas=[{
-                "note_id": mem_id, "project": project or "",
-                "created_at": ts, "content_path": rel_path,
-                "section_title": "", "char_start": 0, "char_end": len(body),
-            }],
-        )
         conn2 = _connect()
         try:
-            conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_id,))
+            for i, chunk in enumerate(chunks):
+                chunk_id = chunk_ids[i]
+                chunk_text = body[chunk["char_start"]:chunk["char_end"]]
+                vec = runtime.embed.embed(chunk_text, runtime.config.data)
+                coll = runtime.vector.collection(
+                    runtime.config.home / "chroma",
+                    runtime.config.data.get("embed_model", "nomic-embed-text"),
+                )
+                coll.add(
+                    ids=[chunk_id],
+                    embeddings=[vec],
+                    metadatas=[{
+                        "note_id": mem_id, "project": project or "",
+                        "created_at": ts, "content_path": rel_path,
+                        "section_title": chunk["title"],
+                        "char_start": chunk["char_start"],
+                        "char_end": chunk["char_end"],
+                    }],
+                )
+                conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_id,))
             conn2.commit()
         finally:
             conn2.close()

@@ -5234,6 +5234,36 @@ def test_call_arm_shell_allows_osascript(tmp_path, monkeypatch):
     assert result == "ok"
 
 
+def test_call_arm_shell_timeout_returns_truncated_marker(tmp_path, monkeypatch):
+    """Fix 3: a timed-out shell arm must mark its partial output as truncated,
+    not return it as an unmarked (apparently complete) success."""
+    import asyncio
+    from kage import arms
+    class _FakeProc:
+        def __init__(self, data: bytes):
+            self._chunks = [data, b""]
+            self._i = 0
+            self.stdout = self
+        async def read(self, n: int) -> bytes:
+            if self._i == 0:
+                self._i = 1
+                return self._chunks[0]
+            await asyncio.sleep(1.0)
+            return b""
+        async def wait(self): pass
+        def kill(self): pass
+    async def fake_exec(*args, **kw):
+        return _FakeProc(b"partial output ")
+    monkeypatch.setattr("kage.arms.asyncio.create_subprocess_exec", fake_exec)
+    audit_calls = []
+    monkeypatch.setattr("kage.arms._privacy._write_audit", lambda x: audit_calls.append(x))
+    result = asyncio.run(arms._call_arm_shell(
+        "test_arm", {"command": "some_command arg", "transport": "shell"}, "question text", "personal", 0.05,
+    ))
+    assert result == "partial output\n[TRUNCATED -- arm timed out]"
+    assert audit_calls[-1]["timeout"] is True
+
+
 def test_check_arm_health_blocks_interpreter(monkeypatch):
     """S3: _check_arm_health must return False for interpreter shell arms."""
     import asyncio

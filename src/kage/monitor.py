@@ -22,6 +22,7 @@ import os
 import subprocess
 
 from kage import runtime
+from kage import privacy as _privacy
 from kage.arms import _call_internal_arm, _INTERNAL_ARMS, _SHELL_INTERPRETERS
 from kage.cloud import DEFAULT_PROVIDERS
 from kage.pii import _gate_text
@@ -759,7 +760,7 @@ def _digest_impl(cfg: dict) -> None:
         else:
             parts, total = [], 0
             for i, r in enumerate(reversed(records)):
-                chunk = f"Observation run {len(records)-i} ({r['ts']}): {r['findings']}\n---\n"
+                chunk = f"Observation run {len(records)-i} ({r.get('ts', '?')}): {r.get('findings', '')}\n---\n"
                 if total + len(chunk) > 50_000:
                     break
                 parts.append(chunk)
@@ -789,8 +790,13 @@ def _digest_impl(cfg: dict) -> None:
     if digest:
         try:
             _deposit_context_snapshot(digest[:600])
-        except Exception:
-            pass  # ponytail: non-critical; digest already written
+        except Exception as e:
+            _privacy._write_audit({
+                'event': 'monitor_deposit_error',
+                'ts': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                'error_type': type(e).__name__,
+            })
+            print(f'[kage] warning: Monitor deposit failed: {type(e).__name__}')
 
     _maybe_trigger_learn(Path(runtime.config.home))
 

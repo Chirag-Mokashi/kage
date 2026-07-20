@@ -2189,15 +2189,45 @@ def serve() -> None:
 
 
 @_mcp_app.command("serve")
-def mcp_serve() -> None:
+def mcp_serve(identity: str = typer.Option(None, "--identity", help="Bind this MCP server process to a single identity -- never inferred, only ever this exact value for the process lifetime."), project: str = typer.Option(None, "--project", help="Bind this MCP server process to a single project scope (optional; requires --identity).")) -> None:
     """Start the kage MCP server (stdio transport — for Claude Code, Antigravity 2.0, etc.)."""
     _require_init()
+    if project is not None and identity is None:
+        typer.echo("--project requires --identity — a project-only bind is ambiguous.", err=True)
+        raise typer.Exit(code=1)
+    if identity is not None:
+        from kage import context as _context
+        _context._set_server_bind(identity, project)
+        _write_audit({"ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"), "type": "mcp_serve_launched", "identity": identity, "project": project})
     try:
         from kage.mcp_server import mcp as _mcp
     except ImportError:
         typer.echo("MCP not installed — run: pip install 'mcp[cli]'", err=True)
         raise typer.Exit(code=1)
     _mcp.run(transport="stdio")
+
+
+@app.command("code")
+def code(
+    folder: str = typer.Argument(..., help="Workspace folder to open in Antigravity."),
+    identity: str = typer.Option(None, "--identity", help="Bind this workspace to a kage identity (skips the interactive prompt)."),
+    project: str = typer.Option(None, "--project", help="Bind this workspace to a kage project (skips the interactive prompt)."),
+) -> None:
+    """Launch Antigravity on <folder>, bound to a kage identity+project via the launcher registry."""
+    _require_init()
+    folder_path = Path(folder).expanduser().resolve()
+    from kage import launcher as _launcher
+    try:
+        _launcher.run(folder_path, identity, project)
+    except subprocess.CalledProcessError as e:
+        typer.echo(f"Antigravity launch failed: {e}", err=True)
+        raise typer.Exit(code=1)
+    except FileNotFoundError as e:
+        typer.echo(f"antigravity-ide not found on PATH -- is Antigravity installed? ({e})", err=True)
+        raise typer.Exit(code=1)
+    except RuntimeError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(code=1)
 
 
 @_scout_app.command("run")

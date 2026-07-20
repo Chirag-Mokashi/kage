@@ -152,3 +152,27 @@ def test_get_alert_seed_scoped_to_identity(tmp_path):
     warm.refresh(path, _fact(key="interrupt_seed", value="school alert", identity="school"))
     assert warm.get_alert_seed(path, "personal") is None
     assert warm.get_alert_seed(path, "school") == "school alert"
+
+
+def test_refresh_still_works_normally_with_lock(tmp_path):
+    path = tmp_path / "warm.json"
+    assert warm.refresh(path, _fact(key="timezone", value="America/New_York")) == "ADD"
+    assert warm.refresh(path, _fact(key="timezone", value="America/New_York")) == "NOOP"
+    store = warm.load_store(path)
+    assert len(store["facts"]) == 1
+    assert any(fact["key"] == "timezone" for fact in store["facts"])
+
+def test_refresh_concurrent_calls_all_apply_without_corruption(tmp_path):
+    import threading
+    path = tmp_path / "warm.json"
+    def _writer(i):
+        warm.refresh(path, _fact(key=f"stress_key_{i}", value=f"value_{i}", identity="personal"))
+    threads = [threading.Thread(target=_writer, args=(i,)) for i in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    store = warm.load_store(path)
+    assert len(store["facts"]) == 8
+    for i in range(8):
+        assert any(fact["key"] == f"stress_key_{i}" for fact in store["facts"])

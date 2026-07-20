@@ -6,6 +6,19 @@ from pathlib import Path
 
 from kage import runtime
 
+_server_bind: tuple[str, str | None] | None = None
+
+
+def _set_server_bind(identity: str | None, project: str | None) -> None:
+    """Bind this process's MCP server to a single (identity, project) pair for the
+    rest of its lifetime. Called once at MCP-server startup (never mid-request).
+    Passing identity=None clears the bind (restores normal precedence)."""
+    global _server_bind
+    if identity is None:
+        _server_bind = None
+    else:
+        _server_bind = (identity, project)
+
 
 def _read_active() -> dict:
     try:
@@ -26,6 +39,9 @@ def _resolve_context(
     arg_identity: str | None,
     arg_project: str | None,
 ) -> tuple[str, str | None, str]:
+    if _server_bind is not None:
+        identity, project = _server_bind
+        return (identity, project, "server-bound")
     active = _read_active()
     if arg_identity:
         identity = arg_identity
@@ -82,6 +98,10 @@ def _find_kage_marker_project(start: Path) -> str | None:
         current = current.parent
 
 
+# ponytail: this resolver does NOT check context._server_bind (unlike _resolve_context) --
+# safe today because no MCP tool calls it, but a future MCP tool routed through here would
+# silently bypass the server-bind identity moat. Ceiling: add the same _server_bind check here
+# if that ever changes.
 def _resolve_context_rich(
     arg_identity: str | None,
     arg_project: str | None,

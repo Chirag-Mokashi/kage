@@ -12,15 +12,53 @@ from kage import cli as _cli
 
 mcp = FastMCP("kage")
 
+_SOURCE_TO_AUDIT_TAG = {
+    "server-bound": "mcp-server-bound",
+    "explicit": "mcp-client-asserted",
+    "sticky": "mcp-sticky",
+    "fallback": "mcp-fallback-personal",
+}
+
+
+def mcp_recall_gate(rows: list, cfg: dict, identity: str, project: str | None) -> tuple[list, list, dict]:
+    """Gate kage_recall rows at the MCP boundary (always cloud-piping, no local CLI caller
+    exists for this function). Drops local_only/identity-wall rows via the disclosure gate,
+    then masks any detected PII in each surviving row's excerpt (index 4) via the two-pass gate.
+    Returns (masked_rows, withheld_list, mask_map) -- masked_rows have the excerpt field
+    replaced by its masked version; withheld_list is the list of withheld-row dicts from the
+    disclosure gate; mask_map is the accumulated substitution map (used by the caller to build
+    the audit event's transparency count)."""
+    from kage import gate
+    allowed_rows, withheld, _pii_map = _cli._disclosure_gate(rows, cfg, identity=identity, project=project)
+    mask_map: dict[str, str] = {}
+    masked_rows = []
+    for row in allowed_rows:
+        excerpt = row[4] or ""
+        masked_excerpt, mask_map = gate.two_pass_gate(excerpt, source="mcp", existing_mapping=mask_map)
+        masked_rows.append(row[:4] + (masked_excerpt,) + row[5:])
+    return (masked_rows, withheld, mask_map)
 
 @mcp.tool()
 def kage_recall(query: str, project: str | None = None, limit: int = 5, identity: str | None = None) -> list[dict]:
     """Search kage memory (identity + project partitioned, read-only).
 
     Returns ranked notes matching the query, filtered to the declared identity and project partition.
-    """
+    Always gated at the MCP boundary: local_only notes are withheld, detected PII is masked."""
     identity, project, source = _cli._resolve_context(identity, project)
     rows = _cli._search(query, project, limit, identity=identity)
+    cfg = _cli._config()
+    notes_retrieved_count = len(rows)
+    rows, withheld, mask_map = mcp_recall_gate(rows, cfg, identity, project)
+    _cli._write_audit({
+        "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "identity_source": _SOURCE_TO_AUDIT_TAG.get(source, "mcp-client-asserted"),
+        "project": project,
+        "notes_retrieved": notes_retrieved_count,
+        "notes_withheld": len(withheld),
+        "withheld_reasons": [w["reason"] for w in withheld],
+        "pii_masked": len(mask_map),
+        "outcome": "recall_mcp"
+    })
     return [
         {
             "id": row[0],
@@ -82,10 +120,17 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
         s_identity = sess["identity"]
         s_project = sess["project"]
         s_destination = sess["destination"]
+        if source == "server-bound" and s_identity != identity:
+            return {
+                "error": f"Session {session_id!r} belongs to a different identity than this server is bound to",
+                "answer": None,
+                "session_id": session_id,
+            }
         cfg = _cli._config()
         history = _cli._session_turns(session_id)
         condensed = _cli._condense_query(history, question)
         rows = _cli._search(condensed, s_project, 5, any_terms=True, identity=s_identity)
+        notes_retrieved_count = len(rows)
         withheld_count = 0
         if s_destination != "ollama":
             all_turns = _cli._session_turns(session_id, token_budget=10_000_000)
@@ -139,6 +184,15 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
             model_name = pcfg.get("model", s_destination)
             used_provider = s_destination
         est_tokens = len(answer) // 4
+        if s_destination != "ollama":
+            _cli._write_audit({
+                "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                "provider": s_destination, "project": s_project,
+                "identity_source": _SOURCE_TO_AUDIT_TAG.get(source, "mcp-client-asserted"),
+                "notes_retrieved": notes_retrieved_count, "notes_withheld": withheld_count,
+                "session_id": session_id,
+                "outcome": "dispatched_mcp_session",
+            })
         _cli._session_append(session_id, "user", question, note_ids_this_turn, s_destination, model_name, None, None)
         _cli._session_append(session_id, "assistant", answer, [], s_destination, model_name, None, est_tokens)
         return {
@@ -165,7 +219,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
         _cli._write_audit({
             "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
             "provider": provider, "project": project,
-            "identity_source": "mcp-client-asserted",
+            "identity_source": _SOURCE_TO_AUDIT_TAG.get(source, "mcp-client-asserted"),
             "notes_retrieved": len(rows), "notes_withheld": withheld_count,
             "withheld_reasons": withheld_reasons, "pii_detected": pii_hits,
             "user_approved": None, "outcome": outcome,
@@ -296,15 +350,20 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
 
 
 @mcp.tool()
-def kage_status() -> dict:
-    """Return a snapshot of the kage store: note count, project list, model, disk free."""
+def kage_status(identity: str | None = None) -> dict:
+    """Return a snapshot of the kage store scoped to the given identity: note count, project list, model, disk free."""
+    identity, project, source = _cli._resolve_context(identity, None)
     conn = _cli._connect()
     try:
-        total = conn.execute("SELECT count(*) FROM memories").fetchone()[0]
+        total = conn.execute(
+            "SELECT count(*) FROM memories m JOIN memory_identities mi ON mi.mem_id = m.id WHERE mi.identity = :identity",
+            {"identity": identity},
+        ).fetchone()[0]
         projects = [
             row[0]
             for row in conn.execute(
-                "SELECT COALESCE(project, '(no project)') FROM memories GROUP BY project"
+                "SELECT COALESCE(m.project, '(no project)') FROM memories m JOIN memory_identities mi ON mi.mem_id = m.id WHERE mi.identity = :identity GROUP BY m.project",
+                {"identity": identity},
             ).fetchall()
         ]
     finally:

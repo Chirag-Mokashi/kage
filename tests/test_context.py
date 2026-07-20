@@ -182,3 +182,35 @@ def test_frozen_resolver_never_infers_even_when_marker_present_and_gate_on(
     assert identity == "personal"
     assert project is None
     assert source == "fallback"
+
+
+# -- server-bind precedence (moat) -----------------------------------------
+
+def test_server_bind_wins_over_explicit_arg(ctx_env):
+    context._set_server_bind("school", "algorithms")
+    identity, project, source = context._resolve_context("other-identity", "other-project")
+    assert identity == "school"
+    assert project == "algorithms"
+    assert source == "server-bound"
+
+def test_server_bind_wins_over_sticky(ctx_env):
+    _write_state(ctx_env, identity="personal", project="sticky-project")
+    context._set_server_bind("school", "algorithms")
+    identity, project, source = context._resolve_context(None, None)
+    assert identity == "school"
+    assert project == "algorithms"
+    assert source == "server-bound"
+
+def test_server_bind_project_none_allowed(ctx_env):
+    context._set_server_bind("school", None)
+    identity, project, source = context._resolve_context(None, None)
+    assert identity == "school"
+    assert project is None
+    assert source == "server-bound"
+
+def test_server_bind_cleared_restores_normal_precedence(ctx_env):
+    context._set_server_bind("school", "algorithms")
+    context._set_server_bind(None, None)
+    identity, project, source = context._resolve_context(None, None)
+    assert identity == "personal"
+    assert source == "fallback"

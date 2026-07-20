@@ -2286,6 +2286,56 @@ def test_mcp_recall_no_project_returns_all(monkeypatch, tmp_path):
     assert "projB" in projects
 
 
+
+# -- mcp_recall_gate: always-on egress gate (Step 2, pitch item 5) --------
+
+
+def test_mcp_recall_gate_masks_pii_in_excerpt(monkeypatch, tmp_path):
+    h = _mcp_home(monkeypatch, tmp_path)
+    mem_id = cli._save("just a placeholder body", "test", embed=False)
+    row = (mem_id, "test", "2026-01-01T00:00:00", "memory/test/x.md", "contact me at leak-test@example.com please", None, None, None)
+    masked_rows, withheld, mask_map = mcp_server.mcp_recall_gate([row], {}, "personal", "test")
+    assert withheld == []
+    assert "leak-test@example.com" not in masked_rows[0][4]
+    assert len(mask_map) >= 1
+
+def test_mcp_recall_withholds_local_only_notes(monkeypatch, tmp_path):
+    h = _mcp_home(monkeypatch, tmp_path)
+    cli._save("shared secret alpha", "test", embed=False, local_only=True)
+    cli._save("shared secret beta", "test", embed=False)
+    results = mcp_server.kage_recall("secret")
+    assert len(results) == 1
+    assert "beta" in results[0]["excerpt"]
+
+def test_mcp_recall_writes_audit_event(monkeypatch, tmp_path):
+    h = _mcp_home(monkeypatch, tmp_path)
+    cli._save("audit test note content", "test", embed=False)
+    mcp_server.kage_recall("audit")
+    records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
+    recall_records = [r for r in records if r.get("outcome") == "recall_mcp"]
+    assert len(recall_records) == 1
+    assert recall_records[0]["identity_source"] == "mcp-fallback-personal"
+
+def test_mcp_recall_audit_identity_source_server_bound(monkeypatch, tmp_path):
+    h = _mcp_home(monkeypatch, tmp_path)
+    from kage import context
+    context._set_server_bind("school", None)
+    cli._save("bound audit test note", "test", embed=False, identities=["school"])
+    mcp_server.kage_recall("bound")
+    records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
+    recall_records = [r for r in records if r.get("outcome") == "recall_mcp"]
+    assert recall_records[-1]["identity_source"] == "mcp-server-bound"
+
+
+
+def test_mcp_recall_end_to_end_masks_pii_through_real_search(monkeypatch, tmp_path):
+    h = _mcp_home(monkeypatch, tmp_path)
+    cli._save("my email is leak-e2e-test@example.com", "test", embed=False)
+    results = mcp_server.kage_recall("email")
+    assert len(results) == 1
+    assert "leak-e2e-test@example.com" not in results[0]["excerpt"]
+
+
 def test_mcp_remember_write_gate_off_by_default(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     result = mcp_server.kage_remember("test note")
@@ -3576,6 +3626,54 @@ def test_mcp_kage_ask_audit_written(monkeypatch, tmp_path):
     assert records[0]["outcome"] == "dispatched_mcp"
 
 
+
+# -- mcp_serve --identity/--project (server-bind moat, Step 1) -------------
+
+
+def test_mcp_serve_project_without_identity_errors(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import mcp_server
+    monkeypatch.setattr(mcp_server.mcp, "run", lambda **kw: None)
+    result = CliRunner().invoke(cli.app, ["mcp", "serve", "--project", "algorithms"])
+    assert result.exit_code == 1
+    assert "requires --identity" in result.output
+
+def test_mcp_serve_identity_sets_server_bind(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import mcp_server, context
+    monkeypatch.setattr(mcp_server.mcp, "run", lambda **kw: None)
+    CliRunner().invoke(cli.app, ["mcp", "serve", "--identity", "school", "--project", "algorithms"])
+    assert context._server_bind == ("school", "algorithms")
+
+def test_mcp_serve_no_flags_no_bind(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import mcp_server, context
+    monkeypatch.setattr(mcp_server.mcp, "run", lambda **kw: None)
+    CliRunner().invoke(cli.app, ["mcp", "serve"])
+    assert context._server_bind is None
+
+def test_mcp_serve_identity_writes_startup_audit(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import mcp_server
+    monkeypatch.setattr(mcp_server.mcp, "run", lambda **kw: None)
+    CliRunner().invoke(cli.app, ["mcp", "serve", "--identity", "school", "--project", "algorithms"])
+    records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
+    launched = [r for r in records if r.get("type") == "mcp_serve_launched"]
+    assert len(launched) == 1
+    assert launched[0]["identity"] == "school"
+    assert launched[0]["project"] == "algorithms"
+
+def test_mcp_kage_ask_audit_identity_source_server_bound(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import mcp_server, context
+    context._set_server_bind("school", "algorithms")
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
+    asyncio.run(mcp_server.kage_ask("q", provider="groq"))
+    records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
+    assert records[0]["identity_source"] == "mcp-server-bound"
+
+
 # ── coverage completeness for new Cycle 7 lines ───────────────────────────────
 
 def test_post_json_success_return(monkeypatch):
@@ -4739,6 +4837,45 @@ def test_mcp_ask_session_ollama_returns_answer(monkeypatch, tmp_path):
     assert result['answer'] == 'session answer'
     assert result['session_id'] == session_id
     assert result['provider'].startswith('local:')
+
+
+
+# -- server-bind moat: session-path bypass fix (cold-review-Step1 HIGH-1/MEDIUM-1) --
+
+
+def test_mcp_ask_session_bound_identity_mismatch_rejected(monkeypatch, tmp_path):
+    h = _mcp_home(monkeypatch, tmp_path)
+    from kage import context
+    session_id = cli._session_create("personal", None, "ollama")
+    context._set_server_bind("school", None)
+    result = asyncio.run(mcp_server.kage_ask("hello", session_id=session_id))
+    assert result["answer"] is None
+    assert "error" in result
+    assert "different identity" in result["error"]
+    assert result["session_id"] == session_id
+
+def test_mcp_ask_session_bound_identity_match_allowed(monkeypatch, tmp_path):
+    h = _mcp_home(monkeypatch, tmp_path)
+    from kage import context
+    session_id = cli._session_create("school", None, "ollama")
+    context._set_server_bind("school", None)
+    monkeypatch.setattr(cli, "_answer", lambda question, history, context, destination, cfg: iter(["session answer"]))
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    result = asyncio.run(mcp_server.kage_ask("hello", session_id=session_id))
+    assert result["answer"] == "session answer"
+
+def test_mcp_ask_session_cloud_dispatch_writes_audit(monkeypatch, tmp_path):
+    h = _mcp_home(monkeypatch, tmp_path)
+    session_id = cli._session_create("personal", None, "claude")
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
+    monkeypatch.setattr(cli, "_gate_conversation", lambda turns, cfg, identity, project: (turns, []))
+    monkeypatch.setattr(cli, "_answer", lambda question, history, context, destination, cfg: iter(["cloud answer"]))
+    result = asyncio.run(mcp_server.kage_ask("hello", session_id=session_id))
+    records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
+    session_records = [r for r in records if r.get("outcome") == "dispatched_mcp_session"]
+    assert len(session_records) == 1
+    assert session_records[0]["identity_source"] == "mcp-fallback-personal"  # no identity passed, no sticky state -> fallback
 
 
 def test_mcp_ask_session_appends_turns_to_db(monkeypatch, tmp_path):
@@ -7410,3 +7547,98 @@ def test_resolve_chat_destination_auto_with_non_string_question_falls_back_safel
     monkeypatch.setattr(cli, "_classify", lambda q: "chat")
     monkeypatch.setattr(cli, "_candidates", lambda task_class, cfg: [])
     assert cli._resolve_chat_destination("auto", [{"type": "text", "text": "hi"}], {}, "ollama") == "ollama"
+
+
+# -- kage code CLI (Step 3) -------------------------------------------
+def test_code_success_calls_launcher_run(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import launcher
+    calls = []
+    monkeypatch.setattr(launcher, "run", lambda folder, identity, project: calls.append((folder, identity, project)))
+    target = tmp_path / "myproj"
+    target.mkdir()
+    result = CliRunner().invoke(cli.app, ["code", str(target), "--identity", "personal", "--project", "kage"])
+    assert result.exit_code == 0
+    assert len(calls) == 1
+    assert calls[0][1] == "personal"
+    assert calls[0][2] == "kage"
+    assert calls[0][0] == target.resolve()
+
+def test_code_called_process_error_exits_1(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import launcher
+    import subprocess
+    def _fake_run(folder, identity, project):
+        raise subprocess.CalledProcessError(1, ["antigravity-ide"])
+    monkeypatch.setattr(launcher, "run", _fake_run)
+    target = tmp_path / "myproj"
+    target.mkdir()
+    result = CliRunner().invoke(cli.app, ["code", str(target)])
+    assert result.exit_code == 1
+    assert "Antigravity launch failed" in result.output
+
+def test_code_file_not_found_exits_1(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import launcher
+    import subprocess
+    def _fake_run(folder, identity, project):
+        raise FileNotFoundError("antigravity-ide")
+    monkeypatch.setattr(launcher, "run", _fake_run)
+    target = tmp_path / "myproj"
+    target.mkdir()
+    result = CliRunner().invoke(cli.app, ["code", str(target)])
+    assert result.exit_code == 1
+    assert "antigravity-ide not found on PATH" in result.output
+
+def test_code_runtime_error_exits_1(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    from kage import launcher
+    import subprocess
+    def _fake_run(folder, identity, project):
+        raise RuntimeError("rebind declined")
+    monkeypatch.setattr(launcher, "run", _fake_run)
+    target = tmp_path / "myproj"
+    target.mkdir()
+    result = CliRunner().invoke(cli.app, ["code", str(target)])
+    assert result.exit_code == 1
+    assert "rebind declined" in result.output
+
+
+def test_kage_status_excludes_other_identity_notes(monkeypatch, tmp_path):
+    _mcp_home(monkeypatch, tmp_path)
+    cli._save("personal note one", "projA", embed=False, identities=["personal"])
+    cli._save("personal note two", "projA", embed=False, identities=["personal"])
+    cli._save("school secret note", "projSchool", embed=False, identities=["school"])
+    result = mcp_server.kage_status(identity="personal")
+    assert result["memory_count"] == 2
+    assert "projA" in result["projects"]
+    assert "projSchool" not in result["projects"]
+    result_school = mcp_server.kage_status(identity="school")
+    assert result_school["memory_count"] == 1
+    assert "projSchool" in result_school["projects"]
+    assert "projA" not in result_school["projects"]
+
+def test_store_connect_sets_busy_timeout(monkeypatch, tmp_path):
+    _mcp_home(monkeypatch, tmp_path)
+    from kage import runtime
+    conn = runtime.store.connect()
+    value = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+    conn.close()
+    assert value == 5000
+
+def test_concurrent_writes_no_database_locked_error(monkeypatch, tmp_path):
+    _mcp_home(monkeypatch, tmp_path)
+    import threading
+    errors = []
+    def _writer(i):
+        for j in range(5):
+            try:
+                cli._save(f"stress note {i}-{j}", "stress", embed=False, identities=["personal"])
+            except Exception as e:
+                errors.append(e)
+    threads = [threading.Thread(target=_writer, args=(i,)) for i in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []

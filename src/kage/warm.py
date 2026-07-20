@@ -4,6 +4,7 @@ See docs/cycle-31-3a-warm-context.md. Slice 1: pure logic, no callers yet.
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import tempfile
@@ -115,11 +116,21 @@ def apply_write(facts: list[dict], new_fact: WarmFact) -> tuple[list[dict], str]
 
 def refresh(path: Path, new_fact: WarmFact) -> str:
     """Load the store at `path`, apply the 4-op write for `new_fact`, write
-    back atomically. Returns the op applied (ADD/UPDATE/DELETE/NOOP)."""
-    store = load_store(path)
-    facts, op = apply_write(store.get("facts", []), new_fact)
-    store["facts"] = facts
-    atomic_write_json(path, store)
+    back atomically. Returns the op applied (ADD/UPDATE/DELETE/NOOP). Holds an
+    exclusive flock across the whole read-modify-write so two concurrent
+    `kage mcp serve` processes can't interleave and clobber each other."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_suffix(path.suffix + ".lock")
+    lock_file = open(lock_path, "a")
+    try:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        store = load_store(path)
+        facts, op = apply_write(store.get("facts", []), new_fact)
+        store["facts"] = facts
+        atomic_write_json(path, store)
+    finally:
+        fcntl.flock(lock_file, fcntl.LOCK_UN)
+        lock_file.close()
     return op
 
 

@@ -683,9 +683,7 @@
         <div class="menu-h">answer with</div>
         <button class="mopt" data-model="auto"><span class="mn">auto</span><span class="ms">kage decides</span></button>
         <button class="mopt" data-model="local"><span class="mn">local · qwen3:14b</span><span class="ms">force</span></button>
-        <button class="mopt" data-model="claude-sonnet"><span class="mn">claude-sonnet</span><span class="ms">cloud</span></button>
-        <button class="mopt" data-model="gemini-2.5"><span class="mn">gemini-2.5</span><span class="ms">cloud</span></button>
-        <button class="mopt" data-model="gpt-4o"><span class="mn">gpt-4o</span><span class="ms">cloud</span></button>
+        <div id="engmenu-cloud"></div>
       </div>
     </div>
     <button class="iconbtn" id="btn-memory" title="memory · wall-scoped browse" data-drawer="memory"><svg class="ico"><use href="#i-search"/></svg></button>
@@ -758,13 +756,19 @@
           <div class="lim-head">
             <span class="lim-local-mini"><span class="sdot ok"></span>local · qwen3 <span class="inf">∞</span></span>
             <div class="win-toggle">
-              <button class="win active" data-win="session">SESS</button>
-              <button class="win" data-win="week">WK</button>
+              <button class="win" data-win="session">SESS</button>
+              <button class="win active" data-win="week">WK</button>
               <button class="win" data-win="total">TOTAL</button>
             </div>
           </div>
           <div id="provider-list"></div>
-          <div class="lim-seam">counts from cloud calls · quota limits — no ledger yet</div>
+          <div id="claude-code-section" style="display:none">
+            <div class="lim-seam" style="margin-top:9px;padding-top:7px;border-top:1px solid var(--edge-2);margin-bottom:6px;font-weight:600">Claude Code · direct</div>
+            <div id="claude-code-list"></div>
+            <div class="lim-seam" id="cc-summary" style="margin-top:4px;border-top:none;padding-top:0"></div>
+          </div>
+          <div class="lim-seam">two views: kage's own dispatches (top) and your total Claude Code activity (bottom) · counts from cloud calls · Pro-plan quota only via Tier 2 · see cycle 40</div>
+          <div class="lim-seam" id="openrouter-usage-line" style="display:none"></div>
         </div>
       </section>
       <!-- (7) correction ledger — Layer 6 pulse -->
@@ -834,69 +838,6 @@
     <!-- CENTER — conversation -->
     <main class="chat">
       <div class="thread" id="thread">
-        <div class="turn msg-user"><div class="bubble">morning — anything urgent before I start?</div></div>
-        <div class="turn">
-          <div class="who">kage</div>
-          <div class="answer">
-            <p>Nothing on fire. One flag: your OpenRouter free quota is down to <strong>26%</strong> — I’ll keep answering local unless something genuinely needs a big model.</p>
-            <div class="receipt" onclick="this.classList.toggle('open')"><span class="loc">◉ local</span><span class="rsep">·</span><span>qwen3:14b</span><span class="rsep">·</span><span>triage 1/5</span><span class="rsep">·</span><span>0 arms</span><span class="rsep">·</span><span class="loc">0 masked</span><span class="rcv">›</span></div>
-            <div class="rflow">query <span class="ar">→</span> task-class <b>chat</b> <span class="ar">→</span> triage <b>1/5</b> <span class="ar">→</span> <span class="loc">stayed local</span> <span class="ar">→</span> gate <b>n/a</b> <span class="ar">→</span> qwen3:14b <span class="ar">→</span> 0.21s</div>
-            <div class="eglocal">🛡 Stayed fully local — nothing left your machine.</div>
-          </div>
-        </div>
-
-        <div class="turn msg-user"><div class="bubble">did my thesis draft get any feedback yet?</div></div>
-        <div class="turn">
-          <div class="who">kage</div>
-          <div class="answer">
-            <p>That lives under your <strong>school</strong> wall — switch identity up top and I’ll pull it. From <strong>personal</strong> I can’t see across the wall.</p>
-            <div class="receipt" onclick="this.classList.toggle('open')"><span class="loc">◉ local</span><span class="rsep">·</span><span>qwen3:14b</span><span class="rsep">·</span><span class="msk">identity wall</span><span class="rsep">·</span><span class="loc">0 masked</span><span class="rcv">›</span></div>
-            <div class="rflow">query <span class="ar">→</span> retrieve <span class="ar">→</span> <b>school</b> note requested from <b>personal</b> <span class="ar">→</span> <span style="color:var(--alert)">wall block</span> <span class="ar">→</span> answered without it</div>
-            <div class="prov"><span class="pchip">thesis-draft-feedback <span class="pid">school/thesis</span> <span class="pg block"></span><span class="pgo block">cross-wall · withheld</span></span></div>
-          </div>
-        </div>
-
-        <div class="turn msg-user"><div class="bubble">what’s my week look like, and any real agent-framework news worth reading?</div></div>
-
-        <div class="turn">
-          <div class="who">kage</div>
-          <div class="glass think">
-            <div class="th-head"><span>▸ processing · 1.2s</span><span class="car">collapse ▾</span></div>
-            <ul class="steps">
-              <li><span class="m">plan</span><span>two asks — personal schedule + external research</span></li>
-              <li><span class="m">arm</span><span>calendar (read) · this week</span></li>
-              <li><span class="m">recall</span><span>scout digest · 24h · project=kage</span></li>
-              <li><span class="m">route</span><span>simple → answer local, no cloud</span></li>
-            </ul>
-          </div>
-          <div class="answer">
-            <p><strong>Your week</strong> is light — 3 events:</p>
-            <ul>
-              <li>Tue 2:00pm — Advisor sync (30m)</li>
-              <li>Thu 11:00am — Capstone demo dry-run</li>
-              <li>Fri — clear, good deep-work day</li>
-            </ul>
-            <p><strong>Worth reading</strong>, from this morning’s Scout digest:</p>
-            <ul>
-              <li>Google’s ADK shipped native multi-agent eval harnesses — maps onto your Scout/Librarian/Monitor pipeline.</li>
-              <li>A CoALA-style rejection-learning memory paper — close to your Librarian EPM loop<span class="caret"></span></li>
-            </ul>
-            <div class="receipt" onclick="this.classList.toggle('open')"><span class="loc">◉ local</span><span class="rsep">·</span><span>qwen3:14b</span><span class="rsep">·</span><span>triage 2/5</span><span class="rsep">·</span><span>2 arms</span><span class="rsep">·</span><span class="loc">0 masked</span><span class="rcv">›</span></div>
-            <div class="rflow">query <span class="ar">→</span> task-class <b>chat + research</b> <span class="ar">→</span> triage <b>2/5</b> <span class="ar">→</span> <span class="loc">local</span> <span class="ar">→</span> calendar arm + scout recall <span class="ar">→</span> 4 notes <span class="ar">→</span> gate <b>0 masked</b> <span class="ar">→</span> 0.84s</div>
-            <div class="prov"><span class="pchip">this-week-events <span class="pid">kage</span> <span class="pg clear"></span><span class="pgo clear">clear</span></span><span class="pchip">scout · adk-eval <span class="pid">kage</span> <span class="pg clear"></span><span class="pgo clear">clear</span></span><span class="pchip">scout · coala-mem <span class="pid">kage</span> <span class="pg clear"></span><span class="pgo clear">clear</span></span><span class="pchip">librarian-epm <span class="pid">kage</span> <span class="pg clear"></span><span class="pgo clear">clear</span></span></div>
-          </div>
-        </div>
-        <div class="turn msg-user"><div class="bubble">draft a short email to a researcher about their new agent-eval paper</div></div>
-        <div class="turn">
-          <div class="who">kage</div>
-          <div class="answer">
-            <p>Draft ready:</p>
-            <p style="border-left:2px solid var(--edge-2); padding-left:12px; color:var(--ink-2); font-size:13.5px">Hi Dr. Rao — I really enjoyed your agent-eval paper; the rejection-learning setup mirrors something I'm building. Could I ask two quick questions about the harness? — Chirag</p>
-            <div class="receipt" onclick="this.classList.toggle('open')"><span class="cld">☁ cloud</span><span class="rsep">·</span><span>claude-sonnet</span><span class="rsep">·</span><span>triage 4/5</span><span class="rsep">·</span><span class="msk">2 masked</span><span class="rcv">›</span></div>
-            <div class="rflow">query <span class="ar">→</span> task-class <b>reasoning</b> <span class="ar">→</span> triage <b>4/5</b> <span class="ar">→</span> <span class="cld">escalated to cloud</span> <span class="ar">→</span> gate <b class="msk">2 PII masked</b> <span class="ar">→</span> claude-sonnet <span class="ar">→</span> restore <span class="ar">→</span> 3.1s</div>
-            <div class="egdiff"><div class="egtog" onclick="this.parentElement.classList.toggle('open')">🛡 what the cloud actually saw <span class="rcv">›</span></div><div class="egbody"><div class="eghead">2 values substituted before dispatch · restored in your copy</div><div class="egrow"><span class="real">Dr. Meera Rao</span><span class="arw">→</span><span class="dum">Dr. A. Person</span></div><div class="egrow"><span class="real">mokashi.c@example.edu</span><span class="arw">→</span><span class="dum">user1@example.com</span></div></div></div>
-          </div>
-        </div>
       </div>
 
       <div class="composer">
@@ -911,7 +852,7 @@
     <!-- RIGHT — awareness -->
     <aside class="rail right">
       <section class="glass widget">
-        <div class="wtitle"><svg class="ico wi"><use href="#i-clock"/></svg>Warm context <span class="n">MISS 8%</span></div>
+        <div class="wtitle"><svg class="ico wi"><use href="#i-clock"/></svg>Warm context <span class="seam">NOT WIRED</span></div>
         <div id="warm-facts">
           <div class="fact"><span>Capstone deadline was Jul 6</span><span class="ttl">2H</span></div>
           <div class="fact"><span>Active project: kage</span><span class="ttl">∞</span></div>
@@ -921,11 +862,7 @@
 
       <section class="glass widget">
         <div class="wtitle"><svg class="ico wi"><use href="#i-shield"/></svg>Privacy gate <span class="n">3E</span></div>
-        <div class="priv-row"><span class="mask">2 MASKED</span><span>this session, before cloud</span></div>
-        <div class="priv-row"><span class="mask w">1 REVIEW</span><span>new pattern queued</span></div>
-        <div class="priv-row"><span class="vlt">7 VAULT</span><span>patterns armed · scan: 3 notes match</span></div>
-        <div class="priv-row"><span class="vlt">2 ALLOW</span><span>allowlisted · pass-2 skip <span class="pv-cli">· add / scan · kage sensitive</span></span></div>
-        <div class="peek">last masked → restored<br>phone · <code>[PHONE_1]</code> ⇆ real value kept local</div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--faint);line-height:1.7;padding:4px 2px">Session masked/vault/allow counts not wired yet — needs a /kage/privacy-summary endpoint. Never fabricated.</div>
       </section>
 
       <!-- (8) wall integrity — cross-partition blocks, near-always zero -->
@@ -938,11 +875,11 @@
       <section class="glass widget">
         <div class="wtitle"><svg class="ico wi"><use href="#i-clock"/></svg>Waiting on you <span class="n" id="wq-n">5</span></div>
         <button class="wq-card" data-drawer="queue" aria-label="Open the waiting-on-you queue">
-          <div class="wq-line"><span class="wq-src">librarian</span><span class="wq-c">3</span></div>
-          <div class="wq-line"><span class="wq-src">calendar · write</span><span class="wq-c">1</span></div>
-          <div class="wq-line"><span class="wq-src">privacy</span><span class="wq-c">1</span></div>
-          <div class="wq-line"><span class="wq-src">learn</span><span class="wq-c">1</span></div>
-          <div class="wq-top">oldest · “Save kage cockpit = front-door…” <span class="wq-age">waiting 2d</span></div>
+          <div class="wq-line"><span class="wq-src">librarian</span><span class="wq-c" id="wq-c-librarian">0</span></div>
+          <div class="wq-line"><span class="wq-src">calendar · write</span><span class="wq-c" id="wq-c-calendar">0</span></div>
+          <div class="wq-line"><span class="wq-src">privacy</span><span class="wq-c" id="wq-c-privacy">0</span></div>
+          <div class="wq-line"><span class="wq-src">learn</span><span class="wq-c" id="wq-c-learn">0</span></div>
+          <div class="wq-top" id="wq-oldest-line" style="display:none"><span id="wq-oldest-text"></span></div>
           <div class="wq-cta">review all <span class="chev">›</span></div>
         </button>
       </section>
@@ -1135,12 +1072,12 @@
   // wrap a DOM change in a View Transition when supported → smooth crossfade of the change
   function withVT(fn) { if (!reduce && document.startViewTransition) document.startViewTransition(fn); else fn(); }
 
-  // engine: auto local⇄cloud demo, or a manual model override you pin
+  // engine: reflects the REAL destination of the last chat turn, or a manual model override you pin
   (function () {
     var engine = document.getElementById('engine'), menu = document.getElementById('engmenu');
     var cloudLbl = document.getElementById('cloud-lbl'), tag = document.getElementById('eng-tag');
     var localNode = engine.querySelector('.local'), cloudNode = engine.querySelector('.cloud');
-    var clouds = ['claude-sonnet', 'gemini-2.5', 'gpt-4o'], ci = 0, onCloud = false, mode = 'auto';
+    var mode = 'auto', pinnedModel = 'ollama';
     var hi = document.getElementById('eng-hi');
     function updateHi() { var n = engine.querySelector('.eng-node.on'); if (!n) return; hi.style.left = n.offsetLeft + 'px'; hi.style.width = n.offsetWidth + 'px'; }
     // set the label text FIRST so the node has its final width, then move+resize the highlight pill in one
@@ -1148,22 +1085,23 @@
     function setLabel(t) { cloudLbl.textContent = t; updateHi(); if (!reduce) cloudLbl.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 220, easing: 'ease' }); }
     function showLocal() { cloudNode.classList.remove('on'); localNode.classList.add('on'); engine.classList.remove('cloud'); updateHi(); }
     function showCloud(name, label) { localNode.classList.remove('on'); cloudNode.classList.add('on'); engine.classList.add('cloud'); setLabel(name); tag.textContent = label; tag.classList.add('show'); updateHi(); }
-    function flip() {
-      if (mode !== 'auto') return;
-      onCloud = !onCloud;
-      if (onCloud) showCloud(clouds[ci++ % clouds.length], '↑ ESCALATED');
-      else { showLocal(); tag.classList.remove('show'); }
-    }
     requestAnimationFrame(updateHi);
     window.addEventListener('resize', updateHi);
-    if (!reduce) setInterval(flip, 5500);
+
+    // called once per real chat response (see the live-chat handler below); ignored while pinned
+    window.__reportEngineTurn = function (destination, modelLabel) {
+      if (mode !== 'auto') return;
+      if (destination === 'ollama') { showLocal(); tag.classList.remove('show'); }
+      else { showCloud(modelLabel || destination, '↑ ESCALATED'); }
+    };
 
     function selectModel(m) {
       menu.querySelectorAll('.mopt').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-model') === m); });
-      if (m === 'auto') { mode = 'auto'; onCloud = false; showLocal(); tag.classList.remove('show'); }
-      else if (m === 'local') { mode = 'pin'; showLocal(); cloudLbl.textContent = 'cloud'; tag.textContent = 'PINNED'; tag.classList.add('show'); }
-      else { mode = 'pin'; showCloud(m, 'PINNED'); }
+      if (m === 'auto') { mode = 'auto'; showLocal(); tag.classList.remove('show'); }
+      else if (m === 'local') { mode = 'pin'; pinnedModel = 'ollama'; showLocal(); cloudLbl.textContent = 'cloud'; tag.textContent = 'PINNED'; tag.classList.add('show'); }
+      else { mode = 'pin'; pinnedModel = m; showCloud(m, 'PINNED'); }
     }
+    window.__getEngineModel = function () { return mode === 'auto' ? 'auto' : pinnedModel; };
     // interactive slider: click a side to switch manually; caret (or the gap) opens the model menu
     engine.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -1173,7 +1111,42 @@
       if (node === cloudNode) { selectModel('claude-sonnet'); return; }
       closeAllMenus(menu); menu.classList.toggle('open');
     });
-    menu.querySelectorAll('.mopt').forEach(function (b) { b.addEventListener('click', function () { selectModel(b.getAttribute('data-model')); menu.classList.remove('open'); }); });
+    menu.addEventListener('click', function (e) {
+      var b = e.target.closest('.mopt');
+      if (!b) return;
+      selectModel(b.getAttribute('data-model'));
+      menu.classList.remove('open');
+    });
+  })();
+
+  // model-pin menu: cloud options come from real configured providers, not a curated list --
+  // a hardcoded subset drifted out of sync with config once already (gemini-2.5/gpt-4o).
+  (function () {
+    var el = document.getElementById('engmenu-cloud');
+    if (!el) return;
+    fetch('/kage/providers', {
+      headers: { 'Authorization': 'Bearer ' + window.KAGE_TOKEN }
+    }).then(function (r) {
+      return r.json();
+    }).then(function (data) {
+      var providers = data.providers;
+      var grouped = {};
+      providers.forEach(function (key) {
+        var parts = key.split('-', 1);
+        var family = parts[0];
+        if (!grouped[family]) grouped[family] = [];
+        grouped[family].push(key);
+      });
+      var sortedFamilies = Object.keys(grouped).sort();
+      var html = '';
+      sortedFamilies.forEach(function (family) {
+        html += '<div class="menu-h">' + family + '</div>';
+        grouped[family].sort().forEach(function (key) {
+          html += '<button class="mopt" data-model="' + key + '"><span class="mn">' + key + '</span><span class="ms">cloud</span></button>';
+        });
+      });
+      el.innerHTML = html;
+    }).catch(function () {});
   })();
 
   // context — identity × project. Switching either re-scopes memory, Today, arm account; identity tints the accent.
@@ -1332,7 +1305,7 @@
           html += '<div class="prow" data-p="' + escapeHtml(p.provider) + '">';
           html += '<button class="prow-head' + (multi ? '' : ' single') + '"' + (multi ? '' : ' tabindex="-1"') + '>';
           html += multi ? '<span class="pchev">▸</span>' : '<span class="pchev-sp"></span>';
-          html += '<span class="pn">' + escapeHtml(p.provider) + '</span>';
+          html += '<span class="pn">' + escapeHtml(p.provider) + (p.provider === 'claude' ? ' · via kage' : '') + '</span>';
           html += '<span class="ptrack"><i style="width:0%"></i></span><span class="pp">·</span></button>';
           if (multi) {
             html += '<div class="pmodels">';
@@ -1371,10 +1344,108 @@
         document.querySelectorAll('.win').forEach(function (b) {
           b.addEventListener('click', function () {
             document.querySelectorAll('.win').forEach(function (x) { x.classList.remove('active'); }); b.classList.add('active');
-            update(b.getAttribute('data-win'));
+            var win = b.getAttribute('data-win');
+            update(win);
+            document.dispatchEvent(new CustomEvent('kage:win', { detail: win }));
           });
         });
-        requestAnimationFrame(function () { update('session'); });
+        requestAnimationFrame(function () { update('week'); document.dispatchEvent(new CustomEvent('kage:win', { detail: 'week' })); });
+      })
+      .catch(function () {});
+  })();
+
+  // openrouter real usage — the only provider family with a genuine remaining-quota API
+  (function () {
+    var el = document.getElementById('openrouter-usage-line');
+    if (!el) return;
+    fetch('/kage/openrouter-usage', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.available) return;
+        var txt, req = d.free_tier_req_used_today || 0;
+        if (typeof d.limit === 'number' && d.limit) {
+          var pct = Math.round(d.limit_remaining / d.limit * 100);
+          txt = 'openrouter (paid) · ' + pct + '% left'
+            + ' · daily $' + (d.usage_daily || 0).toFixed(2)
+            + ' · weekly $' + (d.usage_weekly || 0).toFixed(2)
+            + ' · monthly $' + (d.usage_monthly || 0).toFixed(2)
+            + ' · today ≥ ' + req + ' req · ask calls not counted';
+        } else {
+          txt = 'openrouter (free tier)'
+            + ' · daily $' + (d.usage_daily || 0).toFixed(2)
+            + ' · weekly $' + (d.usage_weekly || 0).toFixed(2)
+            + ' · monthly $' + (d.usage_monthly || 0).toFixed(3)
+            + ' · today ≥ ' + req + ' / ' + (d.free_tier_req_cap_per_day || 50) + ' req · ask calls not counted';
+        }
+        el.textContent = txt;
+        el.style.display = '';
+      })
+      .catch(function () {});
+  })();
+
+  // claude code direct usage — from ~/.claude transcripts, incremental cursor scan
+  (function () {
+    var section = document.getElementById('claude-code-section');
+    var list = document.getElementById('claude-code-list');
+    var summary = document.getElementById('cc-summary');
+    if (!section || !list) return;
+    function fmtTok(n) {
+      if (!n) return '0';
+      if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+      if (n >= 1000) return Math.round(n / 1000) + 'k';
+      return String(n);
+    }
+    var usage = null;
+    function renderWindow(win) {
+      if (!usage) return;
+      var winKey = win === 'session' ? 'five_hour' : win;
+      var winData = (usage.windows || {})[winKey] || {};
+      var families = usage.families || {};
+      var byModel = usage.by_model || {};
+      var famOrder = ['sonnet', 'opus', 'haiku', 'other'];
+      var active = famOrder.filter(function (f) { return families[f] && families[f].requests > 0; });
+      var maxFam = active.reduce(function (mx, f) { return Math.max(mx, families[f].requests); }, 1);
+      var html = '';
+      active.forEach(function (fam) {
+        var fd = families[fam];
+        var models = Object.keys(byModel).filter(function (m) { return byModel[m].family === fam && byModel[m].requests > 0; }).sort();
+        var multi = models.length > 1;
+        html += '<div class="prow" data-cc-fam="' + fam + '">';
+        html += '<button class="prow-head' + (multi ? '' : ' single') + '"' + (multi ? '' : ' tabindex="-1"') + '>';
+        html += multi ? '<span class="pchev">▸</span>' : '<span class="pchev-sp"></span>';
+        html += '<span class="pn">' + fam + '</span>';
+        html += '<span class="ptrack"><i style="width:' + (fd.requests / maxFam * 100).toFixed(0) + '%"></i></span>';
+        html += '<span class="pp">' + fd.requests + ' req</span></button>';
+        if (multi) {
+          html += '<div class="pmodels">';
+          models.forEach(function (m) {
+            var md = byModel[m];
+            html += '<div class="mmrow"><span class="mmn">' + escapeHtml(m) + '</span>';
+            html += '<span class="mmt"><i style="width:0%"></i></span>';
+            html += '<span class="mmp">' + md.requests + (md.requests === 1 ? ' call' : ' calls') + '</span></div>';
+          });
+          html += '</div>';
+        }
+        html += '</div>';
+      });
+      if (!active.length) {
+        html = '<div class="prow na"><div class="prow-head single" tabindex="-1"><span class="pchev-sp"></span><span class="pn">no data for this window</span></div></div>';
+      }
+      list.innerHTML = html;
+      list.querySelectorAll('.prow-head:not(.single)').forEach(function (h) {
+        h.addEventListener('click', function () { h.closest('.prow').classList.toggle('open'); });
+      });
+      var winLabel = win === 'session' ? '5h rolling' : win;
+      summary.textContent = winLabel + ' · ' + fmtTok(winData.input) + ' in / ' + fmtTok(winData.output) + ' out / ' + fmtTok(winData.cache_read) + ' cache-read';
+    }
+    fetch('/kage/claude-usage', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.available) return;
+        usage = d;
+        section.style.display = '';
+        renderWindow('week');
+        document.addEventListener('kage:win', function (e) { renderWindow(e.detail); });
       })
       .catch(function () {});
   })();
@@ -1539,6 +1610,18 @@
     priv.forEach(function (r) { if (r.ts) ages.push(r.ts); });
     ages.sort();
     if (qo) qo.textContent = ages.length ? ('oldest ' + _ageStr(ages[0])) : '';
+
+    var wqcLib = document.getElementById('wq-c-librarian'), wqcCal = document.getElementById('wq-c-calendar');
+    var wqcPriv = document.getElementById('wq-c-privacy'), wqcLearn = document.getElementById('wq-c-learn');
+    if (wqcLib) wqcLib.textContent = lib.length;
+    if (wqcCal) wqcCal.textContent = cal.length;
+    if (wqcPriv) wqcPriv.textContent = priv.length;
+    if (wqcLearn) wqcLearn.textContent = learn.length;
+    var wqOldLine = document.getElementById('wq-oldest-line'), wqOldText = document.getElementById('wq-oldest-text');
+    if (wqOldLine && wqOldText) {
+      if (ages.length) { wqOldText.textContent = 'oldest waiting ' + _ageStr(ages[0]); wqOldLine.style.display = ''; }
+      else { wqOldLine.style.display = 'none'; }
+    }
 
     if (n === 0) {
       if (empty) empty.style.display = '';
@@ -1939,7 +2022,7 @@
             'X-OpenWebUI-Chat-Id': chatId,
             'X-Kage-Identity': window.curId || 'personal',
           },
-          body: JSON.stringify({ model: 'kage', messages: history.concat([{ role: 'user', content: text }]) }),
+          body: JSON.stringify({ model: (window.__getEngineModel ? window.__getEngineModel() : 'kage'), messages: history.concat([{ role: 'user', content: text }]) }),
         });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         var data = await resp.json();
@@ -1950,6 +2033,7 @@
         var providerLabel = m ? m[1].replace(/^local:/, '') : '';
         var latency = m ? m[2] : ms;
         var prov = data.kage_provenance;
+        if (window.__reportEngineTurn) window.__reportEngineTurn(prov && prov.destination, providerLabel);
         history.push({ role: 'user', content: text });
         history.push({ role: 'assistant', content: answerText });
         replaceThinking(thinking, answerText, prov, providerLabel, latency);

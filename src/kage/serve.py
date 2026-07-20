@@ -90,6 +90,15 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/kage/limits":
             self._send_json(200, webapi.get_limits())
             return
+        elif path == "/kage/providers":
+            self._send_json(200, {"providers": webapi.get_providers(self.cfg)})
+            return
+        elif path == "/kage/openrouter-usage":
+            self._send_json(200, webapi.get_openrouter_usage(self.cfg))
+            return
+        elif path == "/kage/claude-usage":
+            self._send_json(200, webapi.get_claude_usage_summary())
+            return
         elif path == "/kage/moving-line":
             self._send_json(200, webapi.get_moving_line())
             return
@@ -155,7 +164,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._stream_response(question, history, chat_id, identity, destination)
             return
         t0 = time.monotonic()
-        result = asyncio.run(engine.answer_once(question, history, identity, None, self.cfg, destination))
+        try:
+            result = asyncio.run(engine.answer_once(question, history, identity, None, self.cfg, destination))
+        except Exception as exc:
+            self._send_json(502, {"error": f"kage: request failed -- {exc}"})
+            return
         latency_ms = int((time.monotonic() - t0) * 1000)
         content = f"{result['answer']}\n\n[{result['provider']} · {latency_ms}ms]"
         self._send_json(200, {

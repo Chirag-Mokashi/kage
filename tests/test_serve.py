@@ -706,3 +706,72 @@ def test_serve_record_persists_resolved_destination_not_server_default(live_serv
     urllib.request.urlopen(req, timeout=5).read()
     assert captured_record["destination"] == "openrouter-reason"
     assert captured_record["model"] == "openrouter-reason"
+
+
+def test_serve_chat_completions_returns_502_on_provider_failure(live_server, monkeypatch):
+    base_url, _ = live_server
+
+    async def fake_broken_answer_once(question, history, identity, project, cfg, destination):
+        raise RuntimeError("simulated provider failure")
+
+    monkeypatch.setattr(serve.engine, "answer_once", fake_broken_answer_once)
+
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "test message"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 502
+    error_body = json.loads(exc_info.value.read().decode())
+    assert "simulated provider failure" in error_body["error"]
+
+
+def test_serve_providers_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_providers", lambda cfg: ["claude-sonnet", "openrouter-free"])
+    req = urllib.request.Request(f"{base_url}/kage/providers", headers={"Authorization": "Bearer testtoken123"})
+    response = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert response == {"providers": ["claude-sonnet", "openrouter-free"]}
+
+
+def test_serve_providers_requires_auth(live_server):
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/kage/providers")
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 401
+
+
+def test_serve_openrouter_usage_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_openrouter_usage", lambda cfg: {"available": True, "usage": 1.5, "limit": 10.0, "limit_remaining": 8.5, "is_free_tier": True})
+    req = urllib.request.Request(f"{base_url}/kage/openrouter-usage", headers={"Authorization": "Bearer testtoken123"})
+    response = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert response == {"available": True, "usage": 1.5, "limit": 10.0, "limit_remaining": 8.5, "is_free_tier": True}
+
+
+def test_serve_openrouter_usage_requires_auth(live_server):
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/kage/openrouter-usage")
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 401
+
+
+def test_serve_claude_usage_route_returns_webapi_result(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_claude_usage_summary", lambda: {"available": True, "windows": {}, "families": {}, "transcript_count": 42, "cursor_bytes": 1024})
+    req = urllib.request.Request(f"{base_url}/kage/claude-usage", headers={"Authorization": "Bearer testtoken123"})
+    response = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert response["available"] is True
+    assert response["transcript_count"] == 42
+
+
+def test_serve_claude_usage_requires_auth(live_server):
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/kage/claude-usage")
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 401

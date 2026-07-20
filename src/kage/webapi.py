@@ -19,6 +19,10 @@ from kage import runtime as _runtime
 from kage import warm as _warm
 from kage import arms as _arms
 import datetime as _dt
+import os
+from kage import http as _http
+
+_FREE_TIER_REQ_CAP_PER_DAY = 50  # ponytail: OpenRouter free-tier req cap; not in API; upgrade: poll /api/v1/keys when exposed
 
 
 def get_status(cfg: dict) -> dict:
@@ -54,6 +58,64 @@ def get_status(cfg: dict) -> dict:
         if ts and ts >= _PROCESS_START_ISO:
             mask_restored_count += rec.get("substitution_count", 0)
     return {"identity": identity, "project": project, "project_source": source, "session_turns": session_turns, "ram_percent": ram_percent, "monitor_running": monitor_running, "mask_restored_count": mask_restored_count}
+
+
+def get_providers(cfg: dict) -> list[str]:
+    """All configured provider keys, sorted -- the cockpit's model-pin menu reads this
+    directly so it can never list a name that doesn't match a real routable destination."""
+    return sorted(cfg.get("providers", {}).keys())
+
+
+def get_openrouter_usage(cfg: dict) -> dict:
+    """Real remaining-credit readout for the OpenRouter account backing every openrouter-*
+    provider (they share one account-level key/quota). The only configured provider family
+    with a genuine API for this -- never fabricated, always returns available=False + a
+    reason on any failure instead of guessing."""
+    providers = cfg.get("providers", {})
+    env_var = None
+    for provider in providers.values():
+        if "base_url" in provider and "openrouter" in provider["base_url"]:
+            env_var = provider.get("api_key_env")
+            break
+    if not env_var:
+        return {"available": False, "reason": "no openrouter provider configured"}
+    api_key = os.environ.get(env_var)
+    if not api_key:
+        return {"available": False, "reason": f"{env_var} not set"}
+    try:
+        resp = _http._get("https://openrouter.ai/api/v1/auth/key", headers={"Authorization": f"Bearer {api_key}"})
+        data = json.loads(resp).get("data", {})
+        is_free_tier = data.get("is_free_tier")
+
+        # Count today's openrouter-* assistant turns from session_turns (kage chat/serve only)
+        today_str = _dt.datetime.now().astimezone().date().isoformat()
+        req_today = sum(
+            1 for dest, ts in _read_assistant_turns()
+            if dest and dest.startswith("openrouter-") and ts and ts[:10] == today_str
+        )
+
+        result = {
+            "available": True,
+            "is_free_tier": is_free_tier,
+            "usage": data.get("usage"),
+            "usage_daily": data.get("usage_daily"),
+            "usage_weekly": data.get("usage_weekly"),
+            "usage_monthly": data.get("usage_monthly"),
+            "limit": data.get("limit"),
+            "limit_remaining": data.get("limit_remaining"),
+            "free_tier_req_used_today": req_today,
+            "note": "per-model daily caps not exposed by OpenRouter API; kage ask calls not counted, see cycle 40.1",
+        }
+        if is_free_tier:
+            result["free_tier_req_cap_per_day"] = _FREE_TIER_REQ_CAP_PER_DAY
+        return result
+    except Exception as exc:
+        return {"available": False, "reason": str(exc)}
+
+
+def get_claude_usage_summary() -> dict:
+    from kage import claude_usage
+    return claude_usage.get_claude_usage()
 
 
 def get_doctor() -> dict:

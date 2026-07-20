@@ -588,3 +588,126 @@ def test_post_monitor_resume_targets_os_home_not_kage_home(webapi_home, monkeypa
     webapi.post_monitor_resume()
     assert captured["home"] == Path.home()
     assert captured["home"] != webapi.KAGE_HOME
+
+
+def test_get_providers_returns_sorted_keys():
+    cfg = {"providers": {"zebra": {}, "alpha": {}, "mid-dle": {}}}
+    assert webapi.get_providers(cfg) == ["alpha", "mid-dle", "zebra"]
+
+
+def test_get_providers_empty_when_no_providers_key():
+    assert webapi.get_providers({}) == []
+
+
+def test_get_openrouter_usage_no_openrouter_provider_configured():
+    cfg = {"providers": {"mistral": {"base_url": "https://api.mistral.ai/v1", "api_key_env": "MISTRAL_API_KEY"}}}
+    result = webapi.get_openrouter_usage(cfg)
+    assert result == {"available": False, "reason": "no openrouter provider configured"}
+
+
+def test_get_openrouter_usage_env_var_not_set(monkeypatch):
+    cfg = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    result = webapi.get_openrouter_usage(cfg)
+    assert result == {"available": False, "reason": "OPENROUTER_API_KEY not set"}
+
+
+def test_get_openrouter_usage_success(monkeypatch):
+    cfg = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-123")
+    monkeypatch.setattr(webapi._http, "_get", lambda url, headers=None, timeout=30: json.dumps({"data": {"usage": 1.5, "limit": 10.0, "limit_remaining": 8.5, "is_free_tier": True, "usage_daily": 0.1, "usage_weekly": 0.5, "usage_monthly": 1.2}}))
+    monkeypatch.setattr(webapi, "_read_assistant_turns", lambda: [])
+    result = webapi.get_openrouter_usage(cfg)
+    assert result["available"] is True
+    assert result["is_free_tier"] is True
+    assert result["usage"] == 1.5
+    assert result["limit"] == 10.0
+    assert result["limit_remaining"] == 8.5
+    assert result["usage_daily"] == 0.1
+    assert result["usage_weekly"] == 0.5
+    assert result["usage_monthly"] == 1.2
+    assert result["free_tier_req_used_today"] == 0
+    assert result["free_tier_req_cap_per_day"] == 50
+    assert "note" in result
+
+
+def test_get_openrouter_usage_handles_request_failure(monkeypatch):
+    cfg = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-123")
+    def _boom(url, headers=None, timeout=30):
+        raise RuntimeError("connection refused")
+    monkeypatch.setattr(webapi._http, "_get", _boom)
+    result = webapi.get_openrouter_usage(cfg)
+    assert result == {"available": False, "reason": "connection refused"}
+
+
+def test_get_openrouter_usage_forwards_daily_weekly_monthly(monkeypatch):
+    """All daily/weekly/monthly fields from the API must flow through."""
+    cfg = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(webapi._http, "_get", lambda url, headers=None, timeout=30: json.dumps({
+        "data": {"usage": 0.5, "usage_daily": 0.1, "usage_weekly": 0.3, "usage_monthly": 0.5,
+                 "limit": None, "limit_remaining": None, "is_free_tier": True}
+    }))
+    monkeypatch.setattr(webapi, "_read_assistant_turns", lambda: [])
+    result = webapi.get_openrouter_usage(cfg)
+    assert result["usage_daily"] == 0.1
+    assert result["usage_weekly"] == 0.3
+    assert result["usage_monthly"] == 0.5
+    assert result["is_free_tier"] is True
+
+
+def test_get_openrouter_usage_computes_req_used_today_from_session_turns(webapi_home, monkeypatch):
+    """free_tier_req_used_today counts today's openrouter-* assistant turns.
+    Uses a REAL init_schema() database (Cycle 28.1 real-schema test rule)."""
+    import datetime as _dt_mod
+    cfg = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(webapi._http, "_get", lambda url, headers=None, timeout=30: json.dumps({
+        "data": {"usage": 0.0, "is_free_tier": True}
+    }))
+    today = _dt_mod.datetime.now().astimezone().date().isoformat()
+    yesterday = (_dt_mod.datetime.now().astimezone() - _dt_mod.timedelta(days=1)).date().isoformat()
+
+    conn = webapi_home["store"].connect()
+    conn.execute(
+        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
+        ("s1", today + "T09:00:00", "personal", "kage", "openrouter-free", 0)
+    )
+    for i in range(3):
+        conn.execute(
+            "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ("s1", i, None, "assistant", "ans", "[]", "openrouter-reason", today + "T10:0" + str(i) + ":00", 0)
+        )
+    conn.execute(
+        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
+        ("s2", yesterday + "T09:00:00", "personal", "kage", "openrouter-free", 0)
+    )
+    for i in range(2):
+        conn.execute(
+            "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ("s2", i, None, "assistant", "ans", "[]", "openrouter-free", yesterday + "T10:0" + str(i) + ":00", 0)
+        )
+    conn.execute(
+        "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("s1", 10, None, "assistant", "ans", "[]", "claude-sonnet", today + "T11:00:00", 0)
+    )
+    conn.commit()
+    conn.close()
+    result = webapi.get_openrouter_usage(cfg)
+    assert result["available"] is True
+    assert result["free_tier_req_used_today"] == 3
+
+
+def test_get_openrouter_usage_hides_req_cap_when_paid_tier(monkeypatch):
+    """free_tier_req_cap_per_day must be absent when is_free_tier is False."""
+    cfg = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(webapi._http, "_get", lambda url, headers=None, timeout=30: json.dumps({
+        "data": {"usage": 5.0, "usage_daily": 2.0, "usage_weekly": 10.0, "usage_monthly": 30.0,
+                 "limit": 100.0, "limit_remaining": 70.0, "is_free_tier": False}
+    }))
+    monkeypatch.setattr(webapi, "_read_assistant_turns", lambda: [])
+    result = webapi.get_openrouter_usage(cfg)
+    assert result["is_free_tier"] is False
+    assert "free_tier_req_cap_per_day" not in result

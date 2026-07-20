@@ -245,6 +245,47 @@ def test_write_note_chunks_long_body(lib_env, monkeypatch):
     assert fake_coll.add.call_count == len(rows)
 
 
+def test_write_note_partial_embed_failure_commits_prior_chunks(lib_env, monkeypatch):
+    """A mid-loop embed failure must durably commit needs_embed=0 for chunks
+    already embedded before it, not roll them back too (cold-review follow-up
+    to test_write_note_chunks_long_body)."""
+    calls = []
+    def _fake_embed(self, *a, **kw):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("embed boom")
+        return [0.1] * 384
+    monkeypatch.setattr(runtime, "embed", type("E", (), {"embed": _fake_embed})())
+    fake_coll = MagicMock()
+    monkeypatch.setattr(runtime, "vector",
+                        type("V", (), {"collection": lambda self, *a, **kw: fake_coll})())
+    long_body = "".join(
+        f"Fact number {i} about topic X is true and notable for several reasons "
+        "that make it worth remembering in detail.\n\n"
+        for i in range(1, 61)
+    ).rstrip()
+    staging_id = deposit_to_queue(long_body, "scout")
+    note_json = {"title": "Long Body Test", "body": long_body,
+                 "tags": [], "project": None, "identity": "personal", "source": "scout"}
+    approval_id = request_approval(staging_id, "promote", "long body test", note_json, long_body)
+    ok = write_note(approval_id)
+    assert ok is True
+
+    conn = _connect()
+    row = conn.execute("SELECT id FROM memories WHERE source='scout'").fetchone()
+    conn.close()
+    mem_id = row[0]
+
+    conn = _connect()
+    rows = conn.execute(
+        "SELECT char_start, needs_embed FROM chunks WHERE note_id=? ORDER BY char_start", (mem_id,)
+    ).fetchall()
+    conn.close()
+
+    assert rows[0][1] == 0
+    assert rows[1][1] == 1
+
+
 def test_write_note_wildcard_id_does_not_match_arbitrary_approval(lib_env, monkeypatch):
     monkeypatch.setattr(runtime, "embed",
                         type("E", (), {"embed": lambda self, *a, **kw: [0.1] * 384})())

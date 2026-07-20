@@ -766,7 +766,8 @@ def write_note(approval_id: str) -> bool:
              f"identities:\n  - {identity}\nstate: {state}\n")
     mem_path.write_text(front + "---\n\n" + body.rstrip() + "\n")
 
-    # Step 6 — embed and add to ChromaDB (graceful fallback: needs_embed=1 stays)
+    # Step 6 — embed and add to ChromaDB (per-chunk commit: a mid-loop failure
+    # only leaves the failed chunk's needs_embed=1, not every prior chunk too)
     try:
         from kage.embed import OllamaUnavailable
         conn2 = _connect()
@@ -791,11 +792,11 @@ def write_note(approval_id: str) -> bool:
                     }],
                 )
                 conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_id,))
-            conn2.commit()
+                conn2.commit()
         finally:
             conn2.close()
     except Exception:
-        pass  # needs_embed=1 stays — kage reindex will embed on next run
+        pass  # needs_embed=1 stays for any not-yet-embedded chunk — kage reindex retries it
 
     # Step 7 — update staging + approval rows
     conn = _connect()

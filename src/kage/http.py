@@ -16,7 +16,7 @@ def _post_json(url: str, payload: dict, headers: dict | None = None, timeout: in
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "User-Agent": "kage/0.5", **(headers or {})},
+        headers={"Content-Type": "application/json", "User-Agent": "kage/0.42", **(headers or {})},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -27,7 +27,7 @@ def _get(url: str, headers: dict | None = None, timeout: int = 30) -> str:
     """GET sibling of _post_json — returns decoded body text. Same UA-centralization rationale."""
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "kage/0.5", **(headers or {})},
+        headers={"User-Agent": "kage/0.42", **(headers or {})},
         method="GET",
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:

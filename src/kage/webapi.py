@@ -21,8 +21,160 @@ from kage import arms as _arms
 import datetime as _dt
 import os
 from kage import http as _http
+import subprocess
+import time
+from urllib.error import HTTPError, URLError
+from kage.privacy import _write_audit
 
 _FREE_TIER_REQ_CAP_PER_DAY = 50  # ponytail: OpenRouter free-tier req cap; not in API; upgrade: poll /api/v1/keys when exposed
+
+_QUOTA_CACHE: dict[str, tuple[float, dict]] = {}   # ponytail: in-memory, lost on `kage serve` restart. Ceiling: no lock — ThreadingHTTPServer means two simultaneous polls can both miss and both fetch (last-write-wins, cost = one redundant fetch per TTL). Upgrade: per-key threading.Lock or functools.lru_cache single-flight.
+_QUOTA_TTL_SEC_OK = 180        # safe polling window for success
+_QUOTA_TTL_SEC_ERROR = 30      # fast error recovery; covers 429 backoff or wifi reconnect
+_CLAUDE_UA = "claude-code/2.1.146"   # ponytail: pinned, probed 2026-07-23 via `claude --version`. UA enforcement relaxed (wrong UA returns 200 today); still sending correct UA for honest ID. Ceiling: CLI auto-updates + Anthropic re-enables enforcement. Upgrade: read ~/.claude/version at call time.
+
+
+def _cached(key: str, compute):
+    # ponytail: cache key is provider-only, not identity-scoped. Ceiling: after identity switch, cockpit shows previous identity's quota for up to TTL. Upgrade: include identity id in key or invalidate on switch.
+    now = time.time()
+    hit = _QUOTA_CACHE.get(key)
+    if hit:
+        ttl = _QUOTA_TTL_SEC_OK if hit[1].get("available") else _QUOTA_TTL_SEC_ERROR
+        if now - hit[0] < ttl:
+            return hit[1]
+    value = compute()
+    _QUOTA_CACHE[key] = (now, value)
+    return value
+
+
+def _claude_oauth_token() -> str | None:
+    """Read the Claude Code OAuth token from macOS keychain. Never raises.
+
+    ponytail: undocumented keychain item name and endpoint. Ceiling: Anthropic
+    renames item or removes endpoint → all callers return honest-seam.
+    Upgrade: watch for a public Anthropic quota API and swap the fetcher body.
+    """
+    try:
+        raw = subprocess.check_output(
+            ["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
+            stderr=subprocess.DEVNULL, timeout=3,
+        ).decode().strip()
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+    # Step 0 probe (2026-07-23): actual structure is
+    # {"claudeAiOauth": {"accessToken": "sk-ant-oat01-..."}, "organizationUuid": ..., "mcpOAuth": ...}
+    # Fall-through chain handles flat {"accessToken"} / {"access_token"} if structure changes
+    try:
+        parsed = json.loads(raw)
+        return (
+            parsed.get("claudeAiOauth", {}).get("accessToken")
+            or parsed.get("accessToken")
+            or parsed.get("access_token")
+            or raw
+        )
+    except (json.JSONDecodeError, TypeError):
+        return raw
+
+
+def get_claude_quota() -> dict:
+    def _fetch():
+        token = _claude_oauth_token()
+        if not token:
+            return {"available": False, "reason": "no Claude Code OAuth token (run: claude login)"}
+        try:
+            resp = _http._get(
+                "https://api.anthropic.com/api/oauth/usage",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "anthropic-beta": "oauth-2025-04-20",
+                    "User-Agent": _CLAUDE_UA,
+                },
+                timeout=10,
+            )
+            data = json.loads(resp)
+            result = {
+                "available": True,
+                "five_hour": data.get("five_hour"),
+                "seven_day": data.get("seven_day"),
+                "seven_day_opus": data.get("seven_day_opus"),
+                "seven_day_sonnet": data.get("seven_day_sonnet"),
+                "fetched_at": time.time(),
+            }
+            _write_audit({"type": "quota_check", "provider": "claude", "outcome": "ok", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return result
+        except HTTPError as exc:
+            _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": f"HTTP {exc.code}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": f"HTTP {exc.code}"}
+        except URLError as exc:
+            _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": f"network: {exc.reason!s}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": f"network: {exc.reason!s}"}
+        except Exception as exc:
+            _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": str(exc), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": str(exc)}
+    return _cached("claude", _fetch)
+
+
+def _gemini_oauth_token() -> tuple[str | None, str | None]:
+    """Return (token, reason). Exactly one is non-None. Never raises.
+
+    ponytail: expiry_date unit assumed milliseconds since epoch — Step 0 probe
+    confirmed gemini-cli not installed on this machine (no file to probe).
+    Ceiling: unit mismatch silently misfires on token expiry check. Upgrade:
+    probe unit on first read and hard-code; long-term key on observed type.
+    ponytail: no refresh — expired token returns honest-seam, user re-auths
+    via gemini-cli. Upgrade: refresh using client credentials from gemini-cli pkg.
+    """
+    path = Path.home() / ".gemini" / "oauth_creds.json"
+    if not path.exists():
+        return None, "no Gemini CLI OAuth token — install gemini-cli and run `gemini-cli auth login`"
+    try:
+        raw = path.read_text()
+    except PermissionError:
+        return None, "cannot read ~/.gemini/oauth_creds.json (permission denied)"
+    except OSError as exc:
+        return None, f"cannot read ~/.gemini/oauth_creds.json ({exc})"
+    try:
+        creds = json.loads(raw)
+    except json.JSONDecodeError:
+        return None, "~/.gemini/oauth_creds.json is not valid JSON (re-auth with gemini-cli)"
+    if creds.get("expiry_date", 0) < int(time.time() * 1000):
+        return None, "Gemini CLI OAuth token expired (re-auth: `gemini-cli auth login`)"
+    token = creds.get("access_token")
+    if not token:
+        return None, "~/.gemini/oauth_creds.json missing access_token field (schema drift?)"
+    return token, None
+
+
+def get_gemini_quota() -> dict:
+    def _fetch():
+        token, reason = _gemini_oauth_token()
+        if not token:
+            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": reason, "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": reason}
+        try:
+            resp = _http._post_json(
+                "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota",
+                payload={},
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=10,
+            )
+            result = {
+                "available": True,
+                "quotas": resp.get("quotas", []),
+                "fetched_at": time.time(),
+            }
+            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "ok", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return result
+        except HTTPError as exc:
+            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": f"HTTP {exc.code}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": f"HTTP {exc.code}"}
+        except URLError as exc:
+            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": f"network: {exc.reason!s}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": f"network: {exc.reason!s}"}
+        except Exception as exc:
+            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": str(exc), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": str(exc)}
+    return _cached("gemini", _fetch)
 
 
 def get_status(cfg: dict) -> dict:
@@ -87,10 +239,10 @@ def get_openrouter_usage(cfg: dict) -> dict:
         data = json.loads(resp).get("data", {})
         is_free_tier = data.get("is_free_tier")
 
-        # Count today's openrouter-* assistant turns from session_turns (kage chat/serve only)
+        # Count today's openrouter-* dispatches from audit.jsonl (covers kage ask + kage serve)
         today_str = _dt.datetime.now().astimezone().date().isoformat()
         req_today = sum(
-            1 for dest, ts in _read_assistant_turns()
+            1 for dest, ts in _read_dispatch_turns()
             if dest and dest.startswith("openrouter-") and ts and ts[:10] == today_str
         )
 
@@ -104,10 +256,14 @@ def get_openrouter_usage(cfg: dict) -> dict:
             "limit": data.get("limit"),
             "limit_remaining": data.get("limit_remaining"),
             "free_tier_req_used_today": req_today,
-            "note": "per-model daily caps not exposed by OpenRouter API; kage ask calls not counted, see cycle 40.1",
+            "note": "per-model daily caps not exposed by OpenRouter API; counts from audit.jsonl (all surfaces)",
         }
-        if is_free_tier:
+        if is_free_tier and _FREE_TIER_REQ_CAP_PER_DAY:
             result["free_tier_req_cap_per_day"] = _FREE_TIER_REQ_CAP_PER_DAY
+            result["pct_used_today"] = round(100 * req_today / _FREE_TIER_REQ_CAP_PER_DAY)
+        elif result.get("limit") and result.get("limit_remaining") is not None:
+            used = result["limit"] - result["limit_remaining"]
+            result["pct_used"] = round(100 * used / result["limit"])
         return result
     except Exception as exc:
         return {"available": False, "reason": str(exc)}
@@ -509,23 +665,35 @@ def _read_audit_lines() -> list[dict]:
     return records
 
 
-def _read_assistant_turns() -> list[tuple]:
-    conn = None
-    try:
-        conn = _connect()
-        return conn.execute(
-            "SELECT destination, ts FROM session_turns WHERE role='assistant' AND deleted=0"
-        ).fetchall()
-    except sqlite3.Error:
-        return []
-    finally:
-        if conn:
-            conn.close()
+def _read_dispatch_turns() -> list[tuple[str, str]]:
+    """(destination, ts) from all dispatch events in audit.jsonl.
+
+    Three audit event shapes coexist:
+      cli.py (kage ask / chat REPL): {"outcome": "dispatched"|"dispatched_fallback", "provider": ..., "ts": ...}
+      engine.py (kage serve):        {"type": "chat_dispatch", "destination": ..., "ts": ...}
+      MCP (kage_ask MCP server):     {"outcome": "dispatched_mcp"|"dispatched_mcp_session", "provider": ..., "ts": ...}
+    ponytail: plain-local kage ask calls (Ollama, no cloud) write no success event;
+    they remain uncounted here. Upgrade: add a success audit event to cli.py Ollama path.
+    """
+    pairs = []
+    for rec in _read_audit_lines():
+        ts = rec.get("ts")
+        if not ts:
+            continue
+        if rec.get("type") == "chat_dispatch":
+            dest = rec.get("destination")
+        elif rec.get("outcome") in ("dispatched", "dispatched_fallback", "dispatched_mcp", "dispatched_mcp_session"):
+            dest = rec.get("provider")
+        else:
+            continue
+        if dest:
+            pairs.append((dest, ts))
+    return pairs
 
 
 def get_limits() -> list[dict]:
-    """Cloud provider call-counts (session/week/total) from session_turns --
-    kage chat/serve turns only (kage ask is not tracked in session_turns).
+    """Cloud provider call-counts (session/week/total) from audit.jsonl --
+    covers kage ask, kage chat REPL, kage serve, and MCP kage_ask.
     Local (ollama) destinations are excluded -- this panel is cloud-only,
     a call-count readout, never a %-of-quota claim (kage keeps no quota ledger).
     """
@@ -539,7 +707,7 @@ def get_limits() -> list[dict]:
     week_cutoff = (now - _dt.timedelta(days=7)).isoformat(timespec="seconds")
 
     counts: dict[str, dict[str, int]] = {}
-    for destination, ts in _read_assistant_turns():
+    for destination, ts in _read_dispatch_turns():
         if not destination or destination == "ollama":
             continue
         bucket = counts.setdefault(destination, {"session": 0, "week": 0, "total": 0})
@@ -562,13 +730,23 @@ def get_limits() -> list[dict]:
         entry = families.setdefault(family, {"provider": family, "models": []})
         entry["models"].append({"m": model_label, "configured": provider_key in cfg_providers, **win_counts})
 
+    # zero-fill configured but unused cloud providers so they always appear in the widget
+    for provider_key in cfg_providers:
+        if provider_key == "ollama":
+            continue
+        family = provider_key.split("-", 1)[0] if "-" in provider_key else provider_key
+        model_label = provider_key.split("-", 1)[1] if "-" in provider_key else provider_key
+        entry = families.setdefault(family, {"provider": family, "models": []})
+        if not any(m["m"] == model_label for m in entry["models"]):
+            entry["models"].append({"m": model_label, "configured": True, "session": 0, "week": 0, "total": 0})
+
     return [families[name] for name in sorted(families)]
 
 
 def get_moving_line() -> list[dict]:
-    """Weekly %-local buckets from session_turns (kage chat/serve turns only)."""
+    """Weekly %-local buckets from audit.jsonl (kage ask + serve; plain-local kage ask calls uncounted)."""
     weekly: dict[str, dict[str, int]] = {}
-    for destination, ts in _read_assistant_turns():
+    for destination, ts in _read_dispatch_turns():
         if not ts:
             continue
         try:
@@ -590,12 +768,12 @@ def get_moving_line() -> list[dict]:
 
 def get_cloud_sparkline(hours: int = 24, buckets: int = 8) -> list[int]:
     """Cloud-call counts bucketed evenly across the last `hours`, oldest->newest --
-    reuses the same session_turns source as get_limits/get_moving_line."""
+    from audit.jsonl via _read_dispatch_turns (kage ask + serve)."""
     now = _dt.datetime.now().astimezone()
     start = now - _dt.timedelta(hours=hours)
     bucket_seconds = (hours * 3600) / buckets
     counts = [0] * buckets
-    for destination, ts in _read_assistant_turns():
+    for destination, ts in _read_dispatch_turns():
         if not destination or destination == "ollama" or not ts:
             continue
         try:

@@ -1,38 +1,22 @@
 import asyncio
 import datetime as _dt
 import json
-import pytest
 from kage import runtime, webapi
 from kage import identity as _id
-from kage.store import Store
 from kage.config import Config
 from kage import warm as _warm
 
 
-@pytest.fixture
-def webapi_home(tmp_path, monkeypatch):
-    home = tmp_path / "kage_home"
-    memory_dir = home / "memory"
-    index_dir = home / "indexes"
-    memory_dir.mkdir(parents=True)
-    index_dir.mkdir(parents=True)
-    db_path = index_dir / "kage.db"
-    config_path = home / "config.json"
-    config_path.write_text(json.dumps({}))
-    store = Store(db_path)
-    store.init_schema()
-    monkeypatch.setattr(runtime, "store", store)
-    monkeypatch.setattr(webapi, "KAGE_HOME", home)
-    monkeypatch.setattr(webapi, "MEMORY_DIR", memory_dir)
-    monkeypatch.setattr(webapi, "INDEX_DIR", index_dir)
-    monkeypatch.setattr(webapi, "DB_PATH", db_path)
-    monkeypatch.setattr(webapi, "CONFIG_PATH", config_path)
-    return {
-        "home": home,
-        "memory_dir": memory_dir,
-        "db_path": db_path,
-        "store": store
-    }
+def _write_dispatch(home, provider, ts):
+    """Simulate a cli.py (kage ask) dispatch — outcome:dispatched shape."""
+    line = json.dumps({"ts": ts, "provider": provider, "outcome": "dispatched"})
+    (home / "audit.jsonl").open("a").write(line + "\n")
+
+
+def _write_serve_dispatch(home, destination, ts):
+    """Simulate an engine.py (kage serve) dispatch — type:chat_dispatch shape."""
+    line = json.dumps({"ts": ts, "type": "chat_dispatch", "destination": destination})
+    (home / "audit.jsonl").open("a").write(line + "\n")
 
 
 def test_get_status_counts_session_turns(webapi_home):
@@ -399,22 +383,13 @@ def test_get_today_parses_real_events_from_arm(monkeypatch):
 
 
 def test_get_limits_counts_cloud_destinations_by_window(webapi_home):
-    conn = webapi_home["store"].connect()
-    conn.execute(
-        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-        ("s1", "2026-07-01T09:00:00", "personal", "kage", "claude", 0),
-    )
+    home = webapi_home["home"]
     now = _dt.datetime.now().astimezone()
     session_ts = now.isoformat(timespec="seconds")
     week_old_ts = (now - _dt.timedelta(days=3)).isoformat(timespec="seconds")
     very_old_ts = (now - _dt.timedelta(days=30)).isoformat(timespec="seconds")
-    for i, ts in enumerate([session_ts, week_old_ts, very_old_ts]):
-        conn.execute(
-            "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            ("s1", i, None, "assistant", "answer", "[]", "claude", ts, 0),
-        )
-    conn.commit()
-    conn.close()
+    for ts in [session_ts, week_old_ts, very_old_ts]:
+        _write_dispatch(home, "claude", ts)
     result = webapi.get_limits()
     claude_family = next(f for f in result if f["provider"] == "claude")
     model = claude_family["models"][0]
@@ -424,17 +399,9 @@ def test_get_limits_counts_cloud_destinations_by_window(webapi_home):
 
 
 def test_get_limits_excludes_local_destination(webapi_home):
-    conn = webapi_home["store"].connect()
-    conn.execute(
-        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-        ("s1", "2026-07-01T09:00:00", "personal", "kage", "ollama", 0),
-    )
-    conn.execute(
-        "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        ("s1", 0, None, "assistant", "answer", "[]", "ollama", "2026-07-17T10:00:00", 0),
-    )
-    conn.commit()
-    conn.close()
+    home = webapi_home["home"]
+    now = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    _write_dispatch(home, "ollama", now)
     result = webapi.get_limits()
     assert result == []
 
@@ -442,25 +409,10 @@ def test_get_limits_excludes_local_destination(webapi_home):
 def test_get_limits_groups_by_vendor_family_and_flags_configured(webapi_home):
     config_data = {"providers": {"gemini-3-1-pro": {"model": "gemini-3.1-pro-preview"}}}
     webapi_home["home"].joinpath("config.json").write_text(json.dumps(config_data))
-    conn = webapi_home["store"].connect()
-    conn.execute(
-        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-        ("s1", "2026-07-01T09:00:00", "personal", "kage", "gemini-3-1-pro", 0),
-    )
-    conn.execute(
-        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-        ("s2", "2026-07-01T09:00:00", "personal", "kage", "gemini-removed-model", 0),
-    )
-    conn.execute(
-        "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        ("s1", 0, None, "assistant", "answer", "[]", "gemini-3-1-pro", "2026-07-17T10:00:00", 0),
-    )
-    conn.execute(
-        "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        ("s2", 0, None, "assistant", "answer", "[]", "gemini-removed-model", "2026-07-17T10:00:00", 0),
-    )
-    conn.commit()
-    conn.close()
+    home = webapi_home["home"]
+    ts = "2026-07-17T10:00:00+05:30"
+    _write_dispatch(home, "gemini-3-1-pro", ts)
+    _write_dispatch(home, "gemini-removed-model", ts)
     result = webapi.get_limits()
     gemini_family = next(f for f in result if f["provider"] == "gemini")
     labels = {m["m"]: m for m in gemini_family["models"]}
@@ -469,22 +421,10 @@ def test_get_limits_groups_by_vendor_family_and_flags_configured(webapi_home):
 
 
 def test_get_moving_line_computes_weekly_pct_local(webapi_home):
-    conn = webapi_home["store"].connect()
-    conn.execute(
-        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-        ("s1", "2026-07-01T09:00:00", "personal", "kage", "ollama", 0),
-    )
-    for i, (dest, ts) in enumerate([
-        ("ollama", "2026-07-06T10:00:00"),
-        ("claude", "2026-07-06T11:00:00"),
-        ("ollama", "2026-07-06T12:00:00"),
-    ]):
-        conn.execute(
-            "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            ("s1", i, None, "assistant", "a", "[]", dest, ts, 0),
-        )
-    conn.commit()
-    conn.close()
+    home = webapi_home["home"]
+    _write_dispatch(home, "ollama", "2026-07-06T10:00:00+00:00")
+    _write_dispatch(home, "claude", "2026-07-06T11:00:00+00:00")
+    _write_dispatch(home, "ollama", "2026-07-06T12:00:00+00:00")
     result = webapi.get_moving_line()
     assert len(result) == 1
     assert result[0]["pct_local"] == 67
@@ -547,21 +487,13 @@ def test_get_status_mask_restored_count_zero_when_no_audit(webapi_home):
 
 
 def test_get_cloud_sparkline_buckets_last_24h(webapi_home):
-    conn = webapi_home["store"].connect()
-    conn.execute(
-        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-        ("s1", "2026-07-01T09:00:00", "personal", "kage", "claude", 0),
-    )
+    home = webapi_home["home"]
     now = _dt.datetime.now().astimezone()
     recent_ts = (now - _dt.timedelta(hours=1)).isoformat(timespec="seconds")
     old_ts = (now - _dt.timedelta(hours=30)).isoformat(timespec="seconds")
-    for i, (dest, ts) in enumerate([("claude", recent_ts), ("ollama", recent_ts), ("claude", old_ts)]):
-        conn.execute(
-            "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            ("s1", i, None, "assistant", "a", "[]", dest, ts, 0),
-        )
-    conn.commit()
-    conn.close()
+    _write_dispatch(home, "claude", recent_ts)
+    _write_dispatch(home, "ollama", recent_ts)
+    _write_dispatch(home, "claude", old_ts)
     result = webapi.get_cloud_sparkline()
     assert len(result) == 8
     assert sum(result) == 1
@@ -616,7 +548,7 @@ def test_get_openrouter_usage_success(monkeypatch):
     cfg = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-123")
     monkeypatch.setattr(webapi._http, "_get", lambda url, headers=None, timeout=30: json.dumps({"data": {"usage": 1.5, "limit": 10.0, "limit_remaining": 8.5, "is_free_tier": True, "usage_daily": 0.1, "usage_weekly": 0.5, "usage_monthly": 1.2}}))
-    monkeypatch.setattr(webapi, "_read_assistant_turns", lambda: [])
+    monkeypatch.setattr(webapi, "_read_dispatch_turns", lambda: [])
     result = webapi.get_openrouter_usage(cfg)
     assert result["available"] is True
     assert result["is_free_tier"] is True
@@ -649,7 +581,7 @@ def test_get_openrouter_usage_forwards_daily_weekly_monthly(monkeypatch):
         "data": {"usage": 0.5, "usage_daily": 0.1, "usage_weekly": 0.3, "usage_monthly": 0.5,
                  "limit": None, "limit_remaining": None, "is_free_tier": True}
     }))
-    monkeypatch.setattr(webapi, "_read_assistant_turns", lambda: [])
+    monkeypatch.setattr(webapi, "_read_dispatch_turns", lambda: [])
     result = webapi.get_openrouter_usage(cfg)
     assert result["usage_daily"] == 0.1
     assert result["usage_weekly"] == 0.3
@@ -657,43 +589,23 @@ def test_get_openrouter_usage_forwards_daily_weekly_monthly(monkeypatch):
     assert result["is_free_tier"] is True
 
 
-def test_get_openrouter_usage_computes_req_used_today_from_session_turns(webapi_home, monkeypatch):
-    """free_tier_req_used_today counts today's openrouter-* assistant turns.
-    Uses a REAL init_schema() database (Cycle 28.1 real-schema test rule)."""
+def test_get_openrouter_usage_computes_req_used_today_from_audit_jsonl(webapi_home, monkeypatch):
+    """free_tier_req_used_today counts today's openrouter-* dispatches from audit.jsonl."""
     import datetime as _dt_mod
     cfg = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.setattr(webapi._http, "_get", lambda url, headers=None, timeout=30: json.dumps({
         "data": {"usage": 0.0, "is_free_tier": True}
     }))
+    home = webapi_home["home"]
     today = _dt_mod.datetime.now().astimezone().date().isoformat()
     yesterday = (_dt_mod.datetime.now().astimezone() - _dt_mod.timedelta(days=1)).date().isoformat()
-
-    conn = webapi_home["store"].connect()
-    conn.execute(
-        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-        ("s1", today + "T09:00:00", "personal", "kage", "openrouter-free", 0)
-    )
-    for i in range(3):
-        conn.execute(
-            "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            ("s1", i, None, "assistant", "ans", "[]", "openrouter-reason", today + "T10:0" + str(i) + ":00", 0)
-        )
-    conn.execute(
-        "INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-        ("s2", yesterday + "T09:00:00", "personal", "kage", "openrouter-free", 0)
-    )
-    for i in range(2):
-        conn.execute(
-            "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            ("s2", i, None, "assistant", "ans", "[]", "openrouter-free", yesterday + "T10:0" + str(i) + ":00", 0)
-        )
-    conn.execute(
-        "INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        ("s1", 10, None, "assistant", "ans", "[]", "claude-sonnet", today + "T11:00:00", 0)
-    )
-    conn.commit()
-    conn.close()
+    _write_dispatch(home, "openrouter-reason", today + "T10:00:00")
+    _write_dispatch(home, "openrouter-reason", today + "T10:01:00")
+    _write_dispatch(home, "openrouter-reason", today + "T10:02:00")
+    _write_dispatch(home, "openrouter-free", yesterday + "T10:00:00")
+    _write_dispatch(home, "openrouter-free", yesterday + "T10:01:00")
+    _write_dispatch(home, "claude-sonnet", today + "T11:00:00")
     result = webapi.get_openrouter_usage(cfg)
     assert result["available"] is True
     assert result["free_tier_req_used_today"] == 3
@@ -707,7 +619,337 @@ def test_get_openrouter_usage_hides_req_cap_when_paid_tier(monkeypatch):
         "data": {"usage": 5.0, "usage_daily": 2.0, "usage_weekly": 10.0, "usage_monthly": 30.0,
                  "limit": 100.0, "limit_remaining": 70.0, "is_free_tier": False}
     }))
-    monkeypatch.setattr(webapi, "_read_assistant_turns", lambda: [])
+    monkeypatch.setattr(webapi, "_read_dispatch_turns", lambda: [])
     result = webapi.get_openrouter_usage(cfg)
     assert result["is_free_tier"] is False
     assert "free_tier_req_cap_per_day" not in result
+
+
+def test_get_limits_counts_serve_dispatch_events(webapi_home):
+    """engine.py chat_dispatch shape (destination field) is counted."""
+    home = webapi_home["home"]
+    now = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    _write_serve_dispatch(home, "claude", now)
+    _write_serve_dispatch(home, "claude", now)
+    result = webapi.get_limits()
+    claude_family = next(f for f in result if f["provider"] == "claude")
+    assert claude_family["models"][0]["total"] == 2
+
+
+def test_get_limits_includes_configured_but_unused_providers(webapi_home):
+    """Zero-fill: configured providers appear even with no dispatches."""
+    config_data = {"providers": {"openrouter-free": {}, "gemini": {}}}
+    webapi_home["home"].joinpath("config.json").write_text(json.dumps(config_data))
+    result = webapi.get_limits()
+    providers = {f["provider"] for f in result}
+    assert "openrouter" in providers
+    assert "gemini" in providers
+    for f in result:
+        for m in f["models"]:
+            assert m["total"] == 0
+
+
+def test_get_limits_no_daily_cap_on_gemini(webapi_home):
+    """daily_cap was removed from the backend; assert it is absent."""
+    config_data = {"providers": {"gemini": {}}}
+    webapi_home["home"].joinpath("config.json").write_text(json.dumps(config_data))
+    result = webapi.get_limits()
+    gemini_family = next(f for f in result if f["provider"] == "gemini")
+    assert "daily_cap" not in gemini_family
+
+
+# ---------------------------------------------------------------------------
+# Cycle 42: _cached, _claude_oauth_token, get_claude_quota,
+#           _gemini_oauth_token, get_gemini_quota, get_openrouter_usage pct
+# ---------------------------------------------------------------------------
+
+# -- _cached -----------------------------------------------------------------
+
+def test_cached_calls_compute_once_on_cold_cache():
+    count = [0]
+    def compute():
+        count[0] += 1
+        return {"available": True, "data": "x"}
+    r1 = webapi._cached("c1", compute)
+    r2 = webapi._cached("c1", compute)
+    assert count[0] == 1
+    assert r1 == r2
+
+
+def test_cached_ok_ttl_expires_after_180s(monkeypatch):
+    times = iter([0.0, 181.0])
+    class _T:
+        def time(self): return next(times)
+    monkeypatch.setattr(webapi, "time", _T())
+    count = [0]
+    def compute():
+        count[0] += 1
+        return {"available": True}
+    webapi._cached("c2", compute)
+    webapi._cached("c2", compute)
+    assert count[0] == 2
+
+
+def test_cached_ok_ttl_still_valid_at_179s(monkeypatch):
+    times = iter([0.0, 179.0])
+    class _T:
+        def time(self): return next(times)
+    monkeypatch.setattr(webapi, "time", _T())
+    count = [0]
+    def compute():
+        count[0] += 1
+        return {"available": True}
+    webapi._cached("c3", compute)
+    webapi._cached("c3", compute)
+    assert count[0] == 1
+
+
+def test_cached_error_ttl_expires_after_30s(monkeypatch):
+    times = iter([0.0, 31.0])
+    class _T:
+        def time(self): return next(times)
+    monkeypatch.setattr(webapi, "time", _T())
+    count = [0]
+    def compute():
+        count[0] += 1
+        return {"available": False, "reason": "err"}
+    webapi._cached("c4", compute)
+    webapi._cached("c4", compute)
+    assert count[0] == 2
+
+
+# -- _claude_oauth_token -----------------------------------------------------
+
+def test_claude_oauth_token_nested_structure(monkeypatch):
+    payload = json.dumps({"claudeAiOauth": {"accessToken": "sk-nested"}}).encode()
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: payload)
+    assert webapi._claude_oauth_token() == "sk-nested"
+
+
+def test_claude_oauth_token_flat_access_token(monkeypatch):
+    payload = json.dumps({"accessToken": "flat-tok"}).encode()
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: payload)
+    assert webapi._claude_oauth_token() == "flat-tok"
+
+
+def test_claude_oauth_token_raw_string_fallback(monkeypatch):
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: b"sk-ant-not-json")
+    assert webapi._claude_oauth_token() == "sk-ant-not-json"
+
+
+def test_claude_oauth_token_subprocess_error_returns_none(monkeypatch):
+    def _raise(*a, **kw):
+        raise webapi.subprocess.CalledProcessError(1, "security")
+    monkeypatch.setattr(webapi.subprocess, "check_output", _raise)
+    assert webapi._claude_oauth_token() is None
+
+
+def test_claude_oauth_token_timeout_returns_none(monkeypatch):
+    def _raise(*a, **kw):
+        raise webapi.subprocess.TimeoutExpired("security", 3)
+    monkeypatch.setattr(webapi.subprocess, "check_output", _raise)
+    assert webapi._claude_oauth_token() is None
+
+
+# -- get_claude_quota --------------------------------------------------------
+
+def test_get_claude_quota_no_token_returns_unavailable(monkeypatch):
+    monkeypatch.setattr(webapi, "_claude_oauth_token", lambda: None)
+    result = webapi.get_claude_quota()
+    assert result["available"] is False
+    assert "claude login" in result["reason"]
+
+
+def test_get_claude_quota_success(monkeypatch):
+    monkeypatch.setattr(webapi, "_claude_oauth_token", lambda: "tok")
+    resp = json.dumps({
+        "five_hour": {"utilization": 42, "resets_at": "2026-07-25T12:00:00Z"},
+        "seven_day": {"utilization": 10, "resets_at": "2026-07-31T00:00:00Z"},
+    })
+    monkeypatch.setattr(webapi._http, "_get", lambda *a, **kw: resp)
+    result = webapi.get_claude_quota()
+    assert result["available"] is True
+    assert result["five_hour"]["utilization"] == 42
+    assert result["seven_day"]["utilization"] == 10
+
+
+def test_get_claude_quota_http_error(monkeypatch):
+    import http.client
+    from urllib.error import HTTPError
+    monkeypatch.setattr(webapi, "_claude_oauth_token", lambda: "tok")
+    def _raise(*a, **kw):
+        raise HTTPError("url", 401, "Unauthorized", http.client.HTTPMessage(), None)
+    monkeypatch.setattr(webapi._http, "_get", _raise)
+    result = webapi.get_claude_quota()
+    assert result["available"] is False
+    assert result["reason"] == "HTTP 401"
+
+
+def test_get_claude_quota_network_error(monkeypatch):
+    from urllib.error import URLError
+    monkeypatch.setattr(webapi, "_claude_oauth_token", lambda: "tok")
+    def _raise(*a, **kw):
+        raise URLError("connection refused")
+    monkeypatch.setattr(webapi._http, "_get", _raise)
+    result = webapi.get_claude_quota()
+    assert result["available"] is False
+    assert result["reason"].startswith("network:")
+
+
+def test_get_claude_quota_cached_on_second_call(monkeypatch):
+    monkeypatch.setattr(webapi, "_claude_oauth_token", lambda: "tok")
+    count = [0]
+    def fake_get(*a, **kw):
+        count[0] += 1
+        return json.dumps({"five_hour": {"utilization": 5}})
+    monkeypatch.setattr(webapi._http, "_get", fake_get)
+    webapi.get_claude_quota()
+    webapi.get_claude_quota()
+    assert count[0] == 1
+
+
+# -- _gemini_oauth_token -----------------------------------------------------
+
+def test_gemini_oauth_token_no_file_returns_reason(tmp_path, monkeypatch):
+    monkeypatch.setattr(webapi.Path, "home", staticmethod(lambda: tmp_path))
+    token, reason = webapi._gemini_oauth_token()
+    assert token is None
+    assert reason is not None
+    assert "gemini-cli" in reason
+
+
+def test_gemini_oauth_token_expired_returns_reason(tmp_path, monkeypatch):
+    monkeypatch.setattr(webapi.Path, "home", staticmethod(lambda: tmp_path))
+    creds_dir = tmp_path / ".gemini"
+    creds_dir.mkdir()
+    past_ms = int((_dt.datetime.now().timestamp() - 3600) * 1000)
+    (creds_dir / "oauth_creds.json").write_text(json.dumps({
+        "access_token": "tok", "expiry_date": past_ms
+    }))
+    token, reason = webapi._gemini_oauth_token()
+    assert token is None
+    assert reason is not None
+    assert "expired" in reason
+
+
+def test_gemini_oauth_token_valid(tmp_path, monkeypatch):
+    monkeypatch.setattr(webapi.Path, "home", staticmethod(lambda: tmp_path))
+    creds_dir = tmp_path / ".gemini"
+    creds_dir.mkdir()
+    future_ms = int((_dt.datetime.now().timestamp() + 3600) * 1000)
+    (creds_dir / "oauth_creds.json").write_text(json.dumps({
+        "access_token": "valid-tok", "expiry_date": future_ms
+    }))
+    token, reason = webapi._gemini_oauth_token()
+    assert token == "valid-tok"
+    assert reason is None
+
+
+def test_gemini_oauth_token_invalid_json(tmp_path, monkeypatch):
+    monkeypatch.setattr(webapi.Path, "home", staticmethod(lambda: tmp_path))
+    creds_dir = tmp_path / ".gemini"
+    creds_dir.mkdir()
+    (creds_dir / "oauth_creds.json").write_text("not valid json")
+    token, reason = webapi._gemini_oauth_token()
+    assert token is None
+    assert reason is not None
+    assert "not valid JSON" in reason
+
+
+def test_gemini_oauth_token_missing_access_token(tmp_path, monkeypatch):
+    monkeypatch.setattr(webapi.Path, "home", staticmethod(lambda: tmp_path))
+    creds_dir = tmp_path / ".gemini"
+    creds_dir.mkdir()
+    future_ms = int((_dt.datetime.now().timestamp() + 3600) * 1000)
+    (creds_dir / "oauth_creds.json").write_text(json.dumps({"expiry_date": future_ms}))
+    token, reason = webapi._gemini_oauth_token()
+    assert token is None
+    assert reason is not None
+    assert "access_token" in reason
+
+
+# -- get_gemini_quota --------------------------------------------------------
+
+def test_get_gemini_quota_no_token(monkeypatch):
+    monkeypatch.setattr(webapi, "_gemini_oauth_token", lambda: (None, "no creds"))
+    result = webapi.get_gemini_quota()
+    assert result["available"] is False
+    assert result["reason"] == "no creds"
+
+
+def test_get_gemini_quota_success(monkeypatch):
+    monkeypatch.setattr(webapi, "_gemini_oauth_token", lambda: ("tok", None))
+    quotas = [{"modelId": "models/gemini-2.0-flash", "remainingFraction": 0.6, "resetTime": "2026-07-26T00:00:00Z"}]
+    monkeypatch.setattr(webapi._http, "_post_json", lambda *a, **kw: {"quotas": quotas})
+    result = webapi.get_gemini_quota()
+    assert result["available"] is True
+    assert len(result["quotas"]) == 1
+    assert result["quotas"][0]["modelId"] == "models/gemini-2.0-flash"
+
+
+def test_get_gemini_quota_http_error(monkeypatch):
+    import http.client
+    from urllib.error import HTTPError
+    monkeypatch.setattr(webapi, "_gemini_oauth_token", lambda: ("tok", None))
+    def _raise(*a, **kw):
+        raise HTTPError("url", 403, "Forbidden", http.client.HTTPMessage(), None)
+    monkeypatch.setattr(webapi._http, "_post_json", _raise)
+    result = webapi.get_gemini_quota()
+    assert result["available"] is False
+    assert result["reason"] == "HTTP 403"
+
+
+def test_get_gemini_quota_cached(monkeypatch):
+    monkeypatch.setattr(webapi, "_gemini_oauth_token", lambda: ("tok", None))
+    count = [0]
+    def fake_post(*a, **kw):
+        count[0] += 1
+        return {"quotas": []}
+    monkeypatch.setattr(webapi._http, "_post_json", fake_post)
+    webapi.get_gemini_quota()
+    webapi.get_gemini_quota()
+    assert count[0] == 1
+
+
+# -- get_openrouter_usage pct fields -----------------------------------------
+
+_OR_CFG = {"providers": {"openrouter-free": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OR_KEY"}}}
+
+
+def test_get_openrouter_usage_free_tier_pct_used_today(monkeypatch):
+    monkeypatch.setenv("OR_KEY", "k")
+    today = _dt.datetime.now().astimezone().date().isoformat()
+    dispatches = [("openrouter-reason", today + "T10:00:00")] * 5
+    monkeypatch.setattr(webapi, "_read_dispatch_turns", lambda: dispatches)
+    monkeypatch.setattr(webapi._http, "_get", lambda *a, **kw: json.dumps({"data": {"is_free_tier": True}}))
+    result = webapi.get_openrouter_usage(_OR_CFG)
+    assert result["pct_used_today"] == 10
+    assert result["free_tier_req_cap_per_day"] == 50
+
+
+def test_get_openrouter_usage_paid_tier_pct_used(monkeypatch):
+    monkeypatch.setenv("OR_KEY", "k")
+    monkeypatch.setattr(webapi, "_read_dispatch_turns", lambda: [])
+    monkeypatch.setattr(webapi._http, "_get", lambda *a, **kw: json.dumps({"data": {
+        "is_free_tier": False, "limit": 100.0, "limit_remaining": 25.0
+    }}))
+    result = webapi.get_openrouter_usage(_OR_CFG)
+    assert result["pct_used"] == 75
+    assert "pct_used_today" not in result
+
+
+def test_get_openrouter_usage_paid_tier_no_limit(monkeypatch):
+    monkeypatch.setenv("OR_KEY", "k")
+    monkeypatch.setattr(webapi, "_read_dispatch_turns", lambda: [])
+    monkeypatch.setattr(webapi._http, "_get", lambda *a, **kw: json.dumps({"data": {"is_free_tier": False}}))
+    result = webapi.get_openrouter_usage(_OR_CFG)
+    assert "pct_used" not in result
+    assert "pct_used_today" not in result
+
+
+def test_get_openrouter_usage_free_tier_zero_requests(monkeypatch):
+    monkeypatch.setenv("OR_KEY", "k")
+    monkeypatch.setattr(webapi, "_read_dispatch_turns", lambda: [])
+    monkeypatch.setattr(webapi._http, "_get", lambda *a, **kw: json.dumps({"data": {"is_free_tier": True}}))
+    result = webapi.get_openrouter_usage(_OR_CFG)
+    assert result["pct_used_today"] == 0

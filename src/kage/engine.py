@@ -123,7 +123,7 @@ def _stream_local(prep: dict, history: list[dict], cfg: dict):
     messages = [{"role": t["role"], "content": t["content"]} for t in history] + [{"role": "user", "content": user_content}]
     payload = _cli._ollama_chat_payload(messages, cfg, True, _cli._CHAT_SYSTEM_PROMPT)
     url = cfg.get("ollama_url", "http://localhost:11434") + "/api/chat"
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "User-Agent": "kage/0.32"})
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "User-Agent": "kage/0.42"})
     try:
         with urllib.request.urlopen(req, timeout=300) as resp:
             for line in resp:

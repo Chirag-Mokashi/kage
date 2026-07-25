@@ -129,6 +129,12 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/kage/learn":
             self._send_json(200, webapi.get_learn())
             return
+        elif path == "/kage/claude-quota":
+            self._send_json(200, webapi.get_claude_quota())
+            return
+        elif path == "/kage/gemini-quota":
+            self._send_json(200, webapi.get_gemini_quota())
+            return
         else:
             self._send_json(404, {"error": "not found"})
             return

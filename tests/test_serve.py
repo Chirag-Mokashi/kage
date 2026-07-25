@@ -746,10 +746,10 @@ def test_serve_providers_requires_auth(live_server):
 
 def test_serve_openrouter_usage_route_returns_webapi_result(live_server, monkeypatch):
     base_url, _ = live_server
-    monkeypatch.setattr(webapi, "get_openrouter_usage", lambda cfg: {"available": True, "usage": 1.5, "limit": 10.0, "limit_remaining": 8.5, "is_free_tier": True})
+    monkeypatch.setattr(webapi, "get_openrouter_usage", lambda cfg: {"available": True, "usage": 1.5, "limit": 10.0, "limit_remaining": 8.5, "is_free_tier": True, "free_tier_req_used_today": 3, "free_tier_req_cap_per_day": 50, "pct_used_today": 6})
     req = urllib.request.Request(f"{base_url}/kage/openrouter-usage", headers={"Authorization": "Bearer testtoken123"})
     response = json.loads(urllib.request.urlopen(req, timeout=5).read())
-    assert response == {"available": True, "usage": 1.5, "limit": 10.0, "limit_remaining": 8.5, "is_free_tier": True}
+    assert response == {"available": True, "usage": 1.5, "limit": 10.0, "limit_remaining": 8.5, "is_free_tier": True, "free_tier_req_used_today": 3, "free_tier_req_cap_per_day": 50, "pct_used_today": 6}
 
 
 def test_serve_openrouter_usage_requires_auth(live_server):

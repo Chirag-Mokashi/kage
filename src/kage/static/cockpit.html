@@ -373,6 +373,11 @@
   .vital { display: flex; align-items: center; gap: 7px; }
   .vital .lab { color: var(--faint); letter-spacing: 1px; } .vital .val { color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .bar { width: 56px; height: 5px; border-radius: 3px; background: var(--edge-2); overflow: hidden; } .bar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .quota-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 11px; }
+  .quota-row .qn { width: 100px; color: var(--muted); font-family: var(--mono); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quota-row .qpct { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .quota-row .qreset { flex: 1; color: var(--faint); font-size: 9.5px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quota-row--unavailable { opacity: 0.55; color: var(--muted); }
   .vitals { flex-wrap: wrap; row-gap: 8px; }
   .vitals .vital.arms { gap: 10px; }
   .vitals .av { display: inline-flex; align-items: center; color: var(--ink-2); }
@@ -749,6 +754,14 @@
         </div>
       </section>
 
+      <!-- PLAN QUOTA — % consumed from OAuth endpoints (Cycle 42) -->
+      <section>
+        <div class="grouphead"><span class="lbl">Plan quota</span></div>
+        <div class="glass">
+          <div id="quota-rows"></div>
+        </div>
+      </section>
+
       <!-- MODEL LIMITS — compact, more models -->
       <section>
         <div class="grouphead"><span class="lbl">Model limits</span><span class="tick">↑ ESCALATION</span></div>
@@ -767,7 +780,7 @@
             <div id="claude-code-list"></div>
             <div class="lim-seam" id="cc-summary" style="margin-top:4px;border-top:none;padding-top:0"></div>
           </div>
-          <div class="lim-seam">two views: kage's own dispatches (top) and your total Claude Code activity (bottom) · counts from cloud calls · Pro-plan quota only via Tier 2 · see cycle 40</div>
+          <div class="lim-seam">two views: kage's own dispatches (top) and your total Claude Code activity (bottom) · counts from cloud calls · plan-quota % now above · see cycle 42</div>
           <div class="lim-seam" id="openrouter-usage-line" style="display:none"></div>
         </div>
       </section>
@@ -1369,18 +1382,129 @@
             + ' · daily $' + (d.usage_daily || 0).toFixed(2)
             + ' · weekly $' + (d.usage_weekly || 0).toFixed(2)
             + ' · monthly $' + (d.usage_monthly || 0).toFixed(2)
-            + ' · today ≥ ' + req + ' req · ask calls not counted';
+            + ' · today ≥ ' + req + ' req';
         } else {
           txt = 'openrouter (free tier)'
             + ' · daily $' + (d.usage_daily || 0).toFixed(2)
             + ' · weekly $' + (d.usage_weekly || 0).toFixed(2)
             + ' · monthly $' + (d.usage_monthly || 0).toFixed(3)
-            + ' · today ≥ ' + req + ' / ' + (d.free_tier_req_cap_per_day || 50) + ' req · ask calls not counted';
+            + ' · today ≥ ' + req + ' / ' + (d.free_tier_req_cap_per_day || 50) + ' req';
         }
         el.textContent = txt;
         el.style.display = '';
       })
       .catch(function () {});
+  })();
+
+  // plan quota — % consumed per provider from OAuth endpoints (Cycle 42)
+  (function () {
+    'use strict';
+    var rows = document.getElementById('quota-rows');
+    if (!rows) return;
+
+    function fmt_countdown(resets_at) {
+      if (!resets_at) return '—';
+      var delta = new Date(resets_at) - Date.now();
+      if (delta <= 0 || delta < 60000) return '—';
+      var secs = Math.floor(delta / 1000);
+      var mins = Math.floor(secs / 60);
+      var hours = Math.floor(mins / 60);
+      var days = Math.floor(hours / 24);
+      mins = mins % 60;
+      hours = hours % 24;
+      if (days > 0) return days + 'd ' + hours + 'h';
+      return hours + 'h ' + String(mins).padStart(2, '0') + 'm';
+    }
+
+    function make_row(name, pct, resets_at, unavailable, reason) {
+      var div = document.createElement('div');
+      div.className = 'quota-row' + (unavailable ? ' quota-row--unavailable' : '');
+
+      var qn = document.createElement('span');
+      qn.className = 'qn';
+      qn.textContent = name;
+      div.appendChild(qn);
+
+      var bar = document.createElement('div');
+      bar.className = 'bar';
+      var fill = document.createElement('i');
+      fill.style.width = (!unavailable && pct != null) ? Math.min(100, Math.max(0, pct)) + '%' : '0%';
+      bar.appendChild(fill);
+      div.appendChild(bar);
+
+      var qpct = document.createElement('span');
+      qpct.className = 'qpct';
+      qpct.textContent = unavailable ? '—' : (pct != null ? Math.round(pct) + '%' : '—');
+      div.appendChild(qpct);
+
+      var qreset = document.createElement('span');
+      qreset.className = 'qreset';
+      if (unavailable && reason) {
+        var short = reason.length > 60 ? reason.slice(0, 60) + '…' : reason;
+        qreset.textContent = short;
+        div.title = reason;
+      } else {
+        var cd = fmt_countdown(resets_at);
+        qreset.textContent = cd === '—' ? '' : ('resets ' + cd);
+      }
+      div.appendChild(qreset);
+      return div;
+    }
+
+    function render_claude(d) {
+      if (!d.available) { rows.appendChild(make_row('claude', null, null, true, d.reason || 'unavailable')); return; }
+      var fh = d.five_hour;
+      if (fh) rows.appendChild(make_row('claude 5h', fh.utilization, fh.resets_at, false, null));
+      var sd = d.seven_day;
+      if (sd) rows.appendChild(make_row('claude 7d', sd.utilization, sd.resets_at, false, null));
+    }
+
+    function render_gemini(d) {
+      if (!d.available) { rows.appendChild(make_row('gemini', null, null, true, d.reason || 'unavailable')); return; }
+      var qs = d.quotas || [];
+      if (!qs.length) { rows.appendChild(make_row('gemini', null, null, true, 'no quota data')); return; }
+      qs.forEach(function (q) {
+        // remainingFraction is 0-1 remaining; invert for % consumed
+        var pct = q.remainingFraction != null ? (1 - q.remainingFraction) * 100 : null;
+        var name = (q.modelId || 'gemini').replace('models/', '').replace(/-\d{4}-\d{2}/, '');
+        rows.appendChild(make_row(name, pct, q.resetTime, false, null));
+      });
+    }
+
+    function render_openrouter(d) {
+      if (!d.available) { rows.appendChild(make_row('openrouter', null, null, true, d.reason || 'unavailable')); return; }
+      if (d.pct_used_today != null) {
+        // free tier: req-based daily cap
+        var row = make_row('openrouter', d.pct_used_today, null, false, null);
+        var req = d.free_tier_req_used_today || 0;
+        var cap = d.free_tier_req_cap_per_day || 50;
+        row.querySelector('.qreset').textContent = req + '/' + cap + ' req today';
+        rows.appendChild(row);
+      } else if (d.pct_used != null) {
+        // paid tier with spend limit
+        rows.appendChild(make_row('openrouter', d.pct_used, null, false, null));
+      } else {
+        // paid tier, no cap
+        var row2 = make_row('openrouter', 0, null, false, null);
+        row2.querySelector('.qpct').textContent = '—';
+        row2.querySelector('.qreset').textContent = 'no cap';
+        rows.appendChild(row2);
+      }
+    }
+
+    var hdr = { Authorization: 'Bearer ' + window.KAGE_TOKEN };
+    Promise.allSettled([
+      fetch('/kage/claude-quota', { headers: hdr }).then(function (r) { return r.json(); }),
+      fetch('/kage/gemini-quota', { headers: hdr }).then(function (r) { return r.json(); }),
+      fetch('/kage/openrouter-usage', { headers: hdr }).then(function (r) { return r.json(); }),
+    ]).then(function (res) {
+      if (res[0].status === 'fulfilled') render_claude(res[0].value);
+      else rows.appendChild(make_row('claude', null, null, true, 'fetch failed'));
+      if (res[1].status === 'fulfilled') render_gemini(res[1].value);
+      else rows.appendChild(make_row('gemini', null, null, true, 'fetch failed'));
+      if (res[2].status === 'fulfilled') render_openrouter(res[2].value);
+      else rows.appendChild(make_row('openrouter', null, null, true, 'fetch failed'));
+    });
   })();
 
   // claude code direct usage — from ~/.claude transcripts, incremental cursor scan

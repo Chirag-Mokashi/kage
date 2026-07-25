@@ -16,6 +16,7 @@ from kage import calendar_write as _calendar_write
 from kage import monitor as _monitor
 from kage import learn as _learn
 from kage import runtime as _runtime
+from kage import observe as _observe
 from kage import warm as _warm
 from kage import arms as _arms
 import datetime as _dt
@@ -497,6 +498,45 @@ def post_monitor_resume() -> dict:
         return {"ok": result}
     except Exception as e:
         return {"ok": False, "error": str(e)}
+
+
+def get_monitor_digest(days_back: int = 0, identity: str = "personal") -> dict:
+    monitor_dir = KAGE_HOME / "monitor"
+    date_str = (_dt.date.today() - _dt.timedelta(days=days_back)).isoformat()
+    path = monitor_dir / f"{date_str}.md"
+    try:
+        content = path.read_text()
+    except OSError:
+        content = ""
+    return {"date": date_str, "markdown": content, "wc": len(content.split()), "identity": identity}
+
+
+def get_monitor_activity(hours: float = 24, identity: str = "personal") -> dict:
+    events = _observe.read_observe_log(hours)
+    events = [e for e in events if e.get("identity", "personal") == identity]
+    apps: dict[str, dict] = {}
+    for ev in sorted(events, key=lambda e: e.get("ts", 0)):
+        key = ev.get("bundle") or ev.get("app") or "unknown"
+        entry = apps.setdefault(key, {"name": ev.get("app") or key, "bundle": key, "seconds": 0.0, "last_seen": 0.0})
+        entry["seconds"] += max(ev.get("duration", 0.0), 10.0)  # ponytail: floor at _POLL_INTERVAL for zero-duration events
+        entry["last_seen"] = max(entry["last_seen"], ev.get("ts", 0.0))
+    ts_sorted = sorted(ev.get("ts", 0) for ev in events)
+    afk_gap_count = sum(1 for a, b in zip(ts_sorted, ts_sorted[1:]) if b - a > 180)
+    total_seconds = sum(e["seconds"] for e in apps.values())
+    top = sorted(apps.values(), key=lambda e: e["seconds"], reverse=True)
+    return {
+        "apps": [{"name": e["name"], "bundle": e["bundle"], "minutes": round(e["seconds"] / 60, 1), "last_seen": e["last_seen"]} for e in top],
+        "total_active_minutes": round(total_seconds / 60, 1),
+        "afk_gap_count": afk_gap_count,
+        "identity": identity,
+    }
+
+
+def get_monitor_observations(hours: float = 1, limit: int = 50, identity: str = "personal") -> dict:
+    events = _observe.read_observe_log(hours)
+    events = [e for e in events if e.get("identity", "personal") == identity]
+    events.sort(key=lambda e: e.get("ts", 0), reverse=True)
+    return {"events": events[:limit], "total": len(events), "identity": identity}
 
 
 def get_learn() -> dict:

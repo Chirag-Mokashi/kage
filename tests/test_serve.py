@@ -775,3 +775,57 @@ def test_serve_claude_usage_requires_auth(live_server):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req, timeout=5)
     assert exc_info.value.code == 401
+
+
+def test_serve_monitor_digest_route(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_monitor_digest", lambda days_back=0, identity="personal": {"date": "2026-07-25", "markdown": "x", "wc": 1, "identity": identity})
+    req = urllib.request.Request(f"{base_url}/kage/monitor/digest", headers={"Authorization": "Bearer testtoken123"})
+    with urllib.request.urlopen(req) as r:
+        body = json.loads(r.read())
+    assert body["date"] == "2026-07-25"
+
+
+def test_serve_monitor_activity_route_passes_hours(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {}
+    def fake_activity(hours=24, identity="personal"):
+        captured["hours"] = hours
+        captured["identity"] = identity
+        return {"apps": [], "total_active_minutes": 0.0, "afk_gap_count": 0, "identity": identity}
+    monkeypatch.setattr(webapi, "get_monitor_activity", fake_activity)
+    req = urllib.request.Request(f"{base_url}/kage/monitor/activity?hours=3&identity=work", headers={"Authorization": "Bearer testtoken123"})
+    with urllib.request.urlopen(req) as r:
+        r.read()
+    assert captured["hours"] == 3.0
+    assert captured["identity"] == "work"
+
+
+def test_serve_monitor_observations_route_passes_params(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {}
+    def fake_obs(hours=1, limit=50, identity="personal"):
+        captured["hours"] = hours
+        captured["limit"] = limit
+        captured["identity"] = identity
+        return {"events": [], "total": 0, "identity": identity}
+    monkeypatch.setattr(webapi, "get_monitor_observations", fake_obs)
+    req = urllib.request.Request(f"{base_url}/kage/monitor/observations?hours=2&limit=10&identity=work", headers={"Authorization": "Bearer testtoken123"})
+    with urllib.request.urlopen(req) as r:
+        r.read()
+    assert captured["hours"] == 2.0
+    assert captured["limit"] == 10
+    assert captured["identity"] == "work"
+
+
+def test_serve_monitor_activity_invalid_hours_defaults(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {}
+    def fake_activity(hours=24, identity="personal"):
+        captured["hours"] = hours
+        return {"apps": [], "total_active_minutes": 0.0, "afk_gap_count": 0, "identity": identity}
+    monkeypatch.setattr(webapi, "get_monitor_activity", fake_activity)
+    req = urllib.request.Request(f"{base_url}/kage/monitor/activity?hours=notanumber", headers={"Authorization": "Bearer testtoken123"})
+    with urllib.request.urlopen(req) as r:
+        r.read()
+    assert captured["hours"] == 24.0

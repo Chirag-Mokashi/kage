@@ -953,3 +953,80 @@ def test_get_openrouter_usage_free_tier_zero_requests(monkeypatch):
     monkeypatch.setattr(webapi._http, "_get", lambda *a, **kw: json.dumps({"data": {"is_free_tier": True}}))
     result = webapi.get_openrouter_usage(_OR_CFG)
     assert result["pct_used_today"] == 0
+
+
+def test_get_monitor_digest_returns_file_contents(webapi_home):
+    monitor_dir = webapi_home["home"] / "monitor"
+    monitor_dir.mkdir()
+    today = _dt.date.today().isoformat()
+    (monitor_dir / f"{today}.md").write_text("hello world\nfoo bar")
+    result = webapi.get_monitor_digest()
+    assert result["date"] == today
+    assert result["markdown"] == "hello world\nfoo bar"
+    assert result["wc"] == 4
+    assert result["identity"] == "personal"
+
+
+def test_get_monitor_digest_absent_file_returns_empty(webapi_home):
+    (webapi_home["home"] / "monitor").mkdir()
+    result = webapi.get_monitor_digest()
+    assert result["markdown"] == ""
+    assert result["wc"] == 0
+
+
+def test_get_monitor_digest_days_back(webapi_home):
+    monitor_dir = webapi_home["home"] / "monitor"
+    monitor_dir.mkdir()
+    yesterday = (_dt.date.today() - _dt.timedelta(days=1)).isoformat()
+    (monitor_dir / f"{yesterday}.md").write_text("yesterday content")
+    result = webapi.get_monitor_digest(days_back=1)
+    assert result["date"] == yesterday
+    assert result["markdown"] == "yesterday content"
+
+
+def test_get_monitor_activity_aggregates_and_filters_identity(monkeypatch):
+    events = [
+        {"ts": 1000.0, "app": "Safari", "bundle": "com.apple.Safari", "duration": 30.0, "identity": "personal"},
+        {"ts": 1031.0, "app": "Safari", "bundle": "com.apple.Safari", "duration": 0.0,  "identity": "personal"},
+        {"ts": 1062.0, "app": "Slack",  "bundle": "com.slack.Slack",  "duration": 20.0, "identity": "work"},
+    ]
+    monkeypatch.setattr(webapi._observe, "read_observe_log", lambda hours: events)
+    result = webapi.get_monitor_activity(hours=24, identity="personal")
+    assert len(result["apps"]) == 1
+    assert result["apps"][0]["bundle"] == "com.apple.Safari"
+    assert result["apps"][0]["minutes"] == round(40.0 / 60, 1)
+    assert result["total_active_minutes"] == round(40.0 / 60, 1)
+    assert result["identity"] == "personal"
+
+
+def test_get_monitor_activity_counts_afk_gaps(monkeypatch):
+    events = [
+        {"ts": 1000.0, "app": "A", "bundle": "a", "duration": 10.0, "identity": "personal"},
+        {"ts": 1001.0, "app": "A", "bundle": "a", "duration": 10.0, "identity": "personal"},
+        {"ts": 1300.0, "app": "A", "bundle": "a", "duration": 10.0, "identity": "personal"},
+    ]
+    monkeypatch.setattr(webapi._observe, "read_observe_log", lambda hours: events)
+    result = webapi.get_monitor_activity(hours=24, identity="personal")
+    assert result["afk_gap_count"] == 1
+
+
+def test_get_monitor_observations_sorts_descending_and_limits(monkeypatch):
+    events = [{"ts": float(t), "app": "A", "bundle": "a", "duration": 5.0, "identity": "personal"} for t in [100, 200, 300, 400, 500]]
+    monkeypatch.setattr(webapi._observe, "read_observe_log", lambda hours: events)
+    result = webapi.get_monitor_observations(hours=1, limit=3, identity="personal")
+    assert result["total"] == 5
+    assert len(result["events"]) == 3
+    assert result["events"][0]["ts"] == 500.0
+
+
+def test_get_monitor_observations_filters_identity(monkeypatch):
+    events = [
+        {"ts": 1.0, "app": "A", "bundle": "a", "duration": 5.0, "identity": "personal"},
+        {"ts": 2.0, "app": "B", "bundle": "b", "duration": 5.0, "identity": "personal"},
+        {"ts": 3.0, "app": "C", "bundle": "c", "duration": 5.0, "identity": "work"},
+        {"ts": 4.0, "app": "D", "bundle": "d", "duration": 5.0, "identity": "work"},
+    ]
+    monkeypatch.setattr(webapi._observe, "read_observe_log", lambda hours: events)
+    result = webapi.get_monitor_observations(hours=24, limit=50, identity="work")
+    assert result["total"] == 2
+    assert all(e["identity"] == "work" for e in result["events"])

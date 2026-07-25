@@ -135,6 +135,33 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/kage/gemini-quota":
             self._send_json(200, webapi.get_gemini_quota())
             return
+        elif path == "/kage/monitor/digest":
+            q = self._query()
+            days_back_str = q.get("days_back", "0")
+            days_back = int(days_back_str) if days_back_str.isdigit() else 0
+            identity = q.get("identity", "personal")
+            self._send_json(200, webapi.get_monitor_digest(days_back=days_back, identity=identity))
+            return
+        elif path == "/kage/monitor/activity":
+            q = self._query()
+            try:
+                hours = float(q.get("hours", "24"))
+            except ValueError:
+                hours = 24.0
+            identity = q.get("identity", "personal")
+            self._send_json(200, webapi.get_monitor_activity(hours=hours, identity=identity))
+            return
+        elif path == "/kage/monitor/observations":
+            q = self._query()
+            try:
+                hours = float(q.get("hours", "1"))
+            except ValueError:
+                hours = 1.0
+            limit_str = q.get("limit", "50")
+            limit = int(limit_str) if limit_str.isdigit() else 50
+            identity = q.get("identity", "personal")
+            self._send_json(200, webapi.get_monitor_observations(hours=hours, limit=limit, identity=identity))
+            return
         else:
             self._send_json(404, {"error": "not found"})
             return

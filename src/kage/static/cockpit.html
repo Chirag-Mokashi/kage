@@ -748,7 +748,12 @@
           </button>
           <div class="agent passive" id="monitor-card">
             <div class="a-head"><span class="sdot ok live"></span><svg class="ico a-ico"><use href="#i-eye"/></svg><span class="a-name">monitor</span><span class="mon-state" id="mon-state">watching</span><button class="switch on" id="mon-toggle" role="switch" aria-checked="true" aria-label="Toggle Monitor on/off"><span class="knob"></span></button></div>
-            <div class="a-body" style="color:var(--faint)">Activity summary not wired yet — feeds scout + learn when a digest exists.</div>
+            <div class="a-body" id="mon-body">
+              <div id="mon-digest-strip" style="color:var(--faint);font-size:13px">—</div>
+              <div id="mon-activity-bar" style="margin:6px 0 4px"></div>
+              <div id="mon-obs-toggle" style="font-size:12px;color:var(--faint);cursor:pointer">▸ last hour</div>
+              <div id="mon-obs-list" style="display:none;max-height:140px;overflow-y:auto;font-size:12px;margin-top:4px"></div>
+            </div>
             <div class="a-sched" id="mon-sched">observe every 5 min · digest 07:00 daily · launchd</div>
           </div>
         </div>
@@ -1607,6 +1612,58 @@
       } catch (e) {}
       t.disabled = false;
     });
+  })();
+
+  // monitor cockpit panel — digest preview, activity bar, observation ticker
+  (function () {
+    var h = { Authorization: 'Bearer ' + window.KAGE_TOKEN };
+    var obsToggle = document.getElementById('mon-obs-toggle');
+    var obsList = document.getElementById('mon-obs-list');
+    if (obsToggle && obsList) {
+      obsToggle.addEventListener('click', function () {
+        var open = obsList.style.display !== 'none';
+        obsList.style.display = open ? 'none' : 'block';
+        obsToggle.textContent = open ? '▸ last hour' : '▾ last hour';
+      });
+    }
+    fetch('/kage/monitor/digest', { headers: h })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var strip = document.getElementById('mon-digest-strip');
+        if (!strip) return;
+        strip.textContent = d.markdown ? d.markdown.slice(0, 80) + (d.markdown.length > 80 ? '…' : '') : 'no digest yet today';
+      })
+      .catch(function () {});
+    fetch('/kage/monitor/activity?hours=24', { headers: h })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var bar = document.getElementById('mon-activity-bar');
+        if (!bar || !d.apps || !d.apps.length) return;
+        var top3 = d.apps.slice(0, 3);
+        var maxMin = top3[0].minutes || 1;
+        bar.innerHTML = top3.map(function (a) {
+          var pct = Math.max(4, Math.round(a.minutes / maxMin * 100));
+          return '<div style="display:flex;align-items:center;gap:5px;margin-bottom:3px">' +
+            '<span style="font-size:11px;color:var(--faint);width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(a.name) + '</span>' +
+            '<div style="background:var(--accent);height:6px;border-radius:3px;width:' + pct + '%;max-width:100px;flex-shrink:0"></div>' +
+            '<span style="font-size:11px;color:var(--faint)">' + a.minutes + 'm</span></div>';
+        }).join('');
+      })
+      .catch(function () {});
+    fetch('/kage/monitor/observations?hours=1&limit=20', { headers: h })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var list = document.getElementById('mon-obs-list');
+        if (!list || !d.events || !d.events.length) return;
+        var now = Date.now() / 1000;
+        list.innerHTML = d.events.slice(0, 20).map(function (ev) {
+          var ago = Math.round((now - (ev.ts || now)) / 60);
+          return '<div style="display:flex;gap:6px;padding:2px 0;border-bottom:1px solid var(--edge-2)">' +
+            '<span style="color:var(--faint);min-width:30px">' + ago + 'm</span>' +
+            '<span>' + escapeHtml(ev.app || '') + '</span></div>';
+        }).join('');
+      })
+      .catch(function () {});
   })();
 
   // chat starts scrolled to the latest turn

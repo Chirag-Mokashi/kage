@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock
 from kage import scout
+from kage.scout import _inject_sources
 
 
 def test_fetch_hn_parses(monkeypatch):
@@ -1482,3 +1483,44 @@ def test_build_broad_pipeline_sets_num_ctx():
     workflow = build_broad_pipeline(cfg)
     agent = workflow.edges[0][1]
     assert agent.model._additional_args["num_ctx"] == 16384
+
+
+def test_inject_sources_injects_after_card_header():
+    text = "### [github] octocat/hello\nsome body\n"
+    title_url_map = {("github", "octocat/hello"): "https://github.com/octocat/hello"}
+    rewritten_text, misses = _inject_sources(text, title_url_map)
+    assert rewritten_text == "### [github] octocat/hello\n**Source:** https://github.com/octocat/hello\nsome body\n"
+    assert misses == []
+
+
+def test_inject_sources_miss_records_card():
+    text = "### [github] octocat/hello\nsome body\n"
+    title_url_map = {}
+    rewritten_text, misses = _inject_sources(text, title_url_map)
+    assert rewritten_text == "### [github] octocat/hello\nsome body\n"
+    assert misses == ["[github] octocat/hello"]
+
+
+def test_inject_sources_multiple_cards():
+    text = "### [github] repo-a\nsome body\n### [hn] Some HN Article\nsome body\n### [arxiv] Some Paper\nsome body\n"
+    title_url_map = {("github", "repo-a"): "https://github.com/repo-a", ("arxiv", "Some Paper"): "https://arxiv.org/Some-Paper"}
+    rewritten_text, misses = _inject_sources(text, title_url_map)
+    assert "**Source:** https://github.com/repo-a" in rewritten_text
+    assert "**Source:** https://arxiv.org/Some-Paper" in rewritten_text
+    assert "[hn] Some HN Article" in misses
+
+
+def test_inject_sources_ignores_non_card_lines():
+    text = "# H1\n## H2\n#### H4\n- [source] item\nplain prose\n"
+    title_url_map = {("source", "item"): "https://example.com"}
+    rewritten_text, misses = _inject_sources(text, title_url_map)
+    assert rewritten_text == text
+    assert misses == []
+
+
+def test_inject_sources_audit_miss_path():
+    text = "### [github] known-repo\nsome body\n### [github] unknown-repo\nsome body\n"
+    title_url_map = {("github", "known-repo"): "https://github.com/known-repo"}
+    rewritten_text, misses = _inject_sources(text, title_url_map)
+    assert "**Source:** https://github.com/known-repo" in rewritten_text
+    assert misses == ["[github] unknown-repo"]

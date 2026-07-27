@@ -20,6 +20,27 @@ from google.adk.workflow import Workflow, START
 from google.adk.models.lite_llm import LiteLlm
 from google.adk.runners import InMemoryRunner
 from kage.cloud import DEFAULT_PROVIDERS
+import re
+
+_CARD_HEADER = re.compile(r"^### \[([^\]]+)\] (.+?)\s*$")
+
+
+def _inject_sources(text: str, title_url_map: dict[tuple[str, str], str]) -> tuple[str, list[str]]:
+    """Insert '**Source:** <url>' after each '### [source] Title' header.
+    Returns (rewritten_text, cards_with_no_url) — the miss list feeds a fail-loud audit."""
+    out, misses = [], []
+    for line in text.splitlines(keepends=True):
+        out.append(line)
+        m = _CARD_HEADER.match(line.rstrip("\n"))
+        if m:
+            src, title = m.group(1), m.group(2).strip()
+            url = title_url_map.get((src, title))
+            if url:
+                out.append(f"**Source:** {url}\n")
+            else:
+                misses.append(f"[{src}] {title}")
+    return "".join(out), misses
+
 
 _SOURCE_ORDER = ("hn", "arxiv", "github", "reddit", "rss")
 _UA = {"User-Agent": "kage-scout/0.1"}
@@ -96,6 +117,7 @@ _INTEGRATE_INSTRUCTION = (
     "If Tier 1 contains only '(none)', write '(none)' and no cards.\n"
     "Otherwise for each Tier 1 item:\n"
     "### [source] Title\n"
+    "IMPORTANT: [source] is always exactly one of these five tokens: hn, arxiv, github, reddit, rss — never a repository path, domain, or any other identifier.\n"
     "> ⭐ X stars · 🍴 Y forks · Language · License · Last push: YYYY-MM-DD\n"
     "  (GitHub items only — omit this entire block for non-GitHub items)\n\n"
     "**Tech relevance:** one sentence why the tech world cares\n"
@@ -111,6 +133,7 @@ _INTEGRATE_INSTRUCTION = (
     "## Tier 2 — Good to Know\n\n"
     "For each Tier 2 item:\n"
     "### [source] Title\n"
+    "IMPORTANT: [source] is always exactly one of these five tokens: hn, arxiv, github, reddit, rss — never a repository path, domain, or any other identifier.\n"
     "**What happened:** one sentence\n"
     "**Tech relevance:** one sentence\n"
     "**{project} relevance:** 'N/A — [reason]' or one sentence if it applies\n\n"
@@ -543,6 +566,17 @@ def run(mode: str) -> str:
         sess2 = asyncio.run(runner2.session_service.get_session(app_name="kage-scout-int", user_id="kage", session_id=sess2.id))
         final = (sess2.state.get("report") or "") if sess2 else ""
 
+    title_url_map = {(it["source"], it["title"]): it["url"] for it in items if it.get("url")}
+    if title_url_map:
+        final, misses = _inject_sources(final, title_url_map)
+        if misses:
+            _privacy._write_audit({
+                "type": "scout_url_inject_miss",
+                "mode": mode,
+                "count": len(misses),
+                "cards": misses[:10],
+                "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+            })
     _write_report(mode, final)
     _update_cache(cache, items)
     deposited_count = 0

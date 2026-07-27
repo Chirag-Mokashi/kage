@@ -116,3 +116,131 @@ def test_reject_already_executed_raises(cal):
     cw.approve(pid)
     with pytest.raises(RuntimeError):
         cw.reject(pid)
+
+
+def test_propose_and_approve_all_day(cal):
+    pid = cw.propose_create(
+        title="AllDay", start="2027-02-01T00:00:00", end="2027-02-01T23:59:00",
+        all_day=True,
+    )
+    q = cw.get_queue()
+    assert q[0]["all_day"] == "true"
+    text = (cw._proposals_dir() / (pid + ".md")).read_text()
+    assert "all_day: true" in text
+    assert "· all-day" in text
+    cw.approve(pid)
+    assert cal.calls[0]["all_day"] is True
+
+
+def test_propose_and_approve_availability_free(cal):
+    pid = cw.propose_create(
+        title="Free", start="2027-02-02T10:00:00", end="2027-02-02T11:00:00",
+        availability="free",
+    )
+    text = (cw._proposals_dir() / (pid + ".md")).read_text()
+    assert "availability: free" in text
+    assert "· availability: free" in text
+    cw.approve(pid)
+    assert cal.calls[0]["availability"] == "free"
+
+
+def test_propose_and_approve_notes_url(cal):
+    notes = "Source: https://arxiv.org/abs/2506.12345 · relevance: X"
+    pid = cw.propose_create(
+        title="Notes", start="2027-02-03T10:00:00", end="2027-02-03T11:00:00",
+        notes=notes,
+    )
+    path = cw._proposals_dir() / (pid + ".md")
+    p = cw._read_proposal(path)
+    assert p["notes"] == notes
+    assert "notes: Source:" in path.read_text()
+    cw.approve(pid)
+    assert cal.calls[0]["notes"] == notes
+
+
+def test_propose_and_approve_alarm_15min(cal):
+    pid = cw.propose_create(
+        title="Alarm", start="2027-02-04T10:00:00", end="2027-02-04T11:00:00",
+        alarm_minutes_before=15,
+    )
+    text = (cw._proposals_dir() / (pid + ".md")).read_text()
+    assert "· alarm: 15min before" in text
+    cw.approve(pid)
+    assert cal.calls[0]["alarm_minutes_before"] == 15
+
+
+def test_propose_and_approve_alarm_zero(cal):
+    pid = cw.propose_create(
+        title="AlarmZero", start="2027-02-05T10:00:00", end="2027-02-05T11:00:00",
+        alarm_minutes_before=0,
+    )
+    cw.approve(pid)
+    assert cal.calls[0]["alarm_minutes_before"] == 0
+
+
+def test_propose_rejects_invalid_availability(cal):
+    with pytest.raises(ValueError, match="busy.free.tentative.unavailable"):
+        cw.propose_create(
+            title="Bad", start="2027-02-06T10:00:00", end="2027-02-06T11:00:00",
+            availability="maybe",
+        )
+    assert cw.get_queue() == []
+
+
+def test_propose_rejects_negative_alarm(cal):
+    with pytest.raises(ValueError):
+        cw.propose_create(
+            title="NegAlarm", start="2027-02-07T10:00:00", end="2027-02-07T11:00:00",
+            alarm_minutes_before=-5,
+        )
+    assert cw.get_queue() == []
+
+
+def test_propose_rejects_bool_alarm(cal):
+    with pytest.raises(ValueError):
+        cw.propose_create(
+            title="BoolAlarm", start="2027-02-08T10:00:00", end="2027-02-08T11:00:00",
+            alarm_minutes_before=True,
+        )
+    with pytest.raises(ValueError):
+        cw.propose_create(
+            title="BoolAlarm2", start="2027-02-09T10:00:00", end="2027-02-09T11:00:00",
+            alarm_minutes_before=False,
+        )
+    assert cw.get_queue() == []
+
+
+def test_propose_rejects_newline_in_notes(cal):
+    with pytest.raises(ValueError):
+        cw.propose_create(
+            title="NewlineNotes", start="2027-02-10T10:00:00", end="2027-02-10T11:00:00",
+            notes="line1\nline2",
+        )
+    assert cw.get_queue() == []
+
+
+def test_propose_rejects_notes_over_length_cap(cal):
+    with pytest.raises(ValueError, match="1000 chars"):
+        cw.propose_create(
+            title="LongNotes", start="2027-02-11T10:00:00", end="2027-02-11T11:00:00",
+            notes="x" * 1001,
+        )
+    pid = cw.propose_create(
+        title="MaxNotes", start="2027-02-12T10:00:00", end="2027-02-12T11:00:00",
+        notes="x" * 1000,
+    )
+    assert pid is not None
+
+
+def test_approve_preexisting_proposal_without_new_fields(cal):
+    d = cw._proposals_dir()
+    (d / "legacy.md").write_text(
+        "---\nid: legacy\nop: create\nstatus: pending\n"
+        "title: Old\nstart: 2027-03-01T10:00:00\nend: 2027-03-01T11:00:00\n"
+        "why: \ncreated_at: 2027-03-01T00:00:00+00:00\nevent_identifier: \n---\n"
+    )
+    cw.approve("legacy")
+    assert cal.calls[0]["all_day"] is False
+    assert cal.calls[0]["availability"] == "busy"
+    assert cal.calls[0]["alarm_minutes_before"] is None
+    assert cal.calls[0]["notes"] == ""

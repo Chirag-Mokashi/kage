@@ -118,6 +118,15 @@ class FakeCalendarBackend:
     def __init__(self):
         self.calls = []
 
-    def create(self, *, title, start, end, calendar_name=None) -> str:
-        self.calls.append({"title": title, "start": start, "end": end, "calendar_name": calendar_name})
+    def create(
+        self, *, title, start, end, calendar_name=None,
+        all_day=False, availability="busy",
+        alarm_minutes_before=None, notes="",
+    ) -> str:
+        self.calls.append({
+            "title": title, "start": start, "end": end,
+            "calendar_name": calendar_name,
+            "all_day": all_day, "availability": availability,
+            "alarm_minutes_before": alarm_minutes_before, "notes": notes,
+        })
         return f"fake-evt-{len(self.calls)}"

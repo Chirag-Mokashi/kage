@@ -26,7 +26,15 @@ class EventKitBackend:
     def __init__(self):
         pass
 
-    def create(self, *, title: str, start: str, end: str, calendar_name: str | None = None) -> str:
+    def create(
+        self, *,
+        title: str, start: str, end: str,
+        calendar_name: str | None = None,
+        all_day: bool = False,
+        availability: str = "busy",
+        alarm_minutes_before: int | None = None,
+        notes: str = "",
+    ) -> str:
         import EventKit as EK
         from Foundation import NSDate
 
@@ -49,6 +57,25 @@ class EventKitBackend:
         ev.setEndDate_(NSDate.dateWithTimeIntervalSince1970_(datetime.fromisoformat(end).timestamp()))
         ev.setCalendar_(cal)
 
+        if all_day:
+            ev.setAllDay_(True)
+
+        _AVAIL_MAP = {
+            "busy":        EK.EKEventAvailabilityBusy,
+            "free":        EK.EKEventAvailabilityFree,
+            "tentative":   EK.EKEventAvailabilityTentative,
+            "unavailable": EK.EKEventAvailabilityUnavailable,
+        }
+        ev.setAvailability_(_AVAIL_MAP[availability])
+
+        if notes:
+            ev.setNotes_(notes)
+
+        if alarm_minutes_before is not None:
+            # NOTE: EK.EKAlarm.alarmWithRelativeOffset_ does NOT exist in PyObjC.
+            # Use alloc().initWithRelativeOffset_ instead (live-verified 2026-07-26).
+            ev.addAlarm_(EK.EKAlarm.alloc().initWithRelativeOffset_(-alarm_minutes_before * 60))
+
         ok, err = store.saveEvent_span_error_(ev, EK.EKSpanThisEvent, None)
         if not ok:
             raise RuntimeError(f"calendar save failed: {err}")
@@ -69,11 +96,32 @@ def _write_proposal(p: dict) -> Path:
     dir_path = _proposals_dir()
     path = dir_path / (p["id"] + ".md")
     frontmatter = "---\n"
-    for key in ["id", "op", "status", "title", "start", "end", "calendar", "why", "created_at", "event_identifier"]:
+    for key in ["id", "op", "status", "title", "start", "end", "calendar",
+                "all_day", "availability", "alarm_minutes_before", "notes",
+                "why", "created_at", "event_identifier"]:
         frontmatter += f"{key}: {p.get(key, '')}\n"
     frontmatter += "---\n\n"
     frontmatter += "# kage would " + p.get("op", "") + ": \"" + p.get("title", "") + "\"\n"
-    frontmatter += p.get("start", "") + " - " + p.get("end", "") + " · calendar: " + (p.get("calendar") or "(default)") + "\n"
+
+    times_line = (
+        p.get("start", "") + " - " + p.get("end", "")
+        + " · calendar: " + (p.get("calendar") or "(default)")
+    )
+    extras = []
+    if p.get("all_day", "").lower() == "true":
+        extras.append("all-day")
+    avail = p.get("availability", "busy") or "busy"
+    if avail != "busy":
+        extras.append(f"availability: {avail}")
+    alarm = p.get("alarm_minutes_before", "")
+    if alarm:
+        extras.append(f"alarm: {alarm}min before")
+    if extras:
+        times_line += " · " + " · ".join(extras)
+    frontmatter += times_line + "\n"
+
+    if p.get("notes"):
+        frontmatter += "notes: " + p["notes"] + "\n"
     frontmatter += "why: " + p.get("why", "")
     path.write_text(frontmatter, encoding="utf-8")
     return path
@@ -97,10 +145,33 @@ def _read_proposal(path: Path) -> dict:
             proposal[k.strip()] = v.strip()
     return proposal
 
-def propose_create(*, title: str, start: str, end: str, calendar: str | None = None, why: str = "") -> str:
-    for _v in (title, start, end, calendar or "", why):
+def propose_create(
+    *, title: str, start: str, end: str,
+    calendar: str | None = None,
+    all_day: bool = False,
+    availability: str = "busy",
+    alarm_minutes_before: int | None = None,
+    notes: str = "",
+    why: str = "",
+) -> str:
+    for _v in (title, start, end, calendar or "", why, notes):
         if "\n" in _v:
             raise ValueError("proposal fields must not contain newlines")
+    if len(notes) > 1000:
+        raise ValueError(f"notes must be <= 1000 chars (got {len(notes)})")
+    if availability not in ("busy", "free", "tentative", "unavailable"):
+        raise ValueError(
+            f"availability must be one of busy|free|tentative|unavailable, got: {availability}"
+        )
+    # NOTE: isinstance(True, int) is True in Python — bool must be rejected
+    # before the int check to prevent "True" serializing and crashing at approve().
+    if alarm_minutes_before is not None and (
+        isinstance(alarm_minutes_before, bool)
+        or not isinstance(alarm_minutes_before, int)
+        or alarm_minutes_before < 0
+    ):
+        raise ValueError("alarm_minutes_before must be a non-negative int or None")
+
     p = {
         "id": _proposal_id(),
         "op": "create",
@@ -109,9 +180,15 @@ def propose_create(*, title: str, start: str, end: str, calendar: str | None = N
         "start": start,
         "end": end,
         "calendar": calendar or "",
+        "all_day": "true" if all_day else "false",
+        "availability": availability,
+        "alarm_minutes_before": (
+            str(alarm_minutes_before) if alarm_minutes_before is not None else ""
+        ),
+        "notes": notes,
         "why": why,
         "created_at": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "event_identifier": ""
+        "event_identifier": "",
     }
     _write_proposal(p)
     return p["id"]
@@ -149,7 +226,18 @@ def approve(proposal_id: str) -> dict:
             raise ValueError(f"proposal {proposal_id} start is in the past: {p['start']}")
         ts = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
         try:
-            ident = runtime.calendar.create(title=p["title"], start=p["start"], end=p["end"], calendar_name=(p.get("calendar") or None))
+            ident = runtime.calendar.create(
+                title=p["title"],
+                start=p["start"],
+                end=p["end"],
+                calendar_name=(p.get("calendar") or None),
+                all_day=(p.get("all_day", "false").lower() == "true"),
+                availability=(p.get("availability") or "busy"),
+                alarm_minutes_before=(
+                    int(p["alarm_minutes_before"]) if p.get("alarm_minutes_before") else None
+                ),
+                notes=(p.get("notes") or ""),
+            )
         except Exception:
             _privacy._write_audit({"type": "calendar_write", "op": "create", "proposal_id": proposal_id, "status": "failed", "event_identifier": "", "success": False, "ts": ts})
             raise

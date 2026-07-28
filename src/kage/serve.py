@@ -162,6 +162,15 @@ class _Handler(BaseHTTPRequestHandler):
             identity = q.get("identity", "personal")
             self._send_json(200, webapi.get_monitor_observations(hours=hours, limit=limit, identity=identity))
             return
+        elif path == "/kage/scout/digest":
+            q = self._query()
+            days_back_str = q.get("days_back", "0")
+            if days_back_str.isdigit():
+                days_back = min(int(days_back_str), 90)
+            else:
+                days_back = 0
+            self._send_json(200, webapi.get_scout_digest(days_back=days_back))
+            return
         else:
             self._send_json(404, {"error": "not found"})
             return

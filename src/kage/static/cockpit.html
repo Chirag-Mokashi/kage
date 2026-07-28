@@ -934,7 +934,14 @@
 
     <!-- SCOUT digest -->
     <div class="dpanel" id="panel-scout">
-      <div class="dcard" style="border:none;color:var(--faint);font-size:11.5px;font-family:var(--mono);line-height:1.7">Scout digest reader not wired yet — this drawer will render the last real morning report once a /kage/scout feed exists. Nothing here is fabricated.</div>
+      <div id="scout-hdr" style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span id="scout-title" style="font-size:13px;font-weight:600;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">—</span>
+        <div style="display:flex;gap:6px;flex-shrink:0">
+          <button id="scout-prev" class="af-day" style="font-size:11px;min-width:90px;text-align:center" disabled>◀ yesterday</button>
+          <button id="scout-next" class="af-day" style="font-size:11px;min-width:90px;text-align:center" disabled>today ▶</button>
+        </div>
+      </div>
+      <div id="scout-body" style="color:var(--faint);font-size:11.5px;line-height:1.7">Loading…</div>
     </div>
 
     <!-- UNIFIED "waiting on you" queue — all four HITL sources; each carries its OWN verb set -->
@@ -1349,7 +1356,7 @@
       }
       var pct = Math.min(100, Math.max(0, q.pct_used));
       var remaining = Math.round(100 - pct);
-      pt.querySelector('i').style.width = pct + '%';
+      pt.querySelector('i').style.width = (100 - pct) + '%';
       pt.classList.toggle('warn', pct > 80 && pct <= 95);
       pt.classList.toggle('crit', pct > 95);
       pp.textContent = remaining + '% left';
@@ -1438,7 +1445,7 @@
           var pct = Math.min(100, Math.max(0, q.pct_used));
           var pt = qr.querySelector('.ptrack');
           var pp = qr.querySelector('.pp');
-          pt.querySelector('i').style.width = pct + '%';
+          pt.querySelector('i').style.width = (100 - pct) + '%';
           pt.classList.toggle('warn', pct > 80 && pct <= 95);
           pt.classList.toggle('crit', pct > 95);
           pp.textContent = Math.round(100 - pct) + '% left';
@@ -1668,6 +1675,131 @@
         }).join('');
       })
       .catch(function () {});
+  })();
+
+  // Scout digest drawer — card renderer + day navigation
+  (function () {
+    var h = { Authorization: 'Bearer ' + window.KAGE_TOKEN };
+    var _daysBack = 0;
+
+    function _safeUrl(u) {
+      return typeof u === 'string' && (u.startsWith('http://') || u.startsWith('https://')) && u.indexOf(' ') === -1;
+    }
+
+    function render(d) {
+      var titleEl = document.getElementById('scout-title');
+      var bodyEl = document.getElementById('scout-body');
+      var prevBtn = document.getElementById('scout-prev');
+      var nextBtn = document.getElementById('scout-next');
+      var agentBody = document.querySelector('.agent[data-drawer="scout"] .a-body');
+
+      if (prevBtn) {
+        prevBtn.disabled = _daysBack >= 90;
+        prevBtn.textContent = '◀ ' + (_daysBack === 0 ? 'yesterday' : (_daysBack + 1) + 'd ago');
+      }
+      if (nextBtn) {
+        nextBtn.disabled = _daysBack === 0;
+        nextBtn.textContent = (_daysBack <= 1 ? 'today' : (_daysBack - 1) + 'd ago') + ' ▶';
+      }
+
+      // update agent card summary line
+      if (agentBody) {
+        if (d.mode === 'empty' || d.mode === 'bootstrap') {
+          agentBody.style.color = 'var(--faint)';
+          agentBody.textContent = 'No report today — Scout runs at 07:00.';
+        } else {
+          agentBody.style.color = '';
+          var n = (d.counts.total != null ? d.counts.total : (d.counts.tier1 || 0) + (d.counts.tier2 || 0));
+          var label = d.mode === 'today' ? 'today' : d.date;
+          agentBody.textContent = n + ' cards · ' + label + ' · ' + d.counts.candidates + ' candidates';
+        }
+      }
+
+      if (!titleEl || !bodyEl) return;
+
+      if (d.mode === 'empty') {
+        titleEl.textContent = 'No Scout report for ' + d.date;
+        bodyEl.innerHTML = '<span style="color:var(--faint)">No report found for this date.</span>';
+        return;
+      }
+      if (d.mode === 'bootstrap') {
+        titleEl.textContent = 'Bootstrap Report — first-run · Scout has not run today';
+        bodyEl.innerHTML = '<span style="color:var(--faint)">This bootstrap report was written in an older format and cannot be rendered as cards. Open ~/.kage/scout/bootstrap.md directly to read it.</span>';
+        return;
+      }
+
+      var total = (d.counts.total != null ? d.counts.total : (d.counts.tier1 || 0) + (d.counts.tier2 || 0));
+      var suffix = d.mode === 'today' ? '' : (' · ' + _daysBack + ' day' + (_daysBack === 1 ? '' : 's') + ' ago');
+      titleEl.textContent = 'Scout Report — ' + d.date + suffix + ' · ' + total + ' cards';
+
+      if (!d.cards || d.cards.length === 0) {
+        bodyEl.innerHTML = '<span style="color:var(--faint)">No cards in this report.</span>';
+        return;
+      }
+
+      // group cards by tier
+      var byTier = {};
+      d.cards.forEach(function (c) {
+        var t = String(c.tier);
+        if (!byTier[t]) byTier[t] = [];
+        byTier[t].push(c);
+      });
+
+      var html = '';
+      Object.keys(byTier).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (t) {
+        var tierLabel = t === '0' ? 'UNCATEGORIZED' : ((d.tier_headings && d.tier_headings[t]) ? d.tier_headings[t].toUpperCase() : ('TIER ' + t));
+        var tierCards = byTier[t];
+        html += '<div style="font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--faint);margin:16px 0 8px">' + escapeHtml(tierLabel) + ' (' + tierCards.length + ')</div>';
+        tierCards.forEach(function (c, idx) {
+          var detId = 'sd-' + t + '-' + idx;
+          var srcBadge = '<span style="font-size:10px;font-weight:700;letter-spacing:.05em;padding:1px 5px;border-radius:3px;background:var(--edge-2);color:var(--faint);margin-right:6px">' + escapeHtml(c.source) + '</span>';
+          var candBadge = c.cycle_candidate ? '<span style="font-size:10px;font-weight:700;color:var(--accent);margin-left:6px">cycle ✓</span>' : '';
+          var urlHtml = '';
+          if (c.url && _safeUrl(c.url)) {
+            urlHtml = '<div style="margin-top:3px;font-size:11px"><a href="' + escapeHtml(c.url) + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">' + escapeHtml(c.url) + ' ↗</a></div>';
+          }
+          var excerptHtml = c.excerpt ? '<div style="margin-top:3px;font-size:11px;color:var(--faint)">' + escapeHtml(c.excerpt) + '</div>' : '';
+          var bodyHtml = c.body ? '<div id="' + detId + '" style="display:none;margin-top:8px"><pre style="font-size:10.5px;white-space:pre-wrap;word-break:break-word;color:var(--faint)">' + escapeHtml(c.body) + '</pre></div>' : '';
+          html += '<div class="scout-card" data-det="' + detId + '" style="padding:8px 10px;margin-bottom:6px;border:1px solid var(--edge-2);border-radius:6px;cursor:pointer">' +
+            '<div style="display:flex;align-items:flex-start;flex-wrap:wrap">' + srcBadge + '<span style="flex:1;font-size:12px">' + escapeHtml(c.title) + '</span>' + candBadge + '</div>' +
+            urlHtml + excerptHtml + bodyHtml +
+            '</div>';
+        });
+      });
+      bodyEl.innerHTML = html;
+
+      // card click → expand / collapse detail
+      bodyEl.querySelectorAll('.scout-card').forEach(function (card) {
+        card.addEventListener('click', function (e) {
+          if (e.target.tagName === 'A') return;
+          var det = document.getElementById(card.getAttribute('data-det'));
+          if (det) det.style.display = det.style.display === 'none' ? 'block' : 'none';
+        });
+      });
+    }
+
+    function fetchScout() {
+      fetch('/kage/scout/digest?days_back=' + _daysBack, { headers: h })
+        .then(function (r) { return r.json(); })
+        .then(render)
+        .catch(function () {
+          var bodyEl = document.getElementById('scout-body');
+          var titleEl = document.getElementById('scout-title');
+          var prevBtn = document.getElementById('scout-prev');
+          var nextBtn = document.getElementById('scout-next');
+          if (bodyEl) bodyEl.innerHTML = '<span style="color:var(--faint)">Failed to load Scout digest.</span>';
+          if (titleEl) titleEl.textContent = 'Error loading digest';
+          if (prevBtn) prevBtn.disabled = _daysBack >= 90;
+          if (nextBtn) nextBtn.disabled = false;
+        });
+    }
+
+    var prevBtn = document.getElementById('scout-prev');
+    var nextBtn = document.getElementById('scout-next');
+    if (prevBtn) prevBtn.addEventListener('click', function () { if (_daysBack < 90) { _daysBack++; fetchScout(); } });
+    if (nextBtn) nextBtn.addEventListener('click', function () { if (_daysBack > 0) { _daysBack--; fetchScout(); } });
+
+    fetchScout();
   })();
 
   // chat starts scrolled to the latest turn

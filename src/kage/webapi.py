@@ -26,12 +26,20 @@ import subprocess
 import time
 from urllib.error import HTTPError, URLError
 from kage.privacy import _write_audit
+import re
 
 _FREE_TIER_REQ_CAP_PER_DAY = 50  # ponytail: OpenRouter free-tier req cap; not in API; upgrade: poll /api/v1/keys when exposed
 
 _QUOTA_CACHE: dict[str, tuple[float, dict]] = {}   # ponytail: in-memory, lost on `kage serve` restart. Ceiling: no lock — ThreadingHTTPServer means two simultaneous polls can both miss and both fetch (last-write-wins, cost = one redundant fetch per TTL). Upgrade: per-key threading.Lock or functools.lru_cache single-flight.
 _QUOTA_TTL_SEC_OK = 180        # safe polling window for success
 _QUOTA_TTL_SEC_ERROR = 30      # fast error recovery; covers 429 backoff or wifi reconnect
+# NOTE: must match _CARD_HEADER in scout.py exactly — see test_get_scout_digest_card_regex_matches_scout_module
+_SCOUT_CARD_HEADER = re.compile(r"^### \[([^\]]+)\] (.+?)\s*$")
+_SCOUT_TIER_RE = re.compile(r"^## Tier (\d+) — (.+?)\s*$")
+_SCOUT_SOURCE_RE = re.compile(r"^\*\*Source:\*\* (https?://\S+)\s*$")
+_SCOUT_CANDIDATE_X_RE = re.compile(r"^\*\*Cycle candidate:\*\* \[x\]")
+_SCOUT_TECH_REL_RE = re.compile(r"^\*\*Tech relevance:\*\* (.+)")
+_SCOUT_WHAT_HAPPENED_RE = re.compile(r"^\*\*What happened:\*\* (.+)")
 _CLAUDE_UA = "claude-code/2.1.146"   # ponytail: pinned, probed 2026-07-23 via `claude --version`. UA enforcement relaxed (wrong UA returns 200 today); still sending correct UA for honest ID. Ceiling: CLI auto-updates + Anthropic re-enables enforcement. Upgrade: read ~/.claude/version at call time.
 
 
@@ -75,6 +83,14 @@ def _claude_oauth_token() -> str | None:
         )
     except (json.JSONDecodeError, TypeError):
         return raw
+
+
+def _is_safe_url(url: str) -> bool:
+    # ponytail: only http(s) allowed; anything else (javascript:, data:, file:, ...)
+    # is rejected. Scout only writes canonical http URLs from feeds, but the FE
+    # renders these as <a href="..."> so a stray scheme is an XSS vector.
+    # Upgrade: reuse urllib.parse.urlparse once we have >1 URL-validation site.
+    return url.startswith(("http://", "https://")) and " " not in url
 
 
 def get_claude_quota() -> dict:
@@ -348,6 +364,46 @@ def get_doctor() -> dict:
     disk_space_ok = free_gb >= 1.0
     checks.append({"ok": disk_space_ok, "label": f"disk space ({free_gb:.1f} GB free)", "detail": "low disk -- free up space" if not disk_space_ok else ""})
 
+    # g. screen recording permission (only checked if observe_vision_enabled is True)
+    try:
+        from kage import runtime as _webapi_rt
+        if _webapi_rt.config.data.get("observe_vision_enabled", False):
+            import sys as _sys, tempfile as _tempfile, os as _os
+            _ntf = _tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+            _tmp = _ntf.name
+            _ntf.close()
+            _sr = subprocess.run(
+                ["screencapture", "-x", "-R", "0,0,1,1", _tmp],
+                capture_output=True, timeout=5, check=False,
+            )
+            screen_ok = _sr.returncode == 0 and Path(_tmp).exists()
+            try:
+                _os.unlink(_tmp)
+            except OSError:
+                pass
+            checks.append({
+                "ok": screen_ok,
+                "label": "screen recording permission",
+                "detail": f"grant Screen Recording to '{_sys.executable}' via System Settings → Privacy → Screen & System Audio Recording" if not screen_ok else "",
+            })
+    except Exception:
+        pass
+
+    # h. JXA automation permission
+    try:
+        _jxa = subprocess.run(
+            ["osascript", "-l", "JavaScript", "-e", "Application('System Events').name()"],
+            capture_output=True, timeout=2, check=False,
+        )
+        jxa_ok = _jxa.returncode == 0
+        checks.append({
+            "ok": jxa_ok,
+            "label": "JXA automation permission",
+            "detail": "grant Automation permission via System Settings → Privacy → Automation" if not jxa_ok else "",
+        })
+    except Exception:
+        checks.append({"ok": False, "label": "JXA automation permission", "detail": "osascript not found"})
+
     # alerts
     alerts = []
     try:
@@ -509,6 +565,165 @@ def get_monitor_digest(days_back: int = 0, identity: str = "personal") -> dict:
     except OSError:
         content = ""
     return {"date": date_str, "markdown": content, "wc": len(content.split()), "identity": identity}
+
+
+def get_scout_digest(days_back: int = 0) -> dict:
+    """Read a Scout digest from disk and parse card headers.
+
+    Returns:
+        {
+            "date": "2026-07-27",
+            "mode": "today" | "past" | "bootstrap" | "empty",
+            "path": "/Users/.../scout/2026-07-27.md" | "",
+            "wc": 3421,
+            "markdown": "# Scout Report — ...",
+            "cards": [
+                {
+                    "tier": 1,
+                    "source": "arxiv",
+                    "title": "...",
+                    "url": "https://...",       # "" if missing or fails _is_safe_url
+                    "cycle_candidate": True,
+                    "excerpt": "...",           # "" if field absent
+                    "body": "...",              # raw card body text (for detail expander)
+                },
+            ],
+            "tier_headings": {"1": "Tier 1 — Actionable", "2": "Tier 2 — Good to Know"},
+            "counts": {"tier1": 12, "tier2": 11, "total": 23, "with_url": 21, "without_url": 2, "candidates": 8},
+        }
+    """
+    # ponytail: no identity filter — Scout writes one file per day, project is stamped in
+    # the report header. Upgrade: if a second identity ever runs its own Scout, tag the
+    # path with identity in scout.py._write_report and thread it here.
+    scout_dir = KAGE_HOME / "scout"
+    target_date = _dt.date.today() - _dt.timedelta(days=days_back)
+    date_str = target_date.isoformat()
+    path = scout_dir / f"{date_str}.md"
+
+    _empty_counts = {"tier1": 0, "tier2": 0, "total": 0, "with_url": 0, "without_url": 0, "candidates": 0}
+
+    if path.exists():
+        try:
+            content = path.read_text()
+        except OSError:
+            content = ""
+        mode = "today" if days_back == 0 else "past"
+    elif days_back == 0:
+        bootstrap_path = scout_dir / "bootstrap.md"
+        if bootstrap_path.exists():
+            try:
+                content = bootstrap_path.read_text()
+            except OSError:
+                content = ""
+            mode = "bootstrap"
+            path = bootstrap_path
+        else:
+            content = ""
+            mode = "empty"
+    else:
+        content = ""
+        mode = "empty"
+
+    if mode in ("bootstrap", "empty") or not content:
+        return {
+            "date": date_str,
+            "mode": mode,
+            "path": str(path) if mode != "empty" and path.exists() else "",
+            "wc": len(content.split()) if content else 0,
+            "markdown": content,
+            "cards": [],
+            "tier_headings": {},
+            "counts": _empty_counts,
+        }
+
+    cards: list[dict] = []
+    tier_headings: dict[str, str] = {}
+    current_tier = 0
+    current_card: dict | None = None
+    current_body: list[str] = []
+
+    def _finalize(card: dict, body: list[str]) -> None:
+        url = ""
+        for bl in body:
+            m = _SCOUT_SOURCE_RE.match(bl)
+            if m and _is_safe_url(m.group(1)):
+                url = m.group(1)
+                break
+        cycle_candidate = any(_SCOUT_CANDIDATE_X_RE.match(bl) for bl in body)
+        excerpt = ""
+        if card["tier"] == 1:
+            for bl in body:
+                m = _SCOUT_TECH_REL_RE.match(bl)
+                if m:
+                    text = m.group(1).strip()
+                    if len(text) > 200:
+                        text = text[:200].rsplit(" ", 1)[0] + "…"
+                    excerpt = text
+                    break
+        else:
+            for bl in body:
+                m = _SCOUT_WHAT_HAPPENED_RE.match(bl)
+                if m:
+                    text = m.group(1).strip()
+                    if len(text) > 200:
+                        text = text[:200].rsplit(" ", 1)[0] + "…"
+                    excerpt = text
+                    break
+        card["url"] = url
+        card["cycle_candidate"] = cycle_candidate
+        card["excerpt"] = excerpt
+        card["body"] = "\n".join(body)
+        cards.append(card)
+
+    for line in content.splitlines():
+        tier_m = _SCOUT_TIER_RE.match(line)
+        if tier_m:
+            if current_card is not None:
+                _finalize(current_card, current_body)
+                current_card = None
+                current_body = []
+            current_tier = int(tier_m.group(1))
+            tier_headings[str(current_tier)] = f"Tier {current_tier} — {tier_m.group(2).strip()}"
+            continue
+        card_m = _SCOUT_CARD_HEADER.match(line)
+        if card_m:
+            if current_card is not None:
+                _finalize(current_card, current_body)
+            current_card = {
+                "tier": current_tier,
+                "source": card_m.group(1),
+                "title": card_m.group(2).strip(),
+                "url": "",
+                "cycle_candidate": False,
+                "excerpt": "",
+                "body": "",
+            }
+            current_body = []
+            continue
+        if current_card is not None:
+            current_body.append(line)
+
+    if current_card is not None:
+        _finalize(current_card, current_body)
+
+    counts = {
+        "tier1": sum(1 for c in cards if c["tier"] == 1),
+        "tier2": sum(1 for c in cards if c["tier"] == 2),
+        "total": len(cards),
+        "with_url": sum(1 for c in cards if c["url"]),
+        "without_url": sum(1 for c in cards if not c["url"]),
+        "candidates": sum(1 for c in cards if c["cycle_candidate"]),
+    }
+    return {
+        "date": date_str,
+        "mode": mode,
+        "path": str(path),
+        "wc": len(content.split()),
+        "markdown": content,
+        "cards": cards,
+        "tier_headings": tier_headings,
+        "counts": counts,
+    }
 
 
 def get_monitor_activity(hours: float = 24, identity: str = "personal") -> dict:

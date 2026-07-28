@@ -829,3 +829,42 @@ def test_serve_monitor_activity_invalid_hours_defaults(live_server, monkeypatch)
     with urllib.request.urlopen(req) as r:
         r.read()
     assert captured["hours"] == 24.0
+
+
+def test_serve_scout_digest_passes_days_back(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {}
+    def fake_digest(days_back=0):
+        captured["days_back"] = days_back
+        return {"date": "2026-07-23", "mode": "past", "path": "", "wc": 0, "markdown": "", "cards": [], "tier_headings": {}, "counts": {"tier1": 0, "tier2": 0, "total": 0, "with_url": 0, "without_url": 0, "candidates": 0}}
+    monkeypatch.setattr(webapi, "get_scout_digest", fake_digest)
+    req = urllib.request.Request(f"{base_url}/kage/scout/digest?days_back=5", headers={"Authorization": "Bearer testtoken123"})
+    with urllib.request.urlopen(req) as r:
+        r.read()
+    assert captured["days_back"] == 5
+
+
+def test_serve_scout_digest_invalid_days_back_defaults_to_zero(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {}
+    def fake_digest(days_back=0):
+        captured["days_back"] = days_back
+        return {"date": "2026-07-28", "mode": "empty", "path": "", "wc": 0, "markdown": "", "cards": [], "tier_headings": {}, "counts": {"tier1": 0, "tier2": 0, "total": 0, "with_url": 0, "without_url": 0, "candidates": 0}}
+    monkeypatch.setattr(webapi, "get_scout_digest", fake_digest)
+    req = urllib.request.Request(f"{base_url}/kage/scout/digest?days_back=abc", headers={"Authorization": "Bearer testtoken123"})
+    with urllib.request.urlopen(req) as r:
+        r.read()
+    assert captured["days_back"] == 0
+
+
+def test_serve_scout_digest_clamps_days_back_to_90(live_server, monkeypatch):
+    base_url, _ = live_server
+    captured = {}
+    def fake_digest(days_back=0):
+        captured["days_back"] = days_back
+        return {"date": "2026-04-29", "mode": "empty", "path": "", "wc": 0, "markdown": "", "cards": [], "tier_headings": {}, "counts": {"tier1": 0, "tier2": 0, "total": 0, "with_url": 0, "without_url": 0, "candidates": 0}}
+    monkeypatch.setattr(webapi, "get_scout_digest", fake_digest)
+    req = urllib.request.Request(f"{base_url}/kage/scout/digest?days_back=99", headers={"Authorization": "Bearer testtoken123"})
+    with urllib.request.urlopen(req) as r:
+        r.read()
+    assert captured["days_back"] == 90

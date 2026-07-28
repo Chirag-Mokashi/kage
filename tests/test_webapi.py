@@ -1,10 +1,18 @@
 import asyncio
 import datetime as _dt
 import json
+import pytest
 from kage import runtime, webapi
 from kage import identity as _id
 from kage.config import Config
 from kage import warm as _warm
+
+
+@pytest.fixture
+def scout_home(tmp_path, monkeypatch):
+    (tmp_path / "scout").mkdir()
+    monkeypatch.setattr(webapi, "KAGE_HOME", tmp_path)
+    return tmp_path
 
 
 def _write_dispatch(home, provider, ts):
@@ -1030,3 +1038,110 @@ def test_get_monitor_observations_filters_identity(monkeypatch):
     result = webapi.get_monitor_observations(hours=24, limit=50, identity="work")
     assert result["total"] == 2
     assert all(e["identity"] == "work" for e in result["events"])
+
+
+def test_get_scout_digest_today_happy_path(scout_home):
+    import datetime
+    md = """# Scout Report — {today}
+
+## Tier 1 — Actionable
+
+### [arxiv] Paper One
+**Tech relevance:** Introduces novel LLM defense mechanisms.
+**Source:** https://arxiv.org/abs/1234
+**Cycle candidate:** [x] yes
+
+### [github] repo/two
+**Tech relevance:** Minimal example repo.
+**Cycle candidate:** [-] no
+
+## Tier 2 — Good to Know
+
+### [hn] Thread Three
+**What happened:** Interesting discussion about AI.
+**Source:** https://news.ycombinator.com/item?id=1
+**Cycle candidate:** [ ] undecided
+""".format(today=datetime.date.today().isoformat())
+    (scout_home / "scout" / (datetime.date.today().isoformat() + ".md")).write_text(md)
+    d = webapi.get_scout_digest()
+    assert d["mode"] == "today"
+    assert len(d["cards"]) == 3
+    assert d["counts"] == {"tier1": 2, "tier2": 1, "total": 3, "with_url": 2, "without_url": 1, "candidates": 1}
+    assert d["cards"][0]["cycle_candidate"] is True
+    assert d["cards"][1]["cycle_candidate"] is False
+    assert d["cards"][2]["cycle_candidate"] is False
+    assert d["cards"][0]["excerpt"] != ""
+    assert d["cards"][2]["excerpt"] != ""
+    assert d["tier_headings"]["1"] != ""
+    assert d["tier_headings"]["2"] != ""
+
+
+def test_get_scout_digest_missing_falls_back_to_bootstrap(scout_home):
+    (scout_home / "scout" / "bootstrap.md").write_text("1. Entry one\n2. Entry two\n")
+    d = webapi.get_scout_digest()
+    assert d["mode"] == "bootstrap"
+    assert d["cards"] == []
+    assert d["counts"]["tier1"] == 0
+    assert d["counts"]["tier2"] == 0
+    assert d["wc"] > 0
+
+
+def test_get_scout_digest_empty_when_no_report(scout_home):
+    d = webapi.get_scout_digest()
+    assert d["mode"] == "empty"
+    assert d["markdown"] == ""
+    assert d["cards"] == []
+    assert d["wc"] == 0
+
+
+def test_get_scout_digest_days_back_no_walk(scout_home):
+    import datetime
+    day2 = datetime.date.today() - datetime.timedelta(days=2)
+    (scout_home / "scout" / (day2.isoformat() + ".md")).write_text("### [hn] anything\n")
+    d = webapi.get_scout_digest(days_back=1)
+    assert d["mode"] == "empty"
+
+
+def test_get_scout_digest_url_missing_and_unsafe(scout_home):
+    import datetime
+    md = """# Scout Report — {today}
+
+## Tier 1 — Actionable
+
+### [hn] Card A
+**Tech relevance:** No URL here.
+**Cycle candidate:** [-] no
+
+### [hn] Card B
+**Source:** javascript:alert(1)
+**Tech relevance:** Unsafe URL.
+**Cycle candidate:** [-] no
+
+### [hn] Card C
+**Source:** http://legit.example.com/
+**Tech relevance:** Legit URL.
+**Cycle candidate:** [-] no
+""".format(today=datetime.date.today().isoformat())
+    (scout_home / "scout" / (datetime.date.today().isoformat() + ".md")).write_text(md)
+    d = webapi.get_scout_digest()
+    assert d["cards"][0]["url"] == ""
+    assert d["cards"][1]["url"] == ""
+    assert d["cards"][2]["url"] == "http://legit.example.com/"
+
+
+def test_get_scout_digest_card_regex_matches_scout_module(scout_home):
+    # ADK import happens at test-execution time, not collection time
+    # If this test fails, update _SCOUT_CARD_HEADER in webapi.py to match scout.py
+    import kage.scout
+    assert webapi._SCOUT_CARD_HEADER.pattern == kage.scout._CARD_HEADER.pattern
+
+
+def test_get_scout_digest_days_back_past_mode(scout_home):
+    import datetime
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
+    (scout_home / "scout" / (yesterday.isoformat() + ".md")).write_text(
+        "# Scout Report\n## Tier 1 — Actionable\n### [hn] Old News\n**Tech relevance:** x\n**Cycle candidate:** [-] no\n"
+    )
+    d = webapi.get_scout_digest(days_back=1)
+    assert d["mode"] == "past"
+    assert d["date"] == yesterday.isoformat()

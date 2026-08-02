@@ -1,6 +1,6 @@
 # Cycle 37 — Fail-loud cleanup (Part A: 4 silent-failure sites)
 
-*Status: **SHIPPED** (local commit `3cf035f`, not pushed — Kaggle freeze still in force). Authored 2026-07-17 (ponytail-comment audit + Fable cold review), executed 2026-07-19.*
+*Status: **SHIPPED** (commits `3cf035f` + follow-up `ddb47e0`, not pushed — Kaggle freeze still in force). Authored 2026-07-17 (ponytail-comment audit + Fable cold review), executed 2026-07-19. Follow-up fix (per-chunk commit durability for Fix 2) committed 2026-07-21 as `ddb47e0` after post-commit cold review found the partial-failure edge case.*
 *Cycle number: this file was `docs/codebase-cleanup-pitch.md` (Part A section) until Part A landed, under the then-current "number earned at commit" rule. That rule reversed 2026-07-20 (see [Cycle 38](cycle-38-codebase-refactor.md)) — pitches now get numbered at draft time. Part B (refactor/simplification, including the cli.py split), still `[proposed, not started]`, is now **Cycle 38** — see `docs/cycle-38-codebase-refactor.md`.*
 *Discipline: 7-step dev-workflow gate. Local (Qwen3) wrote all code/tests via `kage ask`; cloud planned, reviewed, and caught bugs before every apply. Ponytail restrictions lifted post-Kaggle → complete fixes, not deferrals.*
 *Provenance: ponytail-comment audit (43 markers) triaged 4 real punts, Fable-confirmed. The pitch's own enumeration was independently re-verified exact by a cold-review pass on 2026-07-19 before execution began.*

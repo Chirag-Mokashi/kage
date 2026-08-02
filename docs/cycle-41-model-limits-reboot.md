@@ -1,5 +1,7 @@
 # Cycle 41: Model limits reboot — audit-sourced counts + full provider coverage
 
+*Status: **SHIPPED** (commit `3690d02`, 2026-07-25, together with Cycle 42; released as part of v0.42.0 — no separate 0.41.0, since both cycles landed in one commit; pushed to `origin/main` 2026-08-02).*
+
 ## Context
 
 The cockpit's "Model limits" widget showed 0 or 1 calls per provider. Root cause:

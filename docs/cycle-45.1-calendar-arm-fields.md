@@ -1,5 +1,7 @@
 # Cycle 45.1: Calendar-arm fields — allDay, availability, alarm, notes
 
+*Status: **SHIPPED** — backend as `eadf979` (2026-07-27), CLI flags as a same-cycle completion in `8b6db4a` (2026-08-02); part of the v0.45.0 release; pushed to `origin/main` 2026-08-02.*
+
 *v3 — revised 2026-07-26 after cold review 2 (B3 undercount corrected, `isinstance(True, int)` gap closed, scope/test count reconciled, C5 explicitly addressed).*
 
 ## What this enables

@@ -1,6 +1,6 @@
 # Cycle 45.2 — Scout URL upstream fix
 
-**Status:** draft v3 (2026-07-27) — 2 cold reviews complete (4 blockers fixed total)
+**Status:** **SHIPPED** (commit `cf4c7f6`, 2026-07-27; part of the v0.45.0 release; pushed to `origin/main` 2026-08-02). Pitch v3 — 2 cold reviews complete (4 blockers fixed total).
 **Depends on:** none (independent of 45.1)
 **Blocks:** 45.3 (Scout cockpit drawer needs source URLs to render clickable links)
 

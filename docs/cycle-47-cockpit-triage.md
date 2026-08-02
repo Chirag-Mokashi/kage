@@ -448,4 +448,4 @@ After all phases:
 
 - No fixes in this cycle. Diagnosis only.
 - No cold review needed on this doc — it's a runbook, not architecture. (One cold-review pass optional before Phase 3 if Chirag wants an independent read on the 502 hypothesis.)
-- No push to origin/main — Kaggle freeze still in force.
+- No push to origin/main — Kaggle freeze still in force. *(Superseded: results came in 2026-08-02, kage was not selected, and this cycle shipped as `26f46cb` and reached `origin/main` the same day.)*

@@ -5,6 +5,248 @@ All notable changes to kage are documented here. Format loosely follows
 [Semantic Versioning](https://semver.org/) once kage reaches 1.0 (pre-1.0
 minor bumps below are per-cycle, not strictly semver-load-bearing).
 
+Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is still
+`[proposed, not started]`), `0.41.0` (Cycles 41 and 42 shipped in a single
+commit and are recorded together under `0.42.0`), and `0.47.0` (Cycle 47 was
+a diagnosis-only cycle with no code changes).
+
+## [0.48.0] — 2026-08-02
+
+Cockpit bug-fix pass one — the first of three parts closing the 16-item bug
+list from a 48-hour live-test session (Cycle 47).
+
+- **Fixed:** test-suite state isolation — `tests/conftest.py`'s autouse
+  fixture now redirects `runtime.config` to an isolated temp home instead of
+  no-opping a single function reference. The suite had been writing real
+  records into `~/.kage/audit.jsonl` and `privacy_queue.jsonl` on every run,
+  because `librarian` and `claude_usage` bind `_write_audit` by value at
+  import and the old stub missed them.
+- **Fixed:** `_check_arm_health` honoured a hardcoded 10s timeout instead of
+  the arm's own configured value — the calendar arm takes ~14s and was
+  reporting permanently unreachable. Now `_resolve_health_timeout()`:
+  coerced, validated, 30s default, 120s ceiling, with a bad value producing a
+  distinct audited failure rather than folding into "unreachable".
+- **Fixed:** cockpit truth bugs — one identity's chat thread no longer leaks
+  into another's view on switch; the hardcoded false "identity personal"
+  label is gone from Librarian/calendar APPROVE rows; `replaceThinkingError`
+  escapes its input; a missing `min-width: 0` no longer clips the
+  model-limits toggle.
+- **Added:** Content-Security-Policy header on the cockpit response — a real
+  bound on the blast radius of any future XSS, given the page can reach
+  `POST /v1/agent`.
+- **Added:** auto-growing composer textarea with an `isComposing` guard
+  against premature IME submission.
+
+## [0.46.0] — 2026-08-02
+
+- **Added:** cockpit agent loop — kage's first local execution surface
+  reachable from the cockpit. A Chat/Agent toggle routes to `POST /v1/agent`;
+  `engine.run_agent` is a bounded ReAct loop (max 10 steps) over Ollama's
+  tool-calling API with a single bash tool. A regex denylist blocks an
+  explicit set of destructive commands before any bash call reaches the
+  shell — a best-effort pattern guard, not a sandbox.
+
+## [0.45.0] — 2026-07-28
+
+- **Added:** calendar-write arm gains four optional fields — `all_day`,
+  `availability`, `alarm_minutes_before`, `notes` — with backwards-compat for
+  legacy proposals lacking them, plus the `kage calendar propose` flags to
+  set them (Cycle 45.1; the CLI flags followed as a same-cycle completion
+  once it turned out the backend shipped the fields but the command line
+  never exposed them).
+- **Fixed:** Scout silently dropped the source URL for every card it wrote.
+  `_inject_sources()` now injects `**Source:** <url>` after each item header
+  before both the file write and the Librarian deposit loop (Cycle 45.2).
+- **Added:** Scout digest drawer in the cockpit — `get_scout_digest()` parses
+  Scout's `.md` reports into tier-grouped cards behind `/kage/scout/digest`,
+  with day navigation and expand/collapse detail (Cycle 45.3).
+
+## [0.44.0] — 2026-07-26
+
+- **Fixed:** the Claude quota widget collapsed the session and weekly windows
+  into a single bar. `build_quota_map` now splits them into two separately
+  rendered bars with reset countdowns.
+- **Changed:** cockpit polls every 60s with an "updated Ns ago" ticker;
+  listeners wired once at IIFE init instead of accumulating on every poll.
+
+## [0.43.0] — 2026-08-02
+
+Shipped in two slices — Slice A on 2026-07-25, Slice B on 2026-08-02.
+
+- **Added:** Monitor data exposed to the cockpit via three read endpoints —
+  `/kage/monitor/digest`, `/kage/monitor/activity`, `/kage/monitor/
+  observations` — with identity scoping and safe param defaults (Slice A).
+- **Added:** opt-in Vision-OCR fallback (`vision.py` / `_vision_ocr.py`,
+  subprocess-isolated per the memory-leak invariant) for Electron apps whose
+  AX tree returns no text. Gated behind `observe_vision_enabled`, run through
+  `guard.sanitize_fact` before storage, injection findings audited (Slice B).
+- **Added:** real JXA-based browser-URL capture for Safari/Chrome/Brave/
+  Canary — previously a stub returning `None`. AX document capture via
+  `kAXDocumentAttribute`. An mdfind-sourced "Files opened today" section in
+  the daily digest.
+
+## [0.42.0] — 2026-07-25
+
+Covers Cycles 41 and 42, which shipped in one commit.
+
+- **Fixed:** the model-limits widget's root cause — `get_limits()`,
+  `get_openrouter_usage()`, `get_moving_line()` and `get_cloud_sparkline()`
+  all read from `session_turns`, which only records `kage serve`/`chat` turns
+  and silently missed every `kage ask` dispatch (166 real calls in the audit
+  log, 0 in `session_turns`). New `_read_dispatch_turns()` reads
+  `audit.jsonl` instead, covering all three dispatch shapes. Configured-but-
+  unused providers now zero-fill instead of vanishing (Cycle 41).
+- **Added:** real OAuth-backed quota readouts — `get_claude_quota()` reads
+  the macOS keychain and calls Anthropic's `/api/oauth/usage`;
+  `get_gemini_quota()` reads `~/.gemini/oauth_creds.json` and calls Google's
+  quota endpoint. Both cached 180s on success, 30s on error for fast recovery
+  from a 429 or a wifi drop (Cycle 42).
+- **Added:** `tests/conftest.py` gains the shared `webapi_home` fixture and an
+  autouse `_stub_write_audit` — the direct ancestor of 0.48.0's fuller
+  test-isolation fix.
+
+## [0.40.0] — 2026-07-20
+
+- **Added:** real usage tracking — `claude_usage.py` scans
+  `~/.claude/projects/**/*.jsonl` with an incremental per-file cursor
+  (mtime_ns+size, 90-day rollover) and returns token aggregates across
+  five_hour/day/week/total windows plus a per-family breakdown. New
+  `/kage/claude-usage` route and cockpit widget.
+- **Changed:** `get_openrouter_usage()` forwards daily/weekly/monthly spend
+  and free-tier request count.
+- **Known limitation:** Tier 2 OAuth blocked by Cloudflare — the cockpit
+  carries an honest seam note instead of a fabricated number.
+
+## [0.39.0] — 2026-07-20
+
+- **Added:** Antigravity launcher arm — `kage code <folder>` launches
+  Antigravity IDE with an identity-bound MCP server. `launcher.py` resolves
+  workspace → identity/project (CLI flags → registry → `.kage` marker → HITL
+  prompt), creates `kage.<identity>.<project>` profiles, and starts both
+  IDE-agent and Claude Code MCP subprocesses with identity bound at server
+  startup via `context._set_server_bind`.
+- **Fixed:** `kage_recall` now runs `mcp_recall_gate` unconditionally at the
+  MCP boundary (withholds `local_only`, masks PII). `kage_status` is
+  identity-filtered.
+- **Fixed:** `Store.connect()` gains `PRAGMA busy_timeout=5000`;
+  `warm.refresh()` uses `fcntl.flock`.
+
+## [0.37.0] — 2026-07-19
+
+- **Fixed:** four silent-failure sites (fail-loud cleanup Part A). Monitor →
+  Librarian deposit narrowed from `except Exception: pass` to an audited
+  error with a visible warning; `librarian.write_note` was the only memory
+  writer bypassing chunking, so notes over 6000 chars got silently
+  head-truncated vectors — now chunked with per-chunk commits for
+  partial-failure durability; `_call_arm_shell` timeouts append a
+  `[TRUNCATED -- arm timed out]` marker instead of returning unmarked partial
+  output; `_digest_impl` reads observation fields with safe defaults.
+
+## [0.36.0] — 2026-07-18
+
+- **Added:** cockpit ↔ backend wiring. `kage serve` now serves the cockpit at
+  `GET /` (token injected server-side, Host-header allowlist for
+  DNS-rebinding defense, `ThreadingHTTPServer` so rails poll concurrently
+  without blocking chat). `webapi.py` provides 20+ backend functions
+  including write endpoints that delegate to existing chokepoints.
+- **Note:** `/kage/memory` applies identity-wall scoping only — deliberately
+  not `_disclosure_gate`, since this is the owner's localhost, not a
+  cloud-egress path.
+
+## [0.35.0] — 2026-07-18
+
+- **Added:** `kage monitor pause` / `resume` — non-destructive on/off via
+  launchd unload without deleting plists. `monitor.py` exports
+  `MONITOR_JOBS` as the single source of truth for the three labels.
+  `kage monitor status` now reports `watching: yes / no (paused) / not
+  installed`.
+
+## [0.34.0] — 2026-07-13
+
+- **Added:** FoundationModels opt-in triage backend — `fm.py`, a ~10-line
+  subprocess adapter over macOS 27's on-device `fm` CLI, config-selectable
+  via `auto_triage_backend`. Preceded by a 118-test live benchmark that
+  dropped an entire daemon/socket/launchd mechanism after measurement showed
+  no latency benefit. Deliberately does not touch `_scout_triage`, which is
+  fail-open by design.
+- **Fixed:** 8 findings from an independent code-review and live-testing
+  pass.
+
+## [0.33.1] — 2026-07-12
+
+- **Fixed:** browser-arm block-page detection (`_is_blocked_page`) returns an
+  honest "WEB SEARCH FAILED" marker instead of feeding a 40KB anti-bot block
+  page to the model as content.
+- **Fixed:** the anti-fabrication prompt clause propagated to `ask`/MCP
+  arm-branch prompts — previously wired for `chat` only.
+- **Fixed:** egress masking generalized from `sse`-transport-only to a
+  transport-keyed default (`{sse, browser}`), closing a cleartext-egress gap
+  for the browser arm.
+- **Fixed:** `guard.neutralize` strips Unicode Tag, bidi-override and control
+  characters.
+
+## [0.33.0] — 2026-07-12
+
+- **Added:** `websearch` arm — a self-hosted SearXNG queried over direct JSON
+  HTTP (`_call_arm_http`, no Docker), lifecycle-managed via `kage websearch
+  install/uninstall/status`. Deterministic "no results" / unreachable markers
+  prevent the model fabricating results on a dead backend. Ambiguous search
+  phrasing moved from the `browser` arm to `websearch`.
+
+## [0.32.0] — 2026-07-11
+
+- **Added:** chat face — `engine.py` (`answer_once` / `answer_stream`) and
+  `serve.py`. `kage serve` starts a single-threaded, localhost-only,
+  token-gated OpenAI-compatible `/v1/chat/completions` + `/v1/models`
+  endpoint, kage's first direct-conversation surface.
+- **Added:** idempotent `session._session_get_or_create` de-dupes resent
+  turns and records real conversation history without an `IntegrityError`.
+- **Security:** SSE streaming enforces an asymmetric mask invariant — local
+  answers stream live and unmasked, cloud answers buffer-then-restore-then-
+  chunk-once, so a masked token can never leak mid-stream.
+
+## [0.31.0] — 2026-07-09
+
+- **Added:** Layer 3a warm-context tier — `warm.py` / `warm_producers.py`, a
+  TTL'd, identity-tagged fact cache at `~/.kage/state/warm.json` feeding a
+  small always-on context bar into `ask`, `remember` and `chat`. Two-axis
+  resolution: identity is declared-only (never inferred), project is
+  inferable. Facts render through `guard.sanitize_fact` with budget and
+  output-buffer reservation math, and a miss-metric surfaced in `kage
+  status`.
+
+## [0.30.0] — 2026-07-09
+
+Cycles 30.1–30.3, shipped as one mini-series.
+
+- **Added:** cost-aware routing — `_triage_simple` has local Qwen3 rate a
+  query's difficulty 1–5 before `kage ask --auto` would route `code` or
+  `reasoning` classes to premium cloud; a rating at or below
+  `auto_triage_max_simple` down-routes to local instead. Fail-closed: any
+  timeout, error or unparseable reply routes to cloud (Cycle 30.1).
+- **Added:** inbound injection guardrail — `guard.py`'s `neutralize()`
+  NFKC-normalizes, strips zero-width/bidi-override/control characters, and
+  delimits untrusted arm/Scout content behind a random per-call sentinel with
+  breakout-attempt detection. Wired at all 3 ingress chokepoints.
+  `_scout_triage` adds a fail-**open** local intent classifier on the
+  autonomous Scout path only — dropping fetched content on an Ollama hiccup
+  would be a functional regression, so a degraded guard stays visible rather
+  than silently absent (Cycle 30.2).
+- **Fixed:** Scout → Librarian hand-off fail-loud — a blanket `except
+  Exception: pass` in Scout's deposit-parsing loop narrowed to one that
+  audits `scout_deposit_parse_error` while preserving partial counts, plus a
+  visible warning and `scout_deposit_empty` audit event when a non-empty
+  report yields zero deposited cards. Previously a parsing bug could silently
+  drop an entire day's findings with no signal anywhere (Cycle 30.3).
+
+## [0.29.1] — 2026-07-08
+
+- **Fixed:** silent Ollama context-window truncation at the old 4096 default.
+  New `ollama_num_ctx` config key (default 16384) threaded into every local
+  generation call site — `ask`, `chat`, MCP `kage_ask`, and the Scout/Monitor
+  ADK agents via LiteLLM. A runtime tripwire audits near-truncation
+  generations and `kage doctor` gained a "local context window" check.
+
 ## [0.29.0] — 2026-07-07
 
 Monitor's daily digest now feeds the Librarian directly — kage's own activity

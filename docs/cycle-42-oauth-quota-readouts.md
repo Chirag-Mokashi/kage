@@ -1,6 +1,6 @@
 # Cycle 42 — OAuth quota readouts (Claude %, Gemini %, OpenRouter %)
 
-*Pitch · 2026-07-21 · v13 (eleven cold reviews; v1–v11 findings applied + twelfth-round blocker J applied 2026-07-23 + Step 0 probe blockers K2/K3 applied 2026-07-23) · not started · complements Cycle 40 (partial); retires Cycle 40's still-planned widget slot*
+*Status: **SHIPPED** (commit `3690d02`, 2026-07-25, together with Cycle 41; released as v0.42.0; pushed to `origin/main` 2026-08-02). Pitch v13, eleven cold reviews — v1–v11 findings applied, twelfth-round blocker J and Step 0 probe blockers K2/K3 applied 2026-07-23. Complements Cycle 40 (partial); retired Cycle 40's then-planned widget slot.*
 
 ---
 

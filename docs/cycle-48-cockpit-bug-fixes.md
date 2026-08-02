@@ -1,6 +1,6 @@
 # Cycle 48 — Cockpit bug fixes, Part 1 of 3: the confirmed-and-bounded set
 
-*Status: PITCH v3 (cloud-authored). Not started. Four cold reviews complete.*
+*Status: **SHIPPED** (commit `f34eaea`, 2026-08-02; released as v0.48.0; pushed to `origin/main` 2026-08-02). Pitch v3 (cloud-authored). Five cold reviews total — four on the pitch, plus one consolidated pre-merge pass on the applied diff that caught an `int(timeout)` truncation bug. Cycles 49–50 carry the remaining items.*
 *Date: 2026-08-02*
 *Predecessor: `docs/cycle-47-cockpit-triage.md` (diagnosis only, complete).*
 *Successors: Cycle 49 (confirmed but complex), Cycle 50 (needs more diagnosis). Numbers reserved below.*

@@ -1,5 +1,7 @@
 # Cycle 44: Cockpit quota tracker — dual Claude windows + live polling
 
+*Status: **SHIPPED** (commit `9a67d76`, 2026-07-26; released as v0.44.0; pushed to `origin/main` 2026-08-02).*
+
 ## What this fixes
 
 The Model limits widget has two user-visible gaps:

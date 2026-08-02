@@ -1,6 +1,6 @@
 # Cycle 40 — Real usage tracking for Claude and OpenRouter
 
-*Pitch · 2026-07-20 · v3 (two cold reviews, all fixes applied) · not started · Tier 1 committed, Tier 2 exploratory*
+*Status: **SHIPPED** (commit `77d7c82`, 2026-07-20; released as v0.40.0; pushed to `origin/main` 2026-08-02). Pitch v3, two cold reviews, all fixes applied. Tier 1 shipped; Tier 2 (OAuth) blocked by Cloudflare and carried an honest seam note in the cockpit until Cycle 42 delivered real OAuth quota by another route.*
 
 ---
 

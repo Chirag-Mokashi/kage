@@ -1,6 +1,6 @@
 # Cycle 43 — Monitor cockpit wiring + Vision augmentation
 
-*Status: **READY FOR EXECUTION** (pitch v4, cold-reviewed 2026-07-25). Authored 2026-07-23. v2 incorporated live-test + web-research findings. v3 folded in first cold-review fixes (B-1 to B-3, M-1 to M-3, L-1, L-2, JXA TCC probe, line-number drift). v4 folds in second cold-review fixes (C-1 digest path, C-2 PII strip location, C-3 pid capture, M-1 subprocess inconsistency, M-2 mdfind shell, L-1 early returns, L-2 identity param).*
+*Status: **SHIPPED** — Slice A as `1c2a79d` (2026-07-25), Slice B as `a9bce5a` (2026-08-02); released as v0.43.0; pushed to `origin/main` 2026-08-02. Pitch v4, cold-reviewed 2026-07-25. Authored 2026-07-23. v2 incorporated live-test + web-research findings. v3 folded in first cold-review fixes (B-1 to B-3, M-1 to M-3, L-1, L-2, JXA TCC probe, line-number drift). v4 folds in second cold-review fixes (C-1 digest path, C-2 PII strip location, C-3 pid capture, M-1 subprocess inconsistency, M-2 mdfind shell, L-1 early returns, L-2 identity param).*
 *Discipline: 7-step dev-workflow gate. Cloud plans + reviews; local (Qwen3 via `kage ask`) writes code/tests; local runs tests. **Cold review required before execution.***
 
 ---

@@ -1,5 +1,7 @@
 # Cycle 45.3: Scout cockpit drawer — read-only digest reader
 
+*Status: **SHIPPED** (commit `c039733`, 2026-07-28; part of the v0.45.0 release; pushed to `origin/main` 2026-08-02).*
+
 *v3 — 2026-07-27. After cold review 2 (Sonnet subagent): 5 blockers fixed (test count, excerpt field, bootstrap day-nav contradiction, tier-2 label, T1 JS bootstrap conflation). 5 warnings addressed.*
 
 **Unblocks:** none — this is a leaf cycle.

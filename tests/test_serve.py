@@ -239,6 +239,19 @@ def test_serve_index_returns_cockpit_html_with_token_substituted(live_server):
     assert "kage · cockpit" in body
 
 
+def test_serve_index_sends_csp_header(live_server):
+    """GET / sends the Content-Security-Policy header with specific directives."""
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/")
+    resp = urllib.request.urlopen(req, timeout=5)
+    csp = resp.headers.get("Content-Security-Policy", "")
+    assert csp != ""
+    assert "default-src 'self'" in csp
+    assert "object-src 'none'" in csp
+    assert "script-src 'self' 'unsafe-inline'" in csp
+    assert "form-action 'none'" in csp
+
+
 def test_serve_index_requires_no_auth_but_respects_host_check(live_server):
     base_url, _ = live_server
     req = urllib.request.Request(f"{base_url}/")

@@ -5506,6 +5506,95 @@ def test_check_arm_health_http_unreachable(monkeypatch):
     assert result is False
 
 
+def test_resolve_health_timeout_absent_returns_default():
+    result = arms._resolve_health_timeout({}, "somearm", 30.0)
+    assert result == 30.0
+
+
+def test_resolve_health_timeout_valid_configured_value():
+    result = arms._resolve_health_timeout({"timeout": 60}, "calendar", 30.0)
+    assert result == 60.0
+
+
+def test_resolve_health_timeout_string_numeric_coerces():
+    result = arms._resolve_health_timeout({"timeout": "45"}, "calendar", 30.0)
+    assert result == 45.0
+
+
+def test_resolve_health_timeout_bad_string_audits_and_defaults(monkeypatch):
+    audit_calls = []
+    monkeypatch.setattr(arms._privacy, "_write_audit", lambda x: audit_calls.append(x))
+    result = arms._resolve_health_timeout({"timeout": "not-a-number"}, "calendar", 30.0)
+    assert result == 30.0
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["type"] == "arm_health_bad_timeout"
+    assert audit_calls[0]["arm"] == "calendar"
+
+
+def test_resolve_health_timeout_negative_audits_and_defaults(monkeypatch):
+    audit_calls = []
+    monkeypatch.setattr(arms._privacy, "_write_audit", lambda x: audit_calls.append(x))
+    result = arms._resolve_health_timeout({"timeout": -5}, "calendar", 30.0)
+    assert result == 30.0
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["type"] == "arm_health_bad_timeout"
+    assert audit_calls[0]["arm"] == "calendar"
+
+
+def test_resolve_health_timeout_over_ceiling_audits_and_defaults(monkeypatch):
+    audit_calls = []
+    monkeypatch.setattr(arms._privacy, "_write_audit", lambda x: audit_calls.append(x))
+    result = arms._resolve_health_timeout({"timeout": 500}, "calendar", 30.0)
+    assert result == 30.0
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["type"] == "arm_health_bad_timeout"
+    assert audit_calls[0]["arm"] == "calendar"
+
+
+def test_check_arm_health_shell_honors_configured_timeout(monkeypatch):
+    _mock_cfg = mock.Mock()
+    _mock_cfg.data = {"arms": {"calendar": {"transport": "shell", "command": "osascript /tmp/cal.scpt", "timeout": 60}}}
+    monkeypatch.setattr(runtime, "config", _mock_cfg)
+    captured = {}
+    def fake_run(args, **kw):
+        captured["kw"] = kw
+        m = mock.Mock()
+        m.returncode = 0
+        return m
+    monkeypatch.setattr("kage.arms.subprocess.run", fake_run)
+    result = asyncio.run(arms._check_arm_health("calendar"))
+    assert result is True
+    assert captured["kw"]["timeout"] == 60.0
+
+
+def test_check_arm_health_http_honors_configured_timeout(monkeypatch):
+    _mock_cfg = mock.Mock()
+    _mock_cfg.data = {"arms": {"websearch": {"transport": "http", "url": "http://127.0.0.1:8888", "timeout": 45}}}
+    monkeypatch.setattr(runtime, "config", _mock_cfg)
+    captured = {}
+    def fake_get(*a, **kw):
+        captured["kw"] = kw
+        return "ok"
+    monkeypatch.setattr(arms._http, "_get", fake_get)
+    result = asyncio.run(arms._check_arm_health("websearch"))
+    assert result is True
+    assert captured["kw"]["timeout"] == 45
+
+
+def test_check_arm_health_http_fractional_timeout_rounds_not_truncates(monkeypatch):
+    _mock_cfg = mock.Mock()
+    _mock_cfg.data = {"arms": {"websearch": {"transport": "http", "url": "http://127.0.0.1:8888", "timeout": 0.5}}}
+    monkeypatch.setattr(runtime, "config", _mock_cfg)
+    captured = {}
+    def fake_get(*a, **kw):
+        captured["kw"] = kw
+        return "ok"
+    monkeypatch.setattr(arms._http, "_get", fake_get)
+    result = asyncio.run(arms._check_arm_health("websearch"))
+    assert result is True
+    assert captured["kw"]["timeout"] == 1
+
+
 def test_websearch_install_missing_simplexng_errors(monkeypatch):
     import shutil as _shutil
     import typer as _typer

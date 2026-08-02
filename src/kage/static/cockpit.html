@@ -263,7 +263,7 @@
   /* ── model limits — providers, expandable to models, session/week/total ── */
   .limits { padding: 10px 12px; }
   .lim-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 9px; margin-bottom: 4px; border-bottom: 1px solid var(--edge-2); }
-  .lim-local-mini { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .3px; color: var(--ink-2); white-space: nowrap; }
+  .lim-local-mini { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .3px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
   .lim-local-mini .inf { color: var(--accent); }
   .win-toggle { display: flex; border: 1px solid var(--edge-2); border-radius: 8px; overflow: hidden; flex: none; }
   .win { font-family: var(--mono); font-size: 8px; letter-spacing: .4px; padding: 4px 7px; background: transparent; border: none; color: var(--faint); cursor: pointer; }
@@ -750,7 +750,7 @@
         <div class="glass agents">
           <button class="agent clickable" data-drawer="scout">
             <div class="a-head"><span class="sdot"></span><svg class="ico a-ico"><use href="#i-scout"/></svg><span class="a-name">scout</span></div>
-            <div class="a-body" style="color:var(--faint)">Digest status not wired yet — opens the last written report when a /kage/scout feed exists.</div>
+            <div class="a-body" style="color:var(--faint)">Digest status — opens a drawer showing the most recently written Scout digest report.</div>
             <div class="a-open">open digest <span class="chev">›</span></div>
           </button>
           <button class="agent clickable" data-drawer="queue">
@@ -1969,7 +1969,7 @@
         var text = r.sanitized_preview || r.reason || r.action || '(no preview)';
         html += '<div class="qrow" data-approval="' + escapeHtml(r.id) + '">' +
           '<div class="q-q">' + escapeHtml(text) + '</div>' +
-          '<div class="q-meta">' + (r.source ? '<span>' + escapeHtml(r.source) + '</span>' : '') + '<span>· identity personal</span>' + (r.created_at ? '<span class="q-age">waiting ' + _ageStr(r.created_at) + '</span>' : '') + '</div>' +
+          '<div class="q-meta">' + (r.source ? '<span>' + escapeHtml(r.source) + '</span>' : '') + (r.created_at ? '<span class="q-age">waiting ' + _ageStr(r.created_at) + '</span>' : '') + '</div>' +
           '<div class="q-actions"><button class="btn-sm yes" data-act="lib-approve">APPROVE</button><button class="btn-sm no" data-act="lib-reject">REJECT</button></div>' +
           '</div>';
       });
@@ -1981,7 +1981,7 @@
       cal.forEach(function (r) {
         html += '<div class="qrow" data-proposal="' + escapeHtml(r.id) + '">' +
           '<div class="q-q">Create event <b>"' + escapeHtml(r.title) + '"</b> — ' + escapeHtml(r.start) + '–' + escapeHtml(r.end) + '?</div>' +
-          '<div class="q-meta"><span>identity personal</span><span>· EventKit create-only</span>' + (r.created_at ? '<span class="q-age">waiting ' + _ageStr(r.created_at) + '</span>' : '') + '</div>' +
+          '<div class="q-meta"><span>EventKit create-only</span>' + (r.created_at ? '<span class="q-age">waiting ' + _ageStr(r.created_at) + '</span>' : '') + '</div>' +
           '<div class="q-prop-tog" onclick="this.closest(\'.qrow\').classList.toggle(\'open\')">view full proposal <span class="rcv">›</span></div>' +
           '<div class="q-prop">## calendar proposal\ntitle:    ' + escapeHtml(r.title) + '\nwhen:     ' + escapeHtml(r.start) + ' – ' + escapeHtml(r.end) + '\ncalendar: ' + escapeHtml(r.calendar) + '\nwhy:      ' + escapeHtml(r.why) + '\n—\ncreate-only · no delete/reschedule · reversible by you</div>' +
           '<div class="q-actions"><button class="btn-sm yes" data-act="cal-approve">APPROVE &amp; CREATE</button><button class="btn-sm no" data-act="cal-reject">REJECT</button></div>' +
@@ -2226,7 +2226,7 @@
 
   async function renderSessionsLive() {
     try {
-      const resp = await fetch('/kage/sessions?identity=personal&limit=50', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
+      const resp = await fetch('/kage/sessions?identity=' + encodeURIComponent(window.curId || 'personal') + '&limit=50', { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
       if (!resp.ok) return;
       const data = await resp.json();
       const listEl = document.getElementById('shist-rows');
@@ -2270,7 +2270,7 @@
     if (!thread || !textarea || !sendBtn) return;
     var chatId = 'cockpit-' + Math.random().toString(36).slice(2);
     var history = [];
-    window.__resetChatContext = function () { chatId = 'cockpit-' + Math.random().toString(36).slice(2); history = []; };
+    window.__resetChatContext = function () { thread.innerHTML = ''; chatId = 'cockpit-' + Math.random().toString(36).slice(2); history = []; };
 
     function scrollDown() { thread.scrollTop = thread.scrollHeight; }
 
@@ -2330,7 +2330,7 @@
     }
 
     function replaceThinkingError(node, message) {
-      node.innerHTML = '<div class="who">kage</div><div class="answer"><p>' + message + '</p></div>';
+      node.innerHTML = '<div class="who">kage</div><div class="answer"><p>' + escapeHtml(message) + '</p></div>';
       node.removeAttribute('id');
       scrollDown();
     }
@@ -2340,6 +2340,7 @@
       if (!text) return;
       addUserBubble(text);
       textarea.value = '';
+      textarea.style.height = '';
       sendBtn.disabled = true;
       var thinking = addThinkingTurn();
       var t0 = performance.now();
@@ -2376,7 +2377,11 @@
 
     sendBtn.addEventListener('click', send);
     textarea.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+    });
+    textarea.addEventListener('input', function () {
+      textarea.style.height = 'auto';
+      textarea.style.height = Math.min(textarea.scrollHeight, 160) + 'px';
     });
   })();
 
@@ -2411,7 +2416,7 @@
 
     textarea.addEventListener('keydown', function (e) {
       if (!agentMode) return;
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         e.stopImmediatePropagation();
         agentSend();
@@ -2428,6 +2433,7 @@
       userDiv.innerHTML = '<div class="bubble">⚡ ' + escapeHtml(text) + '</div>';
       thread.appendChild(userDiv);
       textarea.value = '';
+      textarea.style.height = '';
       sendBtn.disabled = true;
 
       // placeholder turn

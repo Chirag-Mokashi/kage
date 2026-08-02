@@ -5,6 +5,7 @@ import json
 import pytest
 
 from kage import context, runtime, webapi
+from kage.config import Config
 from kage.store import Store
 
 
@@ -23,8 +24,10 @@ def _reset_quota_cache():
 
 
 @pytest.fixture(autouse=True)
-def _stub_write_audit(monkeypatch):
-    monkeypatch.setattr(webapi, "_write_audit", lambda r: None)
+def _isolate_kage_home(tmp_path, monkeypatch):
+    home_dir = tmp_path / "_autouse_kage_home"
+    home_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(runtime, "config", Config(home_dir))
 
 
 @pytest.fixture

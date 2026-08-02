@@ -443,6 +443,21 @@ async def _call_internal_arm(
         return {"output": "", "arm": arm_name, "tool": tool_name, "error": str(e)}
 
 
+def _resolve_health_timeout(arm: dict, arm_name: str, default: float) -> float:
+    raw = arm.get("timeout")
+    if raw is None:
+        return default
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        _privacy._write_audit({"type": "arm_health_bad_timeout", "arm": arm_name, "raw_value": raw, "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        return default
+    if value <= 0 or value > 120.0:
+        _privacy._write_audit({"type": "arm_health_bad_timeout", "arm": arm_name, "raw_value": raw, "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        return default
+    return value
+
+
 async def _check_arm_health(arm_name: str) -> bool:
     arm = runtime.config.data.get('arms', {}).get(arm_name, {})
     if arm.get('transport') == 'shell':
@@ -452,19 +467,22 @@ async def _check_arm_health(arm_name: str) -> bool:
         try:
             if shlex.split(cmd)[0].rsplit("/", 1)[-1] in _SHELL_INTERPRETERS:
                 return False
-            proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=10.0)
+            timeout = _resolve_health_timeout(arm, arm_name, 30.0)
+            proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=timeout)
             return proc.returncode == 0
         except Exception:
             return False
     if arm.get('transport') == 'http':
         base_url = arm.get('url', 'http://127.0.0.1:8888')
         try:
-            _http._get(base_url, timeout=5)
+            timeout = _resolve_health_timeout(arm, arm_name, 30.0)
+            _http._get(base_url, timeout=max(1, round(timeout)))
             return True
         except Exception:
             return False
     try:
-        async with asyncio.timeout(10.0):
+        timeout = _resolve_health_timeout(arm, arm_name, 30.0)
+        async with asyncio.timeout(timeout):
             async with _connect_arm(arm_name) as (read, write):
                 async with ClientSession(read, write) as session:
                     await session.initialize()

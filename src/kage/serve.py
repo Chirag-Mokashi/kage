@@ -234,6 +234,9 @@ class _Handler(BaseHTTPRequestHandler):
         return body
 
     def _handle_kage_write(self, path: str) -> None:
+        if path == "/v1/agent":
+            self._handle_agent()
+            return
         if path == "/kage/queue/approve":
             body = self._read_json_body()
             if body is None:
@@ -326,6 +329,21 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json(200, webapi.post_privacy_skip(entry_id))
             return
         self._send_json(404, {"error": "not found"})
+
+    def _handle_agent(self) -> None:
+        body = self._read_json_body()
+        if body is None:
+            return
+        task = (body.get("task") or "").strip()
+        if not task:
+            self._send_json(400, {"error": "task required"})
+            return
+        try:
+            result = engine.run_agent(task, self.cfg)
+        except Exception as exc:
+            self._send_json(502, {"error": f"agent: {exc}"})
+            return
+        self._send_json(200, result)
 
     def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str) -> None:
         self.send_response(200)

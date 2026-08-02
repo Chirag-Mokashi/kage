@@ -624,6 +624,19 @@
   .sh-dest.loc { color: var(--accent); } .sh-dest.cld { color: var(--warn); }
   .sh-msk { color: var(--warn); } .sh-id { color: var(--ink-2); }
   .vital.click { cursor: pointer; } .vital.click:hover .lab, .vital.click:hover .val { color: var(--accent); }
+  /* agent loop */
+  .agent-toggle { background: transparent; border: 1px solid var(--faint); border-radius: 6px;
+    color: var(--ink-2); font-size: .78rem; padding: 2px 10px; cursor: pointer;
+    transition: background .15s, color .15s; margin-right: 6px; }
+  .agent-toggle:hover { border-color: var(--accent-2); color: var(--accent); }
+  .agent-toggle.active { background: var(--accent-2); border-color: var(--accent); color: var(--bg); }
+  .agent-steps { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+  .agent-step { border: 1px solid var(--edge-2); border-radius: 8px; overflow: hidden; }
+  .step-cmd { background: var(--edge-2); color: var(--accent); font-family: var(--mono);
+    font-size: .78rem; padding: 4px 10px; word-break: break-all; }
+  .step-out pre { margin: 0; padding: 6px 10px; font-family: var(--mono); font-size: .76rem;
+    color: var(--ink-2); white-space: pre-wrap; word-break: break-all; max-height: 200px;
+    overflow-y: auto; }
 </style>
 <script>window.KAGE_TOKEN = "__KAGE_TOKEN__";</script>
 </head>
@@ -2365,6 +2378,99 @@
     textarea.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
     });
+  })();
+
+  // agent loop — ReAct mode toggle on the existing composer
+  (function () {
+    var thread = document.getElementById('thread');
+    var textarea = document.querySelector('.composer textarea');
+    var sendBtn = document.querySelector('.composer .send');
+    if (!thread || !textarea || !sendBtn) return;
+
+    var agentMode = false;
+
+    // Toggle button — injected next to send
+    var toggle = document.createElement('button');
+    toggle.textContent = 'Chat';
+    toggle.title = 'Toggle agent mode (local Qwen3 + bash)';
+    toggle.className = 'agent-toggle';
+    sendBtn.parentElement.insertBefore(toggle, sendBtn);
+
+    toggle.addEventListener('click', function () {
+      agentMode = !agentMode;
+      toggle.textContent = agentMode ? 'Agent' : 'Chat';
+      toggle.classList.toggle('active', agentMode);
+    });
+
+    // Intercept composer in capture phase so we run before the chat handler
+    sendBtn.addEventListener('click', function (e) {
+      if (!agentMode) return;
+      e.stopImmediatePropagation();
+      agentSend();
+    }, true);
+
+    textarea.addEventListener('keydown', function (e) {
+      if (!agentMode) return;
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        agentSend();
+      }
+    }, true);
+
+    async function agentSend() {
+      var text = textarea.value.trim();
+      if (!text) return;
+
+      // user bubble
+      var userDiv = document.createElement('div');
+      userDiv.className = 'turn msg-user';
+      userDiv.innerHTML = '<div class="bubble">⚡ ' + escapeHtml(text) + '</div>';
+      thread.appendChild(userDiv);
+      textarea.value = '';
+      sendBtn.disabled = true;
+
+      // placeholder turn
+      var agentDiv = document.createElement('div');
+      agentDiv.className = 'turn';
+      agentDiv.innerHTML = '<div class="who">kage agent</div><div class="answer"><p>…running…</p></div>';
+      thread.appendChild(agentDiv);
+      thread.scrollTop = thread.scrollHeight;
+
+      try {
+        var resp = await fetch('/v1/agent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + window.KAGE_TOKEN },
+          body: JSON.stringify({ task: text }),
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        var data = await resp.json();
+
+        var html = '<div class="who">kage agent</div><div class="answer">';
+        if (data.steps && data.steps.length) {
+          html += '<div class="agent-steps">';
+          data.steps.forEach(function (s) {
+            html += '<div class="agent-step">'
+              + '<div class="step-cmd">$ ' + escapeHtml(s.cmd) + '</div>'
+              + '<div class="step-out"><pre>' + escapeHtml(s.output) + '</pre></div>'
+              + '</div>';
+          });
+          html += '</div>';
+        }
+        html += '<p>' + escapeHtml(data.answer || '(no answer)') + '</p>';
+        html += '<div class="receipt"><span class="loc">⚡ local agent</span>'
+          + '<span class="rsep">·</span><span>' + (data.step_count || 0) + ' steps</span>'
+          + '<span class="rsep">·</span><span class="loc">nothing left your machine</span></div>';
+        html += '</div>';
+        agentDiv.innerHTML = html;
+      } catch (e) {
+        agentDiv.innerHTML = '<div class="who">kage agent</div>'
+          + '<div class="answer"><p>agent error: ' + escapeHtml(e.message) + '</p></div>';
+      } finally {
+        sendBtn.disabled = false;
+        thread.scrollTop = thread.scrollHeight;
+      }
+    }
   })();
 
   // footer vitals -- RAM/SESSION/UPTIME/MASK->REST/CLOUD sparkline from /kage/status + /kage/cloud-sparkline

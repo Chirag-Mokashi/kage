@@ -11,6 +11,10 @@ because masked output is never streamed live.
 from __future__ import annotations
 
 import datetime as _dt
+import json as _json
+import re as _re
+import subprocess as _subprocess
+import urllib.request as _urllib_req
 
 from kage import cli as _cli
 from kage import runtime
@@ -163,3 +167,127 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
     else:
         result = _finish_buffered(prep, history, destination, cfg)
         yield {"type": "content", "delta": result["answer"]}
+
+
+_AGENT_SYSTEM = (
+    "You are kage's local agentic assistant running on the user's machine.\n"
+    "Working directory: {cwd}\n"
+    "kage source: {kage_src}\n"
+    "kage home: {kage_home}\n\n"
+    "Use the bash tool to explore files and run commands. Work step by step.\n"
+    "When you have the final answer, stop calling tools and write it as plain text.\n"
+    "If a bash command returns '(no output)', the path or command was wrong — "
+    "never fabricate results."
+)
+
+_BASH_TOOL: dict = {
+    "type": "function",
+    "function": {
+        "name": "bash",
+        "description": "Run a bash command on the local machine and return stdout+stderr.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string",
+                    "description": "The bash command to execute.",
+                }
+            },
+            "required": ["command"],
+        },
+    },
+}
+
+# ponytail: pattern-matching shell strings is inherently bypassable (split flags, shell quoting,
+# aliases). This is a best-effort guard, not a sandbox. Upgrade path: explicit allowlist or
+# a restricted shell (rbash / firejail).
+_DESTRUCTIVE = _re.compile(
+    r"\b(rm\s+-[a-zA-Z]*[rR][a-zA-Z]*|mkfs\.|shred\b|"
+    r"chmod\s+777|sudo\s+(?:rm|bash|sh)\b|"
+    r"git\s+reset\s+--hard|git\s+push\s+--force|"
+    r"DROP\s+TABLE|TRUNCATE\s+TABLE)\b"
+    r"|dd\s+(?:if|of)=",
+    _re.IGNORECASE,
+)
+
+
+def _run_bash(cmd: str, timeout: int = 15) -> str:
+    try:
+        r = _subprocess.run(
+            ["bash", "-c", cmd],
+            capture_output=True, text=True, timeout=timeout,
+        )
+        out = (r.stdout + r.stderr).strip()
+        return out if out else "(no output)"
+    except _subprocess.TimeoutExpired:
+        return f"[timed out after {timeout}s]"
+    except Exception as exc:
+        return f"[error: {exc}]"
+
+
+def run_agent(task: str, cfg: dict, max_steps: int = 10) -> dict:
+    from pathlib import Path
+
+    cwd = str(Path.cwd())
+    kage_src = str(Path(cwd) / "src" / "kage")
+    kage_home = str(Path.home() / ".kage")
+    system_prompt = _AGENT_SYSTEM.format(cwd=cwd, kage_src=kage_src, kage_home=kage_home)
+
+    ollama_base = cfg.get("ollama_url", "http://localhost:11434")
+    url = ollama_base + "/api/chat"
+    model = cfg.get("ollama_model", "qwen3:14b")
+    num_ctx = cfg.get("ollama_num_ctx", 16384)
+
+    messages: list[dict] = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": task},
+    ]
+    steps: list[dict] = []
+    answer = ""
+
+    for _ in range(max_steps):
+        payload = {
+            "model": model,
+            "messages": messages,
+            "tools": [_BASH_TOOL],
+            "stream": False,
+            "think": False,
+            "options": {"num_ctx": num_ctx},
+        }
+        req = _urllib_req.Request(
+            url,
+            data=_json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", "User-Agent": "kage/0.46"},
+        )
+        with _urllib_req.urlopen(req, timeout=120) as resp:
+            data = _json.loads(resp.read())
+
+        msg = data.get("message", {})
+        tool_calls = msg.get("tool_calls") or []
+
+        if not tool_calls:
+            answer = msg.get("content", "").strip()
+            break
+
+        messages.append({
+            "role": "assistant",
+            "content": msg.get("content", ""),
+            "tool_calls": tool_calls,
+        })
+
+        for tc in tool_calls:
+            cmd = (tc.get("function") or {}).get("arguments", {}).get("command", "")
+            if _DESTRUCTIVE.search(cmd):
+                output = "[BLOCKED: destructive command — requires explicit user confirmation]"
+            else:
+                output = _run_bash(cmd)
+            steps.append({"cmd": cmd, "output": output})
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tc.get("id", ""),
+                "content": output,
+            })
+    else:
+        answer = "(max steps reached without final answer)"
+
+    return {"steps": steps, "answer": answer, "step_count": len(steps)}

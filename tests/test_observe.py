@@ -19,7 +19,7 @@ def test_observe_loop_fills_app_from_nsworkspace(monkeypatch):
     # No sleep, no AFK skip, no real DB, no real AX
     monkeypatch.setattr(_obs, "_seconds_since_input", lambda: 0.0)
     monkeypatch.setattr("time.sleep", lambda _: None)
-    monkeypatch.setattr(_obs, "_read_ax_focused", lambda: ("ax_text", "My Window"))
+    monkeypatch.setattr(_obs, "_read_ax_focused", lambda: ("ax_text", "My Window", ""))
     monkeypatch.setattr(runtime, "store", MagicMock())
 
     # Capture written event and exit the loop after one iteration
@@ -87,3 +87,117 @@ def test_active_context_falls_back_with_no_state_file(tmp_path, monkeypatch):
     identity, project = _obs._active_context()
     assert identity == "personal"
     assert project == ""
+
+
+def test_get_browser_url_returns_empty_for_unknown_bundle():
+    result = _obs._get_browser_url("com.unknown.app")
+    assert result == ""
+
+
+def test_get_browser_url_calls_osascript_for_chrome():
+    from unittest.mock import patch, MagicMock
+    with patch("kage.observe.subprocess.run", return_value=MagicMock(returncode=0, stdout=b"https://example.com\n")) as mock_run:
+        result = _obs._get_browser_url("com.google.Chrome")
+    assert result == "https://example.com"
+    assert mock_run.called
+    assert mock_run.call_args[0][0][0] == "osascript"
+
+
+def test_observe_event_has_ax_document_and_url_fields():
+    ev = _obs.ObserveEvent(
+        ts=0.0, app="App", bundle="b", window="w", ax_text="t",
+        trigger="idle", duration=0.0, project="p", identity="i",
+        ax_document="doc.txt", url="https://x.com",
+    )
+    d = ev.to_dict()
+    assert d["ax_document"] == "doc.txt"
+    assert d["url"] == "https://x.com"
+
+
+def test_observe_event_defaults_to_empty_strings():
+    ev = _obs.ObserveEvent(
+        ts=0.0, app="App", bundle="b", window="w", ax_text="t",
+        trigger="idle", duration=0.0, project="p", identity="i",
+    )
+    assert ev.ax_document == ""
+    assert ev.url == ""
+
+
+def test_read_ax_focused_returns_three_tuple():
+    result = _obs._read_ax_focused()
+    assert isinstance(result, tuple) and len(result) == 3
+
+
+def _vision_fallback_setup(monkeypatch):
+    """Shared setup for Vision fallback tests — returns (fake_ns, fake_config)."""
+    fake_app = MagicMock()
+    fake_app.localizedName.return_value = "Antigravity"
+    fake_app.bundleIdentifier.return_value = "com.google.Antigravity"
+    fake_app.processIdentifier.return_value = 42
+    fake_ws = MagicMock()
+    fake_ws.frontmostApplication.return_value = fake_app
+    fake_ns = MagicMock()
+    fake_ns.sharedWorkspace.return_value = fake_ws
+    monkeypatch.setattr(_obs, "_NSWorkspace", fake_ns)
+    monkeypatch.setattr(_obs, "_seconds_since_input", lambda: 0.0)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    monkeypatch.setattr(_obs, "_read_ax_focused", lambda: ("", "My Window", ""))
+    monkeypatch.setattr(runtime, "store", MagicMock())
+    fake_config = MagicMock()
+    fake_config.data = {"observe_vision_enabled": True}
+    monkeypatch.setattr(runtime, "config", fake_config)
+    monkeypatch.setattr(_obs, "_active_context", lambda: ("personal", ""))
+    return fake_ns, fake_config
+
+
+def test_observe_loop_vision_fallback_calls_sanitize_fact(monkeypatch):
+    import kage.vision as _kage_vision
+    import kage.guard as _kage_guard
+
+    _vision_fallback_setup(monkeypatch)
+
+    sanitize_fact_calls = []
+    monkeypatch.setattr(_kage_vision, "ocr_window", lambda pid, budget_ms=3000: "raw ocr")
+    monkeypatch.setattr(_kage_guard, "sanitize_fact",
+                        lambda text, source="": sanitize_fact_calls.append(text) or ("cleaned ocr", []))
+
+    captured = {}
+    def fake_write_event(ev):
+        captured["ev"] = ev
+        raise StopIteration
+    monkeypatch.setattr(_obs, "_write_event", fake_write_event)
+
+    try:
+        _obs._observe_loop()
+    except StopIteration:
+        pass
+
+    assert len(sanitize_fact_calls) > 0
+    assert captured["ev"].ax_text == "cleaned ocr"
+
+
+def test_observe_loop_vision_fallback_audits_findings(monkeypatch):
+    import kage.vision as _kage_vision
+    import kage.guard as _kage_guard
+    import kage.privacy as _kage_privacy
+
+    _vision_fallback_setup(monkeypatch)
+
+    audit_calls = []
+    monkeypatch.setattr(_kage_privacy, "_write_audit", lambda r: audit_calls.append(r))
+    monkeypatch.setattr(_kage_vision, "ocr_window", lambda pid, budget_ms=3000: "raw ocr")
+    monkeypatch.setattr(_kage_guard, "sanitize_fact",
+                        lambda text, source="": ("cleaned ocr", [{"source": "observe:vision", "pattern": "control-char"}]))
+
+    captured = {}
+    def fake_write_event(ev):
+        captured["ev"] = ev
+        raise StopIteration
+    monkeypatch.setattr(_obs, "_write_event", fake_write_event)
+
+    try:
+        _obs._observe_loop()
+    except StopIteration:
+        pass
+
+    assert any(c.get("type") == "inbound_injection_flagged" for c in audit_calls)

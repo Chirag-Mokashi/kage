@@ -1028,3 +1028,63 @@ def test_digest_impl_calls_deposit_context_snapshot(monkeypatch, tmp_path):
     monkeypatch.setattr(_runners, 'InMemoryRunner', lambda *a, **kw: FakeRun())
     monitor._digest_impl({})
     assert len(deposit_calls) == 1
+
+
+def test_digest_impl_appends_mdfind_section(monkeypatch, tmp_path):
+    import subprocess as _subprocess
+    import google.adk.runners as _runners
+
+    class FakeSess:
+        id = "s1"
+        state = {"monitor_digest": "## Summary"}
+
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+
+    captured_message = {}
+
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw):
+            captured_message["text"] = kw["new_message"].parts[0].text
+            return iter([])
+
+    class FakeConfig:
+        home = tmp_path
+
+    class FakeRuntime:
+        config = FakeConfig()
+
+    monkeypatch.setattr(monitor, "runtime", FakeRuntime())
+    monkeypatch.setattr(monitor, "build_monitor_digest", lambda cfg: None)
+    monkeypatch.setattr(_runners, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(monitor, "_deposit_context_snapshot", lambda s: None)
+    monkeypatch.setattr(monitor, "_maybe_trigger_learn", lambda p: None)
+
+    fake_result = MagicMock()
+    fake_result.returncode = 0
+    fake_result.stdout = b"/Users/test/project/main.py\n/Users/test/notes.md\n"
+    monkeypatch.setattr(_subprocess, "run", lambda *args, **kw: fake_result)
+
+    monitor._digest_impl({})
+
+    # mdfind now enriches digest_input (pre-LLM), so "Files opened today" must appear
+    # in the message passed to runner.run, not necessarily in the final .md
+    assert "Files opened today" in captured_message["text"]
+    assert "main.py" in captured_message["text"]
+
+
+def test_read_observe_log_gates_url_and_window_fields(monkeypatch):
+    import kage.observe as _obs_mod
+    monkeypatch.setattr(
+        _obs_mod, "read_observe_log",
+        lambda hours=1.0: [{"ax_text": "", "url": "https://example.com", "window": "Browser Window", "ax_document": "notes.py"}],
+    )
+    monkeypatch.setattr(monitor, "_gate_text", lambda s: "[GATED]")
+
+    result = monitor.read_observe_log(hours=1.0)
+
+    assert result[0]["url"] == "[GATED]"
+    assert result[0]["window"] == "[GATED]"
+    assert result[0]["ax_document"] == "[GATED]"

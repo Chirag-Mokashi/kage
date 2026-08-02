@@ -149,13 +149,16 @@ def read_session_log(hours: float = 24.0) -> list[dict]:
 
 
 def read_observe_log(hours: float = 1.0) -> list[dict]:
-    """Read AX tree events from observe.py log. Applies _gate_text to ax_text."""
+    """Read AX tree events from observe.py log. Applies _gate_text to ax_text, url, window, and ax_document."""
     # lazy import — PyObjC only needed at runtime on macOS
     from kage import observe
     events = observe.read_observe_log(hours=hours)
     for ev in events:
         if ev.get("ax_text"):
             ev["ax_text"] = _gate_text(ev["ax_text"])
+        for field in ("url", "window", "ax_document"):
+            if ev.get(field):
+                ev[field] = _gate_text(ev[field])
     return events
 
 
@@ -767,6 +770,21 @@ def _digest_impl(cfg: dict) -> None:
                 total += len(chunk)
             digest_input = "".join(reversed(parts)) or "No observations recorded today."
 
+    try:
+        mdfind_result = subprocess.run(
+            ["mdfind", "-onlyin", str(Path.home()), "kMDItemLastUsedDate >= $time.today()"],
+            capture_output=True, timeout=30, check=False,
+        )
+        if mdfind_result.returncode == 0:
+            _RELEVANT_EXTS = {".py", ".md", ".js", ".ts", ".txt", ".swift"}
+            paths = mdfind_result.stdout.decode("utf-8", errors="replace").splitlines()
+            filtered = [p for p in paths if Path(p).suffix.lower() in _RELEVANT_EXTS][:50]
+            if filtered:
+                files_section = "\n\n## Files opened today\n" + "\n".join(f"- `{_gate_text(Path(p).name)}`" for p in filtered)
+                digest_input = digest_input + files_section
+    except Exception:
+        pass
+
     agent = build_monitor_digest(cfg)
     runner = InMemoryRunner(node=agent, app_name="kage-monitor-dig")
     content = genai_types.Content(
@@ -789,7 +807,7 @@ def _digest_impl(cfg: dict) -> None:
     })
     if digest:
         try:
-            _deposit_context_snapshot(digest[:600])
+            _deposit_context_snapshot(digest[:1200])
         except Exception as e:
             _privacy._write_audit({
                 'event': 'monitor_deposit_error',

@@ -10,6 +10,38 @@ Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is still
 commit and are recorded together under `0.42.0`), and `0.47.0` (Cycle 47 was
 a diagnosis-only cycle with no code changes).
 
+## [0.49.0] — 2026-08-03
+
+Cockpit bug-fix pass two — delete integrity, queue identity, receipt honesty.
+Part two of three closing the 16-item bug list from Cycle 47.
+
+- **Fixed:** `forget` was a partial delete that crashed on the rows it should
+  clean, which made notes effectively unforgettable by the tool built to forget
+  them. It now also clears `memory_projects`, `memory_identities`, and
+  *undecided* `approval_queue` rows (`AND decision IS NULL`, so decided HITL
+  history is preserved), and survives a missing markdown file.
+- **Fixed:** `forget` unlinked the markdown file *before* `conn.commit()`, so a
+  commit failure destroyed the source of truth while the index rows rolled
+  back. Now committed first, unlinked second. Found by a consolidated cold
+  review after the fix had been silently reverted during a meta-check — the one
+  existing test raised earlier in the function than either line and could not
+  distinguish the orderings. `test_forget_commit_failure_preserves_markdown`
+  now covers exactly this path.
+- **Fixed:** the cockpit queue drawer showed no identity for Librarian rows.
+  `list_pending_approvals` now resolves the real write identity through
+  `resolve_write_identity`, reporting `resolved` / `read_only` /
+  `registry_corrupt` rather than guessing — and never raises, including on a
+  syntactically valid but wrong-shape `identities.json`.
+- **Fixed:** the chat receipt claimed "nothing left your machine" on turns
+  where a network-reaching arm had run. New `arms.arm_reaches_network()`
+  derives the fact from transport (`sse`/`browser`/`http`) rather than reusing
+  `egresses_query`, which is a masking *policy* flag, not a network fact.
+  Threaded through `engine._prepare` → `_finish_buffered` → the `/v1/chat/completions`
+  provenance as `egressing_arms`.
+- **Note:** `session_turns.note_ids` is deliberately left uncleaned by
+  `forget` — it is conversation history, a record of what was retrieved at the
+  time, not a live reference. Rewriting it would falsify that history.
+
 ## [0.48.0] — 2026-08-02
 
 Cockpit bug-fix pass one — the first of three parts closing the 16-item bug

@@ -1,13 +1,13 @@
 # Cycle 49 — Cockpit bug fixes, Part 2: delete integrity, queue identity, receipt honesty
 
-*Status: **SHIPPED, not yet committed.** Branch: `cycle-49-cockpit-bug-fixes`. Five cold reviews total: three pitch-level (17 blockers + 8 spec gaps + ~15 warnings, all applied or explicitly deferred), a fourth subagent review scoped to Slice 3's shipped code alone (GO, zero blockers), and a fifth **consolidated** subagent review across the full diff — the first pass to look at all three slices together — which found 2 real blockers the first four reviews missed, both now fixed:*
+*Status: **SHIPPED** (commit `32c9fdc`, 2026-08-03; released as v0.49.0; pushed). Branch: `cycle-49-cockpit-bug-fixes`. Five cold reviews total: three pitch-level (17 blockers + 8 spec gaps + ~15 warnings, all applied or explicitly deferred), a fourth subagent review scoped to Slice 3's shipped code alone (GO, zero blockers), and a fifth **consolidated** subagent review across the full diff — the first pass to look at all three slices together — which found 2 real blockers the first four reviews missed, both now fixed:*
 *- **The unlink-after-commit fix (Defect C) was never actually shipped.** A meta-check I ran during Slice 1 execution correctly proved the original bug and then, while restoring the file afterward, silently reintroduced a version of it — unlink one line before `commit()` instead of after. Every "all tests pass" I reported afterward was true and irrelevant: the one test that exercises this path fails earlier in the function than either line, so it couldn't have caught the ordering either way. The consolidated review reproduced real data loss with a live probe. Fixed, and a new test (`test_forget_commit_failure_preserves_markdown`, which raises from `commit()` itself rather than from a `DELETE`) now covers exactly this path — meta-checked by reintroducing the bug and confirming the new test fails.*
 *- **`list_pending_approvals` could still raise** on a syntactically-valid-but-wrong-shape `identities.json` (missing the `identities` key, or an entry missing `label`) — `identity.py`'s `get_identity()` only wraps JSON *parse* failures as `RegistryCorruptError`, not shape failures, so those two cases threw a raw `KeyError` past every `except` clause. Same failure class as Cycle 28.1. Fixed narrowly inside `list_pending_approvals` (not in `identity.py`, which is outside this cycle's scope) with 2 new regression tests.*
 *A third, smaller fix landed the same pass on my own initiative (not a subagent finding): `staging_identity`, an internal-only raw label, was shipping straight through the row dict into the `/kage/queue` JSON response — unused today, but exactly the shape of leak this cycle exists to prevent. Popped before return, with its own regression test.*
 *1371/1371 tests green (+20 from baseline: 5 Slice 1 + 5 Slice 2 + 6 Slice 3 + 4 from the consolidated-review fixes), zero test-suite pollution to real `~/.kage` state. Every negative/absence assertion in this cycle — no side effect, transaction rollback, masking-invariant preservation, the `egresses_query` regression, and now the commit-ordering and registry-shape gaps — was live meta-checked: the exact bug reintroduced on purpose, confirmed the test catches it, then reverted. That discipline is what caught the consolidated review's own findings once they were fixed, and it's the reason the ordering bug was findable at all — the DoD claim "all items verified" in an earlier draft of this status line was false and has been corrected here rather than quietly overwritten.*
 *Date: 2026-08-02*
 *Predecessors: `docs/cycle-47-cockpit-triage.md` (diagnosis), `docs/cycle-48-cockpit-bug-fixes.md` (Part 1, shipped as v0.48.0).*
-*Successors: Cycle 50 (`docs/cycle-50-thinking-stream.md` — the thinking stream, cut from this cycle), Cycle 51 (items still needing diagnosis).*
+*Successors: Cycle 50 (`docs/cycle-50-thinking-stream.md` — the thinking-stream **backend**, cut from this cycle), Cycle 51 (items still needing diagnosis), Cycle 52 (`docs/cycle-52-cockpit-thinking-ui.md` — the cockpit thinking panel, split out of Cycle 50 on 2026-08-03).*
 *Discipline: 7-step dev-workflow gate per slice. Local writes all code and tests; cloud reviews every slice.*
 *Branch: `cycle-49-cockpit-bug-fixes`.*
 
@@ -317,6 +317,15 @@ adds next (and `prov = prov || {}` at `cockpit.html:2291`). Write exactly:
 ---
 
 ## Deferred to Cycle 51
+
+> **SUPERSEDED 2026-08-03 — this table is no longer authoritative.**
+> Consolidated into **[`cycle-51-cockpit-triage-part-two.md`](cycle-51-cockpit-triage-part-two.md)**
+> together with Cycle 48's bucket. Note especially that the `post_queue_approve`
+> delete-action row below was **confirmed by code read on 2026-08-03** — `write_note` never
+> branches on `action`, and the only `action == 'delete'` check in `librarian.py` is the
+> display path added by this cycle. It is a confirmed data-integrity bug in the HITL
+> approval path, and Cycle 51 recommends pulling it out as a hotfix rather than letting it
+> wait for a diagnosis it no longer needs.
 
 | Item | Why |
 |---|---|

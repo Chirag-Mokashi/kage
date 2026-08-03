@@ -16,6 +16,7 @@ import re as _re
 import subprocess as _subprocess
 import urllib.request as _urllib_req
 
+from kage import arms as _arms
 from kage import cli as _cli
 from kage import runtime
 
@@ -44,6 +45,7 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
     context = "\n\n".join(context_parts)
 
     arm_names = _cli._detect_arms(question, identity)
+    egressing_arms = [a for a in arm_names if _arms.arm_reaches_network(a, identity)]
     arm_results = []
     for arm_name in arm_names:
         result = await _cli._call_arm(arm_name, question, identity)
@@ -72,7 +74,7 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
         context_bar = warm_producers.render_s(identity, project, False, _facts)
 
     q_for_answer = f"[{context_bar}]\n{question}" if context_bar else question
-    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "warm_facts_count": warm_facts_count}
+    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "egressing_arms": egressing_arms, "warm_facts_count": warm_facts_count}
 
 
 def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dict) -> dict:
@@ -111,6 +113,7 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
         "withheld_count": prep["withheld_count"],
         "destination": destination,
         "arm_names": prep["arm_names"],
+        "egressing_arms": prep["egressing_arms"],
         "warm_facts_count": prep["warm_facts_count"],
         "masked_count": len(_req_map),
         "egress_diff": egress_diff

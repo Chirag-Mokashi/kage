@@ -44,7 +44,7 @@ def live_server(monkeypatch):
     async def fake_answer_once(question, history, identity, project, cfg, destination):
         return {"answer": "FAKE", "sources": [], "provider": "local:test",
                 "withheld_count": 0, "destination": destination,
-                "arm_names": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
+                "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
 
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 

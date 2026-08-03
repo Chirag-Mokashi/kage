@@ -1969,7 +1969,7 @@
         var text = r.sanitized_preview || r.reason || r.action || '(no preview)';
         html += '<div class="qrow" data-approval="' + escapeHtml(r.id) + '">' +
           '<div class="q-q">' + escapeHtml(text) + '</div>' +
-          '<div class="q-meta">' + (r.source ? '<span>' + escapeHtml(r.source) + '</span>' : '') + (r.created_at ? '<span class="q-age">waiting ' + _ageStr(r.created_at) + '</span>' : '') + '</div>' +
+          '<div class="q-meta">' + (r.source ? '<span>' + escapeHtml(r.source) + '</span>' : '') + (r.identity_state === 'resolved' ? '<span>identity ' + escapeHtml(r.write_identity) + '</span>' : r.identity_state === 'read_only' ? '<span>will be rejected: read-only</span>' : r.identity_state === 'registry_corrupt' ? '<span>registry unreadable</span>' : '') + (r.created_at ? '<span class="q-age">waiting ' + _ageStr(r.created_at) + '</span>' : '') + '</div>' +
           '<div class="q-actions"><button class="btn-sm yes" data-act="lib-approve">APPROVE</button><button class="btn-sm no" data-act="lib-reject">REJECT</button></div>' +
           '</div>';
       });
@@ -2311,7 +2311,7 @@
         }).join('');
         html += '<div class="egdiff"><div class="egtog" onclick="this.parentElement.classList.toggle(\'open\')">🛡 what the cloud actually saw <span class="rcv">›</span></div>' +
           '<div class="egbody"><div class="eghead">' + prov.masked_count + ' values substituted before dispatch · restored in your copy</div>' + rows + '</div></div>';
-      } else if (loc) {
+      } else if (loc && Array.isArray(prov.egressing_arms) && prov.egressing_arms.length === 0) {
         html += '<div class="eglocal">🛡 Stayed fully local — nothing left your machine.</div>';
       }
       return html;

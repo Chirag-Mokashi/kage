@@ -105,6 +105,31 @@ def test_answer_once_local_provenance_fields(monkeypatch):
     assert result["egress_diff"] == []
 
 
+# ── egressing_arms (Cycle 49 Slice 3) ──────────────────────────────────────────
+
+def test_answer_once_egressing_arms_includes_detected_arm_even_if_call_fails(monkeypatch):
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
+    async def fake_call_arm(arm_name, question, identity):
+        return None
+    monkeypatch.setattr(cli, "_call_arm", fake_call_arm)
+    monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda arm_name, identity: True)
+    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
+    result = asyncio.run(engine.answer_once("test question", [], "personal", None, {}, "ollama"))
+    assert result["egressing_arms"] == ["browser"]
+
+def test_answer_once_egressing_arms_empty_for_non_egressing_arm(monkeypatch):
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["calendar"])
+    async def fake_call_arm(arm_name, question, identity):
+        return "some result"
+    monkeypatch.setattr(cli, "_call_arm", fake_call_arm)
+    monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda arm_name, identity: False)
+    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
+    result = asyncio.run(engine.answer_once("test question", [], "personal", None, {}, "ollama"))
+    assert result["egressing_arms"] == []
+
+
 def test_answer_once_cloud_provenance_includes_egress_diff(monkeypatch):
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")

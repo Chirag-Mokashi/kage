@@ -533,12 +533,33 @@ def list_pending_approvals() -> list[dict]:
         conn.row_factory = sqlite3.Row
         cur = conn.execute(
             "SELECT aq.id, aq.action, aq.reason, aq.note_json, aq.sanitized_preview, "
-            "aq.created_at, sq.source AS source "
+            "aq.created_at, sq.source AS source, sq.identity AS staging_identity "
             "FROM approval_queue aq "
             "LEFT JOIN staging_queue sq ON sq.id = aq.staging_id "
             "WHERE aq.decision IS NULL ORDER BY aq.created_at ASC"
         )
         rows = [dict(r) for r in cur.fetchall()]
+        from kage import identity as _identity_mod
+        for row in rows:
+            staging_identity = row.pop('staging_identity', None)
+            if row['action'] == 'delete':
+                row['write_identity'] = None
+                row['identity_state'] = 'n/a'
+                continue
+            try:
+                note = json.loads(row['note_json'])
+            except json.JSONDecodeError:
+                note = {}
+            label = note.get('identity') or staging_identity or 'personal'
+            try:
+                row['write_identity'] = _identity_mod.resolve_write_identity(label)
+                row['identity_state'] = 'resolved'
+            except _identity_mod.ReadOnlyIdentityError:
+                row['write_identity'] = None
+                row['identity_state'] = 'read_only'
+            except (_identity_mod.RegistryCorruptError, KeyError, TypeError):
+                row['write_identity'] = None
+                row['identity_state'] = 'registry_corrupt'
         return rows
     finally:
         if conn:

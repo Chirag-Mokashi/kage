@@ -3020,6 +3020,126 @@ def test_forget_decline_confirm_keeps_note(monkeypatch, tmp_path):
     assert row is not None
 
 
+# ── forget: Cycle 49 Slice 1 (crash fix, unlink ordering, expanded delete set) ─
+
+def test_forget_missing_markdown_file_does_not_crash(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    text = "## Intro\n" + "x" * 110
+    mem_id = cli._save(text, "proj")
+    (h / "memory" / f"{mem_id}.md").unlink()
+    result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
+    assert result.exit_code == 0
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    rows = conn.execute("SELECT COUNT(*) FROM memories WHERE id=?", (mem_id,)).fetchall()
+    conn.close()
+    assert rows[0][0] == 0
+
+
+def test_forget_cleans_memory_projects_and_identities(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    text = "## Intro\n" + "x" * 110
+    mem_id = cli._save(text, "proj", identities=["personal"])
+    result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
+    assert result.exit_code == 0
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    rows = conn.execute("SELECT COUNT(*) FROM memory_projects WHERE mem_id=?", (mem_id,)).fetchall()
+    assert rows[0][0] == 0
+    rows = conn.execute("SELECT COUNT(*) FROM memory_identities WHERE mem_id=?", (mem_id,)).fetchall()
+    assert rows[0][0] == 0
+    conn.close()
+
+
+def test_forget_deletes_undecided_approval_queue_but_preserves_decided(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    text = "## Intro\n" + "x" * 110
+    mem_id = cli._save(text, "proj")
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    conn.execute("INSERT INTO approval_queue (id, staging_id, note_id, action, reason, sanitized_preview, note_json, created_at, decided_at, decision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 ('aq-undecided', None, mem_id, 'promote', 'r', 'p', '{}', '2026-08-02T00:00:00', None, None))
+    conn.execute("INSERT INTO approval_queue (id, staging_id, note_id, action, reason, sanitized_preview, note_json, created_at, decided_at, decision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 ('aq-decided', None, mem_id, 'promote', 'r', 'p', '{}', '2026-08-02T00:00:00', '2026-08-02T00:00:00', 'approved'))
+    conn.commit()
+    conn.close()
+    result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
+    assert result.exit_code == 0
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    rows = conn.execute("SELECT COUNT(*) FROM approval_queue WHERE id='aq-undecided'").fetchall()
+    assert rows[0][0] == 0
+    rows = conn.execute("SELECT COUNT(*) FROM approval_queue WHERE id='aq-decided'").fetchall()
+    assert rows[0][0] == 1
+    conn.close()
+
+
+def test_forget_does_not_touch_session_turns_note_ids(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    text = "## Intro\n" + "x" * 110
+    mem_id = cli._save(text, "proj")
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    conn.execute("INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
+                 ('sess-1', '2026-08-02T00:00:00', 'personal', 'proj', 'ollama', 0))
+    conn.execute("INSERT INTO session_turns (session_id, idx, parent_idx, role, content, note_ids, destination, model, reason, tokens, ts, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 ('sess-1', 0, None, 'user', 'hello', f'["{mem_id}"]', 'ollama', None, None, None, '2026-08-02T00:00:00', 0))
+    conn.commit()
+    conn.close()
+    result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
+    assert result.exit_code == 0
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    rows = conn.execute("SELECT note_ids FROM session_turns WHERE session_id='sess-1' AND idx=0").fetchall()
+    assert rows[0][0] == f'["{mem_id}"]'
+    conn.close()
+
+
+def test_forget_execute_failure_preserves_markdown_and_rows(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    text = "## Intro\n" + "x" * 110
+    mem_id = cli._save(text, "proj")
+    def mock_connect(*args, **kwargs):
+        real_conn = sqlite3.connect(h / "indexes" / "kage.db")
+        class Wrapper:
+            def __init__(self, real):
+                self.real = real
+            def execute(self, sql, *args, **kwargs):
+                if 'DELETE FROM approval_queue' in sql:
+                    raise sqlite3.OperationalError('simulated failure')
+                return self.real.execute(sql, *args, **kwargs)
+            def commit(self):
+                return self.real.commit()
+            def close(self):
+                return self.real.close()
+        return Wrapper(real_conn)
+    monkeypatch.setattr(cli, "_connect", mock_connect)
+    result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
+    assert result.exit_code != 0
+    assert result.exception is not None
+    assert (h / "memory" / f"{mem_id}.md").exists()
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    rows = conn.execute("SELECT COUNT(*) FROM memories WHERE id=?", (mem_id,)).fetchall()
+    assert rows[0][0] == 1
+    conn.close()
+
+def test_forget_commit_failure_preserves_markdown(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    text = "## Intro\n" + "x" * 110
+    mem_id = cli._save(text, "proj")
+    def mock_connect(*args, **kwargs):
+        real_conn = sqlite3.connect(h / "indexes" / "kage.db")
+        class Wrapper:
+            def __init__(self, real):
+                self.real = real
+            def execute(self, sql, *args, **kwargs):
+                return self.real.execute(sql, *args, **kwargs)
+            def commit(self):
+                raise sqlite3.OperationalError('simulated commit failure')
+            def close(self):
+                return self.real.close()
+        return Wrapper(real_conn)
+    monkeypatch.setattr(cli, "_connect", mock_connect)
+    result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
+    assert result.exit_code != 0
+    assert result.exception is not None
+    assert (h / "memory" / f"{mem_id}.md").exists()
+
+
 # ── status edge cases ─────────────────────────────────────────────────────────
 
 def test_status_shows_per_project_breakdown(monkeypatch, tmp_path):
@@ -6119,6 +6239,42 @@ def test_call_arm_egress_mask_covers_override_that_changes_transport(monkeypatch
     assert 'leakme@synthetic.test' not in captured.get('question', '')
 
 
+# ── arm_reaches_network (Cycle 49 Slice 3) ─────────────────────────────────────
+
+def test_arm_reaches_network_true_for_browser_transport(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    import json as _json
+    (h / "config.json").write_text(_json.dumps({'arms': {'x': {'transport': 'browser'}}}))
+    from kage import arms
+    result = arms.arm_reaches_network('x', 'personal')
+    assert result is True
+
+def test_arm_reaches_network_false_for_shell_transport(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    import json as _json
+    (h / "config.json").write_text(_json.dumps({'arms': {'x': {'transport': 'shell'}}}))
+    from kage import arms
+    result = arms.arm_reaches_network('x', 'personal')
+    assert result is False
+
+def test_arm_reaches_network_ignores_egresses_query_override(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    import json as _json
+    (h / "config.json").write_text(_json.dumps({'arms': {'x': {'transport': 'browser', 'egresses_query': False}}}))
+    from kage import arms
+    result = arms.arm_reaches_network('x', 'personal')
+    assert result is True
+
+def test_arm_reaches_network_true_when_identity_override_changes_transport(monkeypatch, tmp_path):
+    h = _save_home(monkeypatch, tmp_path)
+    import json as _json
+    (h / "config.json").write_text(_json.dumps({'arms': {'gmail': {'transport': 'shell'}}}))
+    (h / "identities.json").write_text(_json.dumps({"identities": [{"label": "override-test", "class": "normal", "accounts": [], "arm_overrides": {"gmail": {"transport": "http"}}}]}))
+    from kage import arms
+    result = arms.arm_reaches_network('gmail', 'override-test')
+    assert result is True
+
+
 def test_detect_arms_url_negation_guard_skips_browser(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, 'config', Config(tmp_path))
     (tmp_path / "config.json").write_text(json.dumps({'arms': {
@@ -7489,7 +7645,7 @@ def test_serve_chat_completions_threads_declared_identity(monkeypatch):
 
     async def fake_answer_once(question, history, identity, project, cfg, destination):
         calls.append({"identity": identity})
-        return {"answer": "OK", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
+        return {"answer": "OK", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
 
     monkeypatch.setattr(_serve.engine, "answer_once", fake_answer_once)
     _serve._Handler.cfg = {}

@@ -313,6 +313,19 @@ register_arm(
 )
 
 
+_EGRESSING_TRANSPORTS = ('sse', 'browser', 'http')
+
+def arm_reaches_network(arm_name: str, identity: str) -> bool:
+    """True if this arm's transport leaves the machine. Deliberately ignores the
+    `egresses_query` flag -- that is a masking-policy decision, not a network fact.
+    ponytail: transport-based, so an arbitrary local `stdio` MCP server that makes its
+    own network calls reads as local. Upgrade path: a per-arm `reaches_network` declaration.
+    """
+    arm = runtime.config.data.get('arms', {}).get(arm_name, {})
+    merged = {**arm, **_identity.identity_arm_overrides(identity, arm_name)}
+    return (arm.get('transport', 'stdio') in _EGRESSING_TRANSPORTS
+            or merged.get('transport', 'stdio') in _EGRESSING_TRANSPORTS)
+
 async def _call_arm(arm_name: str, question: str, identity: str, timeout: float = 30.0) -> str | None:
     arm = runtime.config.data.get('arms', {}).get(arm_name, {})
     # pre-merge: guard reads base arm config so arm_overrides cannot escalate permission
@@ -335,9 +348,9 @@ async def _call_arm(arm_name: str, question: str, identity: str, timeout: float 
     # from BOTH the base and the actually-dispatched (merged) transport (cold review,
     # Cycle 33): an override that changes `transport` itself -- not just
     # `egresses_query` -- must not escape the default-mask net just because the base
-    # arm's own declared transport doesn't egress.
-    base_transport = arm.get('transport', 'stdio')
-    egressing_default = base_transport in ('sse', 'browser', 'http') or transport in ('sse', 'browser', 'http')
+    # arm's own declared transport doesn't egress. (Cycle 49: this same both-transports
+    # check now also backs `arm_reaches_network`, reused by the cockpit receipt.)
+    egressing_default = arm_reaches_network(arm_name, identity)
     if arm.get('egresses_query', egressing_default):
         from kage import gate
         question = gate.two_pass_gate(question, source=f'{transport}-arm')[0]

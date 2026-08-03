@@ -4,6 +4,13 @@
 *Date: 2026-08-02*
 *Predecessor: `docs/cycle-47-cockpit-triage.md` (diagnosis only, complete).*
 *Successors: Cycle 49 (confirmed but complex), Cycle 50 (needs more diagnosis). Numbers reserved below.*
+
+> **Renumbering note, added 2026-08-02 after Cycle 49 was drafted.** The "needs more
+> diagnosis" bucket this document calls **Cycle 50** is now **Cycle 51**. Cycle 49 v3 cut
+> the thinking stream (#12) into its own fully-specified pitch, which took the number 50
+> (`docs/cycle-50-thinking-stream.md`) under the draft-time numbering rule. Every "Cycle 50"
+> reference below means Cycle 51. Recorded rather than silently rewritten, so the number is
+> not reused without a trace.
 *Discipline: 7-step dev-workflow gate per slice. Local writes all code and tests; cloud reviews every slice.*
 
 > **v3 changelog — re-scoped after cold review #4.**
@@ -246,6 +253,7 @@ menu, and the chat path still work. A wrong directive is a visible regression.
 | **Queue + audit identity backend** | `get_queue` takes no identity; `list_pending_approvals` doesn't SELECT it; `/kage/audit` has no identity dimension at all while the live log carries `family`/`school`/`personal-us` records. Real backend work. |
 
 ### Cycle 50 — needs more diagnosis before it can be scoped
+*(renumbered to **Cycle 51** — see the note at the top of this file)*
 
 | Item | Why |
 |---|---|

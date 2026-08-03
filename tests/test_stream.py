@@ -88,7 +88,7 @@ def stream_server(monkeypatch):
     monkeypatch.setattr(serve.engine, "answer_stream", fake_answer_stream)
 
     async def fake_answer_once(question, history, identity, project, cfg, destination):
-        return {"answer": "buffered answer", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
+        return {"answer": "buffered answer", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 
     serve._Handler.cfg = {}

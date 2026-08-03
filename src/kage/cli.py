@@ -1492,7 +1492,10 @@ def forget(
             raise typer.Exit(code=1)
 
         mem_id, proj, path = matches[0]
-        body = _read_body(path)
+        try:
+            body = _read_body(path)
+        except OSError:
+            body = "(markdown file missing)"
         preview = (body[:70] + "…") if len(body) > 70 else body
         typer.echo(f'\n  [{proj or "no-project"}] {preview}')
         typer.echo(f"  {mem_id}")
@@ -1500,14 +1503,20 @@ def forget(
             typer.echo("Kept — nothing deleted.")
             raise typer.Exit()
 
-        (KAGE_HOME / path).unlink(missing_ok=True)  # remove the source of truth
         chunk_ids = [row[0] for row in conn.execute(
             "SELECT id FROM chunks WHERE note_id = ?", (mem_id,)
         ).fetchall()]
         conn.execute("DELETE FROM chunks WHERE note_id = ?", (mem_id,))
         conn.execute("DELETE FROM memories WHERE id = ?", (mem_id,))
         conn.execute("DELETE FROM memory_fts WHERE id = ?", (mem_id,))  # and the index
+        conn.execute("DELETE FROM memory_projects WHERE mem_id = ?", (mem_id,))
+        conn.execute("DELETE FROM memory_identities WHERE mem_id = ?", (mem_id,))
+        conn.execute("DELETE FROM approval_queue WHERE note_id = ? AND decision IS NULL", (mem_id,))
+        # session_turns.note_ids is deliberately NOT cleaned: it is conversation history -- a record
+        # of what was actually retrieved at the time -- not a live reference. Rewriting it to hide
+        # that a since-deleted note was once used would falsify that history. (Cycle 49.)
         conn.commit()
+        (KAGE_HOME / path).unlink(missing_ok=True)  # remove the source of truth
     finally:
         conn.close()
 

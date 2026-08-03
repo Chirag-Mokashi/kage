@@ -994,6 +994,109 @@ def test_list_pending_approvals_dict_has_required_keys(lib_env):
     assert all(key in result[0] for key in ['id', 'action', 'reason', 'note_json', 'sanitized_preview', 'created_at'])
 
 
+# ── list_pending_approvals: write-identity resolution (Cycle 49 Slice 2) ──────
+
+def test_list_pending_approvals_resolved_prefers_note_json_identity_over_staging(lib_env):
+    staging_id = deposit_to_queue('content one', 'scout', identity='school')
+    note_json = {'title': 'T', 'body': 'B', 'tags': [], 'identity': 'personal'}
+    approval_id = request_approval(staging_id, 'promote', 'r', note_json, 'preview')
+    result = list_pending_approvals()
+    found = [row for row in result if row['id'] == approval_id]
+    assert len(found) == 1
+    row = found[0]
+    assert row['identity_state'] == 'resolved'
+    assert row['write_identity'] == 'personal'
+
+def test_list_pending_approvals_falls_back_to_staging_identity(lib_env):
+    staging_id = deposit_to_queue('content two', 'scout', identity='school')
+    note_json = {'title': 'T', 'body': 'B', 'tags': []}
+    approval_id = request_approval(staging_id, 'promote', 'r', note_json, 'preview')
+    result = list_pending_approvals()
+    found = [row for row in result if row['id'] == approval_id]
+    assert len(found) == 1
+    row = found[0]
+    assert row['identity_state'] == 'resolved'
+    assert row['write_identity'] == 'school'
+
+def test_list_pending_approvals_read_only_identity_no_side_effect(lib_env):
+    import json as _json
+    (lib_env / 'identities.json').write_text(_json.dumps({'identities': [{'label': 'family', 'class': 'read-only', 'accounts': [], 'arm_overrides': {}}]}))
+    staging_id = deposit_to_queue('content three', 'scout', identity='family')
+    note_json = {'title': 'T', 'body': 'B', 'tags': []}
+    approval_id = request_approval(staging_id, 'promote', 'r', note_json, 'preview')
+    result = list_pending_approvals()
+    found = [row for row in result if row['id'] == approval_id]
+    assert len(found) == 1
+    row = found[0]
+    assert row['identity_state'] == 'read_only'
+    assert row['write_identity'] is None
+    from kage.librarian import _connect
+    conn = _connect()
+    cur = conn.cursor()
+    cur.execute('SELECT decision FROM approval_queue WHERE id=?', (approval_id,))
+    row = cur.fetchone()
+    conn.close()
+    assert row[0] is None
+
+def test_list_pending_approvals_registry_corrupt_does_not_raise(lib_env):
+    (lib_env / 'identities.json').write_text('{not valid json at all')
+    staging_id = deposit_to_queue('content four', 'scout', identity='personal')
+    note_json = {'title': 'T', 'body': 'B', 'tags': []}
+    approval_id = request_approval(staging_id, 'promote', 'r', note_json, 'preview')
+    result = list_pending_approvals()
+    found = [row for row in result if row['id'] == approval_id]
+    assert len(found) == 1
+    row = found[0]
+    assert row['identity_state'] == 'registry_corrupt'
+    assert row['write_identity'] is None
+
+def test_list_pending_approvals_delete_action_has_no_identity(lib_env):
+    approval_id = request_approval(None, 'delete', 'cleanup', {'note_id': 'some-mem-id', 'action': 'delete'}, 'preview')
+    result = list_pending_approvals()
+    found = [row for row in result if row['id'] == approval_id]
+    assert len(found) == 1
+    row = found[0]
+    assert row['identity_state'] == 'n/a'
+    assert row['write_identity'] is None
+
+def test_list_pending_approvals_does_not_leak_staging_identity_key(lib_env):
+    staging_id = deposit_to_queue('some content', 'scout', identity='school')
+    approval_id = request_approval(staging_id, 'promote', 'r', {'title': 'T', 'body': 'B', 'tags': []}, 'preview')
+    result = list_pending_approvals()
+    assert len(result) > 0
+    found = False
+    for row in result:
+        if row['id'] == approval_id:
+            found = True
+            assert 'staging_identity' not in row
+            break
+    assert found
+
+def test_list_pending_approvals_registry_missing_identities_key_does_not_raise(lib_env):
+    import json as _json
+    (lib_env / 'identities.json').write_text(_json.dumps({'not_identities': []}))
+    staging_id = deposit_to_queue('content a', 'scout', identity='personal')
+    approval_id = request_approval(staging_id, 'promote', 'r', {'title': 'T', 'body': 'B', 'tags': []}, 'preview')
+    result = list_pending_approvals()
+    found = [row for row in result if row['id'] == approval_id]
+    assert len(found) == 1
+    row = found[0]
+    assert row['identity_state'] == 'registry_corrupt'
+    assert row['write_identity'] is None
+
+def test_list_pending_approvals_registry_entry_missing_label_does_not_raise(lib_env):
+    import json as _json
+    (lib_env / 'identities.json').write_text(_json.dumps({'identities': [{'class': 'normal', 'accounts': []}]}))
+    staging_id = deposit_to_queue('content b', 'scout', identity='personal')
+    approval_id = request_approval(staging_id, 'promote', 'r', {'title': 'T', 'body': 'B', 'tags': []}, 'preview')
+    result = list_pending_approvals()
+    found = [row for row in result if row['id'] == approval_id]
+    assert len(found) == 1
+    row = found[0]
+    assert row['identity_state'] == 'registry_corrupt'
+    assert row['write_identity'] is None
+
+
 def test_locate_memory_tolerates_fts5_punctuation(lib_env):
     from kage.librarian import locate_memory
     result = locate_memory('cycle-28: "the plan"? (draft) * ^foo')

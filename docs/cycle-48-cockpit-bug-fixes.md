@@ -255,6 +255,14 @@ menu, and the chat path still work. A wrong directive is a visible regression.
 ### Cycle 50 — needs more diagnosis before it can be scoped
 *(renumbered to **Cycle 51** — see the note at the top of this file)*
 
+> **SUPERSEDED 2026-08-03 — this table is no longer authoritative.**
+> Cycle 51 finally got its own file: **[`cycle-51-cockpit-triage-part-two.md`](cycle-51-cockpit-triage-part-two.md)**,
+> which consolidates these rows with Cycle 49's deferral table and classifies every item as
+> **D** (already diagnosed — needs a fix cycle, not a probe), **P** (genuine probe work), or
+> **Q** (a decision for Chirag that no probe can answer). The split matters: only 5 of the
+> 16 are actually probe work. Read the rows below for their original reasoning; take scope
+> and status from Cycle 51.
+
 | Item | Why |
 |---|---|
 | **#4 agent gives prose, not execution** | Re-opened. `engine.py:268-270` breaks immediately when step 1 returns no `tool_calls` — one prose turn, zero steps, no signal. `run_agent` also hardcodes `"think": False` (`engine.py:254`), overriding the user's `ollama_think: True`, and Qwen3 tool-calling degrades with thinking off. That is a hypothesis needing an A/B, not a known fix. Also `kage_src` derives from `Path.cwd()` (`:231-232`). |

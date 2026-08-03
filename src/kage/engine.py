@@ -167,9 +167,31 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
     if not prep["masked"]:
         for delta in _stream_local(prep, history, cfg):
             yield delta
+        provenance = {
+            "destination": destination,
+            "arm_names": prep["arm_names"],
+            "egressing_arms": prep["egressing_arms"],
+            "warm_facts_count": prep["warm_facts_count"],
+            "masked_count": 0,
+            "egress_diff": [],
+            "provider": f"local:{cfg.get('ollama_model', 'qwen3:14b')}",
+            "sources": prep["sources"],
+        }
+        yield {"type": "provenance", "value": provenance}
     else:
         result = _finish_buffered(prep, history, destination, cfg)
         yield {"type": "content", "delta": result["answer"]}
+        provenance = {
+            "destination": result["destination"],
+            "arm_names": result["arm_names"],
+            "egressing_arms": result["egressing_arms"],
+            "warm_facts_count": result["warm_facts_count"],
+            "masked_count": result["masked_count"],
+            "egress_diff": result["egress_diff"],
+            "provider": result["provider"],
+            "sources": result["sources"],
+        }
+        yield {"type": "provenance", "value": provenance}
 
 
 _AGENT_SYSTEM = (

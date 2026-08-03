@@ -203,8 +203,10 @@ class _Handler(BaseHTTPRequestHandler):
         history = [{"role": m["role"], "content": m["content"]} for m in messages[:-1] if m.get("role") in ("user", "assistant") and m.get("content")]
         chat_id = self.headers.get("X-OpenWebUI-Chat-Id", "")
         identity = self.headers.get("X-Kage-Identity", "personal")
+        stream_options = body.get("stream_options")
+        include_provenance = bool(stream_options.get("include_provenance")) if isinstance(stream_options, dict) else False
         if body.get("stream"):
-            self._stream_response(question, history, chat_id, identity, destination)
+            self._stream_response(question, history, chat_id, identity, destination, include_provenance)
             return
         t0 = time.monotonic()
         try:
@@ -346,7 +348,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         self._send_json(200, result)
 
-    def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str) -> None:
+    def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str, include_provenance: bool) -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -354,6 +356,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         t0 = time.monotonic()
         parts: list[str] = []
+        provenance: dict | None = None
 
         def _emit(delta: dict) -> None:
             chunk = {"id": "chatcmpl-kage", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta}]}
@@ -361,9 +364,12 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
 
         async def _run() -> None:
+            nonlocal provenance
             async for d in engine.answer_stream(question, history, identity, None, self.cfg, destination):
                 if d["type"] == "reasoning":
                     _emit({"reasoning_content": d["delta"]})
+                elif d["type"] == "provenance":
+                    provenance = d["value"]
                 else:
                     parts.append(d["delta"])
                     _emit({"content": d["delta"]})
@@ -374,15 +380,23 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 _emit({"content": f"\n\n[kage: stream interrupted -- {exc}]"})
             latency_ms = int((time.monotonic() - t0) * 1000)
-            prov = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if destination == "ollama" else destination
-            _emit({"content": f"\n\n[{prov} · {latency_ms}ms]"})
+            if not include_provenance:
+                prov = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if destination == "ollama" else destination
+                _emit({"content": f"\n\n[{prov} · {latency_ms}ms]"})
             stop = {"id": "chatcmpl-kage", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+            if include_provenance:
+                if provenance is not None:
+                    wire_provenance = {k: v for k, v in provenance.items() if k != "sources"}
+                else:
+                    wire_provenance = {"destination": destination}
+                stop["kage_provenance"] = wire_provenance
             self.wfile.write(f"data: {json.dumps(stop)}\n\n".encode())
             self.wfile.write(b"data: [DONE]\n\n")
             self.wfile.flush()
         except OSError:
             pass
-        self._record(chat_id, question, "".join(parts), [], identity, destination)
+        sources = provenance["sources"] if provenance is not None else []
+        self._record(chat_id, question, "".join(parts), sources, identity, destination)
 
     def _record(self, chat_id: str, question: str, answer: str, sources: list, identity: str, destination: str) -> None:
         if not chat_id or question.lstrip().startswith("### Task:") or not answer:

@@ -23,7 +23,7 @@ def _turns(store, session_id):
     conn = store.connect()
     try:
         return conn.execute(
-            "SELECT role, content FROM session_turns WHERE session_id=? ORDER BY idx", (session_id,)
+            "SELECT role, content, note_ids FROM session_turns WHERE session_id=? ORDER BY idx", (session_id,)
         ).fetchall()
     finally:
         conn.close()
@@ -95,6 +95,11 @@ def stream_rec_server(monkeypatch, rec_store):
         yield {"type": "reasoning", "delta": "thinking"}
         yield {"type": "content", "delta": "the "}
         yield {"type": "content", "delta": "answer"}
+        yield {"type": "provenance", "value": {
+            "destination": "ollama", "arm_names": [], "egressing_arms": [],
+            "warm_facts_count": 0, "masked_count": 0, "egress_diff": [],
+            "provider": "local:test", "sources": ["note-xyz789"],
+        }}
     monkeypatch.setattr(serve.engine, "answer_stream", fake_answer_stream)
     serve._Handler.cfg = {}
     serve._Handler.token = "tok"
@@ -122,3 +127,5 @@ def test_streaming_records_content_not_footer(stream_rec_server, rec_store):
     assistant = [r[1] for r in rows if r[0] == "assistant"]
     assert assistant == ["the answer"], f"assistant turn must be joined engine content only, got {assistant}"
     assert all("ms]" not in r[1] for r in rows), "telemetry footer must not be recorded into a turn"
+    note_ids = json.loads([r[2] for r in rows if r[0] == "assistant"][0])
+    assert note_ids == ["note-xyz789"], f"streamed turn must record note_ids from the engine's provenance frame, got {note_ids}"

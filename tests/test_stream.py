@@ -45,6 +45,10 @@ def test_answer_stream_local_streams_and_never_gates(monkeypatch):
     deltas = asyncio.run(_collect(engine.answer_stream("hi", [], "personal", None, {}, "ollama")))
     assert {"type": "reasoning", "delta": "thinking..."} in deltas
     assert {"type": "content", "delta": "hello there"} in deltas
+    assert deltas[-1]["type"] == "provenance"
+    assert deltas[-1]["value"]["destination"] == "ollama"
+    assert deltas[-1]["value"]["masked_count"] == 0
+    assert deltas[-1]["value"]["egress_diff"] == []
 
 
 def test_answer_stream_cloud_yields_exactly_one_content_delta_restored(monkeypatch):
@@ -63,6 +67,9 @@ def test_answer_stream_cloud_yields_exactly_one_content_delta_restored(monkeypat
     assert len(content_deltas) == 1, "cloud must yield exactly one content delta (buffered, not token-live)"
     assert "9876543210@ybl" in content_deltas[0]["delta"], "restore() must reconstruct the real value"
     assert "9876543210@ybl" not in rec.all_text(), "raw PII must never reach the cloud sink"
+    assert deltas[-1]["type"] == "provenance"
+    assert deltas[-1]["value"]["destination"] == "claude"
+    assert deltas[-1]["value"]["masked_count"] == 1
 
 
 def test_answer_stream_never_emits_a_placeholder(monkeypatch):
@@ -76,7 +83,7 @@ def test_answer_stream_never_emits_a_placeholder(monkeypatch):
     monkeypatch.setattr(runtime, "cloud", rec)
 
     deltas = asyncio.run(_collect(engine.answer_stream("contact?", [], "personal", None, {}, "claude")))
-    joined = "".join(d["delta"] for d in deltas)
+    joined = "".join(d["delta"] for d in deltas if d["type"] in ("content", "reasoning"))
     assert not _PLACEHOLDER_RE.search(joined), f"a placeholder leaked into the stream: {joined!r}"
 
 
@@ -85,6 +92,16 @@ def stream_server(monkeypatch):
     async def fake_answer_stream(question, history, identity, project, cfg, destination):
         yield {"type": "reasoning", "delta": "let me think"}
         yield {"type": "content", "delta": "final answer"}
+        yield {"type": "provenance", "value": {
+            "destination": "claude",
+            "arm_names": ["websearch"],
+            "egressing_arms": ["websearch"],
+            "warm_facts_count": 2,
+            "masked_count": 1,
+            "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "real@example.test"}],
+            "provider": "claude",
+            "sources": ["note-abc123"],
+        }}
     monkeypatch.setattr(serve.engine, "answer_stream", fake_answer_stream)
 
     async def fake_answer_once(question, history, identity, project, cfg, destination):
@@ -122,6 +139,54 @@ def test_serve_stream_true_returns_sse(stream_server):
     assert "let me think" in reasoning
     assert "final answer" in content
     assert any(c["choices"][0].get("finish_reason") == "stop" for c in chunks)
+    assert "· " in content and "ms]" in content, "footer must still be present without the opt-in"
+    assert all("kage_provenance" not in c for c in chunks), "no opt-in -> no provenance on the wire"
+    assert "real@example.test" not in raw, "no opt-in -> the real PII value must never reach the wire in ANY form, not just as a top-level key"
+
+
+def test_serve_stream_provenance_only_when_opted_in(stream_server):
+    body = json.dumps({
+        "model": "kage", "stream": True,
+        "stream_options": {"include_provenance": True},
+        "messages": [{"role": "user", "content": "hi"}],
+    }).encode()
+    req = urllib.request.Request(f"{stream_server}/v1/chat/completions", data=body,
+                                 headers={"Authorization": "Bearer tok", "Content-Type": "application/json"})
+    raw = urllib.request.urlopen(req, timeout=5).read().decode()
+    lines = [ln[len("data: "):] for ln in raw.splitlines() if ln.startswith("data: ")]
+    chunks = [json.loads(ln) for ln in lines if ln != "[DONE]"]
+    content = "".join(c["choices"][0]["delta"].get("content", "") for c in chunks)
+    assert "ms]" not in content, "footer must be suppressed when opted in"
+    stop_chunks = [c for c in chunks if c["choices"][0].get("finish_reason") == "stop"]
+    assert len(stop_chunks) == 1
+    prov = stop_chunks[0]["kage_provenance"]
+    assert prov["destination"] == "claude"
+    assert prov["egressing_arms"] == ["websearch"]
+    assert prov["provider"] == "claude"
+    assert prov["egress_diff"] == [{"placeholder": "[EMAIL_1]", "value": "real@example.test"}]
+    assert "sources" not in prov, "sources must be stripped before serialization"
+    non_stop_bytes = "\n".join(json.dumps(c) for c in chunks if c["choices"][0].get("finish_reason") != "stop")
+    assert "real@example.test" not in non_stop_bytes, "egress_diff value must appear ONLY on the stop chunk, never inside a content/reasoning delta"
+
+
+def test_serve_stream_error_emits_provenance_when_opted_in(stream_server, monkeypatch):
+    async def boom_stream(question, history, identity, project, cfg, destination):
+        raise RuntimeError("backend exploded")
+        yield {"type": "content", "delta": "unreachable"}
+    monkeypatch.setattr(serve.engine, "answer_stream", boom_stream)
+    body = json.dumps({
+        "model": "kage", "stream": True,
+        "stream_options": {"include_provenance": True},
+        "messages": [{"role": "user", "content": "hi"}],
+    }).encode()
+    req = urllib.request.Request(f"{stream_server}/v1/chat/completions", data=body,
+                                 headers={"Authorization": "Bearer tok", "Content-Type": "application/json"})
+    raw = urllib.request.urlopen(req, timeout=5).read().decode()
+    lines = [ln[len("data: "):] for ln in raw.splitlines() if ln.startswith("data: ")]
+    chunks = [json.loads(ln) for ln in lines if ln != "[DONE]"]
+    stop_chunks = [c for c in chunks if c["choices"][0].get("finish_reason") == "stop"]
+    assert len(stop_chunks) == 1
+    assert stop_chunks[0]["kage_provenance"] == {"destination": "ollama"}, "fallback must carry ONLY destination -- no zero-filled reassurance fields"
 
 
 def test_serve_stream_false_still_returns_json(stream_server):

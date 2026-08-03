@@ -1,12 +1,12 @@
 # Cycle 50 — The thinking stream, backend: the receipt must survive SSE
 
-*Status: **PITCH v4 — ready to build.** Not started. **Scoped to Slice A (backend) only**, per Chirag 2026-08-03.*
+*Status: **PITCH v5 — ready to build.** Not started. **Scoped to Slice A (backend) only**, per Chirag 2026-08-03.*
 
 *The cockpit half — `stream: true`, the collapsed thinking panel, the receipt rebuild — is fully specified in **[`docs/cycle-52-cockpit-thinking-ui.md`](cycle-52-cockpit-thinking-ui.md)** and is a separate cycle. **Bug #12 is not closed by this cycle; this cycle makes closing it safe.** Everything below about `cockpit.html` is retained only as the reason the backend must be shaped this way.*
 
-*Review history — four passes. v1 inherited two cold reviews from `cycle-49`, where this work was scoped and then cut. **v2 (2026-08-03) was an independent from-scratch re-draft** — rewritten blind against the live code, then diffed against v1 — which confirmed v1's three findings, corrected one framing error in the re-draft itself, and added five things v1 lacked (live probe evidence, the orphaned `.think` CSS, the cloud-turn panel hazard, the A/B split, the think-flag provenance). **v3 applied an adversarial subagent cold review** that found **5 blockers and 6 spec gaps neither authoring pass could see** — every one independently re-verified before acceptance. The two that mattered most: v2's "drop the footer regex" recommendation would have pushed telemetry into conversation history and back out to the provider, and v2's claim that Slice A "adds a frame nothing yet consumes" was **false** — Open WebUI is the streaming consumer, and Slice A as written would have started shipping real unmasked PII to it. Both are closed by one request header (§3b). **v4 is the scope cut.** All `engine.py` citations were re-verified at HEAD `32c9fdc` after Cycle 49 shifted them by +2/+3; the reviewer re-checked every one and found a single off-by-one, now fixed.*
+*Review history — five passes. v1 inherited two cold reviews from `cycle-49`, where this work was scoped and then cut. **v2 (2026-08-03) was an independent from-scratch re-draft** — rewritten blind against the live code, then diffed against v1 — which confirmed v1's three findings, corrected one framing error in the re-draft itself, and added five things v1 lacked (live probe evidence, the orphaned `.think` CSS, the cloud-turn panel hazard, the A/B split, the think-flag provenance). **v3 applied an adversarial subagent cold review** that found **5 blockers and 6 spec gaps neither authoring pass could see** — every one independently re-verified before acceptance. The two that mattered most: v2's "drop the footer regex" recommendation would have pushed telemetry into conversation history and back out to the provider, and v2's claim that Slice A "adds a frame nothing yet consumes" was **false** — Open WebUI is the streaming consumer, and Slice A as written would have started shipping real unmasked PII to it. **v4 was the scope cut**, and fixed those two blockers by inventing an `X-Kage-Client: cockpit` header that no reviewer had seen. **v5 applies a fifth pass — a full top-to-bottom cold review of v4** — which found 3 more blockers and 6 spec gaps, all independently re-verified before acceptance: the test plan contradicted its own gate (every named test would have failed as written); the frame omitted `provider`, which would have shipped Cycle 52 with a silently-empty provider label; and the header's stated rationale was a **false security claim**, the same overstatement pattern review #3 had caught v2 on, now committed by the author while fixing v2. **v5 also replaces the header with a request-body opt-in** (`stream_options.include_provenance`) on the reviewer's argument that gating on client *identity* rather than capability *requested* would force every future kage client to impersonate the cockpit. All line citations re-verified at HEAD; one off-by-one found and fixed.*
 
-*Date: 2026-08-02 (v1) · 2026-08-03 (v2–v4)*
+*Date: 2026-08-02 (v1) · 2026-08-03 (v2–v5)*
 *Origin: bug #12 on the Cycle 47 live-test list. Deferred by Cycle 48 (wrong reason), scoped by Cycle 49 v1–v2, cut from Cycle 49 v3 on size, split from its own UI half in v4.*
 *Successor: Cycle 52 (the cockpit panel). Depends on nothing; Cycle 52 depends on this.*
 *Discipline: 7-step dev-workflow gate. Local writes all code and tests; cloud reviews every step.*
@@ -14,7 +14,7 @@
 > **Why the backend is worth its own cycle.** It is the half with a real test harness, and
 > it is the half that carries every honesty guarantee: the receipt Cycle 49 shipped
 > yesterday does not currently survive the streaming path at all. Shipping it alone changes
-> nothing a user sees — by design, and verified by the `X-Kage-Client` gate — which is
+> nothing a user sees — by design, and enforced by the opt-in in §3b — which is
 > exactly what makes it safe to land ahead of an untestable UI change.
 >
 > **Bug #12 is the highest-value item on the original 16-item list** and has now been
@@ -125,6 +125,27 @@ Both branches already hold everything needed:
 | `sources` | `prep["sources"]` | `result["sources"]` |
 | `masked_count` | **0 by construction** | `result["masked_count"]` |
 | `egress_diff` | **`[]` by construction** | `result["egress_diff"]` |
+| `provider` | `f"local:{cfg['ollama_model']}"` | `result["provider"]` |
+
+**`provider` is a v5 addition, and it is load-bearing — not a nicety.** §3b suppresses the
+`[provider · Nms]` footer for opting-in clients, and the cockpit's *only* source for the
+provider name is that footer's regex (`cockpit.html:2364`), which has **no fallback**:
+`m ? m[1].replace(/^local:/, '') : ''`. Suppress the footer without adding `provider` to the
+frame and the receipt's provider span renders **empty**, and `__reportEngineTurn` gets an
+empty label — precisely the silent degradation Cycle 52 warns about. Cold review #4 caught
+this as a drift spanning both documents: v4's §3b and Cycle 52 both promised "read provider
+and latency from the frame" while the frame v4 specified contained neither.
+
+**Latency is deliberately NOT added.** `cockpit.html:2365` already has a client-side
+fallback (`m ? m[2] : ms`, where `ms` is measured with `performance.now()`), so the client
+can always compute it. Provider it cannot. One key, not two — the smallest addition that
+closes the gap.
+
+**Consequence for the shape-parity rule:** the streaming frame is now a documented
+**superset** of the buffered one — seven keys to six. That is a deliberate, stated exception
+rather than drift: the streaming path suppresses a footer the buffered path still emits, so
+it owes the client the datum that footer carried. Anything beyond `provider` needs its own
+justification in a future cycle.
 
 The two zeros hold — **but v1/v2's stated reason for them was factually wrong, and cold
 review #3 caught it by re-running the grep.**
@@ -196,14 +217,14 @@ history, and (b) make `test_stream.py:79`'s golden invariant fail *correctly*, s
   **must** carry `"choices": [{"index": 0, "delta": {}}]`.
 - **Thread `sources` into `_record`** (`serve.py:385`) instead of the hardcoded `[]`.
   **`sources` must be stripped from the frame before serialization** — it exists only to
-  reach `_record`. Left in, the streaming `kage_provenance` gains a seventh key the buffered
-  one (`serve.py:224`, six keys) does not have, giving one documented contract two shapes,
-  and ships note ids to the client for no reason.
+  reach `_record`, and shipping note ids to the client serves no purpose. (This is a
+  separate question from `provider`, which *is* serialized: `provider` replaces a datum the
+  opt-in removes from the wire, `sources` replaces nothing. See the field table above.)
 - **Emit provenance unconditionally**, including on the exception path — see (c).
   **HARD RULE: the serve-synthesized fallback carries `destination` and nothing else.**
   The natural thing to write is a "complete" default —
   `{"destination": …, "arm_names": [], "egressing_arms": [], "masked_count": 0, "egress_diff": []}`
-  — and that renders `cockpit.html:2314`'s absolute claim **"🛡 Stayed fully local — nothing
+  — and that renders `cockpit.html:2315`'s absolute claim **"🛡 Stayed fully local — nothing
   left your machine"** on a turn where `_prepare` may have already invoked the `browser` arm
   before crashing. Cycle 49 wrote this trap down in advance: *"an absent key means empty
   means the reassurance still renders — so every path that forgets to thread the field
@@ -222,53 +243,115 @@ collapsed from the first token, expandable at any time).
 Cycle 52 will do with the frame. Get the shape wrong now and Cycle 52 inherits a receipt
 that lies.
 
-### 3b. The client hint — `X-Kage-Client: cockpit` (v3, closes two blockers with one header)
+### 3b. The provenance opt-in — `stream_options.include_provenance` (v5)
 
-Cold review #3 found two independent problems that share one fix.
+Cold review #3 found two problems that share one fix; cold review #4 rejected the fix's
+first form. Both are recorded, because the second attempt is only defensible against the
+first.
 
 **Problem 1 — v2 said "drop the footer regex." That was wrong and would have leaked
 telemetry into conversation history.** `serve.py:376-378` computes `latency_ms` and `prov`
-and emits `\n\n[provider · Nms]` as a **content delta**. The regex at `cockpit.html:2362-2364`
-does *two* jobs, and v2 only noticed one:
+and emits `\n\n[provider · Nms]` as a **content delta**. The regex at `cockpit.html:2362-2365`
+does **three** jobs, and v2 noticed only one (v4 said two — still an undercount, caught by
+review #4):
 
 ```js
 var m = raw.match(/\n\n\[(.+) · (\d+)ms\]$/);
-var answerText = m ? raw.slice(0, m.index) : raw;   // ← the STRIP. Not replaceable by the frame.
-var providerLabel = m ? m[1].replace(/^local:/, '') : '';   // ← the LABEL. This one the frame replaces.
+var answerText   = m ? raw.slice(0, m.index) : raw;                 // 1. STRIP  — not replaceable by the frame
+var providerLabel = m ? m[1].replace(/^local:/, '') : '';           // 2. LABEL  — no fallback. Degrades to ''.
+var latency       = m ? m[2] : ms;                                  // 3. LATENCY — HAS a fallback (client-side ms)
 ```
 
-`answerText` feeds `history.push` (`cockpit.html:2369`), which is resent as `messages` on
-the next turn (`:2356`) → `_prepare` → the prompt → and on a cloud turn, through the gate to
-the provider. Drop the regex and every turn's telemetry becomes permanent conversation
-context, growing monotonically. Server-side `parts` correctly excludes the footer, so
-`session_turns` would stay clean while the client's history silently diverged from it.
+`answerText` feeds `history.push` (`:2369`), resent as `messages` next turn (`:2356`) →
+`_prepare` → the prompt → and on a cloud turn, through the gate to the provider. Drop the
+regex while the footer still arrives and every turn's telemetry becomes permanent
+conversation context.
 
-**Problem 2 — v2's claim that Slice A "adds a frame nothing yet consumes" is false.**
-Open WebUI is the streaming consumer — `serve.py:206` exists *for* it. The buffered
+**Problem 2 — v2's claim that this slice "adds a frame nothing yet consumes" is false.**
+Open WebUI is the streaming consumer — `serve.py:206` exists for it. The buffered
 `kage_provenance` (`serve.py:224`) has never reached OWUI, because OWUI does not use the
 buffered path. And `egress_diff[].value` is the **real, unmasked** value —
-`tests/test_serve.py:700` asserts exactly that (`"realsecret@example.test" in
-resp["kage_provenance"]["egress_diff"][0]["value"]`). Merging provenance onto the stop chunk
-unconditionally would start shipping real PII into a third-party front-end process on every
-streamed cloud turn, where it previously did not go.
+`tests/test_serve.py:700` asserts exactly that. Merging provenance onto the stop chunk
+unconditionally would start shipping real PII into a third-party front-end.
 
-**The fix — one request header.** The cockpit already sends `X-Kage-Identity`; it sends
-`X-Kage-Client: cockpit` too. `serve._stream_response` then:
+#### The mechanism: a request-body opt-in
 
-- **merges `kage_provenance` into the stop chunk only when the hint is present.** OWUI's
-  wire shape is byte-for-byte unchanged, so Slice A becomes *genuinely* behaviour-neutral
-  for every existing consumer — which is what makes the "independently shippable" claim
-  honest rather than assumed.
-- **skips the `[provider · Nms]` footer delta only when the hint is present.** OWUI keeps
-  it for compat; the cockpit stops receiving it, which removes the strip requirement, the
-  history-poisoning risk, *and* the "user briefly sees telemetry in the answer body" flash
-  v2 flagged as an unavoidable downside. The cockpit reads provider and latency from the
-  frame instead.
+```jsonc
+POST /v1/chat/completions
+{ "model": "kage", "stream": true,
+  "stream_options": { "include_provenance": true },   // ← the opt-in
+  "messages": [ … ] }
+```
 
-This is the ponytail answer: one header, two blockers, no new endpoint, no new mechanism,
-and it strictly *reduces* what crosses the wire. **The `X-Kage-Client` check must be exact
-string equality against `"cockpit"`** — not truthiness, not a prefix — so a future client
-cannot opt itself into PII delivery by sending any non-empty value.
+When `stream_options.include_provenance` is truthy, `_stream_response`:
+
+- **merges `kage_provenance` into the stop chunk** (top level, sibling of `choices` — never
+  inside `choices[].delta`, see §2);
+- **skips the `[provider · Nms]` footer delta.** The caller opted into structured
+  provenance, so the human-readable footer is redundant for it. This removes the strip
+  requirement, the history-poisoning risk, and the "user briefly sees telemetry in the
+  answer body" flash.
+
+Absent or falsy, the response is unchanged from today. OWUI never sends it, so OWUI's wire
+shape is untouched — which is what makes this cycle's no-op claim true **by construction**
+rather than by assumption, the exact thing v2 got wrong.
+
+#### Why a body field and not a header (v4 used `X-Kage-Client: cockpit`)
+
+v4 gated on a custom request header. Cold review #4 rejected it and was right on every
+count:
+
+| | header (`X-Kage-Client: cockpit`) | body field (chosen) |
+|---|---|---|
+| Gates on | **client identity** — "I am the cockpit" | **capability requested** — "send me provenance" |
+| Future kage clients | must **impersonate the cockpit** to get an honest receipt | ask for it directly |
+| Convention | custom, undocumented, non-standard | mirrors OpenAI's own `stream_options.include_usage` — upstream's opt-in for exactly "add extra data to the stream" |
+| Parsing traps | trailing whitespace survives header parsing — **verified**: `'cockpit ' != 'cockpit'` | JSON boolean, none |
+| Cost | reads `self.headers` | body already parsed at `serve.py:190-194`, already read for `stream` at `:206` |
+
+The identity-vs-capability distinction is the load-bearing one. This document's Open
+Question 1 (does `kage chat` get this later?) and Cycle 52's open question (a Playwright
+script) both describe future **kage-authored** consumers that, under exact-equality against
+`"cockpit"`, would have had to claim to be the cockpit. That is a design that punishes its
+own successors.
+
+**On `X-Kage-Identity` as precedent:** it is not one. That header carries a property *of the
+client* (which identity is speaking). Provenance-inclusion is a property *of the request*.
+Same endpoint, different kind of thing.
+
+#### What this is not
+
+**It is not a security boundary, and v4 said otherwise.** v4 claimed exact-string-equality
+meant "a future client cannot opt itself into PII delivery." That protection does not
+exist — the only boundary here is the bearer token (`serve.py:36`, `secrets.compare_digest`),
+and anything holding it can send any body it likes, including this flag. The buffered path
+already hands `kage_provenance` to every authenticated caller unconditionally.
+
+**What the opt-in actually buys** is a safe *default*: a client that has not asked for
+`egress_diff` does not receive it. That is worth having on its own terms. Overstating it as
+a security control is the same category of error review #3 caught v2 on, now committed by
+the author while fixing v2 — recorded here rather than quietly corrected.
+
+#### Two shapes that were considered and rejected
+
+- **Drop `egress_diff[].value` from the streaming frame and send placeholders only.** Then
+  no raw PII crosses this new path at all and no opt-in is needed. **Rejected:** the
+  cockpit's egress panel renders real→placeholder rows (`cockpit.html:2310`); without
+  `value` the "what the cloud actually saw" feature is gutted, and that panel is one of the
+  clearest expressions of honest egress accounting in the product. Named here because a
+  cycle about egress honesty should reject this on the record, not by omission.
+- **Gate on presence of any opt-in rather than a specific value.** Effectively what the body
+  field does, and why it needs no exact-match rule at all.
+
+#### The buffered path is unchanged
+
+`stream_options` is a streaming concept; on `stream: false` the flag is **ignored**.
+`serve.py:213-226` is untouched by this cycle, including its unconditional
+`kage_provenance`. This leaves a real asymmetry — buffered provenance is ungated, streaming
+provenance is opt-in — which is an **accepted, known state**, not an oversight: the buffered
+shape is load-bearing for existing callers and tests (`tests/test_serve.py:649-660, 700`),
+and narrowing it is a separate decision with its own blast radius. Do not "harmonise" them
+in this cycle.
 
 ### 4. Tests that must change — named, because weakening one without replacing it is the trap
 
@@ -309,7 +392,33 @@ gets its explicit `"provenance"` case:
 Both compensating assertions are **negative-only**, and total failure satisfies them most
 strongly of all. The entire Slice A plan yields zero signal on whether the feature works.
 
-**Required positive assertions** in `test_serve_stream_true_returns_sse`:
+### B1 (cold review #4) — the test plan contradicts the gate. Every named test fails as written.
+
+§3b was written **after** §4 and the two were never reconciled. Both tests the plan leans on
+send no opt-in:
+
+```
+tests/test_stream.py:112   headers={"Authorization": "Bearer tok", "Content-Type": "application/json"}
+tests/test_stream.py:146   headers={"Authorization": "Bearer tok", "Content-Type": "application/json"}
+```
+
+and neither body sets `stream_options`. Under the opt-in they receive **no provenance**, so
+every "the stop chunk carries `kage_provenance`" assertion below fails. Not one of the six
+test artifacts named in this section covers the opt-in-present case that DoD item 3 makes a
+hard requirement.
+
+**The fix, which costs nothing and buys the negative case for free:** the two existing tests
+**keep their current bodies** and become the **negative** assertion — they now enforce DoD
+item 2 (a caller that did not opt in gets today's stream, footer included, no
+`kage_provenance`). The positive assertions move into new opt-in-bearing tests:
+
+| New test | Sends | Asserts |
+|---|---|---|
+| `test_serve_stream_provenance_only_when_opted_in` | `stream_options: {"include_provenance": true}` | stop chunk has `kage_provenance` with `destination`, `egressing_arms`, `provider`, and the fixture's non-empty `egress_diff`; **no** `sources` key; **no** `[provider · Nms]` footer delta |
+| `test_serve_stream_no_provenance_without_opt_in` *(may reuse `test_serve_stream_true_returns_sse`)* | nothing | no `kage_provenance` on any chunk; footer delta **still present** |
+| `test_serve_stream_error_emits_provenance_when_opted_in` | `stream_options` + `boom_stream` | stop chunk still carries `kage_provenance` with `destination == "ollama"` and **nothing else** (the S1 fallback rule) |
+
+**Required positive assertions** (now in the opt-in test, not `test_serve_stream_true_returns_sse`):
 
 - the chunk carrying `finish_reason == "stop"` has `kage_provenance`, with `destination`
   **and** the fixture's non-empty `egress_diff`;
@@ -329,12 +438,12 @@ strongly of all. The entire Slice A plan yields zero signal on whether the featu
 
 ```
    THIS CYCLE   engine.py + serve.py    provenance frame + sources threading
-                                        + X-Kage-Client gate + tests
+                                        + provenance opt-in + tests
    CYCLE 52     cockpit.html            stream: true, collapsed thinking panel,
                                         receipt rebuild, AbortController
 ```
 
-**This cycle is observably a no-op.** With the `X-Kage-Client` gate (§3b), no existing
+**This cycle is observably a no-op.** With the opt-in (§3b), no existing
 client's wire shape changes: Open WebUI keeps its footer and receives no provenance, MCP and
 `kage ask`/`kage chat` never touch this path at all, and the cockpit stays on the buffered
 path because it does not yet send `stream: true`.
@@ -349,14 +458,24 @@ construction, and the DoD below makes it an assertion rather than a belief.
 
 - Suite green; the test files above updated with both compensating assertions **and the two
   positive assertions from B3** — a run where `serve` never handles the provenance frame
-  must go **red**, not green. Verify by meta-check: omit the `"provenance"` case on purpose,
-  confirm the suite fails, then restore.
-- **A request without `X-Kage-Client: cockpit` gets a byte-identical stream to today** — no
-  `kage_provenance`, footer delta still present. This is the assertion that keeps Open WebUI
-  safe and makes the no-op claim true rather than assumed.
-- **A request with the header gets `kage_provenance` on the stop chunk**, carrying
+  must go **red**, not green. Verify by meta-check **three** ways, because there are three
+  independent things to break and they fail in different directions: (1) omit the
+  `"provenance"` case in `_stream_response`; (2) **delete the opt-in condition** so provenance
+  goes to *everyone* — the dangerous direction, since that ships real `egress_diff` values to
+  Open WebUI; (3) **invert the opt-in condition** so provenance goes to *no one* — the quiet
+  direction, which would hand Cycle 52 a dead frame. Confirm red on each, then restore. v4's
+  meta-check covered only (1), which was the pre-existing case; the gate it introduced had
+  none.
+- **A request that does not opt in gets a stream identical to today, modulo the latency
+  integer** — no `kage_provenance`, footer delta still present. (Byte-identity is literally
+  unassertable: the footer embeds wall-clock `latency_ms` (`serve.py:376-378`), which differs
+  between any two runs. Normalise with a `\d+ms` substitution before comparing against a
+  captured baseline, or the assertion is flaky by construction.) This is what keeps Open
+  WebUI safe and makes the no-op claim true rather than assumed.
+- **A request that opts in gets `kage_provenance` on the stop chunk**, carrying
   `destination`, `arm_names`, `egressing_arms`, `warm_facts_count`, `masked_count`,
-  `egress_diff` — and **not** `sources`.
+  `egress_diff`, and `provider` — and **not** `sources`. It also gets **no**
+  `[provider · Nms]` footer delta.
 - **A failed local turn still gets provenance**, serve-synthesized, carrying `destination`
   and nothing else — no zero-filled `egressing_arms` (S1).
 - **`egress_diff` values appear nowhere inside any `choices[].delta`** — asserted against

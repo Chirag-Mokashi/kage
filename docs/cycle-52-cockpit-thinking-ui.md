@@ -1,6 +1,10 @@
 # Cycle 52 — The cockpit thinking panel: consume the stream, render it collapsed
 
-*Status: **PITCH v1** (cloud-authored). Not started. Split out of `cycle-50-thinking-stream.md` on 2026-08-03 when Chirag scoped Cycle 50 down to its backend slice. Every finding below was produced by Cycle 50's three review passes — v1/v2 authoring plus one adversarial subagent cold review — and carried here intact rather than re-derived. **Needs its own cold review before code**, because the split changed what "done" means.*
+*Status: **PITCH v2** (cloud-authored). Not started. Split out of `cycle-50-thinking-stream.md` on 2026-08-03 when Chirag scoped Cycle 50 down to its backend slice. Every finding below was produced by Cycle 50's review passes and carried here intact rather than re-derived.*
+
+*v2 (2026-08-03) applies Cycle 50's **fifth** cold review, which found a real drift spanning both documents: v1 of this file promised to "read provider + latency from the frame," while the frame Cycle 50 specified contained neither. Since Cycle 50 also suppresses the `[provider · Nms]` footer for opted-in clients, and `cockpit.html:2364`'s provider fallback is the empty string, shipping both as written would have rendered a **silently empty provider label** — the exact class of quiet degradation this document warns about elsewhere. Resolved by Cycle 50 adding `provider` to the frame while latency stays client-measured. The opt-in mechanism also changed from an `X-Kage-Client` header to a request-body field.*
+
+***Still needs its own cold review before code**, because the split changed what "done" means, and because no reviewer has yet read this document as a standalone cycle rather than as an appendix to Cycle 50.*
 *Date: 2026-08-03*
 *Origin: bug #12 on the Cycle 47 live-test list. Deferred by Cycle 48, scoped by Cycle 49 v1–v2, cut from Cycle 49 v3 on size, cut from Cycle 50 on scope.*
 *Depends on: **Cycle 50 must have shipped.** This cycle is the consumer of the frame Cycle 50 produces.*
@@ -11,7 +15,7 @@
 ## What this fixes
 
 Cycle 50 makes the SSE path carry a full, honest provenance frame and gates it behind
-`X-Kage-Client: cockpit`. Nothing consumes it yet. **The cockpit still sends no `stream`
+`stream_options.include_provenance`. Nothing consumes it yet. **The cockpit still sends no `stream`
 field** (`cockpit.html:2356`), so it still takes the buffered path and still shows a static
 `…` while kage works. Bug #12 is not closed until this cycle lands.
 
@@ -63,18 +67,33 @@ next to one named **Transparent**.
 ## The change — `cockpit.html` `send()` (`:2338-2376`)
 
 - Send `stream: true` in the request body (`:2356`).
-- Send `X-Kage-Client: cockpit` — Cycle 50 gates both the provenance frame *and* the
-  suppression of the `[provider · Nms]` footer delta on exact-string equality with this
-  header. Without it the cockpit gets today's stream shape and no provenance.
+- **Opt in to provenance** by adding `stream_options: {"include_provenance": true}` to the
+  request body. Cycle 50 gates both the provenance frame *and* the suppression of the
+  `[provider · Nms]` footer delta on this flag. Without it the cockpit gets today's stream
+  shape and no provenance. (Cycle 50 v4 used an `X-Kage-Client: cockpit` header; v5 replaced
+  it with this body field so that clients ask for a *capability* rather than declaring an
+  *identity* — otherwise a Playwright harness or `kage chat` would have to impersonate the
+  cockpit to get an honest receipt.)
 - **Read the body with `fetch` + `ReadableStream`, not `EventSource`.** `EventSource` cannot
   set an `Authorization` header and `serve.py:183` hard-requires `Bearer` — an immediate
   401. CSP is fine: `connect-src 'self'` permits the same-origin fetch.
 - Route `reasoning_content` into the collapsed panel; accumulate `content` into the answer.
-- **Because Cycle 50 suppresses the footer for this client, drop the footer regex** at
-  `:2362-2364` and read provider + latency from the frame instead. This is safe *only*
-  because of that suppression — the regex does two jobs, strip and label, and dropping it
-  while the footer still arrives would push telemetry into `history` and back out to the
-  provider on the next turn. Verify the suppression works before deleting the regex.
+- **Because Cycle 50 suppresses the footer once opted in, drop the footer regex** at
+  `:2362-2365`. The regex does **three** jobs, not two — strip, label, latency — and each
+  needs a different replacement:
+  - **strip** — unnecessary once the footer stops arriving;
+  - **label** (`providerLabel`) — read `kage_provenance.provider` from the frame. Cycle 50 v5
+    added this key *specifically* for this: `cockpit.html:2364`'s fallback is `''`, so
+    suppressing the footer without it renders an **empty provider span** and passes an empty
+    label to `__reportEngineTurn`. This was a real drift between the two documents, caught by
+    Cycle 50's fifth cold review.
+  - **latency** — keep the existing client-side fallback (`:2365`, `m ? m[2] : ms`, where `ms`
+    comes from `performance.now()`). Cycle 50 deliberately does **not** put latency on the
+    frame, because the client can always measure it.
+
+  Dropping the regex while the footer still arrives would push telemetry into `history` and
+  back out to the provider on the next turn. **Verify the suppression actually works before
+  deleting anything.**
 - **Keep `window.__reportEngineTurn(prov && prov.destination, providerLabel)`** (`:2367`,
   defined `:1122`). It drives the engine indicator, is not on the answer render path, and a
   rewrite will drop it with nothing failing visibly.
@@ -157,7 +176,13 @@ costs one manual check. If it buffers, the cycle is dead on arrival and better k
 - **A local turn shows `◉ local`, not `☁ cloud`** — the receipt is rebuilt from Cycle 50's
   frame, not from an absent object. (`prov = prov || {}` at `:2291` means absent provenance
   renders the *cloud* chip — an active lie, not a blank.)
-- **A failed local turn also shows `◉ local`**, from Cycle 50's serve-synthesized fallback.
+- **A failed local turn also shows `◉ local`**, from Cycle 50's serve-synthesized fallback —
+  which carries `destination` and **nothing else**. The render must therefore show **no**
+  "Stayed fully local" reassurance on that turn: an absent `egressing_arms` means *unknown*,
+  not *empty*. Today's code is already correct here (`cockpit.html:2315` guards on
+  `Array.isArray(prov.egressing_arms) && prov.egressing_arms.length === 0`, so absent → not
+  an array → no claim), **but this cycle rewrites `receiptHtml`'s caller and nothing else
+  pins it.** Assert it.
 - **A local turn that ran `browser`/`websearch` does not claim "nothing left your machine."**
 - Switching identity mid-generation aborts the request, renders nothing into the new
   identity's thread, and pushes nothing into its `history`.

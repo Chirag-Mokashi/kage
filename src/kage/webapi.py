@@ -390,19 +390,20 @@ def get_doctor() -> dict:
         pass
 
     # h. JXA automation permission
-    try:
-        _jxa = subprocess.run(
-            ["osascript", "-l", "JavaScript", "-e", "Application('System Events').name()"],
-            capture_output=True, timeout=2, check=False,
-        )
-        jxa_ok = _jxa.returncode == 0
-        checks.append({
-            "ok": jxa_ok,
-            "label": "JXA automation permission",
-            "detail": "grant Automation permission via System Settings → Privacy → Automation" if not jxa_ok else "",
-        })
-    except Exception:
-        checks.append({"ok": False, "label": "JXA automation permission", "detail": "osascript not found"})
+    if shutil.which("osascript"):
+        try:
+            _jxa = subprocess.run(
+                ["osascript", "-l", "JavaScript", "-e", "Application('System Events').name()"],
+                capture_output=True, timeout=2, check=False,
+            )
+            jxa_ok = _jxa.returncode == 0
+            checks.append({
+                "ok": jxa_ok,
+                "label": "JXA automation permission",
+                "detail": "grant Automation permission via System Settings → Privacy → Automation" if not jxa_ok else "",
+            })
+        except Exception:
+            checks.append({"ok": False, "label": "JXA automation permission", "detail": "osascript not found"})
 
     # alerts
     alerts = []

@@ -7,8 +7,59 @@ minor bumps below are per-cycle, not strictly semver-load-bearing).
 
 Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is still
 `[proposed, not started]`), `0.41.0` (Cycles 41 and 42 shipped in a single
-commit and are recorded together under `0.42.0`), and `0.47.0` (Cycle 47 was
-a diagnosis-only cycle with no code changes).
+commit and are recorded together under `0.42.0`), `0.47.0` (Cycle 47 was
+a diagnosis-only cycle with no code changes), and `0.50.0` (Cycle 50 and the
+Cycle 51.1 hotfix shipped in immediate succession and are recorded together
+under `0.51.0`).
+
+## [0.51.0] — 2026-08-04
+
+Thinking-stream backend, plus a hotfix for a live HITL data-integrity bug
+found while scoping the next triage cycle.
+
+- **Added:** `answer_stream` now yields a terminal provenance frame
+  (`destination`, `arm_names`, `egressing_arms`, `warm_facts_count`,
+  `masked_count`, `egress_diff`, `provider`, `sources`) on every turn, local
+  or cloud. Opt-in via `stream_options.include_provenance` in the request
+  body (mirroring OpenAI's own `stream_options.include_usage` convention),
+  so existing clients see no change. Cycle 32's asymmetric mask invariant is
+  untouched — local answers still stream token-live, cloud answers still
+  buffer-then-restore-then-yield exactly one content delta.
+- **Fixed:** two CI failures, both macOS-only code added during the
+  post-Kaggle push freeze with no platform guard, both invisible for 19
+  cycles because CI never ran during the freeze. `pyobjc-framework-speech`
+  had no `sys_platform == 'darwin'` marker and crashed `uv sync` on Linux
+  (its sdist build calls `/usr/bin/sw_vers`); removed outright — unused in
+  code and architecturally wrong for the locked voice design.
+  `pyobjc-framework-vision` is genuinely used and is now platform-gated
+  instead. `kage doctor`'s JXA automation check called `osascript`
+  unconditionally, crashing with `FileNotFoundError` on Linux and reporting
+  a false `ok: False`; now skipped when `osascript` isn't on the system.
+- **Fixed (Cycle 51.1):** approving a **delete** proposal in the HITL
+  approval queue silently wrote a junk note instead of deleting anything —
+  every approval routed through `write_note`, a function built only for the
+  create case, which never checked the proposal's `action`. New
+  `librarian.approve(approval_id)` chokepoint reads `action` and dispatches
+  to `write_note` (create, unchanged) or a new `_delete_approved_note()`
+  (delete, new) — mirroring `forget()`'s DB-delete-then-commit-then-unlink
+  ordering exactly, so a commit failure can never destroy the markdown file
+  while the DB rolls back. The delete target is resolved exclusively from
+  `note_json`, never the `approval_queue.note_id` column — `request_approval`
+  always inserts that column as `NULL` regardless of action, only
+  `stage_for_deletion` populates it, so reading the column would have
+  silently no-op'd on an entire class of legitimately-shaped delete rows.
+  The Librarian ADK agent's own tool list is deliberately left on
+  `write_note`, unmigrated — giving the agent `approve()` would hand it
+  `stage_for_deletion` → `approve()` as a real, unsupervised delete chain
+  with no human in the loop. Four rounds of cold review (three pre-execution,
+  one consolidated post-execution) caught, in order: an autonomy-widening
+  contradiction in an early draft, two ordering bugs in the delete sequence,
+  a doc-arithmetic mismatch, and a live-reproduced bug in the applied code —
+  the delete path hardcoded the embed model instead of reading it from
+  config, which would have silently broken vector cleanup on any system with
+  a non-default `embed_model`. 11 new tests, 3 repointed; three mandatory
+  meta-checks each broke the exact invariant on purpose, confirmed red for
+  the predicted reason, then restored with a byte-identical diff.
 
 ## [0.49.0] — 2026-08-03
 

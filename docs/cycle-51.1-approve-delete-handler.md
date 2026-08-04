@@ -1,6 +1,13 @@
 # Cycle 51.1 — the approve-delete handler (hotfix)
 
-*Status: **PITCH v4** (cloud-authored). Not started. Three cold reviews done 2026-08-04 —
+*Status: **SHIPPED — committed `8772af5`, pushed, released as v0.51.0 (bundled with Cycle 50) on
+2026-08-04.** Executed via the 7-step gate: local (Qwen3) wrote all code and tests across 9
+dispatches. A fourth review — the consolidated post-execution pass required for any
+write-chokepoint/HITL change — found one more real, live-reproduced bug beyond the three
+pre-execution rounds below: `_delete_approved_note` hardcoded the embed model instead of
+reading it from config like `write_note` does, which would have silently broken vector
+cleanup on any system with a non-default `embed_model`. Fixed and reverified; full suite
+1384/1384 green. Pitch-stage history (three cold reviews done 2026-08-04 —
 past this project's normal 1-2 pass cap, run at Chirag's request for extra confidence on a
 write-chokepoint/HITL change; findings kept surfacing real (if progressively smaller) bugs
 through all three, so the extra pass earned its cost.
@@ -36,8 +43,7 @@ path called `reject_approval` with an unresolved id, but `reject_approval` — u
 silently and leave the row permanently stuck undecided. Fixed by giving
 `_delete_approved_note()` an explicit signature (`resolved_id`, `note_json`, both sourced
 from `approve()`'s own prefix resolution) so the unresolved-id path is structurally
-unreachable rather than a rule to remember. Execute next; one more consolidated review after
-the code lands, per the standard rule for a write-chokepoint/HITL change.*
+unreachable rather than a rule to remember — now in the fourth-review summary above).*
 *Date drafted: 2026-08-04*
 *Scope: **backend first and properly**, then one small front-end addition. Per Chirag 2026-08-04 — the back end is what matters; the front end is the visual half and rides at the end.*
 *Sequencing: runs **before** Cycle 51's Phase 0, despite the number. The dotted number says which bucket the item came from (Cycle 51's item A1), not what order it runs in — same as Cycle 28.1, which shipped ahead of the next scheduled cycle for the same reason: a confirmed data-integrity bug in a write chokepoint does not wait for a diagnosis cycle it has no diagnosis work left in.*

@@ -202,7 +202,7 @@ def test_get_learn_defaults_when_files_absent(webapi_home):
 
 
 def test_post_queue_approve_success(webapi_home, monkeypatch):
-    monkeypatch.setattr(webapi._lib, "write_note", lambda approval_id: True)
+    monkeypatch.setattr(webapi._lib, "approve", lambda approval_id: True)
     result = webapi.post_queue_approve("a1")
     assert result == {"ok": True}
 
@@ -210,7 +210,7 @@ def test_post_queue_approve_success(webapi_home, monkeypatch):
 def test_post_queue_approve_exception(webapi_home, monkeypatch):
     def _raise_1(approval_id):
         raise ValueError("boom")
-    monkeypatch.setattr(webapi._lib, "write_note", _raise_1)
+    monkeypatch.setattr(webapi._lib, "approve", _raise_1)
     result = webapi.post_queue_approve("a1")
     assert result == {"ok": False, "error": "boom"}
 

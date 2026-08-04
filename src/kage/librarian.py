@@ -847,6 +847,119 @@ def write_note(approval_id: str) -> bool:
     return True
 
 
+def approve(approval_id: str) -> bool:
+    """Chokepoint for post-approval dispatch. Reads the approval's action and routes to write_note (create) or _delete_approved_note (delete). Resolves an id prefix to the full row before dispatching, so both branches always act on the resolved full id, never a caller-supplied prefix."""
+    conn = None
+    try:
+        conn = _connect()
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT id, action, note_json FROM approval_queue WHERE id = ? OR id LIKE ? ESCAPE '\\'",
+            (
+                approval_id,
+                approval_id.replace("\\\\", "\\\\\\\\").replace("%", "\\\\%").replace("_", "\\\\_") + "%",
+            ),
+        )
+        row = cur.fetchone()
+        if not row:
+            return False
+        resolved_id, action, note_json = row[0], row[1], row[2]
+        if action == "delete":
+            return _delete_approved_note(resolved_id, note_json)
+        else:
+            return write_note(resolved_id)
+    finally:
+        if conn:
+            conn.close()
+
+
+def _delete_approved_note(resolved_id: str, note_json: str) -> bool:
+    """Delete branch of approve(). Mirrors cli.py's forget() exactly -- DB delete, commit, then unlink, then chroma.delete, in that order, because a commit failure must never destroy the markdown file while the DB rolls back. resolved_id is always the full approval_queue id (never a prefix) and note_json is the raw JSON string from that row -- both must come from approve()'s own resolved read, never re-derived here, so that a malformed-input rejection below always targets a real, resolvable row."""
+    try:
+        note = json.loads(note_json)
+    except json.JSONDecodeError:
+        note = {}
+    target_note_id = note.get("note_id")
+    if not target_note_id:
+        reject_approval(resolved_id, reason="malformed delete proposal -- no note_id")
+        return False
+
+    ts = datetime.now().astimezone().isoformat(timespec="seconds")
+    conn = None
+    claimed = False
+    try:
+        conn = _connect()
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE approval_queue SET decision='approved', decided_at=? WHERE id=? AND decision IS NULL",
+            (ts, resolved_id),
+        )
+        conn.commit()
+        claimed = cur.rowcount == 1
+        if not claimed:
+            cur.execute("SELECT decision FROM approval_queue WHERE id=?", (resolved_id,))
+            row = cur.fetchone()
+            return bool(row) and row[0] == "approved"
+    finally:
+        if conn:
+            conn.close()
+
+    conn = None
+    content_path = None
+    chunk_ids = []
+    try:
+        conn = _connect()
+        cur = conn.cursor()
+        content_path_row = cur.execute("SELECT content_path FROM memories WHERE id=?", (target_note_id,)).fetchone()
+        content_path = content_path_row[0] if content_path_row else None
+        chunk_ids = [r[0] for r in cur.execute("SELECT id FROM chunks WHERE note_id=?", (target_note_id,)).fetchall()]
+    finally:
+        if conn:
+            conn.close()
+
+    conn = None
+    try:
+        conn = _connect()
+        cur = conn.cursor()
+        cur.execute("DELETE FROM chunks WHERE note_id=?", (target_note_id,))
+        cur.execute("DELETE FROM memories WHERE id=?", (target_note_id,))
+        cur.execute("DELETE FROM memory_fts WHERE id=?", (target_note_id,))
+        cur.execute("DELETE FROM memory_projects WHERE mem_id=?", (target_note_id,))
+        cur.execute("DELETE FROM memory_identities WHERE mem_id=?", (target_note_id,))
+        cur.execute("DELETE FROM approval_queue WHERE note_id=? AND decision IS NULL", (target_note_id,))
+        conn.commit()
+    except Exception:
+        if conn:
+            conn.rollback()
+        conn = None
+        try:
+            conn = _connect()
+            cur = conn.cursor()
+            cur.execute("UPDATE approval_queue SET decision=NULL, decided_at=NULL WHERE id=?", (resolved_id,))
+            conn.commit()
+        finally:
+            if conn:
+                conn.close()
+        return False
+    finally:
+        if conn:
+            conn.close()
+
+    if content_path:
+        (runtime.config.home / content_path).unlink(missing_ok=True)
+
+    if chunk_ids:
+        from kage.embed import OllamaUnavailable
+        try:
+            coll = runtime.vector.collection(runtime.config.home / "chroma", runtime.config.data.get("embed_model", "nomic-embed-text"))
+            coll.delete(ids=chunk_ids)
+        except OllamaUnavailable:
+            pass
+
+    _write_audit({"event": "librarian_delete", "note_id": target_note_id, "approval_id": resolved_id, "ts": ts})
+    return True
+
+
 def get_catalog_stats() -> dict:
     """Return catalog stats for kage status."""
     conn = None

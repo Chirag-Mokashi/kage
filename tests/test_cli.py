@@ -7699,7 +7699,7 @@ def test_librarian_run_approve_prompt(monkeypatch):
     monkeypatch.setattr('kage.librarian.run', lambda cfg: 'processed')
     monkeypatch.setattr('kage.librarian.list_pending_approvals', lambda: [fake_item])
     write_calls = []
-    monkeypatch.setattr('kage.librarian.write_note', lambda id: write_calls.append(id) or True)
+    monkeypatch.setattr('kage.librarian.approve', lambda id: write_calls.append(id) or True)
     CliRunner().invoke(cli.app, ['librarian', 'run'], input='a\n')
     assert len(write_calls) == 1
     assert write_calls[0] == 'abc12345xyz'
@@ -7712,7 +7712,7 @@ def test_librarian_run_skip_prompt(monkeypatch):
     monkeypatch.setattr('kage.librarian.run', lambda cfg: 'processed')
     monkeypatch.setattr('kage.librarian.list_pending_approvals', lambda: [fake_item])
     write_calls = []
-    monkeypatch.setattr('kage.librarian.write_note', lambda id: write_calls.append(id) or True)
+    monkeypatch.setattr('kage.librarian.approve', lambda id: write_calls.append(id) or True)
     CliRunner().invoke(cli.app, ['librarian', 'run'], input='s\n')
     assert len(write_calls) == 0
 

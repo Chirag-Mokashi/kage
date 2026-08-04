@@ -17,6 +17,7 @@ from kage.librarian import (
     deposit_to_queue, request_approval, write_note, reject_approval,
     get_catalog_stats, get_staging_queue, _LOCKFILE, _DISTILL_SYSTEM,
     _emit_ctm_note, _retrieve_ctm, list_pending_approvals,
+    approve, _delete_approved_note, stage_for_deletion, build_librarian,
 )
 
 
@@ -1120,3 +1121,213 @@ def test_write_note_matches_on_id_prefix(lib_env, monkeypatch):
     row = conn.execute("SELECT id FROM memories WHERE source='scout'").fetchone()
     conn.close()
     assert row is not None, "prefix id must resolve the same approval row"
+
+
+def _make_note_and_delete_proposal(lib_env, monkeypatch, project="test-proj"):
+    """Creates a real note via write_note, then a delete proposal via stage_for_deletion for it. Returns (mem_id, delete_approval_id, mem_path, fake_coll)."""
+    monkeypatch.setattr(runtime, "embed",
+                        type("E", (), {"embed": lambda self, *a, **kw: [0.1] * 384})())
+    fake_coll = MagicMock()
+    monkeypatch.setattr(runtime, "vector",
+                        type("V", (), {"collection": lambda self, *a, **kw: fake_coll})())
+    staging_id = deposit_to_queue("Note to be deleted later.", "scout")
+    note_json = {"title": "Deletable Note", "body": "Note to be deleted later.",
+                 "tags": [], "project": project, "identity": "personal", "source": "scout"}
+    create_approval_id = request_approval(staging_id, "promote", "setup", note_json, "preview")
+    ok = write_note(create_approval_id)
+    assert ok is True
+    conn = _connect()
+    row = conn.execute("SELECT id, content_path FROM memories WHERE source='scout'").fetchone()
+    conn.close()
+    mem_id, content_path = row[0], row[1]
+    mem_path = lib_env / content_path
+    assert mem_path.exists()
+    delete_approval_id = stage_for_deletion(mem_id, "cleanup")
+    assert delete_approval_id
+    return mem_id, delete_approval_id, mem_path, fake_coll
+
+
+def test_approve_delete_removes_note_from_all_five_tables(lib_env, monkeypatch):
+    mem_id, approval_id, mem_path, fake_coll = _make_note_and_delete_proposal(lib_env, monkeypatch)
+    ok = approve(approval_id)
+    assert ok is True
+    conn = _connect()
+    assert conn.execute("SELECT id FROM memories WHERE id=?", (mem_id,)).fetchone() is None
+    assert conn.execute("SELECT id FROM memory_fts WHERE id=?", (mem_id,)).fetchone() is None
+    assert conn.execute("SELECT id FROM chunks WHERE note_id=?", (mem_id,)).fetchone() is None
+    assert conn.execute("SELECT mem_id FROM memory_projects WHERE mem_id=?", (mem_id,)).fetchone() is None
+    assert conn.execute("SELECT mem_id FROM memory_identities WHERE mem_id=?", (mem_id,)).fetchone() is None
+    conn.close()
+
+
+def test_approve_delete_creates_no_new_memories_row(lib_env, monkeypatch):
+    mem_id, approval_id, mem_path, fake_coll = _make_note_and_delete_proposal(lib_env, monkeypatch)
+    conn = _connect()
+    count_before = conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
+    conn.close()
+    ok = approve(approval_id)
+    assert ok is True
+    conn = _connect()
+    count_after = conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
+    conn.close()
+    assert count_after == count_before - 1
+
+
+def test_approve_delete_unlink_happens_after_commit_not_before(lib_env, monkeypatch):
+    """Cycle 49's exact lesson, same operation: unlinking before commit means a
+    commit failure destroys the markdown file while the DB rolls back. This
+    test forces the delete transaction's commit to fail and asserts the
+    markdown file survives -- it must NOT be unlinked when the DB delete
+    never actually committed."""
+    mem_id, approval_id, mem_path, fake_coll = _make_note_and_delete_proposal(lib_env, monkeypatch)
+    import sqlite3
+    from kage import librarian as _lib_mod
+    commit_calls = {"count": 0}
+    real_connect = _lib_mod._connect
+    def mock_connect(*args, **kwargs):
+        real_conn = real_connect(*args, **kwargs)
+        class Wrapper:
+            def __init__(self, real):
+                self.real = real
+            def cursor(self):
+                return self.real.cursor()
+            def execute(self, sql, *a, **kw):
+                return self.real.execute(sql, *a, **kw)
+            def commit(self):
+                commit_calls["count"] += 1
+                if commit_calls["count"] == 2:
+                    raise sqlite3.OperationalError("simulated commit failure")
+                return self.real.commit()
+            def rollback(self):
+                return self.real.rollback()
+            def close(self):
+                return self.real.close()
+        return Wrapper(real_conn)
+    monkeypatch.setattr(_lib_mod, "_connect", mock_connect)
+    ok = approve(approval_id)
+    assert ok is False, "a failed delete-transaction commit must return False"
+    assert mem_path.exists(), "markdown must survive when the DB commit that would have justified deleting it never succeeded -- proves unlink runs after commit, not before"
+
+
+def test_approve_delete_executing_row_ends_approved_not_deleted(lib_env, monkeypatch):
+    """The claimed approval_queue row for THIS delete must survive as decision='approved' -- not get swept up by the sibling-cleanup DELETE, which would happen if that step ran before the atomic claim."""
+    mem_id, approval_id, mem_path, fake_coll = _make_note_and_delete_proposal(lib_env, monkeypatch)
+    ok = approve(approval_id)
+    assert ok is True
+    conn = _connect()
+    row = conn.execute("SELECT decision FROM approval_queue WHERE id=?", (approval_id,)).fetchone()
+    conn.close()
+    assert row is not None, "the approval row itself must still exist"
+    assert row[0] == "approved"
+
+
+def test_approve_delete_double_call_deletes_once_and_returns_cleanly(lib_env, monkeypatch):
+    """Calling approve() twice on the same delete approval must not error or
+    attempt a second delete -- the second call should hit the atomic-claim
+    loser fallback and return True without touching chroma again."""
+    mem_id, approval_id, mem_path, fake_coll = _make_note_and_delete_proposal(lib_env, monkeypatch)
+    ok1 = approve(approval_id)
+    ok2 = approve(approval_id)
+    assert ok1 is True
+    assert ok2 is True
+    assert fake_coll.delete.call_count == 1, "chroma delete must only fire on the first, successful call"
+
+
+def test_approve_delete_missing_note_succeeds_without_raising(lib_env, monkeypatch):
+    """A delete proposal for a note_id that no longer exists in memories (e.g.
+    forgotten by hand between proposal and approval) must be treated as a
+    success, not a crash. chunk_ids will be empty in this case -- this is the
+    scenario that would hit an unguarded chroma.delete(ids=[]) ValueError if
+    the `if chunk_ids:` guard were ever removed."""
+    approval_id = request_approval(None, "delete", "cleanup",
+                                   {"note_id": "ghost-note-that-never-existed", "action": "delete"},
+                                   "preview")
+    assert approval_id
+    ok = approve(approval_id)
+    assert ok is True, "a missing target note must not raise or return False"
+    conn = _connect()
+    row = conn.execute("SELECT decision FROM approval_queue WHERE id=?", (approval_id,)).fetchone()
+    conn.close()
+    assert row is not None and row[0] == "approved"
+
+
+def test_approve_create_row_still_writes_note(lib_env, monkeypatch):
+    monkeypatch.setattr(runtime, "embed",
+                        type("E", (), {"embed": lambda self, *a, **kw: [0.1] * 384})())
+    fake_coll = MagicMock()
+    monkeypatch.setattr(runtime, "vector",
+                        type("V", (), {"collection": lambda self, *a, **kw: fake_coll})())
+    staging_id = deposit_to_queue("Create path regression check.", "scout")
+    note_json = {"title": "Create Path Check", "body": "Create path regression check.",
+                 "tags": [], "project": None, "identity": "personal", "source": "scout"}
+    approval_id = request_approval(staging_id, "promote", "r", note_json, "preview")
+    ok = approve(approval_id)
+    assert ok is True
+    conn = _connect()
+    row = conn.execute("SELECT id FROM memories WHERE source='scout'").fetchone()
+    conn.close()
+    assert row is not None
+
+
+def test_approve_delete_resolves_id_prefix(lib_env, monkeypatch):
+    mem_id, approval_id, mem_path, fake_coll = _make_note_and_delete_proposal(lib_env, monkeypatch)
+    ok = approve(approval_id[:8])
+    assert ok is True
+    conn = _connect()
+    row = conn.execute("SELECT id FROM memories WHERE id=?", (mem_id,)).fetchone()
+    conn.close()
+    assert row is None, "prefix id must resolve the same approval row and delete the target"
+
+
+def test_approve_delete_request_approval_constructed_row_uses_note_json(lib_env, monkeypatch):
+    """request_approval always inserts approval_queue.note_id as NULL, even for
+    action='delete' -- only stage_for_deletion populates that column. This
+    proves the delete target is read from note_json, never the column."""
+    monkeypatch.setattr(runtime, "embed",
+                        type("E", (), {"embed": lambda self, *a, **kw: [0.1] * 384})())
+    fake_coll = MagicMock()
+    monkeypatch.setattr(runtime, "vector",
+                        type("V", (), {"collection": lambda self, *a, **kw: fake_coll})())
+    staging_id = deposit_to_queue("Delete via request_approval path.", "scout")
+    note_json = {"title": "RA Delete Target", "body": "Delete via request_approval path.",
+                 "tags": [], "project": None, "identity": "personal", "source": "scout"}
+    create_approval_id = request_approval(staging_id, "promote", "setup", note_json, "preview")
+    ok = write_note(create_approval_id)
+    assert ok is True
+    conn = _connect()
+    row = conn.execute("SELECT id FROM memories WHERE source='scout'").fetchone()
+    conn.close()
+    mem_id = row[0]
+
+    delete_approval_id = request_approval(None, "delete", "cleanup",
+                                          {"note_id": mem_id, "action": "delete"}, "preview")
+    conn = _connect()
+    col_check = conn.execute("SELECT note_id FROM approval_queue WHERE id=?", (delete_approval_id,)).fetchone()
+    conn.close()
+    assert col_check[0] is None, "request_approval must leave the note_id COLUMN null -- this test only proves anything if that's true"
+
+    ok2 = approve(delete_approval_id)
+    assert ok2 is True
+    conn = _connect()
+    row2 = conn.execute("SELECT id FROM memories WHERE id=?", (mem_id,)).fetchone()
+    conn.close()
+    assert row2 is None, "the real note must be deleted -- target was resolved from note_json, not the null column"
+
+
+def test_approve_delete_malformed_note_json_gets_rejected(lib_env):
+    approval_id = request_approval(None, "delete", "cleanup", {"action": "delete"}, "preview")
+    ok = approve(approval_id)
+    assert ok is False
+    conn = _connect()
+    row = conn.execute("SELECT decision FROM approval_queue WHERE id=?", (approval_id,)).fetchone()
+    conn.close()
+    assert row is not None and row[0] == "rejected", "a malformed delete proposal must be actually marked rejected, not left permanently undecided"
+
+
+def test_build_librarian_tool_list_still_uses_write_note_not_approve():
+    """Site 4 (the Librarian ADK agent's own tool list) must stay on write_note,
+    unmigrated -- giving the agent access to approve() would let it chain
+    stage_for_deletion -> approve() into a real, unsupervised delete."""
+    agent = build_librarian({})
+    assert write_note in agent.tools
+    assert approve not in agent.tools

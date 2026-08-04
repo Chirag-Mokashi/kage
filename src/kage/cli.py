@@ -2311,8 +2311,14 @@ def librarian_run() -> None:
         answer = typer.prompt("  [a]pprove / [r]eject / [s]kip", default="s")
         choice = answer.strip().lower()
         if choice in ("a", "approve"):
-            ok = _lib.write_note(item["id"])
-            typer.echo("  approved and written." if ok else "  write failed.")
+            ok = _lib.approve(item["id"])
+            if ok:
+                if item['action'] == 'delete':
+                    typer.echo("  approved and deleted.")
+                else:
+                    typer.echo("  approved and written.")
+            else:
+                typer.echo("  write failed.")
         elif choice in ("r", "reject"):
             _lib.reject_approval(item["id"], "")
             typer.echo("  rejected.")
@@ -2322,9 +2328,21 @@ def librarian_run() -> None:
 def librarian_approve(approval_id: str) -> None:
     """Write a staged note to permanent memory (post-approval)."""
     from kage import librarian as _lib
-    ok = _lib.write_note(approval_id)
+    action = None
+    conn = None
+    try:
+        conn = _connect()
+        cursor = conn.cursor()
+        cursor.execute("SELECT action FROM approval_queue WHERE id = ? OR id LIKE ?", (approval_id, approval_id + "%"))
+        row = cursor.fetchone()
+        if row:
+            action = row[0]
+    finally:
+        if conn:
+            conn.close()
+    ok = _lib.approve(approval_id)
     if ok:
-        typer.echo(f"approved and written: {approval_id}")
+        typer.echo(f"approved and deleted: {approval_id}" if action == "delete" else f"approved and written: {approval_id}")
     else:
         typer.echo(f"approval not found: {approval_id}", err=True)
         raise typer.Exit(code=1)

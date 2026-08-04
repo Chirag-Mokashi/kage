@@ -507,7 +507,7 @@ def get_queue() -> dict:
 
 def post_queue_approve(approval_id: str) -> dict:
     try:
-        result = _lib.write_note(approval_id)
+        result = _lib.approve(approval_id)
         return {"ok": result}
     except Exception as e:
         return {"ok": False, "error": str(e)}

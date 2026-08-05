@@ -220,9 +220,14 @@ the server's start timestamp — the trigger may be something that doesn't audit
 layer, or activity from the parallel session using a path this search didn't check. The
 mechanism is confirmed by code + live reproduction; the specific trigger event is not.
 
-**Not done:** restarting `kage serve` to confirm the fix, since that process may be in use by
-the parallel session right now — held back to avoid interfering. That is the natural next
-verification step.
+**Confirmed 2026-08-05 (post-commit):** restarted `kage serve` and re-ran the identical
+no-arm sanity query 3 times — clean `HTTP 200` every time (previously 100% `502` on the same
+request). This closes the loop on the mechanism: the fix isn't written yet (no code change
+shipped for B4), but a restart is a full, if temporary, workaround, and confirms the
+diagnosis rather than just the hypothesis. A durable fix (periodic refresh, a
+`SharedSystemClient`-aware invalidation, or moving off a long-lived in-process client) is
+still unscoped — no cycle number assigned, deliberately, per the deferred renumbering pass
+above.
 
 **B5 — dropped**, per the doc's own "schedule last or drop" note. Not run; Phase 3 budget
 went to the B3/B4 finding instead.

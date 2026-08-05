@@ -1,13 +1,15 @@
 # Cycle 52 — The cockpit thinking panel: consume the stream, render it collapsed
 
-*Status: **PITCH v2** (cloud-authored). Not started. Split out of `cycle-50-thinking-stream.md` on 2026-08-03 when Chirag scoped Cycle 50 down to its backend slice. Every finding below was produced by Cycle 50's review passes and carried here intact rather than re-derived.*
+*Status: **PITCH v4** (cloud-authored). Not started. Split out of `cycle-50-thinking-stream.md` on 2026-08-03 when Chirag scoped Cycle 50 down to its backend slice. Every finding below was produced by Cycle 50's review passes and carried here intact rather than re-derived. v3 (2026-08-04): a freshness pass now that both dependencies (Cycle 50 shipped, Cycle 51 got locked as the triage runbook) resolved — fixed a stale "Cycle 51 = markdown renderer" reference left over from before Cycle 51 was locked to a different meaning, confirmed `cockpit.html` is untouched since Cycle 49 so the line citations still hold (one 3-line drift on `scrollDown()` fixed), and noted the Cycle 50 dependency is now satisfied. v4 (2026-08-04) is this document's first real pre-code cold review, as a standalone cycle rather than a Cycle 50 appendix: independently re-derived every wire-protocol, DOM, and closure-race claim against live HEAD. No contradictions in the core design — B4's closure-race threat model checked out exactly, the wire-protocol gating (`stream_options.include_provenance`) behaves exactly as documented, and every JS hazard is implementable against what's actually in the file. Two real findings, both fixed: one more stale citation the freshness pass missed (`cockpit.html:2315` → `:2314`), and a strengthened W6 — Cycle 32's shipped streaming does **not** already validate this cycle's browser-fetch mechanism, because Cycle 32's consumer (Open WebUI) proxies through its own backend rather than fetching kage directly, so the one manual browser check W6 asks for is real evidence this repo doesn't otherwise have, not a formality. Also documented a non-blocking implementation nuance: the abort is not instant server-side, but the `thread.contains(thinking)` guard is what actually matters, not abort speed.*
 
 *v2 (2026-08-03) applies Cycle 50's **fifth** cold review, which found a real drift spanning both documents: v1 of this file promised to "read provider + latency from the frame," while the frame Cycle 50 specified contained neither. Since Cycle 50 also suppresses the `[provider · Nms]` footer for opted-in clients, and `cockpit.html:2364`'s provider fallback is the empty string, shipping both as written would have rendered a **silently empty provider label** — the exact class of quiet degradation this document warns about elsewhere. Resolved by Cycle 50 adding `provider` to the frame while latency stays client-measured. The opt-in mechanism also changed from an `X-Kage-Client` header to a request-body field.*
 
-***Still needs its own cold review before code**, because the split changed what "done" means, and because no reviewer has yet read this document as a standalone cycle rather than as an appendix to Cycle 50.*
 *Date: 2026-08-03*
 *Origin: bug #12 on the Cycle 47 live-test list. Deferred by Cycle 48, scoped by Cycle 49 v1–v2, cut from Cycle 49 v3 on size, cut from Cycle 50 on scope.*
-*Depends on: **Cycle 50 must have shipped.** This cycle is the consumer of the frame Cycle 50 produces.*
+*Depends on: **Cycle 50 must have shipped — it has** (v0.51.0, 2026-08-04, `24c8df4`). This
+cycle is the consumer of the frame Cycle 50 produces; `cockpit.html` itself is untouched since
+Cycle 49, so the line citations below were re-verified against live HEAD and hold, except one
+drift noted at "Autoscroll" below.*
 *Discipline: 7-step dev-workflow gate. Local writes all code and tests; cloud reviews every step.*
 
 ---
@@ -98,8 +100,11 @@ next to one named **Transparent**.
   defined `:1122`). It drives the engine indicator, is not on the answer render path, and a
   rewrite will drop it with nothing failing visibly.
 - Thinking tokens land as `textContent`, never `innerHTML` — same rule as the answer today
-  (`:2322`). **No markdown renderer in this cycle**; that stays Cycle 51, behind Cycle 48's
-  CSP, because the cockpit can reach `POST /v1/agent`.
+  (`:2322`). **No markdown renderer in this cycle** — that work is a still-unnumbered future
+  cycle, not "Cycle 51" as v1/v2 of this doc said. Cycle 51 has since been locked as the
+  triage-part-two diagnosis runbook (unrelated); the markdown-renderer harness is Phase 4
+  decision item C4 in that runbook — it gates whether/when a real cycle number gets assigned,
+  behind Cycle 48's CSP, because the cockpit can reach `POST /v1/agent`.
 
 ### `replaceThinking` must change (S6)
 
@@ -126,6 +131,15 @@ tokens for the rest of the generation, and there is no `AbortController` anywher
 **Required, not optional:** register an `AbortController` that `__resetChatContext` aborts,
 and guard with `if (!thread.contains(thinking)) return;` before any render or `history.push`.
 
+**The abort is not instant server-side, and the guard is what actually matters, not the
+abort's speed.** `serve.py`'s local-stream path reads from a blocking `urlopen`; closing the
+browser fetch only surfaces on the server's *next* write attempt, caught by a bare
+`except OSError: pass`. Ollama keeps generating for a beat after the client aborts. This
+doesn't weaken the fix — the `thread.contains(thinking)` guard is what actually prevents a
+stray late token from rendering or pushing into history, independent of how fast the
+generation itself stops. Don't scope a faster server-side cancel into this cycle; the guard
+already closes the gap that matters.
+
 ### Four JS hazards to pin, because a small model will get them wrong
 
 - **Frame splitting.** An SSE `data:` line can split across two `reader.read()` chunks.
@@ -140,7 +154,8 @@ and guard with `if (!thread.contains(thinking)) return;` before any render or `h
   cloud state is a plain "waiting on `<provider>`…" line. Silence, not a fabricated thought
   stream. This is the one place the local/cloud asymmetry is visible to the user, and it
   should look deliberate.
-- **Autoscroll only when already pinned to the bottom.** `scrollDown()` (`:2278`) is
+- **Autoscroll only when already pinned to the bottom.** `scrollDown()` (`:2275`, drifted 3
+  lines from v2's `:2278` — re-verified against live HEAD) is
   `thread.scrollTop = thread.scrollHeight`, a forced layout. Calling it per delta while the
   user is reading scrollback yanks the view away from them.
 
@@ -165,6 +180,16 @@ fits the collapsed row perfectly.
 confirmed it in a browser. It is the single assumption this entire cycle rests on and it
 costs one manual check. If it buffers, the cycle is dead on arrival and better known now.
 
+**This is not already answered by Cycle 32's shipped streaming, and it would be easy to
+assume it is.** Cycle 32 dogfoods real, working streaming — but its consumer is Open WebUI
+(`docs/cycle-50-thinking-stream.md:271`), and Open WebUI's own backend proxies the request
+and re-delivers to its frontend over its own channel, not a direct browser `fetch()` against
+kage's server. So Cycle 32's success never exercised the exact mechanism this cycle newly
+needs: a browser doing `fetch` + `ReadableStream` directly against kage's
+`BaseHTTPRequestHandler`. W6's one manual check is not a formality — it is the only evidence
+this repo will have for that specific path, and skipping it on the assumption that "streaming
+already works" would be a real mistake, not a shortcut.
+
 ---
 
 ## Definition of done
@@ -179,7 +204,7 @@ costs one manual check. If it buffers, the cycle is dead on arrival and better k
 - **A failed local turn also shows `◉ local`**, from Cycle 50's serve-synthesized fallback —
   which carries `destination` and **nothing else**. The render must therefore show **no**
   "Stayed fully local" reassurance on that turn: an absent `egressing_arms` means *unknown*,
-  not *empty*. Today's code is already correct here (`cockpit.html:2315` guards on
+  not *empty*. Today's code is already correct here (`cockpit.html:2314` guards on
   `Array.isArray(prov.egressing_arms) && prov.egressing_arms.length === 0`, so absent → not
   an array → no claim), **but this cycle rewrites `receiptHtml`'s caller and nothing else
   pins it.** Assert it.
@@ -192,7 +217,8 @@ costs one manual check. If it buffers, the cycle is dead on arrival and better k
 
 ## Non-goals
 
-- No markdown renderer (Cycle 51).
+- No markdown renderer (still-unnumbered future cycle — see Cycle 51 Phase 4 item C4, not
+  Cycle 51 itself, which is the unrelated triage-part-two runbook).
 - No streaming for `/v1/agent` — Cycle 46's agent path is a separate buffered POST with its
   own receipt.
 - No Python changes. If this cycle needs one, Cycle 50 got something wrong and that is the

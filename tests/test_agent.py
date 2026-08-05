@@ -1,10 +1,14 @@
 import io
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
-from http.server import HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import MagicMock
 
 import pytest
@@ -191,3 +195,105 @@ def test_agent_endpoint_ollama_unreachable(live_server, monkeypatch):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req, timeout=5)
     assert exc_info.value.code == 502
+
+
+def test_agent_system_mentions_python_and_uv():
+    result = engine._AGENT_SYSTEM.format(
+        cwd='c', kage_src='s', kage_home='h', serve_port=1234
+    )
+    assert 'uv run pytest' in result
+    assert 'Python' in result
+
+
+def test_agent_system_hedges_subcommands_not_note():
+    result = engine._AGENT_SYSTEM.format(
+        cwd='c', kage_src='s', kage_home='h', serve_port=1234
+    )
+    assert 'remember' in result
+    assert 'recall' in result
+    assert 'doctor' in result
+    assert 'kage --help' in result
+    assert "there is no 'note' subcommand" in result
+
+
+def test_agent_system_states_doctor_http_boundary():
+    result = engine._AGENT_SYSTEM.format(
+        cwd='c', kage_src='s', kage_home='h', serve_port=1234
+    )
+    assert "does NOT check whether `kage serve`'s HTTP server is responding" in result
+
+
+def test_agent_system_formats_real_serve_port():
+    result = engine._AGENT_SYSTEM.format(
+        cwd='c', kage_src='s', kage_home='h', serve_port=9999
+    )
+    assert '9999' in result
+    assert '11435' not in result
+
+
+def test_agent_system_formats_real_kage_home_not_tilde():
+    result = engine._AGENT_SYSTEM.format(
+        cwd='c', kage_src='s', kage_home='/Users/mokashi/.kage', serve_port=1234
+    )
+    assert '~' not in result
+
+
+def test_agent_system_states_tests_live_under_tests_dir():
+    result = engine._AGENT_SYSTEM.format(
+        cwd='c', kage_src='s', kage_home='h', serve_port=1234
+    )
+    assert 'tests/' in result
+    assert "find tests -iname" in result
+
+
+def test_agent_system_ambiguity_instructs_stop_and_ask():
+    result = engine._AGENT_SYSTEM.format(
+        cwd='c', kage_src='s', kage_home='h', serve_port=1234
+    )
+    assert "do not pick one for the user. Instead, STOP, list every candidate file" in result
+
+
+def test_agent_system_curl_example_is_valid_bash():
+    class TestRequestHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            auth = self.headers.get('Authorization', '')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps({'received_auth': auth}).encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(('localhost', 0), TestRequestHandler)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+
+    try:
+        temp_dir = tempfile.mkdtemp()
+        config_path = os.path.join(temp_dir, 'config.json')
+        with open(config_path, 'w') as f:
+            json.dump({"serve_token": "TESTTOKEN123"}, f)
+
+        result = engine._AGENT_SYSTEM.format(
+            cwd='c', kage_src='s', kage_home=temp_dir, serve_port=server.server_address[1]
+        )
+
+        lines = result.split('\n')
+        curl_line = next(line for line in lines if 'curl -s -H' in line)
+        curl_line = curl_line.strip()
+
+        process = subprocess.run(
+            ['bash', '-c', curl_line],
+            capture_output=True,
+            text=True
+        )
+
+        assert process.returncode == 0
+        assert 'TESTTOKEN123' in process.stdout
+        assert process.stderr.strip() == ''
+    finally:
+        server.shutdown()
+        thread.join()
+        shutil.rmtree(temp_dir)
+

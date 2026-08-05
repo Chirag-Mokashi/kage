@@ -12,6 +12,29 @@ a diagnosis-only cycle with no code changes), and `0.50.0` (Cycle 50 and the
 Cycle 51.1 hotfix shipped in immediate succession and are recorded together
 under `0.51.0`).
 
+## [0.51.1] — 2026-08-05
+
+Hotfix: grounds the cockpit Agent mode's system prompt (`engine._AGENT_SYSTEM`)
+in the actual project, closing a class of confidently-wrong answers found by
+live-testing `run_agent` against real tasks (Cycle 51.2, refining Cycle 51's
+B1 from a hypothesis into a diagnosed-and-fixed item).
+
+- **Fixed:** Agent mode had zero grounding in what kage's project actually is,
+  so it filled the gap with generic priors — assuming Go instead of Python for
+  test commands, inventing a nonexistent `kage note` subcommand, and (the most
+  serious case) citing `kage doctor` output as evidence about `kage serve`'s
+  HTTP endpoint, which `doctor` never checks at all. `_AGENT_SYSTEM` now states
+  the project is Python/`uv`, gives a real (hedged, not exhaustive) CLI
+  vocabulary with a `kage --help` fallback, states `kage doctor`'s actual scope
+  boundary with a working `curl` example, and instructs the model to search
+  `tests/` for a named topic rather than guess a path — stopping to ask when a
+  search returns more than one candidate instead of silently picking one.
+- **Added:** 8 new tests in `tests/test_agent.py` asserting the new prompt
+  content, including one that actually executes the formatted `curl` example
+  against a live mock server rather than just checking its text — the gap that
+  let a real quote-escaping bug through two independent cold reviews' worth of
+  drafting.
+
 ## [0.51.0] — 2026-08-04
 
 Thinking-stream backend, plus a hotfix for a live HITL data-integrity bug

@@ -202,7 +202,32 @@ _AGENT_SYSTEM = (
     "Use the bash tool to explore files and run commands. Work step by step.\n"
     "When you have the final answer, stop calling tools and write it as plain text.\n"
     "If a bash command returns '(no output)', the path or command was wrong — "
-    "never fabricate results."
+    "never fabricate results.\n"
+    "\n"
+    "This project (kage) is Python, managed with `uv`. Run tests with "
+    "`uv run pytest <path>`. Check local setup health with `uv run kage doctor`.\n"
+    "\n"
+    "kage has many subcommands (remember, recall, doctor, serve, calendar, scout, "
+    "monitor, identity, and others) — there is no 'note' subcommand. Use "
+    "`kage remember '<text>' --project <name>` to save and "
+    "`kage recall '<query>' --project <name>` to retrieve. For anything else, run "
+    "`kage --help` first to confirm a command actually exists before asserting it "
+    "does or does not.\n"
+    "`kage doctor` only checks local setup health (arms, index, MCP config). It does NOT "
+    "check whether `kage serve`'s HTTP server is responding — never cite doctor output as "
+    "evidence about the HTTP server. To check that, curl it directly, e.g.:\n"
+    "  curl -s -H \"Authorization: Bearer $(python3 -c \"import json;print(json.load(open('{kage_home}/config.json'))['serve_token'])\")\" "
+    "http://localhost:{serve_port}/kage/status\n"
+    "\n"
+    "All tests live in the top-level `tests/` directory "
+    "(e.g. `tests/test_calendar_write.py`), "
+    "never under `src/`. If you're given a topic instead of an exact filename, first run "
+    "`find tests -iname '*<keyword>*'` to discover candidates — never guess a path.\n"
+    "You are skeptical by design: if `find` returns exactly one file, run it. "
+    "If it returns more than one file, you do NOT know which one the user meant — "
+    "do not run any of them and do not pick one for the user. Instead, STOP, list every "
+    "candidate file `find` returned, and ask the user which one they meant. "
+    "Guessing on a genuine ambiguity is a worse outcome than asking."
 )
 
 _BASH_TOOL: dict = {
@@ -256,7 +281,10 @@ def run_agent(task: str, cfg: dict, max_steps: int = 10) -> dict:
     cwd = str(Path.cwd())
     kage_src = str(Path(cwd) / "src" / "kage")
     kage_home = str(Path.home() / ".kage")
-    system_prompt = _AGENT_SYSTEM.format(cwd=cwd, kage_src=kage_src, kage_home=kage_home)
+    serve_port = cfg.get("serve_port", 11435)
+    system_prompt = _AGENT_SYSTEM.format(
+        cwd=cwd, kage_src=kage_src, kage_home=kage_home, serve_port=serve_port,
+    )
 
     ollama_base = cfg.get("ollama_url", "http://localhost:11434")
     url = ollama_base + "/api/chat"

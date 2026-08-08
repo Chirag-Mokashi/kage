@@ -1,0 +1,161 @@
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+
+def _extract_renderer():
+    cockpit_path = Path("/Users/mokashi/Projects/kage/src/kage/static/cockpit.html")
+    cockpit_content = cockpit_path.read_text()
+
+    escape_html_match = re.search(r"function escapeHtml\(s\) \{.*?\n  \}", cockpit_content, re.DOTALL)
+    render_markdown_match = re.search(
+        r"// CYCLE55-RENDERER-START\n(.*?)// CYCLE55-RENDERER-END", cockpit_content, re.DOTALL
+    )
+
+    assert escape_html_match is not None, "Could not find escapeHtml function in cockpit.html"
+    assert render_markdown_match is not None, "Could not find renderMarkdown function in cockpit.html"
+
+    return escape_html_match.group(0), render_markdown_match.group(1)
+
+
+# (js_input, must_contain, must_not_contain) -- verified against the real, shipped renderMarkdown
+CASES = [
+    (
+        "multiline paragraph keeps all lines",
+        "line one\\nline two\\nline three",
+        ["line one", "line two", "line three"],
+        [],
+    ),
+    (
+        "two paragraphs both survive separately",
+        "para one\\n\\npara two",
+        ["<p>para one</p>", "<p>para two</p>"],
+        [],
+    ),
+    (
+        "heading then prose is its own paragraph",
+        "## heading\\n\\nmore text",
+        ["<h3>heading</h3>", "<p>more text</p>"],
+        [],
+    ),
+    (
+        "safe https link renders as a real link",
+        "see [kage](https://github.com/example/kage) here",
+        ['<a href="https://github.com/example/kage"'],
+        [],
+    ),
+    (
+        "javascript: url does not render as a link",
+        "see [x](javascript:alert(1)) here",
+        [],
+        ["<a ", 'javascript:alert(1)"'],
+    ),
+    (
+        "italic renders without literal asterisks leaking through",
+        "this is *italic* text",
+        ["<em>italic</em>"],
+        ["<em>*italic*</em>"],
+    ),
+    (
+        "bold and italic together both work",
+        "*italic* and **bold**",
+        ["<em>italic</em>", "<strong>bold</strong>"],
+        [],
+    ),
+    (
+        "three bullets merge into one ul, no trailing empty li",
+        "- one\\n- two\\n- three",
+        ["<ul><li>one</li><li>two</li><li>three</li></ul>"],
+        ["<li></li>"],
+    ),
+    (
+        "xss attempt via raw tag stays inert (escape-first invariant)",
+        "<img src=x onerror=alert(1)>",
+        ["&lt;img"],
+        ["<img "],
+    ),
+    (
+        "bold payload does not become a live tag",
+        "**<img onerror=x>**",
+        [],
+        ["<img onerror"],
+    ),
+    (
+        "fenced code renders verbatim, not inline-substituted",
+        "```\\nlet x = **not bold** here;\\n```",
+        ["let x = **not bold** here;"],
+        ["<strong>"],
+    ),
+    (
+        "unclosed fence flushes its content instead of silently vanishing",
+        "before\\n```\\ncode line one\\ncode line two\\n",
+        ["before", "code line one", "code line two"],
+        [],
+    ),
+    (
+        "link text/url containing underscore or asterisk is not mangled by bold/italic",
+        "repo: [my_repo](https://github.com/a/snake_case_repo)",
+        ['<a href="https://github.com/a/snake_case_repo"', ">my_repo</a>"],
+        [],
+    ),
+]
+
+
+def test_render_markdown_matches_verified_cases():
+    node_path = shutil.which("node")
+    if node_path is None:
+        pytest.skip("node is not installed, skipping JS-backed renderer tests")
+
+    escape_html_js, render_markdown_js = _extract_renderer()
+
+    lines = ["let failures = [];", "function check(label, input, mustContain, mustNotContain) {"]
+    lines.append("  const out = renderMarkdown(input);")
+    lines.append("  const problems = [];")
+    lines.append("  mustContain.forEach(s => { if (!out.includes(s)) problems.push('missing ' + JSON.stringify(s)); });")
+    lines.append("  mustNotContain.forEach(s => { if (out.includes(s)) problems.push('contains forbidden ' + JSON.stringify(s)); });")
+    lines.append("  if (problems.length) failures.push(label + ': ' + problems.join('; ') + ' (output: ' + JSON.stringify(out) + ')');")
+    lines.append("}")
+
+    for label, js_input, must_contain, must_not_contain in CASES:
+        mc = json.dumps(must_contain)
+        mnc = json.dumps(must_not_contain)
+        lines.append(f'check({json.dumps(label)}, "{js_input}", {mc}, {mnc});')
+
+    lines.append("if (failures.length) { console.error(failures.join('\\n')); process.exit(1); }")
+    lines.append("console.log('all cases passed');")
+
+    script = escape_html_js + "\n" + render_markdown_js + "\n" + "\n".join(lines) + "\n"
+
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".mjs", delete=False) as f:
+        f.write(script)
+        temp_path = f.name
+
+    try:
+        result = subprocess.run(
+            [node_path, temp_path], capture_output=True, text=True, timeout=30
+        )
+    finally:
+        Path(temp_path).unlink(missing_ok=True)
+
+    assert result.returncode == 0, (
+        f"renderMarkdown test cases failed:\n{result.stdout}\n{result.stderr}"
+    )
+
+
+def test_render_markdown_escapes_before_any_replace():
+    _, render_markdown_js = _extract_renderer()
+
+    escape_pos = render_markdown_js.find("escapeHtml(")
+    replace_pos = render_markdown_js.find(".replace(")
+
+    assert escape_pos != -1, "Could not find escapeHtml( call in renderMarkdown"
+    assert replace_pos != -1, "Could not find .replace( call in renderMarkdown"
+    assert escape_pos < replace_pos, (
+        "escapeHtml must be called before any .replace() in renderMarkdown -- "
+        "this is the invariant the whole function's safety depends on"
+    )

@@ -12,6 +12,52 @@ a diagnosis-only cycle with no code changes), `0.50.0` (Cycle 50 and the
 Cycle 51.1 hotfix shipped in immediate succession and are recorded together
 under `0.51.0`), and `0.52.0` (Cycle 52 is still `[proposed, not started]`).
 
+## [0.54.0] — 2026-08-08
+
+Cockpit markdown rendering (Cycle 55) — reverses a locked security decision from Cycle 51's
+triage (item C4, "keep `textContent`") with a different, cheaper mechanism than the one that
+decision was actually weighing.
+
+- **Added:** `renderMarkdown`, a hand-rolled escape-first markdown renderer for cockpit chat and
+  agent-mode answers, replacing plain `textContent` rendering. No new dependency — the earlier
+  decision was specifically weighing `marked`+`DOMPurify` (a large third-party allowlist you'd
+  have to trust and keep patched), not this. Safety is a one-line, structurally-provable
+  invariant instead: `escapeHtml(raw)` runs first, before any markdown rule, so no rule can ever
+  reintroduce a live tag from attacker-controlled text — verified against ~20 adversarial
+  payloads (script tags, event-handler attributes, `javascript:`/`data:` URLs, attribute
+  quote-breakout attempts) across two independent cold reviews plus a consolidated
+  implementation review, all clean.
+- Supports bold, italic, inline code, fenced code blocks, headings, ordered/unordered lists
+  (merged into one `<ul>`/`<ol>`, not one per item), and `http(s)://`-only links (mirrors the
+  existing `webapi._is_safe_url` pattern). Deliberately does not support checkboxes or tables —
+  cut on measurement, not taste: 0 of 81 sampled real chat answers used either.
+- Architecture is segment-then-substitute, not one chained regex pass: text is split into typed
+  blocks first (paragraph/heading/list-item/fenced-code), then inline rules run per-block on
+  plain text only, so a later rule can never match text an earlier rule already turned into
+  HTML — the class of bug a flat regex chain is prone to.
+- **Fixed (found in a consolidated implementation cold review):** an unclosed code fence (odd
+  number of `` ``` `` delimiters — plausible from truncated model output) silently dropped
+  everything from the fence onward, sometimes the entire message, with no indication anything
+  was wrong. Not a security bug — escape-first held throughout — but the same silent-failure
+  pattern this repo has closed before (Cycle 37, Cycle 45.2).
+- 7 real bugs found and fixed across this cycle's build, all verified by actually executing the
+  code, not by reading diffs: paragraph/blank-line text loss, a non-matching link regex, italic
+  leaving literal delimiters visible, a trailing empty list item, a fixed link's own HTML getting
+  re-mangled by the very next inline rule in the same pass, the unclosed-fence bug above, and one
+  cloud-introduced bug in the test file's own generator (unescaped quotes breaking generated JS).
+- `tests/test_cockpit_render.py` (new, 2 tests): extracts the live renderer from `cockpit.html`
+  via marker comments, runs 13 cases through real `node` execution (skips gracefully if `node`
+  is absent), plus one dependency-free structural assertion that `escapeHtml` is called before
+  any substitution rule — the invariant the whole design depends on.
+- **Fixed:** every push since `scripts/cockpit_live_test.py` landed had been silently failing CI
+  in under a minute — its filename matches pytest's default `*_test.py` collection glob even
+  though it's a manual live-test harness under `scripts/`, not `tests/`, with module-level code
+  that unconditionally reads `~/.kage/config.json` (absent on a fresh CI runner), crashing
+  pytest during collection before any of the real tests ran. `testpaths = ["tests"]` in
+  `pyproject.toml`'s pytest config fixes it — the same class of fix as the two prior CI breaks
+  in this repo's history, and the principled one: it protects against any future file anywhere
+  in the repo accidentally matching pytest's naming convention, not just this one script.
+
 ## [0.53.0] — 2026-08-08
 
 Scout resilience (Cycle 53) plus a hotfix that had already shipped live the

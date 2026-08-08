@@ -38,6 +38,7 @@ rerank = [
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]
+testpaths = ["tests"]
 
 [tool.pyright]
 extraPaths = ["tests"]

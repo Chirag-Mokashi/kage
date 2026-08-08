@@ -9,7 +9,7 @@ import pytest
 
 
 def _extract_renderer():
-    cockpit_path = Path("/Users/mokashi/Projects/kage/src/kage/static/cockpit.html")
+    cockpit_path = Path(__file__).resolve().parent.parent / "src" / "kage" / "static" / "cockpit.html"
     cockpit_content = cockpit_path.read_text()
 
     escape_html_match = re.search(r"function escapeHtml\(s\) \{.*?\n  \}", cockpit_content, re.DOTALL)

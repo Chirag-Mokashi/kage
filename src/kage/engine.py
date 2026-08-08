@@ -290,6 +290,7 @@ def run_agent(task: str, cfg: dict, max_steps: int = 10) -> dict:
     url = ollama_base + "/api/chat"
     model = cfg.get("ollama_model", "qwen3:14b")
     num_ctx = cfg.get("ollama_num_ctx", 16384)
+    bash_timeout = cfg.get("agent_bash_timeout", 120)
 
     messages: list[dict] = [
         {"role": "system", "content": system_prompt},
@@ -333,7 +334,7 @@ def run_agent(task: str, cfg: dict, max_steps: int = 10) -> dict:
             if _DESTRUCTIVE.search(cmd):
                 output = "[BLOCKED: destructive command — requires explicit user confirmation]"
             else:
-                output = _run_bash(cmd)
+                output = _run_bash(cmd, timeout=bash_timeout)
             steps.append({"cmd": cmd, "output": output})
             messages.append({
                 "role": "tool",

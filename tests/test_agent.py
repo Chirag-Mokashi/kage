@@ -142,6 +142,33 @@ def test_run_agent_max_steps(monkeypatch):
     assert len(result["steps"]) == 3
 
 
+def test_run_agent_respects_configured_bash_timeout(monkeypatch):
+    responses = [
+        {"message": {"content": "", "tool_calls": [{"id": "c3", "function": {"name": "bash", "arguments": {"command": "sleep 5"}}}]}},
+        {"message": {"content": "done", "tool_calls": None}},
+    ]
+    monkeypatch.setattr(engine._urllib_req, "urlopen", _make_urlopen(responses))
+    result = engine.run_agent("run slow thing", {"agent_bash_timeout": 1})
+    assert "timed out after 1s" in result["steps"][0]["output"]
+
+
+def test_run_agent_default_bash_timeout_is_120(monkeypatch):
+    captured = {}
+
+    def fake_run_bash(cmd, timeout=15):
+        captured["timeout"] = timeout
+        return "hi"
+
+    monkeypatch.setattr(engine, "_run_bash", fake_run_bash)
+    responses = [
+        {"message": {"content": "", "tool_calls": [{"id": "c4", "function": {"name": "bash", "arguments": {"command": "echo hi"}}}]}},
+        {"message": {"content": "done", "tool_calls": None}},
+    ]
+    monkeypatch.setattr(engine._urllib_req, "urlopen", _make_urlopen(responses))
+    engine.run_agent("run something", {})
+    assert captured["timeout"] == 120
+
+
 def test_agent_endpoint_success(live_server, monkeypatch):
     base_url = live_server
     monkeypatch.setattr(engine, "run_agent", MagicMock(return_value={"steps": [], "answer": "ok", "step_count": 0}))

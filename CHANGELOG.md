@@ -8,9 +8,49 @@ minor bumps below are per-cycle, not strictly semver-load-bearing).
 Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is still
 `[proposed, not started]`), `0.41.0` (Cycles 41 and 42 shipped in a single
 commit and are recorded together under `0.42.0`), `0.47.0` (Cycle 47 was
-a diagnosis-only cycle with no code changes), and `0.50.0` (Cycle 50 and the
+a diagnosis-only cycle with no code changes), `0.50.0` (Cycle 50 and the
 Cycle 51.1 hotfix shipped in immediate succession and are recorded together
-under `0.51.0`).
+under `0.51.0`), and `0.52.0` (Cycle 52 is still `[proposed, not started]`).
+
+## [0.53.0] — 2026-08-08
+
+Scout resilience (Cycle 53) plus a hotfix that had already shipped live the
+day before it was formally documented (Cycle 54).
+
+- **Added (Cycle 53):** a provider fallback chain for Scout's Stage 3 cloud
+  call — `scout.cloud_provider` now accepts a string (unchanged) or an
+  ordered list; on failure, the next provider in the chain is tried, with
+  every attempt audited (`scout_provider_failed`) and printed visibly. Fixes
+  a real live failure (2026-08-06): a free-tier OpenRouter rate limit
+  discarded an entire Scout run's local work — all 5 sources re-fetched, the
+  local shortlist thrown away, every deep-fetch thrown away — because one
+  remote call failed at the very last step.
+- **Added (Cycle 53):** a pre-cloud checkpoint. The corpus is now persisted
+  to disk (atomically, via the existing `warm.atomic_write_json`) after
+  Stage 2 (deep fetch + local triage — the expensive part) and before
+  Stage 3 (the cloud call). A failed Stage 3 no longer discards that work;
+  the next `run` invocation auto-resumes from a fresh (24h TTL) checkpoint
+  with a visible receipt, skipping fetch and shortlisting entirely.
+- **Fixed (Cycle 53):** Scout's shell-llm dispatch (`claude-opus`/
+  `claude-sonnet`) never raised on failure — a bare `subprocess.run` with no
+  returncode check — so a fallback chain would have silently never fired for
+  exactly the provider type most likely to need it (shared OAuth quota). Also
+  silently ignored the configured `model`. Both fixed by deleting the inline
+  reimplementation and delegating to `cloud._dispatch_shell_llm`, an
+  existing, independently-tested primitive that already does this correctly.
+- **Fixed (Cycle 53, found in a post-implementation cold review):**
+  `_read_checkpoint`'s TTL/age computation lived outside the try/except
+  guarding JSON parsing — a checkpoint `created_at` lacking a UTC offset
+  parsed successfully as a naive datetime but crashed on subtraction against
+  an aware `now()`, contradicting the function's own fail-open promise.
+  Live-reproduced before and after the fix.
+- **Added (Cycle 54, hotfix, shipped 2026-08-06/07):** `agent_bash_timeout`
+  config key (default 120s) replaces a hardcoded 15s ceiling on cockpit
+  Agent mode's bash tool, which was silently killing any real local task
+  (`kage reindex`, `kage scout run`) that legitimately took longer.
+- Three cold-review passes across this release (2 on the Cycle 53 design
+  before any code existed, 1 on the applied implementation) found and fixed
+  5 real bugs total before shipping. Full suite: 1411 passed (was 1394).
 
 ## [0.51.1] — 2026-08-05
 

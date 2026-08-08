@@ -1217,6 +1217,7 @@ def test_run_shell_llm_calls_subprocess_not_adk(monkeypatch, tmp_path):
         store = MagicMock()
 
     fake_proc = MagicMock()
+    fake_proc.returncode = 0
     fake_proc.stdout = "## Scout Report\n- item1"
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess_calls.append(a) or fake_proc)
     monkeypatch.setattr(scout, "runtime", FakeRuntime())
@@ -1235,8 +1236,11 @@ def test_run_shell_llm_calls_subprocess_not_adk(monkeypatch, tmp_path):
 
     scout.run("run")
     assert len(subprocess_calls) == 1
+    # Cycle 53: shell-llm dispatch now goes through cloud._dispatch_shell_llm, which
+    # invokes ["--print", "--model", model, prompt] rather than the old ["-p", prompt].
     assert subprocess_calls[0][0][0] == "claude"
-    assert subprocess_calls[0][0][1] == "-p"
+    assert subprocess_calls[0][0][1] == "--print"
+    assert subprocess_calls[0][0][2] == "--model"
     # shell-llm path: only ScoutBroad runner created, not ScoutIntegrate
     assert "kage-scout-int" not in runner_app_names
 
@@ -1268,8 +1272,11 @@ def test_run_shell_llm_formats_today_and_project(monkeypatch, tmp_path):
         store = MagicMock()
 
     fake_proc = MagicMock()
+    fake_proc.returncode = 0
     fake_proc.stdout = "report"
-    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: captured_prompt.append(a[0][2]) or fake_proc)
+    # Cycle 53: prompt is now the last element (["cmd", "--print", "--model", model, prompt]),
+    # not index 2 (the old ["cmd", "-p", prompt] shape).
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: captured_prompt.append(a[0][-1]) or fake_proc)
     monkeypatch.setattr(scout, "runtime", FakeRuntime())
     monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"seen"})
     monkeypatch.setattr(scout, "fetch", lambda cfg: [item])
@@ -1291,6 +1298,224 @@ def test_run_shell_llm_formats_today_and_project(monkeypatch, tmp_path):
     assert "myproject" in prompt
     assert "{today}" not in prompt
     assert "{project}" not in prompt
+
+
+def test_provider_chain_bare_string():
+    """Legacy shape: a bare string becomes a single-item chain."""
+    cfg = {"scout": {"cloud_provider": "openrouter-reason"}}
+    assert scout._provider_chain(cfg) == ["openrouter-reason"]
+
+
+def test_provider_chain_list():
+    """A list is returned verbatim, in order."""
+    cfg = {"scout": {"cloud_provider": ["openrouter-reason", "openrouter-claude"]}}
+    assert scout._provider_chain(cfg) == ["openrouter-reason", "openrouter-claude"]
+
+
+def test_provider_chain_missing_key_defaults():
+    assert scout._provider_chain({}) == ["openrouter-free"]
+
+
+def test_provider_chain_empty_list_defaults():
+    cfg = {"scout": {"cloud_provider": []}}
+    assert scout._provider_chain(cfg) == ["openrouter-free"]
+
+
+def test_provider_chain_non_string_junk_filtered():
+    cfg = {"scout": {"cloud_provider": [123, None, "openrouter-reason", 4.5]}}
+    assert scout._provider_chain(cfg) == ["openrouter-reason"]
+
+
+def test_run_provider_fallback_uses_second_on_failure(monkeypatch, tmp_path):
+    """First provider in chain raises -> second is tried -> run succeeds with a DIFFERENT provider."""
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeSess:
+        id = "s1"
+        state = {"shortlist_indices": "1. T", "report": "## Scout Report\n- ok"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": ["openrouter-broken", "openrouter-good"]}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    seen_providers = []
+    def fake_build_integrate(cfg, provider=None):
+        seen_providers.append(provider)
+        if provider == "openrouter-broken":
+            raise RuntimeError("simulated failure")
+        return None
+
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"seen"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: [item])
+    monkeypatch.setattr(scout, "build_broad_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "build_integrate_pipeline", fake_build_integrate)
+    monkeypatch.setattr(scout, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(scout, "_parse_shortlist_indices", lambda *a: [item])
+    monkeypatch.setattr(scout, "_fetch_full", lambda it: "full body")
+    monkeypatch.setattr(scout, "_corpus_enriched", lambda *a: "enriched corpus")
+    monkeypatch.setattr(scout, "_resolve_context", lambda *a: (None, "kage", None))
+    monkeypatch.setattr(scout, "_write_report", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_update_cache", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_token_log", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "deposit_to_queue", lambda *a, **kw: None)
+
+    scout.run("run")
+    assert seen_providers == ["openrouter-broken", "openrouter-good"]
+    assert seen_providers[0] != seen_providers[1]
+
+
+def test_run_provider_fallback_all_fail_raises(monkeypatch, tmp_path):
+    """Every provider in the chain fails -> the exception propagates, no empty report."""
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeSess:
+        id = "s1"
+        state = {"shortlist_indices": "1. T"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": ["openrouter-a", "openrouter-b"]}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    import pytest
+
+    def always_raise(cfg, provider=None):
+        raise RuntimeError(f"fail:{provider}")
+
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"seen"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: [item])
+    monkeypatch.setattr(scout, "build_broad_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "build_integrate_pipeline", always_raise)
+    monkeypatch.setattr(scout, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(scout, "_parse_shortlist_indices", lambda *a: [item])
+    monkeypatch.setattr(scout, "_fetch_full", lambda it: "full body")
+    monkeypatch.setattr(scout, "_corpus_enriched", lambda *a: "enriched corpus")
+    monkeypatch.setattr(scout, "_resolve_context", lambda *a: (None, "kage", None))
+    monkeypatch.setattr(scout, "_token_log", lambda *a, **kw: None)
+
+    with pytest.raises(RuntimeError, match="fail:openrouter-b"):
+        scout.run("run")
+
+
+def test_run_provider_fallback_audits_failure(monkeypatch, tmp_path):
+    """A failed provider attempt writes a scout_provider_failed audit event."""
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeSess:
+        id = "s1"
+        state = {"shortlist_indices": "1. T", "report": "## Scout Report\n- ok"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": ["openrouter-broken", "openrouter-good"]}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    audited = []
+    def fake_build_integrate(cfg, provider=None):
+        if provider == "openrouter-broken":
+            raise RuntimeError("simulated failure")
+        return None
+
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"seen"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: [item])
+    monkeypatch.setattr(scout, "build_broad_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "build_integrate_pipeline", fake_build_integrate)
+    monkeypatch.setattr(scout, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(scout, "_parse_shortlist_indices", lambda *a: [item])
+    monkeypatch.setattr(scout, "_fetch_full", lambda it: "full body")
+    monkeypatch.setattr(scout, "_corpus_enriched", lambda *a: "enriched corpus")
+    monkeypatch.setattr(scout, "_resolve_context", lambda *a: (None, "kage", None))
+    monkeypatch.setattr(scout, "_write_report", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_update_cache", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_token_log", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "deposit_to_queue", lambda *a, **kw: None)
+    monkeypatch.setattr(scout._privacy, "_write_audit", lambda rec: audited.append(rec))
+
+    scout.run("run")
+    failure_events = [a for a in audited if a.get("type") == "scout_provider_failed"]
+    assert len(failure_events) == 1
+    assert failure_events[0]["provider"] == "openrouter-broken"
+    assert failure_events[0]["attempt"] == 0
+
+
+def test_run_shell_llm_provider_fails_over_to_next(monkeypatch, tmp_path):
+    """Shell-llm provider raising CloudError (Cycle 53 fix) triggers fallback -- this is the
+    regression test for the review 1 finding: the OLD inline subprocess dispatch never raised
+    on failure, so a fallback chain would have silently never fired for this provider type."""
+    from kage.cloud import CloudError
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeConfig:
+        data = {
+            "scout": {"cloud_provider": ["claude-sonnet", "openrouter-good"]},
+            "providers": {"claude-sonnet": {"type": "shell-llm", "command": "claude", "model": "claude-sonnet-4-6"}},
+        }
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    class FakeSess:
+        id = "s1"
+        state = {"shortlist_indices": "1. T", "report": "## Scout Report\n- ok"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+
+    dispatch_calls = []
+    def fake_dispatch_shell_llm(pcfg, key, system, messages):
+        dispatch_calls.append(pcfg.get("command"))
+        raise CloudError("claude CLI exited 1")
+
+    monkeypatch.setattr(scout._cloud, "_dispatch_shell_llm", fake_dispatch_shell_llm)
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"seen"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: [item])
+    monkeypatch.setattr(scout, "build_broad_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "build_integrate_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(scout, "_parse_shortlist_indices", lambda *a: [item])
+    monkeypatch.setattr(scout, "_fetch_full", lambda it: "full body")
+    monkeypatch.setattr(scout, "_corpus_enriched", lambda *a: "enriched corpus")
+    monkeypatch.setattr(scout, "_resolve_context", lambda *a: (None, "kage", None))
+    monkeypatch.setattr(scout, "_write_report", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_update_cache", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_token_log", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "deposit_to_queue", lambda *a, **kw: None)
+
+    scout.run("run")
+    assert dispatch_calls == ["claude"]
 
 
 def test_deposit_loop_two_tier1_cards(monkeypatch, tmp_path):
@@ -1317,6 +1542,7 @@ def test_deposit_loop_two_tier1_cards(monkeypatch, tmp_path):
         store = MagicMock()
 
     fake_proc = MagicMock()
+    fake_proc.returncode = 0
     fake_proc.stdout = "## Tier 1 — Actionable\n\n### [hn] Alpha\n**Tech:** foo\n\n### [hn] Beta\n**Tech:** bar\n\n## Tier 2\n"
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: fake_proc)
     monkeypatch.setattr(scout, "runtime", FakeRuntime())
@@ -1364,6 +1590,7 @@ def test_deposit_loop_tier2_not_deposited(monkeypatch, tmp_path):
         store = MagicMock()
 
     fake_proc = MagicMock()
+    fake_proc.returncode = 0
     fake_proc.stdout = "## Tier 1 — Actionable\n\n### [hn] Alpha\n**Tech:** foo\n\n## Tier 2 — Good to Know\n\n### [hn] Beta\n**Tech:** bar\n"
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: fake_proc)
     monkeypatch.setattr(scout, "runtime", FakeRuntime())
@@ -1410,6 +1637,7 @@ def test_deposit_loop_none_tier1(monkeypatch, tmp_path):
         store = MagicMock()
 
     fake_proc = MagicMock()
+    fake_proc.returncode = 0
     fake_proc.stdout = "## Tier 1 — Actionable\n\n(none)\n\n## Tier 2\n"
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: fake_proc)
     monkeypatch.setattr(scout, "runtime", FakeRuntime())
@@ -1455,6 +1683,7 @@ def test_deposit_loop_trailing_card_no_boundary(monkeypatch, tmp_path):
         store = MagicMock()
 
     fake_proc = MagicMock()
+    fake_proc.returncode = 0
     fake_proc.stdout = "## Tier 1 — Actionable\n\n### [hn] Alpha\n**Tech:** foo\n"
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: fake_proc)
     monkeypatch.setattr(scout, "runtime", FakeRuntime())
@@ -1524,3 +1753,296 @@ def test_inject_sources_audit_miss_path():
     rewritten_text, misses = _inject_sources(text, title_url_map)
     assert "**Source:** https://github.com/known-repo" in rewritten_text
     assert misses == ["[github] unknown-repo"]
+
+
+def test_write_checkpoint_captures_enriched_and_items(monkeypatch, tmp_path):
+    """A checkpoint written after Stage 2 (before a failing Stage 3) contains both enriched
+    and items -- verified on disk since a failed run never reaches cleanup."""
+    import json, pytest
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeSess:
+        id = "s1"
+        state = {"shortlist_indices": "1. T"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": "openrouter-broken"}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    def always_raise(cfg, provider=None):
+        raise RuntimeError("simulated Stage 3 failure")
+
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"seen"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: [item])
+    monkeypatch.setattr(scout, "build_broad_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "build_integrate_pipeline", always_raise)
+    monkeypatch.setattr(scout, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(scout, "_parse_shortlist_indices", lambda *a: [item])
+    monkeypatch.setattr(scout, "_fetch_full", lambda it: "full body")
+    monkeypatch.setattr(scout, "_corpus_enriched", lambda *a: "enriched corpus text")
+    monkeypatch.setattr(scout, "_resolve_context", lambda *a: (None, "kage", None))
+    monkeypatch.setattr(scout, "_token_log", lambda *a, **kw: None)
+
+    with pytest.raises(RuntimeError, match="simulated Stage 3 failure"):
+        scout.run("run")
+
+    checkpoint = json.loads((tmp_path / "scout" / "checkpoint.json").read_text())
+    assert checkpoint["enriched"] == "enriched corpus text"
+    assert checkpoint["items"] == [item]
+    assert checkpoint["mode"] == "run"
+
+
+def test_run_resumes_from_fresh_checkpoint_skips_fetch(monkeypatch, tmp_path):
+    """A fresh, valid checkpoint makes run() skip fetch()/Stage 1 entirely."""
+    import json, datetime
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeSess:
+        id = "s1"
+        state = {"report": "## Scout Report\n- ok"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": "openrouter-good"}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    checkpoint_dir = tmp_path / "scout"
+    checkpoint_dir.mkdir(parents=True)
+    (checkpoint_dir / "checkpoint.json").write_text(json.dumps({
+        "schema": 1,
+        "created_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "mode": "run",
+        "enriched": "resumed corpus",
+        "items": [item],
+    }))
+
+    def fetch_raises(cfg):
+        raise AssertionError("fetch() should not be called when resuming from a checkpoint")
+
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"seen"})
+    monkeypatch.setattr(scout, "fetch", fetch_raises)
+    monkeypatch.setattr(scout, "build_integrate_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(scout, "_resolve_context", lambda *a: (None, "kage", None))
+    monkeypatch.setattr(scout, "_write_report", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_update_cache", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "deposit_to_queue", lambda *a, **kw: None)
+
+    scout.run("run")
+
+
+def test_run_ignores_expired_checkpoint(monkeypatch, tmp_path):
+    """A checkpoint older than the TTL is deleted and ignored; fetch() runs normally."""
+    import json, datetime
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": "openrouter-good"}, "scout_checkpoint_ttl_hours": 24}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    checkpoint_dir = tmp_path / "scout"
+    checkpoint_dir.mkdir(parents=True)
+    old_time = datetime.datetime.now().astimezone() - datetime.timedelta(hours=48)
+    (checkpoint_dir / "checkpoint.json").write_text(json.dumps({
+        "schema": 1,
+        "created_at": old_time.isoformat(timespec="seconds"),
+        "mode": "run",
+        "enriched": "stale corpus",
+        "items": [item],
+    }))
+
+    fetch_calls = []
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"old"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: fetch_calls.append(1) or [])
+
+    scout.run("run")
+    assert fetch_calls == [1]
+    assert not (checkpoint_dir / "checkpoint.json").exists()
+
+
+def test_run_ignores_corrupt_checkpoint(monkeypatch, tmp_path):
+    """Malformed checkpoint JSON is deleted and ignored; the run completes normally via fetch()."""
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": "openrouter-good"}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    checkpoint_dir = tmp_path / "scout"
+    checkpoint_dir.mkdir(parents=True)
+    (checkpoint_dir / "checkpoint.json").write_text("{not valid json")
+
+    fetch_calls = []
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"old"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: fetch_calls.append(1) or [])
+
+    result = scout.run("run")
+    assert fetch_calls == [1]
+    assert result == ""
+    assert not (checkpoint_dir / "checkpoint.json").exists()
+
+
+def test_run_deletes_checkpoint_after_success(monkeypatch, tmp_path):
+    """A successful run cleans up its own checkpoint."""
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeSess:
+        id = "s1"
+        state = {"shortlist_indices": "1. T", "report": "## Scout Report\n- ok"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": "openrouter-good"}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"seen"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: [item])
+    monkeypatch.setattr(scout, "build_broad_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "build_integrate_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(scout, "_parse_shortlist_indices", lambda *a: [item])
+    monkeypatch.setattr(scout, "_fetch_full", lambda it: "full body")
+    monkeypatch.setattr(scout, "_corpus_enriched", lambda *a: "enriched corpus")
+    monkeypatch.setattr(scout, "_resolve_context", lambda *a: (None, "kage", None))
+    monkeypatch.setattr(scout, "_write_report", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_update_cache", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_token_log", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "deposit_to_queue", lambda *a, **kw: None)
+
+    scout.run("run")
+    assert not (tmp_path / "scout" / "checkpoint.json").exists()
+
+
+def test_dry_run_and_bootstrap_write_no_checkpoint(monkeypatch, tmp_path):
+    """Neither dry-run nor bootstrap ever writes a checkpoint -- both stop before Stage 3."""
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeSess:
+        id = "s1"
+        state = {"shortlist_indices": "1. T"}
+    class FakeSvc:
+        async def create_session(self, **kw): return FakeSess()
+        async def get_session(self, **kw): return FakeSess()
+    class FakeRun:
+        session_service = FakeSvc()
+        def run(self, **kw): return iter([])
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": "openrouter-good"}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: set())
+    monkeypatch.setattr(scout, "fetch", lambda cfg: [item])
+    monkeypatch.setattr(scout, "build_broad_pipeline", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "InMemoryRunner", lambda *a, **kw: FakeRun())
+    monkeypatch.setattr(scout, "_token_log", lambda *a, **kw: None)
+    monkeypatch.setattr(scout, "_update_cache", lambda *a, **kw: None)
+
+    scout.run("dry-run")
+    assert not (tmp_path / "scout" / "checkpoint.json").exists()
+
+    scout.run("bootstrap")
+    assert not (tmp_path / "scout" / "checkpoint.json").exists()
+
+
+def test_run_does_not_resume_bootstrap_checkpoint(monkeypatch, tmp_path):
+    """A checkpoint recorded with mode='bootstrap' is never resumed by a 'run' invocation --
+    a defensive guard, even though bootstrap itself never writes one in practice."""
+    import json, datetime
+    item = {"source": "hn", "title": "T", "url": "http://x", "score": 1, "snippet": "s"}
+
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": "openrouter-good"}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    checkpoint_dir = tmp_path / "scout"
+    checkpoint_dir.mkdir(parents=True)
+    (checkpoint_dir / "checkpoint.json").write_text(json.dumps({
+        "schema": 1,
+        "created_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "mode": "bootstrap",
+        "enriched": "should not be used",
+        "items": [item],
+    }))
+
+    fetch_calls = []
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"old"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: fetch_calls.append(1) or [])
+
+    scout.run("run")
+    assert fetch_calls == [1]
+
+
+def test_run_ignores_checkpoint_with_naive_created_at(monkeypatch, tmp_path):
+    """A checkpoint whose created_at lacks a UTC offset (naive datetime) is treated as
+    corrupt, not a crash. Cold review 2026-08-08 found this raised an unguarded TypeError
+    (offset-naive vs offset-aware subtraction) outside the corruption try/except."""
+    import json
+    class FakeConfig:
+        data = {"scout": {"cloud_provider": "openrouter-good"}}
+        home = tmp_path
+    class FakeRuntime:
+        config = FakeConfig()
+        store = MagicMock()
+
+    checkpoint_dir = tmp_path / "scout"
+    checkpoint_dir.mkdir(parents=True)
+    (checkpoint_dir / "checkpoint.json").write_text(json.dumps({
+        "schema": 1,
+        "created_at": "2026-08-08T10:00:00",
+        "mode": "run",
+        "enriched": "x",
+        "items": [],
+    }))
+
+    fetch_calls = []
+    monkeypatch.setattr(scout, "runtime", FakeRuntime())
+    monkeypatch.setattr(scout, "_load_seen_cache", lambda: {"old"})
+    monkeypatch.setattr(scout, "fetch", lambda cfg: fetch_calls.append(1) or [])
+
+    result = scout.run("run")
+    assert fetch_calls == [1]
+    assert result == ""
+    assert not (checkpoint_dir / "checkpoint.json").exists()

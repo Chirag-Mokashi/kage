@@ -8,6 +8,8 @@ from kage import http as _http
 from kage import privacy as _privacy
 from kage import guard
 from kage import runtime
+from kage import cloud as _cloud
+from kage import warm as _warm
 from kage.cli import _search, _disclosure_gate
 from kage.context import _resolve_context
 from kage.librarian import deposit_to_queue
@@ -290,6 +292,78 @@ def _update_cache(cache: set, items) -> None:
     path.write_text(json.dumps(sorted(cache)))
 
 
+def _checkpoint_path():
+    """Path to Scout's pre-cloud checkpoint (Cycle 53 Slice B), under the KAGE_HOME-aware
+    scout tree -- mirrors _cache_path()."""
+    return runtime.config.home / "scout" / "checkpoint.json"
+
+
+def _write_checkpoint(mode: str, enriched: str, items: list[dict]) -> None:
+    """Persist Stage-2 output (the expensive local work: deep fetch + per-item triage)
+    before the cloud call, so a failed Stage 3 doesn't discard it. Atomic write via
+    warm.atomic_write_json -- the fail-open read side below only degrades gracefully if
+    what it might read is coherent JSON or nothing, never a half-written file."""
+    _warm.atomic_write_json(_checkpoint_path(), {
+        "schema": 1,
+        "created_at": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "mode": mode,
+        "enriched": enriched,
+        "items": items,
+    })
+
+
+def _read_checkpoint(mode: str, cfg: dict) -> dict | None:
+    """Return a resumable checkpoint ({"enriched", "items", "age_hours"}), or None if
+    missing, corrupt, expired, or written for a different mode. Fail-open on corruption --
+    a checkpoint is a cache, not a source of truth; the source of truth is the network."""
+    path = _checkpoint_path()
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text())
+        created_at = _dt.datetime.fromisoformat(data["created_at"])
+        enriched = data["enriched"]
+        items = data["items"]
+        cp_mode = data["mode"]
+        # Cold review 2026-08-08: age must be computed inside this try, not after it --
+        # a created_at lacking a UTC offset (e.g. a hand-edited or externally-written
+        # checkpoint) parses successfully as a naive datetime, and subtracting it from
+        # an aware now() raises TypeError outside any guard, crashing run() instead of
+        # degrading -- reproduced live, contradicting this function's own fail-open promise.
+        ttl_hours = cfg.get("scout_checkpoint_ttl_hours", 24)
+        age = _dt.datetime.now().astimezone() - created_at
+        age_hours = round(age.total_seconds() / 3600, 1)
+    except (OSError, ValueError, KeyError, TypeError):
+        path.unlink(missing_ok=True)
+        _privacy._write_audit({
+            "type": "scout_checkpoint_corrupt",
+            "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        })
+        return None
+
+    if cp_mode != mode:
+        return None
+
+    if age > _dt.timedelta(hours=ttl_hours):
+        path.unlink(missing_ok=True)
+        _privacy._write_audit({
+            "type": "scout_checkpoint_expired",
+            "mode": mode,
+            "age_hours": age_hours,
+            "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        })
+        return None
+
+    _privacy._write_audit({
+        "type": "scout_checkpoint_resumed",
+        "mode": mode,
+        "items": len(items),
+        "age_hours": age_hours,
+        "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+    })
+    return {"enriched": enriched, "items": items, "age_hours": age_hours}
+
+
 def scout_recall(query: str) -> list[dict]:
     """ADK tool for the cloud stage — resolves identity/project, searches memory, gates via _disclosure_gate, returns only allowed excerpts (the v1 egress chokepoint)."""
     cfg = runtime.config.data
@@ -335,6 +409,13 @@ def _litellm_target(provider: str, cfg: dict) -> tuple[str, str | None, str | No
     return model, api_key, api_base
 
 
+def _provider_chain(cfg: dict) -> list[str]:
+    """scout.cloud_provider as an ordered list. Accepts a bare string (legacy) or a list.
+    Empty/malformed -> the historical single default, never an empty chain."""
+    raw = cfg.get("scout", {}).get("cloud_provider", "openrouter-free")
+    chain = [raw] if isinstance(raw, str) else [p for p in (raw or []) if isinstance(p, str)]
+    return chain or ["openrouter-free"]
+
 
 def _parse_shortlist_indices(text: str, items: list[dict]) -> list[dict]:
     """Extract item indices from ScoutBroad's shortlist output (1-indexed)."""
@@ -364,9 +445,10 @@ def build_broad_pipeline(cfg: dict) -> Workflow:
     return Workflow(name="ScoutBroad", edges=[(START, broad)])
 
 
-def build_integrate_pipeline(cfg: dict) -> Workflow:
+def build_integrate_pipeline(cfg: dict, provider: str | None = None) -> Workflow:
     """1-node Workflow: ScoutIntegrate classification on enriched corpus (cloud)."""
-    provider = cfg.get("scout", {}).get("cloud_provider", "openrouter-free")
+    if provider is None:
+        provider = _provider_chain(cfg)[0]
     model_str, api_key, api_base = _litellm_target(provider, cfg)
     kwargs = {"model": model_str}
     if api_key:
@@ -414,7 +496,7 @@ def _corpus(items) -> str:
 
 
 
-def _write_report(mode: str, final: str) -> None:
+def _write_report(mode: str, final: str, provider: str = "") -> None:
     if mode == "bootstrap":
         filename = "bootstrap.md"
     else:
@@ -427,6 +509,7 @@ def _write_report(mode: str, final: str) -> None:
         "type": "scout_report",
         "mode": mode,
         "path": str(output_path),
+        "provider": provider,
         "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")
     })
 
@@ -489,82 +572,107 @@ def run(mode: str) -> str:
     if mode == "run" and not cache:
         raise RuntimeError("seen-cache empty — run: kage scout bootstrap")
 
-    items = [it for it in fetch(cfg) if _key(it) not in cache]
-    if not items:
-        return ""
+    checkpoint = _read_checkpoint(mode, cfg) if mode == "run" else None
+    if checkpoint is not None:
+        items = checkpoint["items"]
+        enriched = checkpoint["enriched"]
+        print(
+            f"[kage] ↻ scout: resuming from checkpoint "
+            f"({len(items)} items, {checkpoint['age_hours']}h ago) — skipping fetch + shortlist"
+        )
+    else:
+        items = [it for it in fetch(cfg) if _key(it) not in cache]
+        if not items:
+            return ""
 
-    # Stage 1: numbered shallow corpus → shortlist indices (local Qwen3)
-    numbered = "\n".join(
-        f"{i+1}. [{it['source']}] {it['title']} — {it.get('snippet','')}"
-        for i, it in enumerate(items)
-    )
-    runner1 = InMemoryRunner(node=build_broad_pipeline(cfg), app_name="kage-scout-broad")
-    sess1 = asyncio.run(runner1.session_service.create_session(app_name="kage-scout-broad", user_id="kage"))
-    list(runner1.run(user_id="kage", session_id=sess1.id, new_message=types.Content(role="user", parts=[types.Part(text=numbered)])))
-    sess1 = asyncio.run(runner1.session_service.get_session(app_name="kage-scout-broad", user_id="kage", session_id=sess1.id))
-    shortlist_text = (sess1.state.get("shortlist_indices") or "") if sess1 else ""
+        # Stage 1: numbered shallow corpus → shortlist indices (local Qwen3)
+        numbered = "\n".join(
+            f"{i+1}. [{it['source']}] {it['title']} — {it.get('snippet','')}"
+            for i, it in enumerate(items)
+        )
+        runner1 = InMemoryRunner(node=build_broad_pipeline(cfg), app_name="kage-scout-broad")
+        sess1 = asyncio.run(runner1.session_service.create_session(app_name="kage-scout-broad", user_id="kage"))
+        list(runner1.run(user_id="kage", session_id=sess1.id, new_message=types.Content(role="user", parts=[types.Part(text=numbered)])))
+        sess1 = asyncio.run(runner1.session_service.get_session(app_name="kage-scout-broad", user_id="kage", session_id=sess1.id))
+        shortlist_text = (sess1.state.get("shortlist_indices") or "") if sess1 else ""
 
-    # dry-run and bootstrap stop here — no cloud cost
-    if mode in ("dry-run", "bootstrap"):
-        if mode == "bootstrap":
-            _update_cache(cache, items)
-        _token_log(mode, items, shortlist_text)
-        conn = runtime.store.connect()
-        conn.execute("CREATE TABLE IF NOT EXISTS scout_runs (created_at TEXT, notes_fetched INTEGER, mode TEXT)")
-        conn.execute("INSERT INTO scout_runs (created_at, notes_fetched, mode) VALUES (?, ?, ?)",
-                     (_dt.datetime.now().astimezone().isoformat(timespec="seconds"), len(items), mode))
-        conn.commit(); conn.close()
-        return shortlist_text
+        # dry-run and bootstrap stop here — no cloud cost
+        if mode in ("dry-run", "bootstrap"):
+            if mode == "bootstrap":
+                _update_cache(cache, items)
+            _token_log(mode, items, shortlist_text)
+            conn = runtime.store.connect()
+            conn.execute("CREATE TABLE IF NOT EXISTS scout_runs (created_at TEXT, notes_fetched INTEGER, mode TEXT)")
+            conn.execute("INSERT INTO scout_runs (created_at, notes_fetched, mode) VALUES (?, ?, ?)",
+                         (_dt.datetime.now().astimezone().isoformat(timespec="seconds"), len(items), mode))
+            conn.commit(); conn.close()
+            return shortlist_text
 
-    # Stage 2: deep fetch for shortlisted items (Cycle 30.2: each block is
-    # inbound-guarded before it reaches the corpus -- neutralized per block,
-    # not after assembly, so the corpus char cap below can never sever a
-    # block's closing delimiter)
-    shortlisted = _parse_shortlist_indices(shortlist_text, items)
-    full_map = {}
-    for it in shortlisted:
-        fetched = _fetch_full(it)
-        suspicious = guard._scout_triage(fetched, cfg)
-        fetched, findings = guard.neutralize(fetched, source=f"scout:{it.get('source', '')}")
-        if findings or suspicious:
-            _privacy._write_audit({
-                "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-                "type": "inbound_injection_flagged",
-                "source": "scout",
-                "item_title": it.get("title", ""),
-                "count": len(findings),
-                "patterns": [f["pattern"] for f in findings],
-                "local_triage_flagged": suspicious,
-            })
-        full_map[id(it)] = fetched
+        # Stage 2: deep fetch for shortlisted items (Cycle 30.2: each block is
+        # inbound-guarded before it reaches the corpus -- neutralized per block,
+        # not after assembly, so the corpus char cap below can never sever a
+        # block's closing delimiter)
+        shortlisted = _parse_shortlist_indices(shortlist_text, items)
+        full_map = {}
+        for it in shortlisted:
+            fetched = _fetch_full(it)
+            suspicious = guard._scout_triage(fetched, cfg)
+            fetched, findings = guard.neutralize(fetched, source=f"scout:{it.get('source', '')}")
+            if findings or suspicious:
+                _privacy._write_audit({
+                    "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "type": "inbound_injection_flagged",
+                    "source": "scout",
+                    "item_title": it.get("title", ""),
+                    "count": len(findings),
+                    "patterns": [f["pattern"] for f in findings],
+                    "local_triage_flagged": suspicious,
+                })
+            full_map[id(it)] = fetched
 
-    # Stage 3: integrate on enriched corpus (cloud)
-    enriched = _corpus_enriched(items, shortlisted, full_map)
+        enriched = _corpus_enriched(items, shortlisted, full_map)
+        _write_checkpoint(mode, enriched, items)
+
+    # Stage 3: integrate on enriched corpus (cloud) -- fallback chain (Cycle 53 Slice A)
     _, project, _ = _resolve_context(None, None)
     today = str(_dt.date.today())
     project_name = project or "kage"
 
-    # shell-llm providers (e.g. claude CLI) bypass LiteLLM — no API key needed
-    provider = cfg.get("scout", {}).get("cloud_provider", "openrouter-free")
-    pcfg = {**DEFAULT_PROVIDERS.get(provider, {}), **cfg.get("providers", {}).get(provider, {})}
-    if pcfg.get("type") == "shell-llm":
-        import subprocess as _sp
-        command = pcfg.get("command", "claude")
-        instruction = _INTEGRATE_INSTRUCTION.format(today=today, project=project_name)
-        result = _sp.run(
-            [command, "-p", instruction + "\n\n" + enriched],
-            capture_output=True, text=True, timeout=300,
-        )
-        final = result.stdout.strip()
-    else:
-        runner2 = InMemoryRunner(node=build_integrate_pipeline(cfg), app_name="kage-scout-int")
-        sess2 = asyncio.run(runner2.session_service.create_session(
-            app_name="kage-scout-int", user_id="kage",
-            state={"today": today, "project": project_name},
-        ))
-        list(runner2.run(user_id="kage", session_id=sess2.id, new_message=types.Content(role="user", parts=[types.Part(text=enriched)])))
-        sess2 = asyncio.run(runner2.session_service.get_session(app_name="kage-scout-int", user_id="kage", session_id=sess2.id))
-        final = (sess2.state.get("report") or "") if sess2 else ""
+    chain = _provider_chain(cfg)
+    instruction = _INTEGRATE_INSTRUCTION.format(today=today, project=project_name)
+    final = ""
+    provider = chain[0]
+    for attempt, provider in enumerate(chain):
+        pcfg = {**DEFAULT_PROVIDERS.get(provider, {}), **cfg.get("providers", {}).get(provider, {})}
+        try:
+            if pcfg.get("type") == "shell-llm":
+                # shell-llm providers (e.g. claude CLI) bypass LiteLLM -- no API key needed
+                final = _cloud._dispatch_shell_llm(
+                    pcfg, key="", system=instruction,
+                    messages=[{"role": "user", "content": enriched}],
+                )
+            else:
+                runner2 = InMemoryRunner(node=build_integrate_pipeline(cfg, provider), app_name="kage-scout-int")
+                sess2 = asyncio.run(runner2.session_service.create_session(
+                    app_name="kage-scout-int", user_id="kage",
+                    state={"today": today, "project": project_name},
+                ))
+                list(runner2.run(user_id="kage", session_id=sess2.id, new_message=types.Content(role="user", parts=[types.Part(text=enriched)])))
+                sess2 = asyncio.run(runner2.session_service.get_session(app_name="kage-scout-int", user_id="kage", session_id=sess2.id))
+                final = (sess2.state.get("report") or "") if sess2 else ""
+            break
+        except Exception as exc:
+            _privacy._write_audit({
+                "type": "scout_provider_failed",
+                "provider": provider,
+                "error_class": type(exc).__name__,
+                "error_str": str(exc)[:200],
+                "attempt": attempt,
+                "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+            })
+            print(f"[kage] ⚠ scout: {provider} failed ({type(exc).__name__}) -- trying next")
+            if attempt == len(chain) - 1:
+                raise
 
     title_url_map = {(it["source"], it["title"]): it["url"] for it in items if it.get("url")}
     if title_url_map:
@@ -577,8 +685,9 @@ def run(mode: str) -> str:
                 "cards": misses[:10],
                 "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
             })
-    _write_report(mode, final)
+    _write_report(mode, final, provider)
     _update_cache(cache, items)
+    _checkpoint_path().unlink(missing_ok=True)
     deposited_count = 0
     try:
         in_tier1 = False

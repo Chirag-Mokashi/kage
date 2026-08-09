@@ -1,3 +1,3 @@
 """kage — local-first personal context broker."""
 
-__version__ = "0.51.0"
+__version__ = "0.55.0"

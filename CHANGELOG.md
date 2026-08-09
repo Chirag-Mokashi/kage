@@ -12,6 +12,60 @@ a diagnosis-only cycle with no code changes), `0.50.0` (Cycle 50 and the
 Cycle 51.1 hotfix shipped in immediate succession and are recorded together
 under `0.51.0`), and `0.52.0` (Cycle 52 is still `[proposed, not started]`).
 
+## [0.55.0] — 2026-08-09
+
+Lint config + dead code cleanup (Cycle 56) — re-cut out of Cycle 38's stalled §B3/§B4
+scope, since Cycle 38's real premise ("lint is cheap, mostly auto-fixable") turned out
+to be backwards: of 302 real `ruff` findings, 182 were the linter disagreeing with
+deliberate kage decisions (local wall-clock timestamps, held file locks, fail-open
+degradation boundaries), not debt.
+
+- **Added:** `[tool.ruff]` config in `pyproject.toml` — pins `target-version` explicitly
+  rather than relying on inference, declares `E402`/`ARG001` as `lint.external` (the only
+  mechanism that actually protects load-bearing `# noqa` markers — `lint.ignore` does
+  not), and records a reason against every one of the 182 suppressed findings instead of
+  scattering undocumented `# noqa` comments across 37 files.
+- **Fixed:** `kage learn --all` was a fully inert flag — its help text promised bypassing
+  the no-corrections gate, but the flag was never read anywhere in the command body, and
+  Monitor's own auto-trigger for Layer 6 learning called it on every run. Confirmed via a
+  cold review of Cycle 22's own original design that the underlying skip behaviour was a
+  locked, reviewed decision, not an oversight — deleted the flag itself instead of
+  implementing the promise, updating all 10 references across `README.md`, `monitor.py`,
+  and the test suite.
+- **Fixed:** `gate.two_pass_gate`'s `interactive` parameter was dead API surface on the
+  22-call-site egress invariant — never read in the body, zero callers anywhere. Deleted.
+- **Fixed:** `monitor._maybe_trigger_learn` silently advanced its correction-count state
+  even when the `kage learn` subprocess it spawned failed outright (a missing binary, a
+  non-zero exit) — corrections were marked "learned from" and never revisited, with zero
+  signal anywhere. Both the main and `--librarian` branches now check the result and only
+  advance on success, auditing failures either way. The librarian branch's hardening was
+  itself a gap the first implementation missed — caught by the mandatory security-critical
+  cold review this slice required (it touches `two_pass_gate`), not by the pitch or the
+  first pass of code.
+- **Fixed:** `librarian._bootstrap_catalog` deleted (confirmed zero callers anywhere) and
+  a maintenance hazard in `guard.py`'s `_ZERO_WIDTH_RE` — the injection-defense module's
+  own zero-width-character regex was written using four literal invisible Unicode
+  characters instead of `\uXXXX` escapes, in the one module whose job is stripping
+  exactly those characters. Rewritten with a construction method that builds the escape
+  tokens programmatically and asserts they're pure ASCII before use, after two separate
+  drafts of the fix accidentally re-introduced literal invisible characters while trying
+  to describe it.
+- 95 mechanical `ruff --fix` auto-fixes (import sorting, `datetime.timezone.utc` →
+  `datetime.UTC`, etc.) plus 23 hand-reviewed manual fixes (nested-`if` collapses,
+  `itertools.pairwise`, `ClassVar` annotations on `serve.py`'s intentionally-shared class
+  state, two collapsed `async with` statements) across ~30 files.
+- **Added:** `ruff check` now runs in CI (`.github/workflows/ci.yml`), pinned to the exact
+  ruff version (`ruff@0.16.2`) this cycle's numbers were verified against, sequenced after
+  the lint fixes land so the baseline starts clean rather than red-then-fixed.
+- Four independent cold reviews on the pitch before any code was written, plus a
+  security-critical subagent review and a consolidated review after — between them they
+  caught the `guard.py` no-op regression twice, a config mechanism (`lint.ignore`) that
+  doesn't actually work, two ruff-count errors that survived all four pitch reviews
+  (caught only by executing both parts of a two-part slice together instead of testing
+  the config in isolation), and the librarian-branch hardening gap above. 1420/1420 tests
+  passing, `ruff check` clean, `vulture` showing only its 3 known ADK/stdlib false
+  positives.
+
 ## [0.54.0] — 2026-08-08
 
 Cockpit markdown rendering (Cycle 55) — reverses a locked security decision from Cycle 51's

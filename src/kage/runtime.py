@@ -12,13 +12,12 @@ Slice 3 adds Config + Store.
 
 from __future__ import annotations
 
+from kage.calendar_write import EventKitBackend
 from kage.cloud import CloudClient
 from kage.config import Config
 from kage.embed import Embedder
 from kage.store import Store
 from kage.vector import VectorIndex
-from kage.calendar_write import EventKitBackend
-
 
 config: Config = None       # type: ignore[assignment]
 store: Store = None         # type: ignore[assignment]

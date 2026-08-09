@@ -12,9 +12,10 @@ Note: This module uses lazy imports for EventKit and Foundation to avoid
 platform-specific import errors on non-macOS systems.
 """
 from __future__ import annotations
-from datetime import datetime
+
 import datetime as _dt
 import secrets
+from datetime import datetime
 from pathlib import Path
 
 # ponytail: `runtime` is imported lazily inside the functions below, NOT at module
@@ -206,8 +207,8 @@ def get_queue() -> list[dict]:
     return proposals
 
 def approve(proposal_id: str) -> dict:
-    from kage import runtime
     from kage import privacy as _privacy
+    from kage import runtime
     path = _proposals_dir() / (proposal_id + ".md")
     if not path.exists():
         raise ValueError(f"no such proposal: {proposal_id}")

@@ -80,7 +80,7 @@ def kage_remember(text: str, project: str | None = None, local: bool = False, id
     """
     from kage.identity import ReadOnlyIdentityError
     cfg = _cli._config()
-    identity, project, source = _cli._resolve_context(identity, project)
+    identity, project, _source = _cli._resolve_context(identity, project)
     if not cfg.get("mcp_allow_writes", False):
         return {
             "saved": False,
@@ -352,7 +352,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
 @mcp.tool()
 def kage_status(identity: str | None = None) -> dict:
     """Return a snapshot of the kage store scoped to the given identity: note count, project list, model, disk free."""
-    identity, project, source = _cli._resolve_context(identity, None)
+    identity, _project, _source = _cli._resolve_context(identity, None)
     conn = _cli._connect()
     try:
         total = conn.execute(

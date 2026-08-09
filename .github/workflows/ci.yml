@@ -25,5 +25,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
+      - name: Lint
+        run: uvx ruff@0.16.2 check src/kage
+
       - name: Run tests
         run: uv run pytest -q

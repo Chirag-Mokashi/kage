@@ -12,7 +12,7 @@ sharing its checks into the warm tier is a real refactor, deferred.
 from __future__ import annotations
 
 import datetime as _dt
-from typing import Callable
+from collections.abc import Callable
 
 from kage import arms as _arms
 from kage import guard as _guard

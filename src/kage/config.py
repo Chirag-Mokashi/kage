@@ -16,7 +16,7 @@ class Config:
         self._config_path = home / "config.json"
 
     @classmethod
-    def from_env(cls) -> "Config":
+    def from_env(cls) -> Config:
         home = pathlib.Path(os.environ.get("KAGE_HOME") or pathlib.Path.home() / ".kage")
         return cls(home)
 

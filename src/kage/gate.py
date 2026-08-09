@@ -6,15 +6,16 @@ and managing entries. Uses lazy imports to avoid circular dependencies.
 """
 
 from __future__ import annotations
-from pathlib import Path
-from uuid import uuid4
-from datetime import datetime
+
+import fcntl
 import json
 import os
-import fcntl
+from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
 
-from kage.redact import substitute
 from kage.pii import _PII_PATTERNS
+from kage.redact import substitute
 
 # redact._label() outputs for high-value secrets that must NEVER be allowlisted
 # (footgun guard). Enforced at `kage allow add`; the gate also uses it to never-queue these.
@@ -119,8 +120,7 @@ def save_queue(entries: list[dict]) -> None:
     """Rewrite the entire privacy queue (used after review to update statuses)."""
     path = _stores_dir() / "privacy_queue.jsonl"
     with open(path, "w") as f:
-        for entry in entries:
-            f.write(json.dumps(entry) + "\n")
+        f.writelines(json.dumps(entry) + "\n" for entry in entries)
     from kage import runtime
     runtime._chmod600(path)
 
@@ -136,7 +136,7 @@ def _load_vault() -> dict:
     except (json.JSONDecodeError, FileNotFoundError, OSError):
         return {"patterns": []}
 
-def two_pass_gate(text: str, *, interactive: bool = False, source: str = "", existing_mapping: dict | None = None) -> tuple[str, dict]:
+def two_pass_gate(text: str, *, source: str = "", existing_mapping: dict | None = None) -> tuple[str, dict]:
     """Two-pass Layer 3e gate (Cycle 27).
 
     Pass 1 (silent): vault values -> generic [REDACTED_N] placeholder (label never leaks).
@@ -196,6 +196,7 @@ def vault_queue_entry(entry_id: str) -> dict:
         if not entry:
             return {"ok": False, "error": "no pending entry with that id"}
         import re
+
         from kage.sensitive import add_pattern
         label = f"review-{entry['type'].lower()}"
         add_pattern(label, re.escape(entry["value"]))

@@ -4,7 +4,11 @@ Manages ~/.kage/sensitive.json: load, save, add patterns, scan memory and
 staging queue against built-in + vault patterns.
 """
 from __future__ import annotations
-import json, pathlib, re, uuid
+
+import json
+import pathlib
+import re
+import uuid
 from datetime import date
 
 
@@ -28,10 +32,7 @@ def save_vault(vault: dict) -> None:
 
 def add_pattern(label: str, pattern: str) -> None:
     vault = load_vault()
-    try:
-        re.compile(pattern)
-    except re.error:
-        raise
+    re.compile(pattern)
     entry = {
         "id": uuid.uuid4().hex[:8],
         "label": label,
@@ -57,8 +58,8 @@ def bootstrap(memory_dir: pathlib.Path) -> list[dict]:
 
 
 def scan_sensitive_patterns() -> dict:
-    from kage.pii import _pii_scan
     from kage.librarian import get_staging_queue
+    from kage.pii import _pii_scan
     vault = load_vault()
     shimmed = [{"name": p["label"], "pattern": p["pattern"]} for p in vault.get("patterns", [])]
     queue = get_staging_queue()

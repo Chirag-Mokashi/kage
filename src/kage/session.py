@@ -1,9 +1,11 @@
 from __future__ import annotations
+
 import datetime as _dt
 import json
 import re
 import secrets
 import uuid
+
 from kage import privacy as _privacy
 from kage import runtime
 

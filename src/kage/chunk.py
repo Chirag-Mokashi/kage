@@ -21,7 +21,7 @@ def _split_on_headers(body: str) -> list[dict]:
     prev_header_pos = -1
 
     for i, line in enumerate(lines):
-        if line.startswith("## ") or line.startswith("### "):
+        if line.startswith(("## ", "### ")):
             if prev_header_pos != -1:
                 char_start = sum(len(l) + 1 for l in lines[: prev_header_pos + 1])
                 char_end = min(sum(len(l) + 1 for l in lines[:i]), len(body))

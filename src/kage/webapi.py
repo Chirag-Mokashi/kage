@@ -2,31 +2,40 @@
 
 from __future__ import annotations
 
+import datetime as _dt
+import itertools
 import json
+import os
+import re
 import shutil
 import sqlite3
-from pathlib import Path
-
-from kage.cli import _connect, KAGE_HOME, MEMORY_DIR, INDEX_DIR, DB_PATH, CONFIG_PATH, _reindex_run
-from kage import identity as _id
-from kage import librarian as _lib
-from kage import gate as _gate
-from kage import context as _context
-from kage import calendar_write as _calendar_write
-from kage import monitor as _monitor
-from kage import learn as _learn
-from kage import runtime as _runtime
-from kage import observe as _observe
-from kage import warm as _warm
-from kage import arms as _arms
-import datetime as _dt
-import os
-from kage import http as _http
 import subprocess
 import time
+from pathlib import Path
 from urllib.error import HTTPError, URLError
+
+from kage import arms as _arms
+from kage import calendar_write as _calendar_write
+from kage import context as _context
+from kage import gate as _gate
+from kage import http as _http
+from kage import identity as _id
+from kage import learn as _learn
+from kage import librarian as _lib
+from kage import monitor as _monitor
+from kage import observe as _observe
+from kage import runtime as _runtime
+from kage import warm as _warm
+from kage.cli import (
+    CONFIG_PATH,
+    DB_PATH,
+    INDEX_DIR,
+    KAGE_HOME,
+    MEMORY_DIR,
+    _connect,
+    _reindex_run,
+)
 from kage.privacy import _write_audit
-import re
 
 _FREE_TIER_REQ_CAP_PER_DAY = 50  # ponytail: OpenRouter free-tier req cap; not in API; upgrade: poll /api/v1/keys when exposed
 
@@ -368,7 +377,9 @@ def get_doctor() -> dict:
     try:
         from kage import runtime as _webapi_rt
         if _webapi_rt.config.data.get("observe_vision_enabled", False):
-            import sys as _sys, tempfile as _tempfile, os as _os
+            import os as _os
+            import sys as _sys
+            import tempfile as _tempfile
             _ntf = _tempfile.NamedTemporaryFile(suffix=".png", delete=False)
             _tmp = _ntf.name
             _ntf.close()
@@ -737,7 +748,7 @@ def get_monitor_activity(hours: float = 24, identity: str = "personal") -> dict:
         entry["seconds"] += max(ev.get("duration", 0.0), 10.0)  # ponytail: floor at _POLL_INTERVAL for zero-duration events
         entry["last_seen"] = max(entry["last_seen"], ev.get("ts", 0.0))
     ts_sorted = sorted(ev.get("ts", 0) for ev in events)
-    afk_gap_count = sum(1 for a, b in zip(ts_sorted, ts_sorted[1:]) if b - a > 180)
+    afk_gap_count = sum(1 for a, b in itertools.pairwise(ts_sorted) if b - a > 180)
     total_seconds = sum(e["seconds"] for e in apps.values())
     top = sorted(apps.values(), key=lambda e: e["seconds"], reverse=True)
     return {

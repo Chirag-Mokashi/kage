@@ -1,6 +1,6 @@
 [project]
 name = "kage"
-version = "0.54.0"
+version = "0.55.0"
 description = "Local-first personal context broker — your notes, surfaced into your cloud AI, on your machine."
 readme = "README.md"
 license = { text = "MIT" }
@@ -42,3 +42,19 @@ testpaths = ["tests"]
 
 [tool.pyright]
 extraPaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+external = ["E402", "ARG001"]
+ignore = [
+  "BLE001", # blind-except is a deliberate degradation-boundary pattern in this codebase (Scout fail-open triage, arm-health probes); un-audited, see docs/cycle-56-lint-config-and-dead-code.md section 8
+  "S110", # try-except-pass, un-audited legacy pattern, see docs/cycle-56-lint-config-and-dead-code.md section 8
+  "S112", # try-except-continue, same as S110
+  "DTZ011", # date.today() is deliberate local wall-clock for filenames/display, see docs/cycle-56-lint-config-and-dead-code.md section 1.1
+  "DTZ005", # datetime.now() without tzinfo is deliberate local wall-clock, same as DTZ011
+  "DTZ007", # strptime without tzinfo, same as DTZ011
+  "SIM115", # open without context manager is deliberate in most sites (fcntl.flock lifetime, subprocess temp file path survival), see docs/cycle-56-lint-config-and-dead-code.md section 1.1
+  "PLW1510", # subprocess.run without check=True already has explicit returncode checks at every site, see docs/cycle-56-lint-config-and-dead-code.md section 1.1
+]

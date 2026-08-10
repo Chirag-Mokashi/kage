@@ -7,13 +7,13 @@ truth (#70), SQLite is a derived index (#71).
 
 from __future__ import annotations
 
+import asyncio
 import datetime as _dt
 import json
 import os
 import shutil
 import sqlite3
 import subprocess
-import asyncio
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -23,22 +23,20 @@ from pathlib import Path
 
 import typer
 
-from kage.embed import OllamaUnavailable  # re-export; tests use cli.OllamaUnavailable
-from kage import runtime
-from kage.context import _read_active, _write_active, _resolve_context  # noqa: F401
+from kage import arms as _arms
+from kage import fm as _fm
 from kage import notes as _notes
 from kage import privacy as _privacy
 from kage import retrieval as _retrieval
+from kage import runtime
 from kage import session as _session
-from kage import arms as _arms
-from kage import fm as _fm
-
 
 # CloudError + DEFAULT_PROVIDERS now live in kage.cloud (Cycle 12 Slice 1); re-export so
 # cli.CloudError / cli.DEFAULT_PROVIDERS stay the public/test surface.
-from kage.cloud import CloudError, DEFAULT_PROVIDERS  # noqa: E402,F401
-from kage.router import _classify, _candidates, _local_eligible
-
+from kage.cloud import DEFAULT_PROVIDERS, CloudError
+from kage.context import _read_active, _resolve_context, _write_active
+from kage.embed import OllamaUnavailable  # re-export; tests use cli.OllamaUnavailable
+from kage.router import _candidates, _classify, _local_eligible
 
 app = typer.Typer(
     help="kage — your local context broker. Your notes, surfaced into your AI, on your machine.",
@@ -187,8 +185,13 @@ def _read_body(rel_path: str) -> str:
 # Chunking lives in kage.chunk (audit WI-4). Re-exported here so cli.* stays the
 # test/patch surface and in-module callers (_save, reindex) remain patchable.
 from kage.chunk import (  # noqa: E402,F401  (re-export shim — used via cli.* in tests)
-    _CHUNK_TARGET, _CHUNK_MIN, _CHUNK_OVERLAP,
-    _split_on_headers, _hard_windows, _window_by_pieces, _chunk_note,
+    _CHUNK_MIN,
+    _CHUNK_OVERLAP,
+    _CHUNK_TARGET,
+    _chunk_note,
+    _hard_windows,
+    _split_on_headers,
+    _window_by_pieces,
 )
 
 _RERANK_POOL: int = _retrieval._RERANK_POOL        # re-export (read-only alias)
@@ -616,15 +619,14 @@ def use_(
     except _id.RegistryCorruptError as e:
         typer.echo(f"[kage] identities.json is corrupt: {e}", err=True)
         raise typer.Exit(code=1)
-    if not known and not yes:
-        if not typer.confirm(
-            f"'{identity}' is not in the identity registry (see: kage identity list). "
-            "3a will treat it as its own trusted write partition once you switch to it. "
-            "Continue anyway?",
-            default=False,
-        ):
-            typer.echo("  aborted — no change made.")
-            raise typer.Exit(code=1)
+    if not known and not yes and not typer.confirm(
+        f"'{identity}' is not in the identity registry (see: kage identity list). "
+        "3a will treat it as its own trusted write partition once you switch to it. "
+        "Continue anyway?",
+        default=False,
+    ):
+        typer.echo("  aborted — no change made.")
+        raise typer.Exit(code=1)
     active = _read_active()
     if active.pop("_project_inferred_pending", False):
         active["_project_inference_misses"] = active.get("_project_inference_misses", 0) + 1
@@ -671,7 +673,7 @@ def remember(
     cfg = _config()
     _project_inferred = False
     if cfg.get("warm_context", False):
-        from kage.context import _resolve_context_rich, _mark_project_inferred
+        from kage.context import _mark_project_inferred, _resolve_context_rich
         _resolution = _resolve_context_rich(identity, project)
         identity, project = _resolution.identity.value, _resolution.project.value
         _project_inferred = _resolution.project.confidence == "inferred"
@@ -701,14 +703,14 @@ def remember(
 
 @app.command(name="import")
 def import_(
-    folder: Path = typer.Argument(..., help="Folder of .md/.txt files to bulk-add (recursive)."),
+    folder: Path = typer.Argument(..., help="Folder of .md/.txt files to bulk-add (recursive)."),  # noqa: B008 -- Typer's own idiom, not a real mutable-default bug
     project: str = typer.Option(None, "--project", "-p", help="Tag all imported notes (default: the folder name)."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be imported; write nothing."),
     identity: str = typer.Option(None, "--identity", "-i", help="Identity for all imported notes (default: personal)."),
 ) -> None:
     """Bulk-add the .md/.txt files in a folder (curated by which folder you point at)."""
     _require_init()
-    identity, project, source = _resolve_context(identity, project)
+    identity, project, _source = _resolve_context(identity, project)
     from kage import identity as _id
     if _id.active_class(identity) == 'read-only':
         typer.echo("[kage] read-only identity cannot write to memory.", err=True)
@@ -919,7 +921,7 @@ def list_(
 ) -> None:
     """List what kage has saved (most recent first) — so you can see before you search."""
     _require_init()
-    identity, project, source = _resolve_context(identity, project)
+    identity, project, _source = _resolve_context(identity, project)
 
     allowed = _allowed_note_ids(identity, project)
     if not allowed:
@@ -962,7 +964,7 @@ def recall(
 ) -> None:
     """Search your memory (full-text) and surface the best matches."""
     _require_init()
-    identity, project, source = _resolve_context(identity, project)
+    identity, project, _source = _resolve_context(identity, project)
 
     if not query.split():
         typer.echo("Empty query.", err=True)
@@ -1011,10 +1013,7 @@ def arm_auth() -> None:
             "  3. Add client_id and client_secret to ~/.kage/config.json under 'google_oauth'"
         )
         raise typer.Exit(code=1)
-    scopes = " ".join([
-        "https://www.googleapis.com/auth/calendar.readonly",
-        "https://www.googleapis.com/auth/gmail.readonly",
-    ])
+    scopes = "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.readonly"
     auth_url = (
         "https://accounts.google.com/o/oauth2/v2/auth"
         f"?client_id={client_id}"
@@ -1138,7 +1137,7 @@ def ask(
     cfg = _config()
     _warm_on = cfg.get("warm_context", False)
     if _warm_on:
-        from kage.context import _resolve_context_rich, _mark_project_inferred
+        from kage.context import _mark_project_inferred, _resolve_context_rich
         _resolution = _resolve_context_rich(identity, project)
         identity, project = _resolution.identity.value, _resolution.project.value
         _project_inferred = _resolution.project.confidence == "inferred"
@@ -1343,7 +1342,7 @@ def ask(
         if context_bar:
             masked_context_bar, sub_mapping = gate.two_pass_gate(context_bar, source="ask", existing_mapping=sub_mapping)
         if sub_mapping:
-            _sub_types = sorted(set(k.rsplit("_", 1)[0].lstrip("[") for k in sub_mapping))
+            _sub_types = sorted({k.rsplit("_", 1)[0].lstrip("[") for k in sub_mapping})
             typer.echo(f"[kage] {len(sub_mapping)} PII span(s) substituted before dispatch "
                        f"({', '.join(_sub_types[:3])}{'…' if len(_sub_types) > 3 else ''})")
 
@@ -1924,6 +1923,7 @@ def _repair_identity_tags(dry_run: bool = False) -> dict:
     group — e.g. 'personal-us' instead of 'personal') to the canonical group,
     in both memory_identities and note frontmatter. See Cycle 28.1."""
     import re
+
     from kage import identity as _id
 
     conn = _connect()
@@ -2016,7 +2016,7 @@ def chat(
     _warm_on = cfg.get("warm_context", False)
     _project_inferred = False
     if _warm_on:
-        from kage.context import _resolve_context_rich, _mark_project_inferred
+        from kage.context import _mark_project_inferred, _resolve_context_rich
         _resolution = _resolve_context_rich(identity, project)
         project = _resolution.project.value
         _project_inferred = _resolution.project.confidence == "inferred"
@@ -2519,7 +2519,10 @@ def monitor_status() -> None:
 @_monitor_app.command("install")
 def monitor_install() -> None:
     """Generate launchd plists and install Monitor observe (5 min) + digest (07:00 daily)."""
-    import shutil as _shutil, subprocess as _sp, os as _os
+    import os as _os
+    import shutil as _shutil
+    import subprocess as _sp
+
     from kage import monitor as _mon
     from kage.arms import _resolve_repo_root
     uv_path = _shutil.which("uv")
@@ -2546,7 +2549,9 @@ def monitor_install() -> None:
 @_monitor_app.command("uninstall")
 def monitor_uninstall() -> None:
     """Unload Monitor from launchd and remove both plists."""
-    import subprocess as _sp, os as _os
+    import os as _os
+    import subprocess as _sp
+
     from kage import monitor as _mon
     uid = f"gui/{_os.getuid()}"
     for label in _mon.MONITOR_LABELS:
@@ -2587,7 +2592,10 @@ def websearch_install() -> None:
     """Patch SearXNG's settings for JSON output and install a launchd LaunchAgent
     so it survives reboots. Assumes `simplexng` is on PATH and has been run once
     manually (uv tool install simplexng; simplexng --open) to generate its settings."""
-    import shutil as _shutil, subprocess as _sp, os as _os
+    import os as _os
+    import shutil as _shutil
+    import subprocess as _sp
+
     from kage import websearch as _ws
     simplexng_path = _shutil.which("simplexng")
     if not simplexng_path:
@@ -2620,7 +2628,8 @@ def websearch_install() -> None:
 @_websearch_app.command("uninstall")
 def websearch_uninstall() -> None:
     """Unload the websearch LaunchAgent and remove its plist."""
-    import subprocess as _sp, os as _os
+    import os as _os
+    import subprocess as _sp
     uid = f"gui/{_os.getuid()}"
     plist_path = Path.home() / ".config" / "kage" / "dev.kage.websearch.plist"
     _sp.run(["launchctl", "bootout", uid, str(plist_path)], check=False)
@@ -2632,6 +2641,7 @@ def websearch_uninstall() -> None:
 def websearch_status() -> None:
     """Show whether SearXNG is reachable and the websearch arm's config."""
     import asyncio as _asyncio
+
     from kage import arms as _arms
     from kage import websearch as _ws
     cfg = runtime.config.data.get("arms", {}).get("websearch", {})
@@ -2662,6 +2672,7 @@ def sensitive_add(label: str = typer.Argument(..., help="Short label for this pa
                   pattern: str = typer.Argument(..., help="Regex or literal string")) -> None:
     """Add a sensitive pattern to the vault."""
     import re as _re
+
     from kage.sensitive import add_pattern
     try:
         add_pattern(label, pattern)
@@ -2731,6 +2742,7 @@ def allow_remove(
 def privacy_review() -> None:
     """Review pending privacy queue items: [v]ault / [a]llow / [s]kip."""
     import re as _re
+
     from kage import gate
     from kage.sensitive import add_pattern
     entries = gate.load_queue()
@@ -2758,9 +2770,9 @@ def privacy_review() -> None:
             gate.add_allow(f"review-{entry['type'].lower()}", entry["value"])
             entry["status"] = "allowed"
             changed = True
-            typer.echo(f"  → Added to allowlist\n")
+            typer.echo("  → Added to allowlist\n")
         else:
-            typer.echo(f"  → Skipped\n")
+            typer.echo("  → Skipped\n")
     if changed:
         gate.save_queue(entries)
         typer.echo("Queue updated.")
@@ -2843,7 +2855,6 @@ def calendar_reject(
 @app.command()
 def learn(
     task_class: str = typer.Option(None, "--class", help="Task class (code/research/reasoning/multimodal/chat)"),
-    all_classes: bool = typer.Option(False, "--all", help="Force relearn all classes regardless of correction count"),
     librarian: bool = typer.Option(False, "--librarian", help="Run learning pass for Librarian EPM corrections"),
     accept: bool = typer.Option(False, "--accept", help="Accept and save pending generated prompts"),
     status: bool = typer.Option(False, "--status", help="Show current active prompts per class"),
@@ -2851,10 +2862,15 @@ def learn(
 ) -> None:
     """Improve local model quality by learning from kage-corrections."""
     from kage.learn import (
-        run_learning_pass, save_learned_prompt, load_learned_prompt,
-        _count_total_corrections, ALL_CLASSES,
-        run_librarian_learning_pass, _count_corrections,
-        accept_pending, rollback as _learn_rollback,
+        ALL_CLASSES,
+        _count_corrections,
+        _count_total_corrections,
+        accept_pending,
+        run_learning_pass,
+        run_librarian_learning_pass,
+    )
+    from kage.learn import (
+        rollback as _learn_rollback,
     )
 
     cfg = _config()

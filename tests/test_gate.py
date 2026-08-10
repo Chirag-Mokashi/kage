@@ -9,6 +9,11 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
     return tmp_path
 
+def test_two_pass_gate_rejects_interactive_kwarg(home):
+    """Cycle 56: interactive= was dead, unused API surface, deleted. Must now raise TypeError."""
+    with pytest.raises(TypeError):
+        gate.two_pass_gate("some text", interactive=True)
+
 def test_add_and_load_allowlist(home):
     gate.add_allow("PUBLIC", "octocat@github.test")
     allowlist = gate.load_allowlist()["values"]

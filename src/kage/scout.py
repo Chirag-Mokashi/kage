@@ -1,28 +1,30 @@
 from __future__ import annotations
+
+import asyncio
+import datetime as _dt
 import hashlib
 import json
-import datetime as _dt
+import os
+import re
 import xml.etree.ElementTree as _ET
 from collections import deque
+
+from google.adk.agents import LlmAgent
+from google.adk.models.lite_llm import LiteLlm
+from google.adk.runners import InMemoryRunner
+from google.adk.workflow import START, Workflow
+from google.genai import types
+
+from kage import cloud as _cloud
+from kage import guard, runtime
 from kage import http as _http
 from kage import privacy as _privacy
-from kage import guard
-from kage import runtime
-from kage import cloud as _cloud
 from kage import warm as _warm
-from kage.cli import _search, _disclosure_gate
+from kage.cli import _disclosure_gate, _search
+from kage.cloud import DEFAULT_PROVIDERS
 from kage.context import _resolve_context
 from kage.librarian import deposit_to_queue
 from kage.pii import _gate_text
-import os
-import asyncio
-from google.genai import types
-from google.adk.agents import LlmAgent
-from google.adk.workflow import Workflow, START
-from google.adk.models.lite_llm import LiteLlm
-from google.adk.runners import InMemoryRunner
-from kage.cloud import DEFAULT_PROVIDERS
-import re
 
 _CARD_HEADER = re.compile(r"^### \[([^\]]+)\] (.+?)\s*$")
 
@@ -380,7 +382,6 @@ def _pii_seam(callback_context, llm_request):
                 for part in content.parts:
                     if hasattr(part, "text") and part.text:
                         part.text = _gate_text(part.text)
-    return None
 
 
 def _litellm_target(provider: str, cfg: dict) -> tuple[str, str | None, str | None]:

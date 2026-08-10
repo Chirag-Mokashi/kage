@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import asyncio
 import datetime as _dt
 import json
@@ -11,8 +12,8 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
 from mcp.client.sse import sse_client
+from mcp.client.stdio import stdio_client
 
 from kage import http as _http
 from kage import identity as _identity
@@ -54,7 +55,7 @@ async def _get_google_token() -> str:
         headers={'Content-Type': 'application/x-www-form-urlencoded'},
         method='POST',
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: ASYNC210 -- dormant OAuth path, not live
         return json.loads(resp.read())['access_token']
 
 
@@ -125,7 +126,7 @@ async def _call_arm_shell(
                         break
                     chunks.append(chunk)
             await proc.wait()
-        except asyncio.TimeoutError:
+        except TimeoutError:
             proc.kill()
             await proc.wait()
             timeout_occurred = True
@@ -169,7 +170,7 @@ def _is_blocked_page(snapshot: str | None) -> bool:
     'search results' from the block page's text (live-test 2026-07-11)."""
     if not snapshot:
         return False
-    status_match = re.search(r'HTTP status:\s*(\d\d\d)', snapshot, re.I)
+    status_match = re.search(r'HTTP status:\s*(\d\d\d)', snapshot, re.IGNORECASE)
     if status_match:
         code = int(status_match.group(1))
         if 200 <= code < 300:
@@ -180,7 +181,7 @@ def _is_blocked_page(snapshot: str | None) -> bool:
             return False
         if 400 <= code < 600:
             return True
-    return bool(re.search(r'too many requests|captcha|unusual traffic', snapshot, re.I))
+    return bool(re.search(r'too many requests|captcha|unusual traffic', snapshot, re.IGNORECASE))
 
 
 async def _call_arm_browser(
@@ -366,7 +367,7 @@ async def _call_arm(arm_name: str, question: str, identity: str, timeout: float 
 # routing (same upgrade path already named for the plain keyword-match ceiling above).
 _FETCH_NEGATION_RE = re.compile(
     r"\b(?:don'?t|do not|never|without)\b(?:\s+\w+){0,3}\s+(?:visit|fetch|open|browse|navigate|go\s+to)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -437,17 +438,16 @@ async def _call_internal_arm(
             server_params = StdioServerParameters(
                 command=arm["command"][0], args=arm["command"][1:]
             )
-            async with stdio_client(server_params) as (read, write):
-                async with ClientSession(read, write) as session:
-                    await session.initialize()
-                    result = await session.call_tool(tool_name, {"input": input})
-                    texts = [block.text for block in result.content if hasattr(block, "text")]
-                    data = "\n".join(texts) if texts else ""
-                    _privacy._write_audit({
-                        "type": "internal_arm_call", "arm": arm_name,
-                        "tool": tool_name, "ts": ts, "success": True,
-                    })
-                    return {"output": data, "arm": arm_name, "tool": tool_name}
+            async with stdio_client(server_params) as (read, write), ClientSession(read, write) as session:
+                await session.initialize()
+                result = await session.call_tool(tool_name, {"input": input})
+                texts = [block.text for block in result.content if hasattr(block, "text")]
+                data = "\n".join(texts) if texts else ""
+                _privacy._write_audit({
+                    "type": "internal_arm_call", "arm": arm_name,
+                    "tool": tool_name, "ts": ts, "success": True,
+                })
+                return {"output": data, "arm": arm_name, "tool": tool_name}
     except Exception as e:
         _privacy._write_audit({
             "type": "internal_arm_call", "arm": arm_name,
@@ -481,7 +481,7 @@ async def _check_arm_health(arm_name: str) -> bool:
             if shlex.split(cmd)[0].rsplit("/", 1)[-1] in _SHELL_INTERPRETERS:
                 return False
             timeout = _resolve_health_timeout(arm, arm_name, 30.0)
-            proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=timeout)
+            proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=timeout)  # noqa: ASYNC221 -- sole coroutine on a per-call asyncio.run() loop; nothing to block
             return proc.returncode == 0
         except Exception:
             return False

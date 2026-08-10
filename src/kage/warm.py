@@ -34,7 +34,7 @@ class WarmFact:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict) -> "WarmFact":
+    def from_dict(cls, d: dict) -> WarmFact:
         return cls(**d)
 
     def is_expired(self, now: datetime) -> bool:

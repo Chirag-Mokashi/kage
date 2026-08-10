@@ -1,12 +1,15 @@
 from __future__ import annotations
+
+import datetime as dt
 import json
 import os
 import subprocess
 import time
-import datetime as dt
 from pathlib import Path
-from kage import runtime
+
 from kage import identity as _identity
+from kage import runtime
+
 ANTIGRAVITY_USER_DIR = Path.home() / "Library" / "Application Support" / "Antigravity IDE" / "User"
 PROFILE_CREATE_TIMEOUT_S = 5.0
 PROFILE_POLL_INTERVAL_S = 0.25
@@ -71,9 +74,13 @@ def resolve_workspace(folder: Path, arg_identity: str | None, arg_project: str |
     key = str(folder.resolve())
     registry = load_registry()
     existing = registry["workspaces"].get(key)
-    if arg_identity is not None and existing is not None and (existing["identity"] != arg_identity or (arg_project is not None and existing.get("project") != arg_project)):
-        if not confirm_rebind(f"Folder {folder} is currently bound to {existing}. Re-bind to identity={arg_identity!r}, project={arg_project!r}?"):
-            raise RuntimeError(f"Rebind declined for folder {folder}.")
+    if (
+        arg_identity is not None
+        and existing is not None
+        and (existing["identity"] != arg_identity or (arg_project is not None and existing.get("project") != arg_project))
+        and not confirm_rebind(f"Folder {folder} is currently bound to {existing}. Re-bind to identity={arg_identity!r}, project={arg_project!r}?")
+    ):
+        raise RuntimeError(f"Rebind declined for folder {folder}.")
     identity = arg_identity if arg_identity is not None else (existing.get("identity") if existing else None)
     project = arg_project if arg_project is not None else (existing.get("project") if existing else None)
     # marker check applies per-axis, independent of which axis an explicit flag resolved --
@@ -172,9 +179,12 @@ def write_repo_mcp_json(folder: Path, identity: str, project: str, confirm_overw
         except json.JSONDecodeError as e:
             raise RuntimeError(f"{path} exists but is not valid JSON: {e}") from e
         existing.setdefault("mcpServers", {})
-        if "kage" in existing["mcpServers"] and existing["mcpServers"]["kage"] != desired_entry:
-            if not confirm_overwrite(f"{path} already has a different 'kage' MCP entry. Overwrite it?"):
-                return
+        if (
+            "kage" in existing["mcpServers"]
+            and existing["mcpServers"]["kage"] != desired_entry
+            and not confirm_overwrite(f"{path} already has a different 'kage' MCP entry. Overwrite it?")
+        ):
+            return
         existing["mcpServers"]["kage"] = desired_entry
         path.write_text(json.dumps(existing, indent=2))
     else:

@@ -1,12 +1,14 @@
 from __future__ import annotations
-import json, os, time, threading
-from dataclasses import dataclass, asdict
-from datetime import datetime, timezone, timedelta
-from enum import Enum
-from pathlib import Path
-from typing import Optional
+
+import json
 import logging
 import subprocess
+import threading
+import time
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta
+from enum import Enum
+from pathlib import Path
 
 try:
     from AppKit import NSWorkspace as _NSWorkspace
@@ -34,7 +36,7 @@ _BROWSER_BUNDLES_JXA = {
     "com.brave.Browser": "Brave Browser",
     "com.kagi.kagimacOS": "Kagi",
 }
-_last_event: Optional[dict] = None
+_last_event: dict | None = None
 
 class CaptureTrigger(str, Enum):
     APP_SWITCH    = "app_switch"
@@ -77,11 +79,14 @@ def _pii_strip(text: str) -> str:
 
 
 def _heartbeat_merge(last: dict, new: dict, pulsetime: float) -> bool:
-    if last.get("app") == new.get("app") and last.get("window") == new.get("window"):
-        if new["ts"] <= last["ts"] + last["duration"] + pulsetime:
-            new_dur = (new["ts"] - last["ts"]) + new["duration"]
-            last["duration"] = max(last["duration"], new_dur)
-            return True
+    if (
+        last.get("app") == new.get("app")
+        and last.get("window") == new.get("window")
+        and new["ts"] <= last["ts"] + last["duration"] + pulsetime
+    ):
+        new_dur = (new["ts"] - last["ts"]) + new["duration"]
+        last["duration"] = max(last["duration"], new_dur)
+        return True
     return False
 
 
@@ -89,7 +94,8 @@ def _seconds_since_input() -> float:
     try:
         from Quartz.CoreGraphics import (
             CGEventSourceSecondsSinceLastEventType,
-            kCGEventSourceStateHIDSystemState, kCGAnyInputEventType,
+            kCGAnyInputEventType,
+            kCGEventSourceStateHIDSystemState,
         )
         return CGEventSourceSecondsSinceLastEventType(
             kCGEventSourceStateHIDSystemState, kCGAnyInputEventType)
@@ -99,7 +105,10 @@ def _seconds_since_input() -> float:
 
 def _enable_electron_ax(pid: int) -> None:
     try:
-        from ApplicationServices import AXUIElementCreateApplication, AXUIElementSetAttributeValue
+        from ApplicationServices import (
+            AXUIElementCreateApplication,
+            AXUIElementSetAttributeValue,
+        )
         AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXEnhancedUserInterface", True)
         time.sleep(0.2)
     except Exception:
@@ -109,9 +118,15 @@ def _enable_electron_ax(pid: int) -> None:
 def _read_ax_focused() -> tuple[str, str, str]:
     try:
         from ApplicationServices import (
-            AXUIElementCreateSystemWide, AXUIElementCopyAttributeValue,
-            kAXFocusedUIElementAttribute, kAXValueAttribute, kAXTitleAttribute,
-            kAXRoleAttribute, kAXRoleDescriptionAttribute, kAXDocumentAttribute, kAXWindowAttribute,
+            AXUIElementCopyAttributeValue,
+            AXUIElementCreateSystemWide,
+            kAXDocumentAttribute,
+            kAXFocusedUIElementAttribute,
+            kAXRoleAttribute,
+            kAXRoleDescriptionAttribute,
+            kAXTitleAttribute,
+            kAXValueAttribute,
+            kAXWindowAttribute,
         )
         ax_system = AXUIElementCreateSystemWide()
         err, focused = AXUIElementCopyAttributeValue(ax_system, kAXFocusedUIElementAttribute, None)
@@ -200,8 +215,8 @@ def _observe_loop() -> None:
             try:
                 from kage import runtime as _rt
                 if _rt.config.data.get("observe_vision_enabled", False):
-                    from kage import vision as _vision
                     from kage import guard as _guard
+                    from kage import vision as _vision
                     raw_ocr = _vision.ocr_window(pid, budget_ms=3000)
                     ax_text, _ocr_findings = _guard.sanitize_fact(raw_ocr, source="observe:vision")
                     ax_text = ax_text[:500]
@@ -254,11 +269,13 @@ def read_observe_log(hours: float = 1.0) -> list[dict]:
 def start_observer() -> None:
     try:
         from AppKit import (
-            NSWorkspace, NSWorkspaceDidActivateApplicationNotification,
-            NSWorkspaceApplicationKey, NSObject,
+            NSObject,
+            NSWorkspace,
+            NSWorkspaceApplicationKey,
+            NSWorkspaceDidActivateApplicationNotification,
         )
-        from PyObjCTools import AppHelper
         from ApplicationServices import AXIsProcessTrusted
+        from PyObjCTools import AppHelper
     except ImportError as e:
         logger.error(f"kage observe: PyObjC not installed — {e}")
         return
@@ -282,8 +299,8 @@ def start_observer() -> None:
                     try:
                         from kage import runtime as _rt
                         if _rt.config.data.get("observe_vision_enabled", False):
-                            from kage import vision as _vision
                             from kage import guard as _guard
+                            from kage import vision as _vision
                             raw_ocr = _vision.ocr_window(pid, budget_ms=3000)
                             ax_text, _ocr_findings = _guard.sanitize_fact(raw_ocr, source="observe:vision")
                             ax_text = ax_text[:500]

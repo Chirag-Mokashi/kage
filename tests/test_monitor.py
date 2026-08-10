@@ -794,7 +794,7 @@ def test_monitor_install_creates_both_plists(monkeypatch, tmp_path):
 # ── Cycle 22 — Monitor correction-count trigger ───────────────────────────────
 
 def test_digest_triggers_learn_at_threshold(monkeypatch, tmp_path):
-    """When delta >= 7, kage learn --all fires and learn_state updates."""
+    """When delta >= 7, kage learn fires (no --all, Cycle 56 removed it) and learn_state updates."""
     import subprocess
     import kage.learn as learn_mod
     from kage.learn import _write_learn_state, _read_learn_state
@@ -803,11 +803,16 @@ def test_digest_triggers_learn_at_threshold(monkeypatch, tmp_path):
     _write_learn_state({"last_learn_correction_count": 74}, home=tmp_path)
     monkeypatch.setattr(learn_mod, "_count_total_corrections", lambda home=None: 81)
     calls = []
-    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    class FakeResult:
+        returncode = 0
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        return FakeResult()
+    monkeypatch.setattr(subprocess, "run", fake_run)
 
     _maybe_trigger_learn(tmp_path)
 
-    assert calls == [["kage", "learn", "--all"]]
+    assert calls == [["kage", "learn"]]
     assert _read_learn_state(home=tmp_path)["last_learn_correction_count"] == 81
 
 
@@ -837,13 +842,94 @@ def test_digest_updates_learn_state_after_trigger(monkeypatch, tmp_path):
 
     _write_learn_state({"last_learn_correction_count": 70, "other_key": "preserved"}, home=tmp_path)
     monkeypatch.setattr(learn_mod, "_count_total_corrections", lambda home=None: 81)
-    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: None)
+    class FakeResult:
+        returncode = 0
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: FakeResult())
 
     _maybe_trigger_learn(tmp_path)
 
     state = _read_learn_state(home=tmp_path)
     assert state["last_learn_correction_count"] == 81
     assert state["other_key"] == "preserved"
+
+
+def test_digest_learn_trigger_nonzero_returncode_does_not_advance_counter(monkeypatch, tmp_path):
+    """Cycle 56 hardening: a failed `kage learn` (non-zero returncode) must not advance
+    last_learn_correction_count, and must produce a visible audit event."""
+    import subprocess
+    import kage.learn as learn_mod
+    from kage.learn import _write_learn_state, _read_learn_state
+    from kage.monitor import _maybe_trigger_learn, _privacy
+
+    _write_learn_state({"last_learn_correction_count": 74}, home=tmp_path)
+    monkeypatch.setattr(learn_mod, "_count_total_corrections", lambda home=None: 81)
+    class FakeResult:
+        returncode = 1
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: FakeResult())
+    audit_calls = []
+    monkeypatch.setattr(_privacy, "_write_audit", lambda d: audit_calls.append(d))
+
+    _maybe_trigger_learn(tmp_path)
+
+    assert _read_learn_state(home=tmp_path)["last_learn_correction_count"] == 74
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["event"] == "monitor_learn_trigger_failed"
+    assert audit_calls[0]["returncode"] == 1
+
+
+def test_digest_learn_trigger_missing_binary_does_not_propagate(monkeypatch, tmp_path):
+    """Cycle 56 hardening: a missing `kage` binary (FileNotFoundError) must not crash
+    the digest run, must not advance the counter, and must produce a visible audit event."""
+    import subprocess
+    import kage.learn as learn_mod
+    from kage.learn import _write_learn_state, _read_learn_state
+    from kage.monitor import _maybe_trigger_learn, _privacy
+
+    _write_learn_state({"last_learn_correction_count": 74}, home=tmp_path)
+    monkeypatch.setattr(learn_mod, "_count_total_corrections", lambda home=None: 81)
+    def _raise_fnf(*a, **kw):
+        raise FileNotFoundError("kage binary not found")
+    monkeypatch.setattr(subprocess, "run", _raise_fnf)
+    audit_calls = []
+    monkeypatch.setattr(_privacy, "_write_audit", lambda d: audit_calls.append(d))
+
+    _maybe_trigger_learn(tmp_path)
+
+    assert _read_learn_state(home=tmp_path)["last_learn_correction_count"] == 74
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["event"] == "monitor_learn_trigger_failed"
+    assert audit_calls[0]["error_type"] == "FileNotFoundError"
+
+
+def test_digest_learn_librarian_missing_binary_does_not_propagate_or_skip_state_write(monkeypatch, tmp_path):
+    """Cycle 56 cold-review finding: the librarian branch shares the same subprocess call
+    as the main branch, so a FileNotFoundError there must also not crash the function --
+    otherwise _write_learn_state never runs and even the main branch's update is lost."""
+    import subprocess
+    import kage.learn as learn_mod
+    from kage.learn import _write_learn_state, _read_learn_state
+    from kage.monitor import _maybe_trigger_learn, _privacy
+
+    _write_learn_state({"last_learn_correction_count": 74, "last_librarian_learn_count": 0}, home=tmp_path)
+    monkeypatch.setattr(learn_mod, "_count_total_corrections", lambda home=None: 74)
+    monkeypatch.setattr(learn_mod, "_count_corrections", lambda name, home=None: 9)
+    def _raise_fnf(*a, **kw):
+        raise FileNotFoundError("kage binary not found")
+    monkeypatch.setattr(subprocess, "run", _raise_fnf)
+    audit_calls = []
+    monkeypatch.setattr(_privacy, "_write_audit", lambda d: audit_calls.append(d))
+
+    _maybe_trigger_learn(tmp_path)
+
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["event"] == "monitor_learn_trigger_failed"
+    assert audit_calls[0]["branch"] == "librarian"
+    state = _read_learn_state(home=tmp_path)
+    assert state["last_learn_correction_count"] == 74
+    # Cycle 56 cold-review fix: the librarian branch now mirrors the main branch's
+    # returncode-conditional counter update, so a FileNotFoundError must NOT advance it
+    # (this assertion was wrong before that fix -- it locked in the pre-fix bug).
+    assert state["last_librarian_learn_count"] == 0
 
 
 def test_maybe_trigger_learn_librarian_fires_at_threshold(monkeypatch, tmp_path):
@@ -855,10 +941,39 @@ def test_maybe_trigger_learn_librarian_fires_at_threshold(monkeypatch, tmp_path)
     monkeypatch.setattr(learn_mod, "_count_total_corrections", lambda home=None: 81)
     monkeypatch.setattr(learn_mod, "_count_corrections", lambda name, home=None: 9)
     calls = []
-    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    class FakeResult:
+        returncode = 0
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        return FakeResult()
+    monkeypatch.setattr(subprocess, "run", fake_run)
     _maybe_trigger_learn(tmp_path)
     assert calls == [["kage", "learn", "--librarian"]]
     assert _read_learn_state(home=tmp_path)["last_librarian_learn_count"] == 9
+
+
+def test_maybe_trigger_learn_librarian_nonzero_returncode_does_not_advance_counter(monkeypatch, tmp_path):
+    """Cycle 56 cold-review finding: the librarian branch must mirror the main branch's
+    returncode check -- a failed kage learn --librarian must not silently advance the
+    counter, and must produce a visible audit event."""
+    import subprocess
+    import kage.learn as learn_mod
+    from kage.learn import _write_learn_state, _read_learn_state
+    from kage.monitor import _maybe_trigger_learn, _privacy
+    _write_learn_state({"last_learn_correction_count": 81, "last_librarian_learn_count": 0}, home=tmp_path)
+    monkeypatch.setattr(learn_mod, "_count_total_corrections", lambda home=None: 81)
+    monkeypatch.setattr(learn_mod, "_count_corrections", lambda name, home=None: 9)
+    class FakeResult:
+        returncode = 1
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: FakeResult())
+    audit_calls = []
+    monkeypatch.setattr(_privacy, "_write_audit", lambda d: audit_calls.append(d))
+    _maybe_trigger_learn(tmp_path)
+    assert _read_learn_state(home=tmp_path)["last_librarian_learn_count"] == 0
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["event"] == "monitor_learn_trigger_failed"
+    assert audit_calls[0]["returncode"] == 1
+    assert audit_calls[0]["branch"] == "librarian"
 
 def test_check_mcp_health_blocks_shell_interpreter(mon_env):
     """A shell arm with a shell interpreter as command must be blocked."""

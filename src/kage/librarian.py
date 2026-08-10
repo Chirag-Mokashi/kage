@@ -1,14 +1,25 @@
-import asyncio, hashlib, json, os, pathlib, re, sqlite3, threading, time, uuid
+import asyncio
+import hashlib
+import json
+import os
+import pathlib
+import re
+import sqlite3
+import threading
+import time
+import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
+
 from google.adk.agents import LlmAgent
 from google.adk.models.lite_llm import LiteLlm
 from google.adk.runners import InMemoryRunner
 from google.genai import types
+
 from kage import runtime
+from kage.chunk import _chunk_note
 from kage.cloud import DEFAULT_PROVIDERS
 from kage.privacy import _write_audit
-from kage.chunk import _chunk_note
 
 _LIBRARIAN_LAST_RUN = pathlib.Path.home() / ".kage" / "librarian_last_run"
 _LOCKFILE = pathlib.Path.home() / ".kage" / "librarian.lock"
@@ -84,44 +95,6 @@ def _connect() -> sqlite3.Connection:
     conn.execute("PRAGMA busy_timeout=5000")
     _apply_migrations(conn)
     return conn
-
-
-def _bootstrap_catalog() -> int:
-    mem_dir = runtime.config.home / "memory"
-    if not mem_dir.exists():
-        return 0
-
-    count = 0
-    for path in mem_dir.rglob("*.md"):
-        text = path.read_text()
-        if not text.startswith('---'):
-            continue
-        end_idx = text.find('\n---\n', 4)
-        if end_idx == -1:
-            continue
-        front = text[4:end_idx]
-        m = re.search(r'^id:\s*(.+)$', front, re.MULTILINE)
-        if not m:
-            continue
-        note_id = m.group(1).strip()
-
-        conn = _connect()
-        try:
-            conn.execute(
-                "UPDATE memories SET source = 'user' WHERE id = ? AND source IS NULL",
-                (note_id,),
-            )
-            conn.execute(
-                "UPDATE memories SET recalled_count = 0 WHERE id = ? AND recalled_count IS NULL",
-                (note_id,),
-            )
-            _write_audit({"event": "librarian_bootstrap", "note_id": note_id,
-                          "ts": datetime.now().astimezone().isoformat(timespec='seconds')})
-            conn.commit()
-            count += 1
-        finally:
-            conn.close()
-    return count
 
 
 def get_staging_queue(status: str = "pending", limit: int | None = None) -> list[dict]:
@@ -236,7 +209,7 @@ def annotate_memory(note_id: str, field: str, value: str) -> bool:
             if field == "tags":
                 # Append tag to match DB: COALESCE(tags || ',', '') || new_tag
                 front = re.sub(
-                    rf'^tags: (.*)',
+                    r'^tags: (.*)',
                     lambda m: f'tags: {m.group(1)},{value}' if m.group(1) else f'tags: {value}',
                     front, flags=re.MULTILINE,
                 )
@@ -638,8 +611,9 @@ def write_note(approval_id: str) -> bool:
     'kage reindex' as '⚠ missing file, skipping'; a ghost file has no DB row
     and is permanently undetectable."""
 
-    from kage import identity as _identity_mod
     import sys
+
+    from kage import identity as _identity_mod
 
     # Step 1 — read note_json from approval_queue; guard against double-write
     conn = _connect()
@@ -790,7 +764,6 @@ def write_note(approval_id: str) -> bool:
     # Step 6 — embed and add to ChromaDB (per-chunk commit: a mid-loop failure
     # only leaves the failed chunk's needs_embed=1, not every prior chunk too)
     try:
-        from kage.embed import OllamaUnavailable
         conn2 = _connect()
         try:
             for i, chunk in enumerate(chunks):

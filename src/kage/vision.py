@@ -1,6 +1,10 @@
 """kage vision — Vision OCR caller. Subprocess-isolated per MF-1 memory-leak invariant."""
 from __future__ import annotations
-import os, subprocess, sys, tempfile
+
+import os
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 
@@ -9,11 +13,11 @@ def ocr_window(pid: int, budget_ms: int = 3000) -> str:
     try:
         from Quartz import (
             CGWindowListCopyWindowInfo,
-            kCGWindowListOptionAll,
             kCGNullWindowID,
-            kCGWindowOwnerPID,
-            kCGWindowNumber,
             kCGWindowLayer,
+            kCGWindowListOptionAll,
+            kCGWindowNumber,
+            kCGWindowOwnerPID,
         )
         windows = CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID) or []
         best_wid = None

@@ -38,7 +38,7 @@ _INJECTION_PATTERNS = [
     ]
 ]
 
-_ZERO_WIDTH_RE = re.compile(r"[​‌‍﻿]")
+_ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
 _SENTINEL_SHAPE_RE = re.compile(r"UNTRUSTED-[0-9a-f]{8}")
 
 # C8 (Cycle 33): Unicode Tag block (steganographic instruction-hiding vector) and

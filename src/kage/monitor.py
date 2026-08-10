@@ -8,25 +8,23 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sqlite3
+import subprocess
 import time
+import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import psutil
-import urllib.request
 
-import os
-import subprocess
-
-from kage import runtime
 from kage import privacy as _privacy
-from kage.arms import _call_internal_arm, _INTERNAL_ARMS, _SHELL_INTERPRETERS
+from kage import runtime
+from kage.arms import _INTERNAL_ARMS, _SHELL_INTERPRETERS, _call_internal_arm
 from kage.cloud import DEFAULT_PROVIDERS
 from kage.pii import _gate_text
-
 
 # ── DB helpers ────────────────────────────────────────────────────────────────
 
@@ -79,9 +77,9 @@ def read_pipeline_state() -> dict:
             try:
                 ts = datetime.fromisoformat(scout_last_run)
                 if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=timezone.utc)
+                    ts = ts.replace(tzinfo=UTC)
                 hours_since_scout_run = round(
-                    (datetime.now(timezone.utc) - ts).total_seconds() / 3600, 1
+                    (datetime.now(UTC) - ts).total_seconds() / 3600, 1
                 )
             except Exception:
                 pass
@@ -98,15 +96,15 @@ def read_pipeline_state() -> dict:
             try:
                 ts = datetime.fromisoformat(oldest[0])
                 if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=timezone.utc)
+                    ts = ts.replace(tzinfo=UTC)
                 oldest_pending_hours = round(
-                    (datetime.now(timezone.utc) - ts).total_seconds() / 3600, 1
+                    (datetime.now(UTC) - ts).total_seconds() / 3600, 1
                 )
             except Exception:
                 pass
 
         memory_count = conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        today = datetime.now(UTC).strftime("%Y-%m-%d")
         memory_added_today = conn.execute(
             "SELECT COUNT(*) FROM memories WHERE created_at LIKE ?", (f"{today}%",)
         ).fetchone()[0]
@@ -128,8 +126,8 @@ def read_session_log(hours: float = 24.0) -> list[dict]:
     """Read recent session turns from kage.db. Applies _gate_text to content field."""
     try:
         conn = _connect()
-        cutoff = datetime.now(timezone.utc).timestamp() - hours * 3600
-        cutoff_str = datetime.fromtimestamp(cutoff, tz=timezone.utc).isoformat()
+        cutoff = datetime.now(UTC).timestamp() - hours * 3600
+        cutoff_str = datetime.fromtimestamp(cutoff, tz=UTC).isoformat()
         rows = conn.execute(
             "SELECT * FROM session_turns WHERE ts >= ? ORDER BY ts DESC LIMIT 200",
             (cutoff_str,),
@@ -231,7 +229,7 @@ async def check_mcp_health() -> dict:
                         result[name] = {"status": "error", "error": "no mcp_command", "latency_ms": 0}
                 else:
                     result[name] = {"status": "unknown", "latency_ms": 0}
-        except asyncio.TimeoutError:
+        except TimeoutError:
             result[name] = {"status": "timeout", "latency_ms": 3000}
         except Exception as e:
             result[name] = {"status": "error", "error": str(e), "latency_ms": 0}
@@ -353,7 +351,7 @@ def write_alert(level: str, msg: str, source: str) -> str:
     conn = _connect()
     conn.execute(
         "INSERT INTO monitor_alerts (id, level, msg, source, created_at) VALUES (?, ?, ?, ?, ?)",
-        (alert_id, level, msg, source, datetime.now(timezone.utc).isoformat()),
+        (alert_id, level, msg, source, datetime.now(UTC).isoformat()),
     )
     conn.commit()
     conn.close()
@@ -520,7 +518,6 @@ def _pii_seam(callback_context: Any, llm_request: Any) -> None:
                 for part in content.parts:
                     if hasattr(part, "text") and part.text:
                         part.text = _gate_text(part.text)
-    return None
 
 
 _LITELLM_PREFIX = {"claude": "anthropic", "openai": "openai", "gemini": "gemini", "openai-compat": "openai"}
@@ -547,7 +544,7 @@ def build_monitor(cfg: dict):
     """Return ADK Workflow with MonitorObserve → MonitorDigest."""
     from google.adk.agents import LlmAgent
     from google.adk.models.lite_llm import LiteLlm
-    from google.adk.workflow import Workflow, START
+    from google.adk.workflow import START, Workflow
 
     from kage.sensitive import scan_sensitive_patterns
     observe_tools = [
@@ -586,7 +583,7 @@ def build_monitor_observe(cfg: dict):
     """Return ADK Workflow with MonitorObserve only (local Qwen3, 24/7)."""
     from google.adk.agents import LlmAgent
     from google.adk.models.lite_llm import LiteLlm
-    from google.adk.workflow import Workflow, START
+    from google.adk.workflow import START, Workflow
 
     from kage.sensitive import scan_sensitive_patterns
     observe_tools = [
@@ -609,7 +606,7 @@ def build_monitor_digest(cfg: dict):
     """Return ADK Workflow with MonitorDigest only (cloud, once daily)."""
     from google.adk.agents import LlmAgent
     from google.adk.models.lite_llm import LiteLlm
-    from google.adk.workflow import Workflow, START
+    from google.adk.workflow import START, Workflow
 
     provider = cfg.get("monitor", {}).get("cloud_provider", cfg.get("cloud_provider", "openrouter-free"))
     model_str, api_key, api_base = _litellm_target(provider, cfg)
@@ -630,8 +627,8 @@ def build_monitor_digest(cfg: dict):
 
 def _run_once_impl(cfg: dict) -> str:
     """Run one Monitor pass. Returns the digest text."""
-    from google.adk.runners import InMemoryRunner
     import google.genai.types as genai_types
+    from google.adk.runners import InMemoryRunner
 
     agent = build_monitor(cfg)
     runner = InMemoryRunner(node=agent, app_name="kage-monitor")
@@ -653,7 +650,7 @@ def _run_once_impl(cfg: dict) -> str:
     today = datetime.now().strftime("%Y-%m-%d")
     (monitor_dir / f"{today}.md").write_text(digest)
     _write_state_json({
-        "last_updated": datetime.now(timezone.utc).isoformat(),
+        "last_updated": datetime.now(UTC).isoformat(),
         "digest_preview": digest[:200] if digest else "",
     })
     return digest
@@ -661,8 +658,8 @@ def _run_once_impl(cfg: dict) -> str:
 
 def _observe_impl(cfg: dict) -> None:
     """Run one MonitorObserve pass and append findings to today's JSONL file."""
-    from google.adk.runners import InMemoryRunner
     import google.genai.types as genai_types
+    from google.adk.runners import InMemoryRunner
 
     agent = build_monitor_observe(cfg)
     runner = InMemoryRunner(node=agent, app_name="kage-monitor-obs")
@@ -690,18 +687,52 @@ def _observe_impl(cfg: dict) -> None:
 
 
 def _maybe_trigger_learn(home: Path) -> None:
-    """Fire `kage learn --all` / `--librarian` when 7+ new corrections accumulated since last run."""
-    import subprocess
-    from kage.learn import _count_total_corrections, _count_corrections, _read_learn_state, _write_learn_state
+    """Fire `kage learn` / `--librarian` when 7+ new corrections accumulated since last run."""
+    from kage.learn import (
+        _count_corrections,
+        _count_total_corrections,
+        _read_learn_state,
+        _write_learn_state,
+    )
     state = _read_learn_state(home=home)
     total = _count_total_corrections(home=home)
     if total - state.get("last_learn_correction_count", 0) >= 7:
-        subprocess.run(["kage", "learn", "--all"], check=False)
-        state = {**state, "last_learn_correction_count": total}
+        try:
+            result = subprocess.run(["kage", "learn"], check=False)
+            if result.returncode == 0:
+                state = {**state, "last_learn_correction_count": total}
+            else:
+                _privacy._write_audit({
+                    'event': 'monitor_learn_trigger_failed',
+                    'ts': datetime.now(UTC).isoformat(timespec='seconds'),
+                    'returncode': result.returncode,
+                })
+        except FileNotFoundError as e:
+            _privacy._write_audit({
+                'event': 'monitor_learn_trigger_failed',
+                'ts': datetime.now(UTC).isoformat(timespec='seconds'),
+                'error_type': type(e).__name__,
+            })
     lib_total = _count_corrections("kage-corrections-librarian", home=home)
     if lib_total - state.get("last_librarian_learn_count", 0) >= 7:
-        subprocess.run(["kage", "learn", "--librarian"], check=False)
-        state = {**state, "last_librarian_learn_count": lib_total}
+        try:
+            lib_result = subprocess.run(["kage", "learn", "--librarian"], check=False)
+            if lib_result.returncode == 0:
+                state = {**state, "last_librarian_learn_count": lib_total}
+            else:
+                _privacy._write_audit({
+                    'event': 'monitor_learn_trigger_failed',
+                    'ts': datetime.now(UTC).isoformat(timespec='seconds'),
+                    'returncode': lib_result.returncode,
+                    'branch': 'librarian',
+                })
+        except FileNotFoundError as e:
+            _privacy._write_audit({
+                'event': 'monitor_learn_trigger_failed',
+                'ts': datetime.now(UTC).isoformat(timespec='seconds'),
+                'error_type': type(e).__name__,
+                'branch': 'librarian',
+            })
     _write_learn_state(state, home=home)
 
 
@@ -740,8 +771,8 @@ def _deposit_context_snapshot(digest_summary: str) -> None:
 
 def _digest_impl(cfg: dict) -> None:
     """Read today's observations and run MonitorDigest to produce daily .md."""
-    from google.adk.runners import InMemoryRunner
     import google.genai.types as genai_types
+    from google.adk.runners import InMemoryRunner
 
     monitor_dir = Path(runtime.config.home) / "monitor"
     monitor_dir.mkdir(parents=True, exist_ok=True)
@@ -802,7 +833,7 @@ def _digest_impl(cfg: dict) -> None:
 
     (monitor_dir / f"{today}.md").write_text(digest)
     _write_state_json({
-        "last_updated": datetime.now(timezone.utc).isoformat(),
+        "last_updated": datetime.now(UTC).isoformat(),
         "digest_preview": digest[:200] if digest else "",
     })
     if digest:
@@ -811,7 +842,7 @@ def _digest_impl(cfg: dict) -> None:
         except Exception as e:
             _privacy._write_audit({
                 'event': 'monitor_deposit_error',
-                'ts': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                'ts': datetime.now(UTC).isoformat(timespec='seconds'),
                 'error_type': type(e).__name__,
             })
             print(f'[kage] warning: Monitor deposit failed: {type(e).__name__}')

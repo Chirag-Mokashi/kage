@@ -6,6 +6,7 @@ restore()    swaps them back in any string (typically the cloud response).
 Pure functions — no I/O, no config, no kage imports.
 """
 from __future__ import annotations
+
 import re
 
 _LABEL_RE = re.compile(r"[^A-Z0-9]+")

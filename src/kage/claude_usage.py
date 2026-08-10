@@ -1,8 +1,10 @@
 from __future__ import annotations
+
 import fcntl
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+
 from kage import runtime
 from kage.privacy import _write_audit
 from kage.warm import atomic_write_json
@@ -137,7 +139,7 @@ def _scan_file(path: Path, cached: dict | None, now_ts: float) -> dict | None:
         # Timestamp is at TOP LEVEL, not inside message — e.g. "2026-06-15T09:19:16.197Z"
         ts_str = d.get("timestamp", "")
         try:
-            ts_dt = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+            ts_dt = datetime.fromisoformat(ts_str)
             ts_epoch = ts_dt.timestamp()
         except Exception:
             new_offset += line_len
@@ -191,7 +193,7 @@ def get_claude_usage(now: datetime | None = None) -> dict:
         return {"available": False, "reason": "claude code not installed"}
 
     if now is None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
     now_ts = now.timestamp()
 
     five_hour_cutoff = now_ts - 5 * 3600
@@ -289,7 +291,7 @@ def get_claude_usage(now: datetime | None = None) -> dict:
 
     last_at_str = None
     if last_message_at is not None:
-        last_at_str = datetime.fromtimestamp(last_message_at, tz=timezone.utc).astimezone().isoformat(timespec="seconds")
+        last_at_str = datetime.fromtimestamp(last_message_at, tz=UTC).astimezone().isoformat(timespec="seconds")
 
     return {
         "available": True,

@@ -24,7 +24,7 @@ class Embedder:
             return out["embeddings"][0]
         except urllib.error.HTTPError as e:
             if e.code == 400:
-                raise OllamaUnavailable(f"embed input too long for model (HTTP 400)") from e
+                raise OllamaUnavailable("embed input too long for model (HTTP 400)") from e
             raise OllamaUnavailable(str(e)) from e
         except (urllib.error.URLError, TimeoutError) as e:
             raise OllamaUnavailable(str(e)) from e

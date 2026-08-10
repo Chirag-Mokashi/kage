@@ -3,25 +3,26 @@
 Threaded (Cycle 36), localhost-only, Host-checked, token-gated. Serves the cockpit UI at / and /kage/* read endpoints alongside the existing /v1/* chat API.
 """
 from __future__ import annotations
+
 import asyncio
 import json
 import secrets
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 from kage import cli as _cli
-from kage import engine
-from kage import webapi
+from kage import engine, webapi
 
 _STATIC_DIR = Path(__file__).parent / "static"
 
 
 class _Handler(BaseHTTPRequestHandler):
-    cfg: dict = {}
+    cfg: ClassVar[dict] = {}
     token: str = ""
     destination: str = "ollama"
-    allowed_hosts: set[str] = set()
+    allowed_hosts: ClassVar[set[str]] = set()
     start_time: float = 0.0
 
     def _send_json(self, code: int, obj: dict | list) -> None:
@@ -53,8 +54,22 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _serve_runbook(self) -> None:
+        # /kage/runbook is intentionally unauthenticated; it's a static, non-sensitive operational doc
+        try:
+            content = (Path(__file__).parent.parent.parent / "docs" / "kage-repair-runbook.md").read_text()
+        except OSError:
+            self._send_json(404, {"error": "runbook not found"})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        encoded_content = content.encode("utf-8")
+        self.send_header("Content-Length", str(len(encoded_content)))
+        self.end_headers()
+        self.wfile.write(encoded_content)
+
     def _query(self) -> dict:
-        from urllib.parse import urlsplit, parse_qs
+        from urllib.parse import parse_qs, urlsplit
         qs = parse_qs(urlsplit(self.path).query)
         return {k: v[0] for k, v in qs.items()}
 
@@ -66,6 +81,9 @@ class _Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path.rstrip("/")
         if path == "":
             self._serve_index()
+            return
+        if path == "/kage/runbook":
+            self._serve_runbook()
             return
         if not self._authed():
             self._send_json(401, {"error": "unauthorized"})

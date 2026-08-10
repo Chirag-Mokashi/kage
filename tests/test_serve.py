@@ -881,3 +881,14 @@ def test_serve_scout_digest_clamps_days_back_to_90(live_server, monkeypatch):
     with urllib.request.urlopen(req) as r:
         r.read()
     assert captured["days_back"] == 90
+
+
+
+
+def test_serve_runbook_route_requires_no_auth(live_server):
+    base_url, _ = live_server
+    req = urllib.request.Request(f"{base_url}/kage/runbook")
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        body = resp.read().decode("utf-8")
+        assert resp.getcode() == 200
+        assert "kage repair runbook" in body.lower()

@@ -29,11 +29,15 @@ receipt drops its hardcoded "nothing left your machine" — unverifiable by cons
 since `run_agent`'s return carries no network signal at all — for an honest "commands
 not audited for network use," and its rendering is extracted into a testable
 `agentReceiptHtml` function alongside `receiptHtml`, both now wrapped in
-`CYCLE58-RECEIPT-START/END` markers matching Cycle 55's extraction-test pattern. Two
-cold reviews on the pitch (one independently traced the seeding-collision risk through
-`redact.py`'s placeholder-reuse logic; the other hunted for and ruled out any existing
-test asserting the old buggy behavior). 1430/1430 tests pass (1421 baseline + 9 new).
-See `docs/cycle-58-receipt-honesty.md`.
+`CYCLE58-RECEIPT-START/END` markers matching Cycle 55's extraction-test pattern. Three
+cold reviews: two on the pitch (one independently traced the seeding-collision risk
+through `redact.py`'s placeholder-reuse logic; the other hunted for and ruled out any
+existing test asserting the old buggy behavior), one on the applied code itself, which
+caught a real defect the pitch-level reviews couldn't have — a new regression test
+that passed even against the pre-fix code, because its chosen secret happened to be
+re-maskable by the unrelated chat-layer pass regardless of whether the actual fix
+worked. Rewritten and verified both directions (fails pre-fix, passes post-fix).
+1430/1430 tests pass (1421 baseline + 9 new). See `docs/cycle-58-receipt-honesty.md`.
 
 ## [0.56.0] — 2026-08-11
 

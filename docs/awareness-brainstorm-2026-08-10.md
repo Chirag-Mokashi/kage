@@ -38,7 +38,9 @@ Three strings, and that is the entire surface:
 
 ### A real bug found, not a stylistic gap
 
-Asked for next steps on **"Cycle 57"** — which does not exist — kage produced a confident, detailed plan (W6, B4, `__resetChatContext`, `AbortController`) lifted wholesale from `docs/cycle-52-cockpit-thinking-ui.md`, a different and unstarted cycle, presented as Cycle 57 with **zero hedge**.
+Asked for next steps on a made-up "next cycle" number that did not exist at the time — kage produced a confident, detailed plan (W6, B4, `__resetChatContext`, `AbortController`) lifted wholesale from `docs/cycle-52-cockpit-thinking-ui.md`, a different and unstarted cycle, presented as that fabricated number with **zero hedge**.
+
+**Naming note (added 2026-08-10, after the fact):** this bug was informally nicknamed "the Cycle 57 confabulation bug" earlier in this doc, before Cycle 57 was a real, drafted pitch. That number has since been legitimately claimed by [`cycle-57-cockpit-browser-harness.md`](cycle-57-cockpit-browser-harness.md) (drafted same day, per the doc-naming rule: assigned at draft time). **This bug itself remains unfixed and unnumbered** — it will get its own real cycle number only once someone actually drafts the fix. Referred to below as **the nonexistent-cycle confabulation bug** to retire the ambiguity.
 
 **Root cause is visible in the prompt:** `_CHAT_SYSTEM_PROMPT`'s anti-fabrication clause covers *calendar / email / personal* data only. **Project and memory data have no equivalent protection.** This is an asymmetry in the prompt, not a model quirk — the same class of failure the clause exists to prevent, in the domain it forgot to cover.
 
@@ -500,7 +502,7 @@ Three principles in that:
 
 ## Loose findings worth not losing
 
-- **The Cycle 57 confabulation bug is real and unfixed** — `_CHAT_SYSTEM_PROMPT`'s anti-fabrication clause covers personal data but not project/memory data. Independent of everything else in this doc.
+- **The nonexistent-cycle confabulation bug is real and unfixed, and still unnumbered** — `_CHAT_SYSTEM_PROMPT`'s anti-fabrication clause covers personal data but not project/memory data. Independent of everything else in this doc. (Cycle 57 is a different, real, drafted pitch — see naming note above.)
 - **`get_alert_seed` is an uncalled reserved seam** whose own docstring names it the keystone push/interrupt work; the brain map assigns it to the amygdala.
 - **`osascript -e 'display notification'` works** — native push, zero dependencies, verified exit 0.
 - **Monitor is paused** as of this session.
@@ -777,7 +779,7 @@ Legend: ✅ built · 🟡 partial or crude proxy · 🔴 missing · ⚪ no meani
 | Subiculum | *(collapsed)* | 🟡 |
 | Perirhinal / parahippocampal | — | ⚪ |
 
-**Separation quality: poor.** kage collapses DG/CA3/CA1 into one undifferentiated vector search — **separation and completion are not distinguished at all.** The Cycle 57 confabulation (pulling cycle-52 content as if identical) is a **pattern-separation failure**.
+**Separation quality: poor.** kage collapses DG/CA3/CA1 into one undifferentiated vector search — **separation and completion are not distinguished at all.** The nonexistent-cycle confabulation bug (pulling cycle-52 content as if identical to a different, made-up cycle) is a **pattern-separation failure**.
 
 ### Basal ganglia — almost entirely absent
 

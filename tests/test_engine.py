@@ -201,11 +201,12 @@ def test_answer_once_local_masked_count_reflects_arm_masking(monkeypatch):
     assert result["egress_diff"] == [{"placeholder": "[EMAIL_1]", "value": "leakme@synthetic.test"}]
 
 
-def test_answer_once_cloud_no_double_count_with_arm_masking(monkeypatch):
-    """Cycle 58: a value masked once at the arm layer and again (same value, same
-    placeholder) at the chat layer must not be double-counted -- redact.substitute's
-    value-reuse means the seeded arm_mask_map and _finish_buffered's own pass share
-    the identical placeholder for the identical value."""
+def test_answer_once_cloud_arm_masking_survives_into_chat_layer_seed(monkeypatch):
+    """Cycle 58 (cold-review fix): the arm-bound value must be a secret the chat-layer
+    text never contains, so masked_count can ONLY come from arm_mask_map seeding --
+    the original version of this test used a question that repeated the same secret,
+    so it passed even against the pre-fix code (the chat-layer pass alone masked it,
+    coincidentally producing the same count with no seeding at all)."""
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
@@ -213,7 +214,7 @@ def test_answer_once_cloud_no_double_count_with_arm_masking(monkeypatch):
 
     async def fake_call_arm(arm_name, question, identity, mask_map=None):
         if mask_map is not None:
-            mask_map["[EMAIL_1]"] = "leakme@synthetic.test"
+            mask_map["[EMAIL_1]"] = "onlyseenonthearm@synthetic.test"
         return "fetched page content"
     monkeypatch.setattr(cli, "_call_arm", fake_call_arm)
     monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda arm_name, identity: True)
@@ -221,8 +222,9 @@ def test_answer_once_cloud_no_double_count_with_arm_masking(monkeypatch):
     rec = RecordingCloud()
     monkeypatch.setattr(runtime, "cloud", rec)
 
-    result = asyncio.run(engine.answer_once("contact leakme@synthetic.test please", [], "personal", None, {}, "claude"))
+    result = asyncio.run(engine.answer_once("check this page for updates", [], "personal", None, {}, "claude"))
     assert result["masked_count"] == 1
+    assert result["egress_diff"] == [{"placeholder": "[EMAIL_1]", "value": "onlyseenonthearm@synthetic.test"}]
 
 
 def test_answer_once_local_non_network_arm_still_zero_masked(monkeypatch):

@@ -371,7 +371,24 @@ about (Cycle 57).
       load-bearing flaw found. One polish addition applied: the audit-trail asymmetry
       (local-turn arm masking now visible in the receipt but still absent from
       `audit.jsonl`) added to "Found, not fixed here" above.
-- [ ] Review 3 — consolidated, on the applied implementation before the PR.
+- [x] Review 3 (2026-08-11, subagent, fresh context) — consolidated review of the
+      **applied code** (commit `1caf4cb`), not the pitch: independently re-derived the
+      `_call_arm` call-site grep, hand-traced `_prepare`/`_finish_buffered`/
+      `answer_stream`'s control flow against the real diff (confirmed `arm_mask_map` is
+      unconditionally present in `_prepare`'s return, ruling out a `KeyError` on any
+      path), read the live `cockpit.html` JS and ran `test_cockpit_receipt.py` directly
+      against real Node, and checked `serve.py` to confirm `egress_diff` exposure is
+      identical across destinations. Found one real defect:
+      `test_answer_once_cloud_no_double_count_with_arm_masking` didn't test what its
+      docstring claimed — proven by checking out the pre-fix commit and running the test
+      against it: **it passed against the bug**, because the chosen question text
+      repeated the same secret the arm masked, so the chat-layer pass alone produced the
+      same count with zero dependency on `arm_mask_map` seeding. Fixed: renamed to
+      `test_answer_once_cloud_arm_masking_survives_into_chat_layer_seed`, arm-bound
+      secret changed to one absent from the chat-layer text
+      (`onlyseenonthearm@synthetic.test`) so the count can only come from seeding.
+      Re-verified both directions live: fails against `1caf4cb~1` (`0 == 1`), passes
+      against the fix. Full suite re-run: still 1430/1430, zero regressions.
 
 ---
 

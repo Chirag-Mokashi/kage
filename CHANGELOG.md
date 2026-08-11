@@ -10,7 +10,63 @@ Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is still
 commit and are recorded together under `0.42.0`), `0.47.0` (Cycle 47 was
 a diagnosis-only cycle with no code changes), `0.50.0` (Cycle 50 and the
 Cycle 51.1 hotfix shipped in immediate succession and are recorded together
-under `0.51.0`), and `0.52.0` (Cycle 52 is still `[proposed, not started]`).
+under `0.51.0`), and `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
+recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`).
+
+## [0.56.0] — 2026-08-11
+
+Covers Cycle 57 (a Playwright browser-test harness) and Cycle 52 (the cockpit thinking-panel
+streaming rewrite), which shipped together — Cycle 57 was built first, specifically to prove
+Cycle 52's B4 bug before fixing it, so the fix landed against a guard that already existed and
+already failed.
+
+- **Added (Cycle 57):** `tests/test_cockpit_identity_switch.py` — a real Chromium, driven via
+  bare `playwright` (deliberately not the `pytest-playwright` plugin — see the Fixed entry
+  below), proving B4: switching identity mid-generation let one identity's Q&A leak into
+  another identity's chat history via a closure that resolved the IIFE-scoped `history` array
+  at push time, after a reassignment. Store-and-fulfill-later route interception holds a
+  turn's response open while identity switches underneath it, then releases it — proven
+  correct by direct execution after a `threading.Event` handshake was tried and empirically
+  found to deadlock.
+- **Fixed (Cycle 57, process-level):** `pytest-playwright`'s `page`/`browser` fixtures are
+  session-scoped and leave an asyncio event loop marked `running=True` on the main thread for
+  the rest of the pytest session, breaking every other test that calls `asyncio.run()`
+  directly (`test_stream.py` and others) — a real, reproduced, order-dependent 70-test suite
+  failure, not a hypothetical. Fixed by dropping the `pytest-playwright` dependency entirely
+  in favor of bare `playwright`, managed manually (`with sync_playwright()`) and scoped to a
+  single test function.
+- **Added (CLAUDE.md):** the **FULL-SUITE VERIFICATION RULE** — a new test managing runtime
+  state outside pytest's normal per-test teardown is not verified by an isolated green run;
+  the full suite must be run, and where the state is order-sensitive, the new test run *ahead
+  of* the tests most likely to be affected. Direct lesson from the `pytest-playwright` finding
+  above, which an isolated run would never have caught.
+- **Changed (Cycle 52):** the cockpit's `send()` now streams — `stream: true` +
+  `stream_options: {include_provenance: true}`, consumed via `fetch` + `ReadableStream`
+  (confirmed progressive in a real browser via a live W6 probe: chunk arrivals landed 5-11ms
+  after a synthetic emit schedule, not buffered until close, despite HTTP/1.0 +
+  `Connection: close` + no `Content-Length`). A collapsed-by-default "thinking" panel renders
+  reasoning tokens live, created lazily on the first reasoning delta so a cloud turn (which
+  never produces one) shows no panel and no fake activity, and persists after completion as
+  `▸ THOUGHT FOR Ns`, still expandable. `replaceThinking`/`replaceThinkingError` now preserve
+  and reattach the panel instead of wiping it. An `AbortController` (aborted by
+  `__resetChatContext`) plus a `thread.contains(thinking)` guard, re-checked at every SSE
+  frame boundary, close B4 for real — verified by removing Cycle 57's `xfail` marker in the
+  same change and confirming the test genuinely **passes**, not xfails.
+- **Fixed (Cycle 52, found in code review, not design review):** two bugs a dedicated
+  post-implementation code-review pass live-reproduced that none of three pitch-level design
+  reviews could have caught. (1) The composer's Enter-key handler never checked
+  `sendBtn.disabled`, so pressing Enter twice fired two overlapping `send()` calls — harmless
+  under the old buffered path, but this cycle's new single-slot `activeAbort` variable let the
+  second call's controller silently clobber the first's, leaving an earlier request running
+  unaborted and (live-reproduced) posting `history` in scrambled chronological order. (2) The
+  thinking panel's elapsed-timer `setInterval` was only ever cleared via
+  `replaceThinking`/`replaceThinkingError`, but every early-return guard in the streaming loop
+  and the silent-`AbortError` catch branch bypassed both, leaking the timer forever on any
+  identity switch mid-reasoning (live-reproduced: interval count rose and never dropped).
+  Fixed with a one-line guard and a single cleanup line in `send()`'s `finally` block, which
+  runs on every exit path — both fixes re-verified live afterward, 6/6 checks.
+- Full suite: `1421 passed, 0 xfailed` (up from `1420 passed, 1 xfailed` — Cycle 57's guard
+  test now genuinely passes instead of proving a bug exists).
 
 ## [0.55.0] — 2026-08-09
 

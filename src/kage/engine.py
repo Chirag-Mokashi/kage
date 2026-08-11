@@ -47,8 +47,9 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
     arm_names = _cli._detect_arms(question, identity)
     egressing_arms = [a for a in arm_names if _arms.arm_reaches_network(a, identity)]
     arm_results = []
+    arm_mask_map: dict[str, str] = {}
     for arm_name in arm_names:
-        result = await _cli._call_arm(arm_name, question, identity)
+        result = await _cli._call_arm(arm_name, question, identity, mask_map=arm_mask_map)
         if result:
             arm_results.append(f"[{arm_name}]\n{result}")
     arm_context = "\n\n".join(arm_results)
@@ -74,13 +75,13 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
         context_bar = warm_producers.render_s(identity, project, False, _facts)
 
     q_for_answer = f"[{context_bar}]\n{question}" if context_bar else question
-    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "egressing_arms": egressing_arms, "warm_facts_count": warm_facts_count}
+    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "egressing_arms": egressing_arms, "warm_facts_count": warm_facts_count, "arm_mask_map": arm_mask_map}
 
 
 def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dict) -> dict:
     q_for_answer = prep["q_for_answer"]
     context = prep["context"]
-    _req_map: dict[str, str] = {}
+    _req_map: dict[str, str] = dict(prep.get("arm_mask_map") or {})
     hist = history
     if prep["masked"]:
         from kage import gate
@@ -100,7 +101,7 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
         pii_type_counts = {t: sum(1 for k in _req_map if k.lstrip("[").rsplit("_", 1)[0] == t) for t in sorted({k.lstrip("[").rsplit("_", 1)[0] for k in _req_map})}
         _cli._write_audit({"ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"), "type": "chat_dispatch", "destination": destination, "substitution_count": len(_req_map), "pii_type_counts": pii_type_counts})
 
-    egress_diff = [{"placeholder": k, "value": v} for k, v in _req_map.items()] if prep["masked"] else []
+    egress_diff = [{"placeholder": k, "value": v} for k, v in _req_map.items()]
 
     if destination == "ollama":
         used_provider = f"local:{cfg.get('ollama_model', 'qwen3:14b')}"
@@ -172,8 +173,8 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
             "arm_names": prep["arm_names"],
             "egressing_arms": prep["egressing_arms"],
             "warm_facts_count": prep["warm_facts_count"],
-            "masked_count": 0,
-            "egress_diff": [],
+            "masked_count": len(prep["arm_mask_map"]),
+            "egress_diff": [{"placeholder": k, "value": v} for k, v in prep["arm_mask_map"].items()],
             "provider": f"local:{cfg.get('ollama_model', 'qwen3:14b')}",
             "sources": prep["sources"],
         }

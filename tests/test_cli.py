@@ -6239,6 +6239,53 @@ def test_call_arm_egress_mask_covers_override_that_changes_transport(monkeypatch
     assert 'leakme@synthetic.test' not in captured.get('question', '')
 
 
+def test_call_arm_mask_map_populated_when_passed(tmp_path, monkeypatch):
+    # Cycle 58 A5: mask_map out-param lets a caller (engine.py) capture the arm's
+    # own masking event instead of discarding it, as _call_arm did before.
+    import json as _json
+    from kage import runtime, arms
+    from kage.config import Config
+    monkeypatch.setattr(runtime, 'config', Config(tmp_path))
+    (tmp_path / "config.json").write_text(_json.dumps({
+        'arms': {'browser': {'transport': 'browser'}}
+    }))
+    captured = {}
+    async def fake_handler(_arm_name, _arm_cfg, question, _identity, _timeout):
+        captured['question'] = question
+        return 'ok'
+    monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'browser': fake_handler})
+    mask_map = {}
+    asyncio.run(arms._call_arm('browser', 'contact leakme@synthetic.test please', 'personal', mask_map=mask_map))
+    assert 'leakme@synthetic.test' not in captured.get('question', '')
+    assert mask_map, "mask_map must be populated with the masking event"
+    assert 'leakme@synthetic.test' in mask_map.values()
+
+
+def test_call_arm_shared_mask_map_across_two_arms_no_collision(tmp_path, monkeypatch):
+    # Cycle 58: multiple arms in one turn share engine.py's arm_mask_map -- the same
+    # value across both calls must reuse one placeholder, not duplicate it, and
+    # numbering must continue rather than restart at _1 for the second arm.
+    import json as _json
+    from kage import runtime, arms
+    from kage.config import Config
+    monkeypatch.setattr(runtime, 'config', Config(tmp_path))
+    (tmp_path / "config.json").write_text(_json.dumps({
+        'arms': {'browser': {'transport': 'browser'}, 'remote-arm': {'transport': 'sse'}}
+    }))
+    captured = []
+    async def fake_handler(_arm_name, _arm_cfg, question, _identity, _timeout):
+        captured.append(question)
+        return 'ok'
+    monkeypatch.setattr(arms, '_TRANSPORT_HANDLERS', {'browser': fake_handler, 'sse': fake_handler})
+    mask_map = {}
+    asyncio.run(arms._call_arm('browser', 'contact leakme@synthetic.test please', 'personal', mask_map=mask_map))
+    asyncio.run(arms._call_arm('remote-arm', 'also reach leakme@synthetic.test again', 'personal', mask_map=mask_map))
+    assert len(mask_map) == 1, "same value across both arm calls must reuse one placeholder, not duplicate"
+    placeholder = list(mask_map.keys())[0]
+    assert placeholder in captured[0]
+    assert placeholder in captured[1]
+
+
 # ── arm_reaches_network (Cycle 49 Slice 3) ─────────────────────────────────────
 
 def test_arm_reaches_network_true_for_browser_transport(monkeypatch, tmp_path):

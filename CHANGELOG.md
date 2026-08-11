@@ -13,6 +13,28 @@ Cycle 51.1 hotfix shipped in immediate succession and are recorded together
 under `0.51.0`), and `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
 recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`).
 
+## [0.57.0] — 2026-08-11
+
+Covers Cycle 58 — receipt honesty, closing backlog items A4 and A5 together (one
+principle, two directions: A5's chat receipt understated real masking, A4's agent
+receipt overstated what it knew). `arms._call_arm` gains a keyword-only `mask_map`
+out-param so a network arm's own outbound masking event is captured instead of
+discarded; `engine.py`'s `_prepare`/`_finish_buffered`/`answer_stream` thread it through,
+so a local turn that triggers `browser`/`websearch` now reports the masking that
+genuinely occurred instead of a hardcoded `0`/`[]` — confirmed via a live probe re-run
+flipping from the bug to the fix. The cockpit's `receiptHtml` branches its egress copy
+on `destination` so a local turn says "what the arm actually sent" instead of falsely
+claiming cloud involvement or a restore that never happened. The separate agent-mode
+receipt drops its hardcoded "nothing left your machine" — unverifiable by construction,
+since `run_agent`'s return carries no network signal at all — for an honest "commands
+not audited for network use," and its rendering is extracted into a testable
+`agentReceiptHtml` function alongside `receiptHtml`, both now wrapped in
+`CYCLE58-RECEIPT-START/END` markers matching Cycle 55's extraction-test pattern. Two
+cold reviews on the pitch (one independently traced the seeding-collision risk through
+`redact.py`'s placeholder-reuse logic; the other hunted for and ruled out any existing
+test asserting the old buggy behavior). 1430/1430 tests pass (1421 baseline + 9 new).
+See `docs/cycle-58-receipt-honesty.md`.
+
 ## [0.56.0] — 2026-08-11
 
 Covers Cycle 57 (a Playwright browser-test harness) and Cycle 52 (the cockpit thinking-panel

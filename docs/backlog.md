@@ -1,0 +1,119 @@
+# kage — open backlog & known issues
+
+*Living tracker. Update this file in place — don't create a dated copy. When something
+ships: either strike it through (`~~like this~~`) with the fix date/commit if the record is
+worth keeping, or delete the line outright if the cycle doc that fixed it is record enough.
+Your call each time.*
+
+*Every item should carry a "confirmed" date. An item older than a couple weeks should be
+re-verified live before it's trusted or acted on — code moves, and this file is a set of
+point-in-time observations, not guaranteed-current state (same discipline as
+[[project_skeptical_operating_value]]).*
+
+---
+
+## Diagnosed, root-caused, unscoped
+
+From `docs/cycle-51-cockpit-triage-part-two.md`'s Phase 3/4. Renumbering into individual
+pitches was deliberately deferred (Chirag's call, 2026-08-05) to avoid the over-scoping that
+forced Cycles 48/49 to be re-cut. These are real, named, and ready to draft whenever picked up.
+
+- [ ] **B4 (Chroma staleness) — `kage serve`'s 502s.** Confirmed 2026-08-05. The long-lived
+  process caches ChromaDB's `System` per-directory at process level and never re-reads disk;
+  an out-of-process write (`remember`/`forget`/`reindex`/a Librarian approve) desyncs it, and
+  every subsequent `/v1/chat/completions` call throws ChromaDB's own `Error finding id`. Live
+  workaround only: restart `kage serve`. No durable fix written (periodic refresh /
+  `SharedSystemClient`-aware invalidation / moving off a long-lived in-process client — all
+  unscoped). **User-visible and probably the highest-value item on this list.**
+- [ ] **B2 — Scout produces 0 cards sometimes.** Still a genuinely open probe, not diagnosed.
+  Cycle 48's "unchecked returncode" theory is unconfirmed — `claude -p` printing a rate-limit
+  notice plausibly still exits 0.
+- [ ] **A3 — knowledge capped at an old cycle.** Root cause: `kage import` has no dedup on
+  `source` (`cli.py:744` as of 2026-08-04, re-verify). Stats need re-snapshotting — the
+  triage doc's own numbers (90/8 docs) were already stale when written.
+- [x] ~~**A4 — Agent-mode receipt lies.**~~ **SHIPPED 2026-08-11, Cycle 58
+  (`docs/cycle-58-receipt-honesty.md`).** The agent receipt no longer hardcodes "nothing
+  left your machine" — it now says "commands not audited for network use," an honest
+  unknown rather than a false claim, since `run_agent`'s return shape carries no network
+  signal at all. 2 cold reviews, 1430/1430 tests pass.
+- [x] ~~**A5 — local turn + network arm renders `0 masked`.**~~ **SHIPPED 2026-08-11,
+  Cycle 58 (`docs/cycle-58-receipt-honesty.md`).** `_call_arm` gained a `mask_map`
+  out-param threaded through `_prepare`/`_finish_buffered`/`answer_stream`'s local branch;
+  the arm's own masking event is now captured instead of discarded. Also closed as a side
+  effect: the unconditional mapping-discard that affected cloud turns too (no arm
+  attribution, even though the count usually came out right by coincidence). Re-run of the
+  original reproduction probe confirms the fix live: `masked_count: 1`,
+  `egress_diff: [{'placeholder': '[REDACTED_1]', 'value': 'SECRET-VALUE-12345'}]` where it
+  previously showed `0`/`[]`. Not fixed here (logged, narrow reachability): a local turn's
+  arm *result* is never restored, so an echoing network arm could surface a literal
+  placeholder in the answer; and the `chat_dispatch` audit write stays gated on
+  `prep["masked"]`, so local-turn arm masking is now visible in the receipt but still
+  produces no `audit.jsonl` record.
+- [ ] **A6 — queue + audit have no identity dimension.** `get_queue` takes no identity;
+  `/kage/audit` has no identity dimension while the live log carries `family`/`school`/
+  `personal` records.
+- [ ] **A7 — calendar-write rows carry zero identity references.** Write-arm schema change +
+  backwards-compat needed for existing proposal files.
+- [ ] **C1 — decided yes, not drafted.** Give Chat mode a read-only file arm, distinct from
+  Agent mode's bash access — needs its own egress/identity story since it's a new arm.
+- [ ] **C2 — decided yes, not drafted.** Route arm-detection (websearch/browser triggering)
+  through a local intent classifier instead of keyword matching — Cycle 33 already showed the
+  naive substring approach over-triggers.
+
+*(A2, A8: resolved/decided, no cycle needed — not tracked here. C3: decided **not now**,
+locked, not backlog.)*
+
+## Blocked
+
+- [ ] **Cycle 45.4 — agent provider policy.** Undrafted. Direct prerequisite for cockpit bugs
+  #6/#7: Scout/Librarian/Monitor/arms aren't callable from the cockpit at all until this
+  exists (quota-pool cloud allowlist for Scout/Librarian/router).
+
+## Known bugs — confirmed live 2026-08-04, RE-CHECK BEFORE TRUSTING
+
+Several sibling items from the same sweep have since shipped (markdown rendering → Cycle 55;
+agent-mode fix → Cycle 51.2), so treat this sub-list as leads, not current fact, until
+re-verified.
+
+- [ ] `kage websearch status` reports `reachable: yes` even when SearXNG returns 0 results on
+  every query.
+- [ ] Browser arm: URLs containing `&` silently truncate.
+- [ ] `arms.py` — `'reply'` is still a registered gmail arm-trigger keyword, collides with any
+  prompt using the ordinary English word "reply."
+- [ ] `kage ask --limit 0` — unhandled ChromaDB `TypeError`, raw traceback surfaces to the
+  user instead of a clean error.
+
+## Found 2026-08-11, unfixed and unnumbered
+
+- [ ] **The nonexistent-cycle confabulation bug.** `_CHAT_SYSTEM_PROMPT`'s anti-fabrication
+  clause covers calendar/email/personal data but not project/memory data — kage can confabulate
+  a confident, detailed answer about a cycle that doesn't exist by lifting content from a real,
+  different cycle doc. See `docs/awareness-brainstorm-2026-08-10.md`.
+- [ ] **`renderMarkdown` language-tag fence bug.** `cockpit.html:1910` — fence detection is an
+  exact string match (`line === '```'`), so any language-tagged opener (`` ```js ``,
+  `` ```python ``, etc. — the normal form real LLM output uses) is never recognized. Worse than
+  it looks: the real *closing* fence then gets misread as a fresh opener, silently swallowing
+  all subsequent content into a spurious code block. Live on the answer-render path today. See
+  [[project_renderMarkdown_langtag_fence_bug]].
+
+## Longer-term / parked (not urgent)
+
+- [ ] **Cycle 38 — codebase refactor Part B.** `cli.py` split, dead-code removal.
+  `[proposed, not started]`.
+- [ ] **Layer 6 procedural pattern mining.** Extend `learn.py` to catch docs-lagging-code
+  gaps. No pitch, no enforcement mechanism chosen.
+- [ ] Capability bootstrap, mobile arm, device layer, personal customization layer — all
+  explicitly parked, later-stage, not near-term.
+
+## Process backlog
+
+- [ ] **The renumbering pass itself.** Turn the "Diagnosed, root-caused, unscoped" section
+  above into properly-numbered pitch docs, one at a time as each gets drafted (per the
+  doc-naming rule's "assigned at draft time" clause) — not speculatively in bulk.
+
+---
+
+*Cross-reference: `docs/cycle-51-cockpit-triage-part-two.md` (source of the A/B/C items),
+`docs/awareness-brainstorm-2026-08-10.md` (source of the confabulation bug), memory's
+`project_pending_test_probe_punchlist.md` (the 2026-08-04 sweep this file's "Known bugs"
+section is drawn from).*

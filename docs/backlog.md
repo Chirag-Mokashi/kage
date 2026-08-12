@@ -85,20 +85,19 @@ re-verified.
 
 ## Found 2026-08-12, unfixed and unnumbered
 
-- [ ] **Agent mode is fully broken — `agentReceiptHtml is not defined`.** Live-confirmed via a
-  real cockpit Agent-mode call: `agentReceiptHtml` (`cockpit.html:2527`, added Cycle 58) is
-  declared inside the **Chat** IIFE (`2464`–`2682`), but its only caller, `agentSend()`
-  (`cockpit.html:2763`), lives in the separate, sibling **Agent** IIFE (`2685`–`2774`) — a
-  different JS closure, so the function is genuinely out of scope there. Every Agent-mode turn
-  runs its bash command(s) fine, then throws on render, so the user never sees the answer.
-  `receiptHtml` (Chat's own receipt function) does not have this bug — its only call site is
-  inside the same IIFE it's declared in. Root cause of the test not catching this:
-  `test_cockpit_receipt.py`'s `_run_node()` extracts the function by regex and evals it in an
-  isolated Node context, which "passes" regardless of which real closure the function lives in
-  on the actual page — proves the function's own logic, not its reachability. Fix: move the
-  `agentReceiptHtml` declaration into the Agent IIFE (or top-level script scope, alongside
-  `renderMarkdown`/`escapeHtml`, matching how those stay reachable from every nested IIFE).
-  Not fixed here — logged pending go-ahead.
+- [x] ~~**Agent mode is fully broken — `agentReceiptHtml is not defined`.**~~ **FIXED
+  2026-08-12, commit `baa2081`** (no cycle doc — too small/clear-cut to warrant a pitch;
+  the commit message is the record). Root cause: `agentReceiptHtml` (added Cycle 58) was
+  declared inside the Chat IIFE, but its only caller, `agentSend()`, lives in the separate
+  Agent IIFE — a different JS closure, out of scope. Every Agent-mode turn ran its bash
+  command(s) fine, then threw on render, so the user never saw the answer. Fix: moved
+  `receiptHtml` + `agentReceiptHtml` to the outer `<script>` scope, same place
+  `renderMarkdown`/`escapeHtml` already live — reachable from every nested IIFE instead of
+  just one. Live-confirmed broken, then live-confirmed fixed via a real cockpit Agent-mode
+  call. Full suite 1437/1437 passed. **Known test blind spot, not fixed here:**
+  `test_cockpit_receipt.py` passed throughout this bug's entire life — it extracts the
+  function by regex and evals it in an isolated Node context, which proves the function's
+  own logic but never its real reachability from its actual call site on the page.
 
 ## Found 2026-08-11, unfixed and unnumbered
 

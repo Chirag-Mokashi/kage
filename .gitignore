@@ -4,8 +4,13 @@ Thumbs.db
 *.swp
 *.swo
 
-# Claude Code local session/permission state (per-machine)
-.claude/
+# Claude Code local session/permission state (per-machine) — skills are authored
+# content meant to be versioned and shared, so they're carved out below. Note the
+# trailing `/*` rather than a bare `.claude/` — git cannot re-include a subdirectory
+# via `!` once a parent directory itself (not just its contents) is ignored.
+.claude/*
+!.claude/skills/
+.claude/skills/*/scripts/__pycache__/
 
 # Secrets — never commit
 .env

@@ -83,6 +83,23 @@ re-verified.
 - [ ] `kage ask --limit 0` — unhandled ChromaDB `TypeError`, raw traceback surfaces to the
   user instead of a clean error.
 
+## Found 2026-08-12, unfixed and unnumbered
+
+- [ ] **Agent mode is fully broken — `agentReceiptHtml is not defined`.** Live-confirmed via a
+  real cockpit Agent-mode call: `agentReceiptHtml` (`cockpit.html:2527`, added Cycle 58) is
+  declared inside the **Chat** IIFE (`2464`–`2682`), but its only caller, `agentSend()`
+  (`cockpit.html:2763`), lives in the separate, sibling **Agent** IIFE (`2685`–`2774`) — a
+  different JS closure, so the function is genuinely out of scope there. Every Agent-mode turn
+  runs its bash command(s) fine, then throws on render, so the user never sees the answer.
+  `receiptHtml` (Chat's own receipt function) does not have this bug — its only call site is
+  inside the same IIFE it's declared in. Root cause of the test not catching this:
+  `test_cockpit_receipt.py`'s `_run_node()` extracts the function by regex and evals it in an
+  isolated Node context, which "passes" regardless of which real closure the function lives in
+  on the actual page — proves the function's own logic, not its reachability. Fix: move the
+  `agentReceiptHtml` declaration into the Agent IIFE (or top-level script scope, alongside
+  `renderMarkdown`/`escapeHtml`, matching how those stay reachable from every nested IIFE).
+  Not fixed here — logged pending go-ahead.
+
 ## Found 2026-08-11, unfixed and unnumbered
 
 - [ ] **The nonexistent-cycle confabulation bug.** `_CHAT_SYSTEM_PROMPT`'s anti-fabrication

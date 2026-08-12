@@ -1,7 +1,7 @@
 ---
 name: test-strategy
-description: How to decide what kind of test/probe/check to write for kage and how to write it so it actually proves something. Covers the white-box/gray-box/black-box/spike taxonomy, kage's own folder conventions (tests/, scripts/probes/, scripts/live_checks/, scripts/experiments/), and the recurring blind-spot pattern that has shipped real bugs. Use when planning what to test, when writing a probe or live check, or when reviewing whether a test actually proves what it claims to.
-compatibility: kage-specific folder conventions below; the taxonomy itself is general.
+description: How to decide what kind of test/probe/check to write for kage, how to choose the inputs, and how to know it actually proves something. Covers the white/gray/black-box/spike taxonomy and kage's folder conventions (tests/, scripts/probes/, scripts/live_checks/, scripts/experiments/), test-design techniques for picking inputs, metamorphic relations for when the right answer is unknowable, the mutation-test question that catches fake tests, test-double vocabulary, LLM-eval practice, and risk-based ordering. Use when planning what to test, writing a probe or live check, or reviewing whether a test proves what it claims.
+compatibility: Folder conventions and examples are kage-specific; the techniques are general. No new dependencies required — every technique here is applied by hand unless a tool is explicitly named as optional.
 ---
 
 # Test Strategy
@@ -10,110 +10,238 @@ kage has shipped the same class of bug three separate times: a test that proves 
 *reconstructed fragment's* logic instead of the *real thing's* behavior, and passes the
 entire time the real thing is broken.
 
-- Cycle 49's delete-order fix was silently reverted and survived three "all tests pass"
-  checkpoints — the one test that existed asserted something the revert didn't touch.
-- Cycle 58's regression test passed against the pre-fix code, because its chosen secret
-  happened to be re-maskable by an unrelated pass regardless of whether the real fix worked.
-- The `agentReceiptHtml` scoping bug (2026-08-12) shipped and stayed broken through a full
-  release because `test_cockpit_receipt.py` extracts the function by regex and evals it in
-  an isolated Node context — proving the function's own logic, never its reachability from
-  its actual call site inside the real page.
+- **Cycle 49** — the delete-order fix was silently reverted and survived three "all tests
+  pass" checkpoints; the one existing test raised earlier in the function than either
+  ordering and could not distinguish them.
+- **Cycle 58** — the new regression test passed against the *pre-fix* code, because its
+  chosen secret happened to be re-maskable by an unrelated pass regardless of the fix.
+- **`agentReceiptHtml`** (2026-08-12) — shipped broken through a full release;
+  `test_cockpit_receipt.py` regex-extracts the function and evals it in isolated Node,
+  proving its logic but never its reachability from the real call site.
 
-Three different bugs, one root cause: the test exercised something *adjacent* to the real
-code path, not the path itself. This skill exists to make that the exception, not the norm.
+One root cause: the test exercised something *adjacent* to the real code path. Everything
+below exists to make that the exception.
 
-## The four classes
+---
 
-| Class | Industry term | kage folder | Written with knowledge of... | Proves... |
+## 1. Which class of thing am I writing?
+
+| Class | Industry term | kage folder | Written knowing… | Proves… |
 |---|---|---|---|---|
-| Unit / integration | White box | `tests/` | full internals, mocks freely | a specific code path does what it should, in isolation |
-| Probe | Gray box | `scripts/probes/` | a specific *known or suspected* defect | that defect still reproduces (or doesn't), through the real interface |
-| Live check | Black box | `scripts/live_checks/` | only the claimed behavior, not the implementation | a load-bearing assumption holds for real, no defect presumed |
-| Experiment | Spike (agile term) | `scripts/experiments/` | nothing yet — that's the point | whether a new approach is worth building, before committing to it |
+| Unit / integration | White box | `tests/` | full internals; mocks freely | a code path does what it should, in isolation |
+| Probe | Gray box | `scripts/probes/` | a specific *suspected* defect | that defect still reproduces (or doesn't), through the real interface |
+| Live check | Black box | `scripts/live_checks/` | only the *claimed* behavior | a load-bearing assumption holds for real; no defect presumed |
+| Experiment | Spike | `scripts/experiments/` | nothing yet — that's the point | whether an unbuilt approach is worth building |
 
-`tests/` is unchanged by this skill — it stays governed by CLAUDE.md's 7-step dev-workflow
-gate (PLAN/WRITE/REVIEW code, PLAN/WRITE/REVIEW tests, RUN), cold-review requirements, and
-`tests/test_docs_current.py`'s enforcement. This skill's `tests/`-relevant content is entirely
-about *how to plan a better test* within that gate's existing "PLAN tests" step — not a
-replacement for it.
+Ask in order:
 
-The other three are diagnostic/investigative, not shipped product surface, so they're outside
-that hard gate — see `scripts/probes/README.md` for the standing convention (one file per
-item, zero-LLM-cost where the check is deterministic, cloud may author them directly given
-local Qwen3's demonstrated unreliability at even pure-transcription tasks this same session).
-`scripts/live_checks/` and `scripts/experiments/` should follow the identical shape once
-those folders exist.
+1. **Suspect a specific defect?** → **Probe.** Confirm the mechanism by reading the code,
+   then exercise it through the real interface — never a reconstructed excerpt.
+2. **Confirming a claim kage makes about itself**, no defect suspected? → **Live check.**
+   Don't assume the mocked `tests/` suite already proved it for real.
+3. **Trying something that doesn't exist yet?** → **Experiment.** Time-boxed, throwaway,
+   allowed to be ugly. The deliverable is an answer, not code.
+4. **Protecting a fixed path from regressing?** → **`tests/`**, through CLAUDE.md's normal
+   7-step gate.
 
-## Decision guide
+`tests/` stays governed by that gate and by `tests/test_docs_current.py`. The other three
+folders are diagnostic, sit outside it, and follow `scripts/probes/README.md`'s conventions.
 
-Ask in this order:
+---
 
-1. **Do you already suspect a specific defect** (a line of code, a known-broken behavior)?
-   → **Probe.** Grep/read to confirm the exact suspected mechanism, then exercise it through
-   the real interface (CLI, HTTP call, real file), not a reconstructed excerpt.
-2. **Are you trying to confirm a claim kage makes about itself still holds** (the identity
-   wall isolates, the 3e gate blocks, masking round-trips) — no specific defect suspected?
-   → **Live check.** Exercise the real system from the outside; don't assume the mocked
-   `tests/` suite already proved this for real.
-3. **Are you trying something that doesn't exist yet, to see if it's worth building?**
-   → **Experiment.** Time-boxed, throwaway, allowed to be ugly. The deliverable is an
-   answer, not polished code.
-4. **Are you protecting a specific code path from regressing after a real fix?**
-   → **Unit/integration test in `tests/`**, through the normal 7-step gate.
+## 2. Choosing the inputs — don't improvise them
 
-## The rule that would have caught all three shipped bugs
+Most weak tests fail here, not in the assertion. Pick inputs by technique, not by whatever
+came to mind first.
 
-**Before trusting a test/probe/check, name the exact real thing it exercises — a file path,
-an HTTP route, a CLI command, a browser page — and confirm the test actually touches *that*,
-not a copy, a mock, or a regex-extracted fragment of it.** If the answer is "it evals an
-extracted string" or "it patches the function under test," ask what would have to be true
-for this to pass on the *broken* version — if the answer is "nothing, it would pass anyway,"
-the test isn't proving what you think it's proving.
+- **Equivalence partitioning** — split the input space into classes that *should* behave
+  identically, test one member of each. `--limit`: negative / zero / one / typical / huge.
+  One per class; a second member of the same class adds nothing.
+- **Boundary value analysis** — bugs cluster at edges. Test the boundary and both sides of
+  it. `auto_triage_max_simple` default 2 → test ratings 1, 2, 3. Cycle 48's `int(timeout)`
+  truncation and the 30s-default/120s-ceiling logic are boundary bugs by definition.
+- **Decision tables** — when behavior depends on a combination of flags, enumerate the
+  combinations rather than testing one path. `_disclosure_gate`: `local_only` × PII present
+  × destination local/cloud is 8 cases, not 3.
+- **State-transition testing** — for anything with modes: identity switch mid-stream, Monitor
+  installed→paused→resumed, session created→resent→resumed. Bugs live in the *transition*,
+  not the state (both of Cycle 52's real bugs were transition bugs).
+- **Negative testing** — the error path is code too, and kage's fail-closed/fail-open
+  boundaries are security-relevant. A corrupt `identities.json`, a dead Ollama, a 429 from
+  every provider in the fallback chain. Cycle 49's `registry_corrupt` path and Cycle 53's
+  fallback chain both exist because someone tested the unhappy path.
+- **Pairwise** — when there are too many combinations to enumerate, most bugs are triggered
+  by a *pair* of parameters, not a rare triple. Cover all pairs, skip the full cross-product.
 
-Concretely, for a live check or probe: run the real command, hit the real endpoint, read the
-real file. Reconstructing a fragment via regex (like the `_run_node()`/`_extract_receipt()`
-pattern in `test_cockpit_receipt.py`) is legitimate for testing a function's *own logic*
-cheaply, but it is not sufficient on its own for anything claiming to prove reachability,
-integration, or "this bug is fixed" — pair it with (or replace it with) something that
-exercises the real call site, the way `docs/backlog.md`'s `agentReceiptHtml` entry required
-a real cockpit Agent-mode call before it counted as fixed, not just the isolated eval passing.
+---
 
-## Conventions (apply to probes/live_checks/experiments folders)
+## 3. When you can't know the right answer
 
-- **One file per item**, named `probe_<item>.py` / `check_<claim>.py` / `experiment_<idea>.py`
-  — not one script with a dispatch argument. Lets any one item be targeted and run alone.
-- **Zero-LLM-cost by default.** grep, subprocess, node — most bugs and most claims are
-  checkable deterministically. Only reach for a model call when the check genuinely needs
-  judgment (e.g. "did this answer fabricate a detail").
-- **Route any genuinely-needed model call to local Qwen3 or a non-Claude cloud provider**
-  (`kage ask --provider <name> --limit 1`, never `--limit 0` — unhandled crash — and never
-  the bare default, which pollutes context with unrelated memory notes). Never assume Claude
-  is available for this class of work — that's the whole point of routing it here instead of
-  through the Claude Code session.
-- **Run three times for anything touching live/flaky state** (a real server, a real model
-  call, network reachability) and report disagreement across runs as a finding in its own
-  right, not noise to average away.
-- **A README per folder**, same shape as `scripts/probes/README.md`: what the folder is,
-  a table of files → what each proves, the one-line convention for pointing an external
-  agent (cockpit Agent mode, a future session) at it.
-- **A result of `{"error": ...}` means the check itself broke**, not that the thing it
-  checks is fine — read the error before trusting a clean-looking sibling result.
+Classical techniques assume a **test oracle** — a known expected output. kage often has none:
+a local model's phrasing, a Scout digest's content, a browser arm's page text. The two
+answers, in order of preference:
 
-## Test Strategy vs Test Plan
+**Metamorphic relations** — instead of asserting *what* the output is, assert a *relation
+between two runs* that must hold regardless of content. No oracle needed. kage has unusually
+good candidates, most currently untested:
 
-Borrowed from industry practice (IEEE 829's heavyweight form is not adopted — 19-section
-documents are the wrong tool for a single-developer project — but the underlying split is
-worth keeping): a **Test Strategy** is stable, high-level, rarely changes — CLAUDE.md's
-7-step dev-workflow gate plus this skill *are* kage's Test Strategy. A **Test Plan** is
-tactical and per-release — each cycle doc's own "PLAN tests" section, and any given probe
-batch like the one built 2026-08-12, is a Test Plan instance. Don't re-derive the strategy
-every cycle; do write a fresh, scoped plan every time.
+| Relation | Candidate |
+|---|---|
+| Round-trip | `restore(mask(x)) == x`, exactly, for any secret set |
+| Symmetry | identity A writes → A recalls it AND B cannot; both halves, same run |
+| Deletion | after `forget(n)`, no surface (`recall`, queue, chunks) returns `n` |
+| Irrelevance | adding an unrelated note must not change an unrelated answer's routing |
+| Monotonicity | a `local_only` note never appears in a cloud payload, *for any phrasing* |
+| Idempotence | `reindex` twice ⇒ same recall results |
+
+A metamorphic test is often stronger than an oracle test, because "for any phrasing" is the
+actual security claim — one hardcoded question isn't.
+
+**Verify the relation against the code before building on it.** A relation that *sounds*
+necessary can be false. Worked example, found while writing this skill: "`neutralize` is
+idempotent" looks obviously true and is wrong — `guard.neutralize` mints a **random**
+sentinel per call (`guard.py:94`) and strips sentinel-shaped strings from its input
+(`guard.py:92`), so a second pass strips the first pass's markers and wraps in a fresh random
+one. `neutralize(neutralize(x)) != neutralize(x)`, by design. A test built on that assumption
+would fail correctly-working code and invite someone to "fix" the guard. Read the function.
+
+**Property-based testing** — generate many inputs, assert an invariant holds for all of them
+(Python: `hypothesis`). Worth it exactly where an invariant is one line and the input space
+is large — the mask/restore round-trip is the textbook case. `ponytail:` a new dependency;
+only add it if hand-written cases have actually missed something first.
+
+---
+
+## 4. The question that catches a fake test
+
+Before trusting any test:
+
+> **Name the exact real thing it exercises — a file path, an HTTP route, a CLI command, a
+> live page. Then ask: what would have to be true for this to pass against the *broken*
+> version? If the answer is "nothing, it'd pass anyway," it isn't proving what you think.**
+
+This is **mutation testing** done by hand, and the cheapest reliable version is to *actually
+run it against the broken code* — `git worktree add` at the pre-fix commit, run the new test,
+confirm it fails. That is what caught Cycle 58's fake test; reading it could not have.
+
+Industry automates this (`mutmut`, `cosmic-ray`): mutate the source, re-run the suite, and
+any mutant that survives is a hole. The published finding is exactly kage's story — suites at
+100% line coverage that still fail to detect functionality-breaking changes. **Coverage
+measures what was executed, never what was checked.**
+
+`ponytail:` full mutation tooling on a 1437-test suite is minutes-to-hours per run; not
+adopted. The manual "run it against the broken commit" check gets most of the value for one
+command, and is mandatory for any test claiming to guard a specific fix.
+
+---
+
+## 5. Say what kind of double you're using
+
+kage over-mocks, and the REAL-SCHEMA TEST RULE (CLAUDE.md, Cycle 28.1) exists because of it —
+`observe.py` shipped querying a column that never existed, at two call sites, because every
+test mocked the connection. Precise vocabulary makes the tradeoff visible:
+
+- **Dummy** — filler to satisfy a signature, never used.
+- **Stub** — returns canned answers. Fine for I/O you don't control.
+- **Spy** — a stub that records how it was called. Use when the *call itself* is the assertion.
+- **Mock** — pre-programmed with expectations, fails if they're not met. Heaviest; couples
+  tests to implementation, which is what makes suites brittle and falsely green.
+- **Fake** — a real working implementation, simplified (an in-memory store, a temp SQLite).
+  **Usually the right choice for kage** — a real `init_schema()` DB in a tmpdir catches schema
+  drift a mock cannot, and costs milliseconds.
+
+Rule of thumb: fake the thing you own (the store, the config, the home dir), stub the thing
+you don't (a cloud API, the network), and reach for a mock only when the interaction itself
+is the behavior under test.
+
+---
+
+## 6. kage is an AI system — test it like one
+
+Parts of kage have no deterministic output at all (triage ratings, Scout digests, agent
+trajectories, chat answers). Current practice for these, in order:
+
+1. **Deterministic checks first, model-judged checks only as a supplement.** Prefer a keyword
+   or structural assertion (did it call the right arm? did the payload contain the secret?)
+   over asking a model to grade quality. Cheaper, stable, and not itself a source of error.
+2. **A golden set** — a small, versioned set of hand-written cases with trusted expected
+   behavior, re-run when a prompt, model, or route changes. kage already has the raw material
+   (`kage-corrections`, the 118-case Cycle 34 triage benchmark, the ~81 sampled real answers
+   from Cycle 55) but no standing golden set. This is the single biggest missing piece of
+   kage's test surface, and the obvious home for it is `scripts/live_checks/`.
+3. **Judge-model hygiene, if a model grades output at all** — never let a model from the same
+   family judge its own output; same-family judging measurably inflates scores. Qwen3 grading
+   Qwen3 is not evidence.
+4. **Trajectory, not just final answer** — for agent-mode work, *which tools it called in what
+   order* is usually the real assertion; a right answer reached by a wrong path will regress.
+5. **Non-determinism means run it ≥3×** and report disagreement between runs as a **finding**,
+   not noise to average away. A check that passes 2 of 3 times has told you something real.
+
+---
+
+## 7. Ordering the work
+
+**Risk = likelihood × impact.** Rank by impact first — kage's own hierarchy, highest to
+lowest: (1) egress / privacy — a leak is unrecoverable; (2) data loss — `forget`, delete,
+memory writes; (3) the identity wall — the core differentiator, and silent when broken;
+(4) availability — 502s, dead arms; (5) cosmetic.
+
+Two multipliers on likelihood, both learned here: code that has broken before breaks again
+(the receipt path has now produced three separate bugs), and **silent** failures outrank loud
+ones — a raw traceback is self-reporting, a wrong `masked_count` is not.
+
+---
+
+## 8. Conventions for probes / live_checks / experiments
+
+- **One file per item** — `probe_<item>.py`, `check_<claim>.py`, `experiment_<idea>.py`. Not
+  one script with a dispatch argument; any one item must be runnable alone.
+- **Zero-LLM-cost by default.** grep, subprocess, node. Reach for a model call only when the
+  check genuinely needs judgment.
+- **Route needed model calls to local Qwen3 or a non-Claude provider** —
+  `kage ask --provider <name> --limit 1`. Never `--limit 0` (unhandled crash) and never the
+  bare default (pollutes context with unrelated memory notes). Never assume Claude is
+  available; routing away from it is the point.
+- **Arrange–Act–Assert**, visibly separated, even in a throwaway script. If a reader can't see
+  which line is the assertion, neither can the next person deciding whether it's fake.
+- **Report structured output** (JSON), not prose — these get run by agents, not just humans.
+- **`{"error": ...}` means the check itself broke**, not that the subject is fine. Read the
+  error before trusting a clean-looking sibling result.
+- **Flaky ≠ ignorable.** A check that fails intermittently is either finding a real race or is
+  itself wrong; both need resolving. Never "re-run until green" — record the flake rate.
+- **A README per folder**, table of file → what it proves, plus the one-line invocation for
+  pointing cockpit Agent mode at it.
+
+---
+
+## 9. What scripted testing structurally cannot find
+
+**Exploratory testing** — unscripted, human-driven use of the real thing — is a first-class
+technique, not a lesser one. Both of Cycle 52's real bugs and the entire `agentReceiptHtml`
+outage were found by Chirag *using the cockpit*, not by any script. Every scripted check
+encodes an expectation someone already had; exploratory use is the only thing that finds the
+bugs nobody thought to expect. After any UI-facing change, actually click it.
+
+The corollary: when exploratory use finds something, **write the probe immediately** — that's
+the conversion step that stops the same bug recurring.
+
+---
+
+## 10. Strategy vs Plan
+
+Industry splits these, and the split is worth keeping even at one-developer scale (IEEE 829's
+19-section documents are not — wrong tool, wrong size). **Test Strategy** is stable and rarely
+changes: CLAUDE.md's 7-step gate plus this skill. **Test Plan** is tactical and per-cycle:
+each cycle doc's own test section, and any batch of probes. Don't re-derive the strategy every
+cycle; do write a fresh, scoped plan each time.
 
 ## Ceiling
 
-`ponytail:` this skill is advisory, not enforced — unlike `release-ritual`'s
-`tests/test_docs_current.py`, nothing fails a build if a probe reconstructs a fragment
-instead of exercising the real thing. Upgrade path if that keeps causing real misses: a
-lightweight lint pass over `scripts/probes/`+`scripts/live_checks/` flagging any file that
-imports/evals a regex-extracted string instead of invoking a real subprocess/HTTP call. Not
-built; no second instance of the pattern observed yet beyond the three cited above.
+`ponytail:` this skill is advisory — unlike `release-ritual`'s `test_docs_current.py`, nothing
+fails a build when a test reconstructs a fragment instead of exercising the real thing.
+Upgrade path, in increasing cost: (a) a lint pass over `scripts/` flagging files that eval a
+regex-extracted string with no subprocess/HTTP call; (b) a golden set under
+`scripts/live_checks/` for the AI-output surfaces (§6.2 — the largest real gap today);
+(c) `mutmut` on the handful of security-critical modules only (`gate.py`, `guard.py`,
+`identity.py`), never the full suite. None built; §4's manual against-the-broken-commit check
+is the current, deliberately cheap substitute.

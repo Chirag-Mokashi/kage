@@ -101,16 +101,18 @@ re-verified.
 
 ## Found 2026-08-12, unfixed and unnumbered (cont'd)
 
-- [ ] **Agent mode is stateless — can't resolve references to earlier turns.** Confirmed:
-  `engine.run_agent(task: str, cfg: dict, ...)` (`engine.py:279`) takes a single task string;
-  `/v1/agent`'s handler (`serve.py:363`) passes only that one string through — no history
-  array, unlike `/v1/chat/completions`. Live-reproduced: told "run the first one" after a
-  message listing several filenames, the agent had no way to know what "first one" meant,
-  because it never received the earlier turn at all. Two possible directions, not decided:
-  (a) thread a bounded history into `run_agent` the way Chat mode already does, or (b) leave
-  Agent mode single-turn by design (ponytail: bash execution + no memory is a narrower, more
-  auditable surface) and rely on the user pasting explicit commands instead. Needs a design
-  decision, not just a fix.
+- [ ] **Agent mode doesn't explore an ambiguous directory before giving up.** Corrected
+  2026-08-12 (not a cross-turn history gap — Chirag's correction): `_AGENT_SYSTEM`
+  (`engine.py:227`–`231`) already has the right discipline — "if `find` returns more than
+  one file, STOP, list every candidate, and ask the user which one they meant" — but it's
+  scoped only to test-file discovery under `tests/` via `find`. Live-reproduced: told
+  `uv run python scripts/probes/` (a directory) plus "run the first one," within a SINGLE
+  agent turn the model never ran `ls scripts/probes/` to discover the real candidates —
+  it just asked the human for a filename with no list attached. Fix direction (per Chirag):
+  generalize the same discipline to any directory/command, not just `tests/` — either list
+  candidates and ask (matching the existing pattern), or resolve deterministically
+  (lexicographically first, stating that's the interpretation used) and let the user correct
+  it. Likely a `_AGENT_SYSTEM` prompt addition, not new code.
 - [ ] **Composer has no arrow-key history recall.** Confirmed: zero `ArrowUp`/`ArrowDown`
   listeners anywhere in `cockpit.html` — the textarea only handles `Enter` (`cockpit.html`
   lines ~2678, ~2716, Chat and Agent send respectively). Terminal/Claude-Code-style behavior

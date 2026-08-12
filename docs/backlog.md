@@ -99,6 +99,25 @@ re-verified.
   function by regex and evals it in an isolated Node context, which proves the function's
   own logic but never its real reachability from its actual call site on the page.
 
+## Found 2026-08-12, unfixed and unnumbered (cont'd)
+
+- [ ] **Agent mode is stateless — can't resolve references to earlier turns.** Confirmed:
+  `engine.run_agent(task: str, cfg: dict, ...)` (`engine.py:279`) takes a single task string;
+  `/v1/agent`'s handler (`serve.py:363`) passes only that one string through — no history
+  array, unlike `/v1/chat/completions`. Live-reproduced: told "run the first one" after a
+  message listing several filenames, the agent had no way to know what "first one" meant,
+  because it never received the earlier turn at all. Two possible directions, not decided:
+  (a) thread a bounded history into `run_agent` the way Chat mode already does, or (b) leave
+  Agent mode single-turn by design (ponytail: bash execution + no memory is a narrower, more
+  auditable surface) and rely on the user pasting explicit commands instead. Needs a design
+  decision, not just a fix.
+- [ ] **Composer has no arrow-key history recall.** Confirmed: zero `ArrowUp`/`ArrowDown`
+  listeners anywhere in `cockpit.html` — the textarea only handles `Enter` (`cockpit.html`
+  lines ~2678, ~2716, Chat and Agent send respectively). Terminal/Claude-Code-style behavior
+  (up-arrow cycles backward through previously sent messages in the session, down-arrow
+  forward) doesn't exist at all, not just imperfect. Straightforward to add: a per-session
+  array of sent messages + a cursor, wired to both composer keydown handlers.
+
 ## Found 2026-08-11, unfixed and unnumbered
 
 - [ ] **The nonexistent-cycle confabulation bug.** `_CHAT_SYSTEM_PROMPT`'s anti-fabrication

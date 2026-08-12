@@ -29,9 +29,9 @@ below exists to make that the exception.
 | Class | Industry term | kage folder | Written knowing… | Proves… |
 |---|---|---|---|---|
 | Unit / integration | White box | `tests/` | full internals; mocks freely | a code path does what it should, in isolation |
-| Probe | Gray box | `scripts/probes/` | a specific *suspected* defect | that defect still reproduces (or doesn't), through the real interface |
-| Live check | Black box | `scripts/live_checks/` | only the *claimed* behavior | a load-bearing assumption holds for real; no defect presumed |
-| Experiment | Spike | `scripts/experiments/` | nothing yet — that's the point | whether an unbuilt approach is worth building |
+| Probe | Gray box | `scripts/probes/` (exists, 6 files) | a specific *suspected* defect | that defect still reproduces (or doesn't), through the real interface |
+| Live check | Black box | `scripts/live_checks/` (**proposed, not created yet**) | only the *claimed* behavior | a load-bearing assumption holds for real; no defect presumed |
+| Experiment | Spike | `scripts/experiments/` (**proposed, not created yet**) | nothing yet — that's the point | whether an unbuilt approach is worth building |
 
 Ask in order:
 
@@ -45,7 +45,14 @@ Ask in order:
    7-step gate.
 
 `tests/` stays governed by that gate and by `tests/test_docs_current.py`. The other three
-folders are diagnostic, sit outside it, and follow `scripts/probes/README.md`'s conventions.
+folders are diagnostic, not shipped product surface, and follow `scripts/probes/README.md`'s
+conventions — `scripts/probes/` has operated this way since 2026-08-12 (cloud writing them
+directly, given local Qwen3's demonstrated unreliability at even pure-transcription tasks
+that same session), without objection when it happened, but that's a lower bar than an
+explicit go-ahead. **Whether that same exemption extends to
+`scripts/live_checks/` and `scripts/experiments/` once they exist hasn't been separately
+confirmed — ask before assuming it carries over automatically**, since CLAUDE.md's gate is
+described as a hard rule bent only once, narrowly and logged.
 
 ---
 
@@ -60,12 +67,20 @@ came to mind first.
 - **Boundary value analysis** — bugs cluster at edges. Test the boundary and both sides of
   it. `auto_triage_max_simple` default 2 → test ratings 1, 2, 3. Cycle 48's `int(timeout)`
   truncation and the 30s-default/120s-ceiling logic are boundary bugs by definition.
-- **Decision tables** — when behavior depends on a combination of flags, enumerate the
-  combinations rather than testing one path. `_disclosure_gate`: `local_only` × PII present
-  × destination local/cloud is 8 cases, not 3.
+- **Decision tables** — when behavior depends on a combination of guard clauses, enumerate
+  every branch, not one happy path. `privacy._disclosure_gate` checks 4 distinct withhold
+  reasons in sequence (identity-wall, `local_only` flag, `local_only_projects`,
+  `_ALWAYS_LOCAL_PROJECTS`) plus the pass-through case — 5 cases minimum, and each guard
+  clause needs its own case *and* a case proving the earlier clauses don't wrongly short-
+  circuit it. (Checked while writing this: PII presence does **not** gate withholding here —
+  Cycle 21 moved that to substitution-at-dispatch — and the function takes no `destination`
+  parameter; that check lives one layer up, in `engine.py`'s caller. Don't assume a gate's
+  shape from its name — read the function.)
 - **State-transition testing** — for anything with modes: identity switch mid-stream, Monitor
   installed→paused→resumed, session created→resent→resumed. Bugs live in the *transition*,
-  not the state (both of Cycle 52's real bugs were transition bugs).
+  not the state (Cycle 52's identity-switch timer leak is one; its Enter-key double-send was
+  a concurrency race, not a transition bug — don't file every mode-related bug under one
+  technique just because they shipped in the same cycle).
 - **Negative testing** — the error path is code too, and kage's fail-closed/fail-open
   boundaries are security-relevant. A corrupt `identities.json`, a dead Ollama, a 429 from
   every provider in the fallback chain. Cycle 49's `registry_corrupt` path and Cycle 53's

@@ -113,6 +113,15 @@ re-verified.
   candidates and ask (matching the existing pattern), or resolve deterministically
   (lexicographically first, stating that's the interpretation used) and let the user correct
   it. Likely a `_AGENT_SYSTEM` prompt addition, not new code.
+- [ ] **Agent mode needs provider selection — hardcoded to Ollama.** Confirmed:
+  `run_agent(task, cfg, max_steps=10)` (`engine.py:279`–`294`) reads only `cfg["ollama_url"]`
+  / `cfg["ollama_model"]`, no provider parameter at all — cockpit's Agent mode (the one with
+  bash execution) cannot dispatch to `openrouter-reason`, `gemini`, or any of the ~18 other
+  configured providers. Blocks the plan (Chirag's call, 2026-08-12) to move deep-dive
+  black-box/white-box/gray-box testing work off the Claude Code session and into a separate
+  cockpit session that can compare how well different cloud providers write tests. Not
+  drafted — needs a design decision on how a provider gets selected per Agent-mode turn
+  (composer dropdown? per-task flag in the task string?) before it's a pitch.
 - [ ] **Composer has no arrow-key history recall.** Confirmed: zero `ArrowUp`/`ArrowDown`
   listeners anywhere in `cockpit.html` — the textarea only handles `Enter` (`cockpit.html`
   lines ~2678, ~2716, Chat and Agent send respectively). Terminal/Claude-Code-style behavior

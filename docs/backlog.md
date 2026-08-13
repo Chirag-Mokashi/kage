@@ -101,6 +101,29 @@ re-verified.
 
 ## Found 2026-08-12, unfixed and unnumbered (cont'd)
 
+- [ ] **Shared cloud-provider fallback utility — extract from Scout, make it reusable.**
+  Deferred to next weekly quota reset (Chirag's call, 2026-08-13 — cloud session tokens
+  are low right now). Motivated by a live test-generation pilot: `_call_cloud`/
+  `runtime.cloud.complete` (used by `cli.py`, `webapi.py`, and ad-hoc orchestration scripts)
+  has zero fallback logic — a provider running out of quota mid-task just fails outright.
+  Cycle 53 already built a real, working fallback-chain pattern, but it's inlined directly
+  in `scout.py:637`–`676`'s `run()` function, coupled to Scout's own dispatch shape (ADK
+  pipeline vs `shell-llm`), and retries on *any* `Exception`, not specifically quota
+  exhaustion. Nothing else in the codebase can call into it.
+  **Scope:** extract into a shared `cloud.py` function, e.g.
+  `complete_with_fallback(chain: list[str], system: str, messages: list[dict], cfg: dict)`,
+  that Scout (refactored to use it instead of its own loop), and any future dispatch path,
+  all call into. Two real refinements over Scout's current version: (1) discriminate
+  quota/rate-limit-shaped failures (HTTP 429, provider-specific quota error text) from
+  other exceptions, rather than retrying blindly on anything; (2) checkpoint at the
+  *task/prompt* level before the cloud call (matching Scout's existing pre-cloud
+  checkpoint), not a token-level "resume mid-generation" — that's not achievable across
+  different providers/tokenizers, and the framing should say so explicitly so nobody
+  designs toward it later.
+  **Real product code** (lives in shipped `src/kage/cloud.py`, reused by a real feature) —
+  goes through the normal 7-step dev-workflow gate when picked up, not a probe/experiment.
+  Not drafted as a cycle pitch yet.
+
 - [ ] **Agent mode doesn't explore an ambiguous directory before giving up.** Corrected
   2026-08-12 (not a cross-turn history gap — Chirag's correction): `_AGENT_SYSTEM`
   (`engine.py:227`–`231`) already has the right discipline — "if `find` returns more than

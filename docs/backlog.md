@@ -99,6 +99,41 @@ re-verified.
   function by regex and evals it in an isolated Node context, which proves the function's
   own logic but never its real reachability from its actual call site on the page.
 
+## Found 2026-08-13, unfixed and unnumbered
+
+- [ ] **`/v1/agent` has no timeout anywhere — neither side.** Confirmed by reading both ends
+  of the path, not assumed: `kage serve` never sets `.timeout` on `ThreadingHTTPServer` or
+  its handler (Python default is `None` — holds a request open indefinitely), and
+  `agentSend()`'s `fetch('/v1/agent', ...)` (`cockpit.html:2746`) has no `AbortController`/
+  `signal` at all. A genuinely stuck task and a legitimately long-running one are
+  indistinguishable to the cockpit — both just show "…running…" forever. Not a case of an
+  existing ceiling being too low; there is no ceiling to tune.
+  **Real timing data** (4 live runs via `engine.run_agent`, instrumented):
+  | Run | Steps | Total | Per-step | What it did |
+  |---|---|---|---|---|
+  | Triage call alone | — | 2.9s | — | difficulty rating only |
+  | Simple 1-step (`kage --help`, answer from it) | 1 | 6.6s | 6.6s | one cheap bash call |
+  | Small local-only, needed retries | 6 | 14.8s | 2.5s | messy multi-attempt, no real subprocess calls inside |
+  | Cloud-generated script w/ 5 real `kage ask` calls inside | 6 | 400s+ | 65s+ | each bash step's *own script* made real Ollama round-trips |
+  **Finding:** the agent loop itself is cheap (~2-7s/step, Ollama reasoning between tool
+  calls). Wall-clock blows up when the *script local writes and runs* makes its own real
+  subprocess calls inside a single bash step — invisible to `agent_bash_timeout`'s
+  120s-per-command ceiling until most of it is already consumed, and multiplied by local's
+  common need for 2-3 self-corrected retries (see the scoping bug + timeout-pipeline pilots
+  the same day).
+  **Scope, two separate pieces:**
+  1. Lower `max_steps` from 10 to ~6 for cockpit-unsupervised use — every real run so far,
+     success or failure, resolved within 6 steps; no observed benefit from the extra 4.
+  2. Add a real wall-clock ceiling that doesn't exist today — client-side `AbortController`
+     + timer on `agentSend()`'s fetch, ~180-240s: generous enough for a legitimate
+     multi-call script, tight enough to stop a genuine hang instead of running forever
+     silently.
+  **Not in scope here, flagged as the bigger unsolved piece:** progress visibility. Even a
+  well-tuned timeout still means the full window elapses with nothing shown — streaming
+  intermediate agent steps back to the cockpit as they happen is the real fix, and it's a
+  UI change, not a config number. Deferred to next weekly quota reset alongside the
+  cloud-provider fallback utility above (same session, same reason).
+
 ## Found 2026-08-12, unfixed and unnumbered (cont'd)
 
 - [ ] **Shared cloud-provider fallback utility — extract from Scout, make it reusable.**

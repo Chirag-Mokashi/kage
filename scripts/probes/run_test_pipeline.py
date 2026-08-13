@@ -73,6 +73,12 @@ def run_pipeline(task: str, target: str, cfg: dict, provider: str, force_cloud: 
         log["elapsed_s"] = round(time.time() - t0, 1)
         return log
 
+    # Cache immediately -- a failed execute stage must not lose paid-for cloud generation.
+    cache_path = REPO / (target + ".generated")
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(script)
+    log["generated_cached_to"] = str(cache_path.relative_to(REPO))
+
     # ---- STAGE 3: local materializes + executes ----
     exec_task = _EXEC_TASK_TEMPLATE.format(target=target, script=script)
     t_exec = time.time()
@@ -81,9 +87,23 @@ def run_pipeline(task: str, target: str, cfg: dict, provider: str, force_cloud: 
         "elapsed_s": round(time.time() - t_exec, 1),
         "step_count": result.get("step_count"),
         "answer": result.get("answer"),
+        "steps": result.get("steps"),
     }
     log["elapsed_s"] = round(time.time() - t0, 1)
-    log["saved_to"] = target if (REPO / target).exists() else None
+
+    target_path = REPO / target
+    target_size = target_path.stat().st_size if target_path.exists() else 0
+    log["target_size_bytes"] = target_size
+    log["saved_to"] = target if target_size > 0 else None
+    if target_size > 0:
+        # execution wrote real content -- the cache served its purpose, drop it.
+        cache_path.unlink(missing_ok=True)
+    else:
+        log["warning"] = (
+            f"target file is empty or missing despite execute stage completing -- "
+            f"the generated script survives at {log['generated_cached_to']}, retry "
+            f"execution from that cache instead of regenerating"
+        )
     return log
 
 
@@ -139,17 +159,48 @@ def _generate_local_direct(task: str, target: str, cfg: dict, log: dict) -> str 
     return path.read_text() if path.exists() else None
 
 
+def retry_execute_from_cache(target: str, cfg: dict) -> dict:
+    """Re-run only the execute stage from a previously-cached generation -- for when
+    execution failed (e.g. an empty target file) but generation itself already succeeded
+    and shouldn't be paid for again."""
+    cache_path = REPO / (target + ".generated")
+    if not cache_path.exists():
+        return {"error": f"no cache at {cache_path.relative_to(REPO)} -- nothing to retry"}
+    script = cache_path.read_text()
+    log: dict = {"target": target, "retried_from_cache": str(cache_path.relative_to(REPO))}
+    exec_task = _EXEC_TASK_TEMPLATE.format(target=target, script=script)
+    t_exec = time.time()
+    result = engine.run_agent(exec_task, cfg, max_steps=6)
+    log["execute"] = {
+        "elapsed_s": round(time.time() - t_exec, 1),
+        "step_count": result.get("step_count"),
+        "answer": result.get("answer"),
+        "steps": result.get("steps"),
+    }
+    target_path = REPO / target
+    target_size = target_path.stat().st_size if target_path.exists() else 0
+    log["target_size_bytes"] = target_size
+    log["saved_to"] = target if target_size > 0 else None
+    if target_size > 0:
+        cache_path.unlink(missing_ok=True)
+    return log
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("task", help="One-paragraph description of what to test and why")
+    parser.add_argument("task", help="One-paragraph description of what to test and why (ignored with --retry-execute)")
     parser.add_argument("target", help="Target file path, relative to repo root (e.g. scripts/probes/probe_foo.py)")
     parser.add_argument("--provider", default="openrouter-reason", help="Non-Claude cloud provider for the generation stage")
     parser.add_argument("--force-cloud", action="store_true", help="Skip triage, always route generation to cloud")
     parser.add_argument("--force-local", action="store_true", help="Skip triage, always generate locally")
+    parser.add_argument("--retry-execute", action="store_true", help="Skip triage+generation; re-run execution from target+'.generated' cache")
     args = parser.parse_args()
 
     cfg_path = pathlib.Path.home() / ".kage" / "config.json"
     cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
 
-    result = run_pipeline(args.task, args.target, cfg, args.provider, args.force_cloud, args.force_local)
+    if args.retry_execute:
+        result = retry_execute_from_cache(args.target, cfg)
+    else:
+        result = run_pipeline(args.task, args.target, cfg, args.provider, args.force_cloud, args.force_local)
     print(json.dumps(result, indent=2, default=str))

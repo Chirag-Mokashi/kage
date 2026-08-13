@@ -158,6 +158,18 @@ re-verified.
   **Real product code** (lives in shipped `src/kage/cloud.py`, reused by a real feature) —
   goes through the normal 7-step dev-workflow gate when picked up, not a probe/experiment.
   Not drafted as a cycle pitch yet.
+  **Live evidence this is real, not hypothetical (2026-08-13):** running the same task
+  through `run_test_pipeline.py` twice hit two different real failures on `openrouter-reason`
+  in a row — once an empty target file after execution "completed" with no error, once a
+  300-second hang ending in `CloudError: Provider 'openrouter-reason' request failed:
+  'choices'`. Traced the second one: `cloud.py:131` catches `KeyError` (among others) and
+  wraps it in a generic message, discarding the actual response body before raising —
+  `'choices'` means the API returned something that wasn't a normal completion, but there's
+  no way to tell from the error alone whether that was a 429, a quota-exhaustion message, or
+  something else. **Additional scope item, found live:** log the raw response body (or at
+  least its HTTP status) before raising `CloudError`, not just the exception repr — a
+  future fallback utility can't discriminate quota-shaped failures per the refinement above
+  if the information needed to discriminate is already thrown away one layer down.
 
 - [ ] **Agent mode doesn't explore an ambiguous directory before giving up.** Corrected
   2026-08-12 (not a cross-turn history gap — Chirag's correction): `_AGENT_SYSTEM`

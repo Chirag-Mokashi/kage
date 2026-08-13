@@ -38,9 +38,17 @@ _GEN_SYSTEM = (
 )
 
 _EXEC_TASK_TEMPLATE = """Save the following Python script EXACTLY as given (byte for byte,
-do not modify it) to {target} using a bash heredoc, then run it with `python3 {target}`.
-Do not describe what you are about to do -- every step must be a real bash tool call. Your
-final answer must contain the real output from running the script.
+do not modify it) to {target} using a bash heredoc (`cat <<'EOF' > {target}` ... `EOF`),
+then run it with `python3 {target}`. Do not describe what you are about to do -- every step
+must be a real bash tool call. Your final answer must contain the real output from running
+the script.
+
+Use ONLY the heredoc method above to write the file. Do NOT use `python3 -c` with
+`sys.stdin.read()` or any other approach that reads from stdin -- nothing pipes this
+script's content into a command's stdin, so that approach silently writes an empty file.
+After writing the file, verify it is non-trivial in size before running it (e.g. `wc -c
+{target}` should report a size close to the script's real length, not a handful of bytes)
+-- if it's suspiciously small, the heredoc failed and must be retried, not run anyway.
 
 --- SCRIPT TO SAVE ---
 {script}
@@ -92,19 +100,32 @@ def run_pipeline(task: str, target: str, cfg: dict, provider: str, force_cloud: 
     log["elapsed_s"] = round(time.time() - t0, 1)
 
     target_path = REPO / target
-    target_size = target_path.stat().st_size if target_path.exists() else 0
+    ok, target_size = _verify_target_written(target_path, len(script))
     log["target_size_bytes"] = target_size
-    log["saved_to"] = target if target_size > 0 else None
-    if target_size > 0:
+    log["expected_size_bytes"] = len(script)
+    log["saved_to"] = target if ok else None
+    if ok:
         # execution wrote real content -- the cache served its purpose, drop it.
         cache_path.unlink(missing_ok=True)
     else:
         log["warning"] = (
-            f"target file is empty or missing despite execute stage completing -- "
-            f"the generated script survives at {log['generated_cached_to']}, retry "
-            f"execution from that cache instead of regenerating"
+            f"target file is missing, empty, or suspiciously small ({target_size}b vs "
+            f"{len(script)}b expected) despite execute stage completing -- the generated "
+            f"script survives at {log['generated_cached_to']}, retry execution from that "
+            f"cache (--retry-execute) instead of regenerating"
         )
     return log
+
+
+def _verify_target_written(target_path: pathlib.Path, expected_len: int) -> tuple[bool, int]:
+    """A file existing (or having a stray byte or two) is not evidence the heredoc actually
+    worked -- require the written size to be in the right ballpark of what was meant to be
+    written. Threshold is deliberately loose (50%) since trailing-newline/encoding deltas
+    are normal; anything below that means the write essentially failed."""
+    if not target_path.exists():
+        return False, 0
+    size = target_path.stat().st_size
+    return size >= max(expected_len * 0.5, 10), size
 
 
 def _triage(task: str, cfg: dict, force_cloud: bool, force_local: bool, log: dict) -> bool:
@@ -178,10 +199,11 @@ def retry_execute_from_cache(target: str, cfg: dict) -> dict:
         "steps": result.get("steps"),
     }
     target_path = REPO / target
-    target_size = target_path.stat().st_size if target_path.exists() else 0
+    ok, target_size = _verify_target_written(target_path, len(script))
     log["target_size_bytes"] = target_size
-    log["saved_to"] = target if target_size > 0 else None
-    if target_size > 0:
+    log["expected_size_bytes"] = len(script)
+    log["saved_to"] = target if ok else None
+    if ok:
         cache_path.unlink(missing_ok=True)
     return log
 

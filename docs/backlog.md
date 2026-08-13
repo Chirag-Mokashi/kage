@@ -99,6 +99,35 @@ re-verified.
   function by regex and evals it in an isolated Node context, which proves the function's
   own logic but never its real reachability from its actual call site on the page.
 
+## Found 2026-08-13, unfixed and unnumbered (cont'd)
+
+- [ ] **Agent mode's final answer can misreport its own tool output — confirmed, not
+  inferred.** Live run via `run_test_pipeline.py` (gemini-generated browser-arm probe):
+  the real bash step printed `{"status": "ERROR", "message": "...expected str, bytes or
+  os.PathLike object, not tuple"}` — a genuine Python `TypeError` from a bug in the
+  generated script. Local's own final-answer text reported a *different* result:
+  `{"status": "FAIL", "message": "Mismatch: Expected '/test_no_ampersand', Got 'null'"}` —
+  plausible-sounding, same shape, but not what actually happened. Verified by diffing the
+  logged raw step output against the logged final answer directly, not by inference.
+  This means trusting Agent mode's chat-bubble summary alone (the only thing cockpit's UI
+  currently shows — see the "agentReceiptHtml" fix and the render path in general) can
+  give a **wrong** result even when execution itself worked correctly and produced an
+  unambiguous real error. Not scoped yet — needs its own investigation into whether this
+  is a `_AGENT_SYSTEM` prompt gap (no instruction to quote real tool output verbatim in
+  the final answer) or a deeper local-model summarization-drift issue. Directly relevant
+  to the already-logged "no progress visibility" item above — if the *summary* can't be
+  trusted either, visibility into raw steps isn't optional polish, it's load-bearing.
+- [ ] **`run_test_pipeline.py`-generated scripts can contain real bugs of their own** —
+  expected in general (cloud-generated code isn't exempt from the usual review discipline)
+  but worth naming the two concrete kinds seen so far so future runs can be read for them
+  specifically: (1) a trailing-comma tuple typo (`x = f"..." ,` — classic Python mistake,
+  silently changes an assignment's type); (2) a fabricated CLI invocation the model assumed
+  existed (`kage open-browser`) rather than verifying against `kage --help` first, despite
+  its own comment honestly flagging it as an unverified assumption. Neither is a pipeline
+  bug — both are exactly what code review is for — but a generated script's own
+  self-flagged "ASSUMPTION" comments are worth grep-ing for and checking before trusting a
+  generated probe's result.
+
 ## Found 2026-08-13, unfixed and unnumbered
 
 - [ ] **`/v1/agent` has no timeout anywhere — neither side.** Confirmed by reading both ends

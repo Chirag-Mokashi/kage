@@ -13,6 +13,60 @@ Cycle 51.1 hotfix shipped in immediate succession and are recorded together
 under `0.51.0`), and `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
 recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`).
 
+## [0.58.0] — 2026-08-22
+
+Covers Cycle 61 — live screen context, giving kage's chat endpoint an on-demand, live
+screen-read capability so answers can be grounded in what's actually on screen instead
+of the model guessing. New module `screen.py`: `capture()` reads the frontmost app via
+macOS Accessibility, falling back to OCR for Electron apps with empty AX text — a real
+timing spike found the combined AX+OCR cost is ~0.4-0.5s, not the multi-second risk that
+had deferred this decision twice, so both run together by default rather than behind a
+gate. `to_prompt_block()` wraps untrusted AX/OCR text in `guard.neutralize()`, checks
+captured text against the identity registry's stored accounts for a cross-identity
+mismatch, and always renders either real content or an explicit `"[screen content
+unavailable]"` marker — never silent omission, since a feature that silently returns
+nothing on failure reintroduces the exact "kage guesses with zero signal" bug this cycle
+exists to close. A second leg lets the cockpit self-report its own state: it sends a
+view id, never data, and `webapi.get_screen_view()` re-derives that panel server-side
+through a closed dispatch dict. Both legs join into the prompt `context` in `engine.py`
+(`_prepare`/`answer_once`/`answer_stream`, behind a new `screen_context_enabled` config
+flag, default off) and flow through the *same* `two_pass_gate` machinery as every other
+kind of content on cloud dispatch — no bespoke egress mechanism, the explicit, discussed
+choice over giving one input surface a stricter rule than everything else already gets.
+Also fixes Cycle 43's OCR fallback, silently non-functional since it shipped (an import
+of a `CoreImage` package that doesn't exist standalone; the real fix is `Quartz`, already
+installed).
+
+Two mandatory security-critical cold reviews (the cockpit-dispatch and engine-wiring
+slices are explicitly marked trust-boundary in the design doc) each found and fixed a
+real bug before shipping — this is the story worth telling, not a formality that passed
+clean. The first, scoped to the dispatch/wiring slice alone, found `get_queue()` and
+`get_wall_integrity()` are identity-*unfiltered* — every registered identity's data,
+with no parameter to scope them — so the cockpit's self-report leg could have folded a
+different identity's pending Librarian or calendar item into the active identity's own
+cloud-bound context, the same class of leak Cycle 51's B4 fix closed on the chat-history
+surface, reopened here because three earlier design-stage reviews examined only
+client-injection trust for this leg, never cross-identity trust. Fixed by narrowing the
+shipped view-id dispatch to `limits` only (provider call-counts, genuinely
+identity-agnostic); `queue`/`wall_integrity` are deferred in the dict's design, not
+deleted, until they're identity-scoped. A second, consolidated whole-feature review then
+independently re-derived that fix from scratch rather than trusting the write-up —
+confirmed live, via a spy on `two_pass_gate`, that a screen-sourced secret genuinely
+never reaches the cloud sink raw — and caught two smaller gaps of its own: the new
+`screen_context_used` provenance field reported "used" even when capture failed and
+produced nothing but the bare unavailable marker, conflating attempted with succeeded
+in a way that runs against Cycle 58's own receipt-honesty principle; and no test in the
+suite proved screen content is actually gated before reaching a cloud destination — every
+existing screen-context test used the local, ungated path only. Both fixed with
+mutation-tested regression tests (reverting either fix is confirmed to make its test
+fail). Local's Agent-mode endpoint failed pure shell/heredoc delivery mechanics twice
+this cycle — same failure class as Cycle 55 — each a logged, Chirag-approved exception
+letting cloud apply the already-fully-diagnosed fix directly; one dispatch attempt was
+also blocked outright by a mechanism outage (`kage serve`'s per-process auth token isn't
+persisted anywhere readable), resolved by a temporary, logged, reverted token override.
+1472/1472 tests pass. See `docs/cycle-61-live-screen-context.md` and `docs/backlog.md`'s
+2026-08-18/2026-08-22 entries for the full bug log and both review write-ups.
+
 ## [0.57.0] — 2026-08-11
 
 Covers Cycle 58 — receipt honesty, closing backlog items A4 and A5 together (one

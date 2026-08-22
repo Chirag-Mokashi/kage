@@ -1,6 +1,6 @@
 # Cycle 61 — Live screen context (the on-demand probe)
 
-*Status: SHIPPED 2026-08-22, all 5 slices (v0.58.0 not yet tagged — see release ritual).*
+*Status: SHIPPED 2026-08-22, all 5 slices, v0.58.0.*
 *Four design-stage subagent cold reviews (2026-08-18) before any code — three on design*
 *(found and fixed real gaps each time), one on document consistency after the patching*
 *(found and fixed three editorial gaps, no design changes). Slice 0 EXECUTED (§5.1.1) —*

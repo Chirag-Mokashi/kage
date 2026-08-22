@@ -325,7 +325,8 @@ re-verified.
   `test_answer_once_cloud_gates_and_restores` pattern, sourcing the secret from
   `screen_context` instead of note content) plus
   `test_answer_once_screen_context_used_false_on_capture_failure_marker` for (1). Full
-  suite: 1472 passed (only the expected `test_docs_current.py` trip-wire failing).
+  suite: 1472 passed (only the expected `test_docs_current.py` trip-wire failing). Cycle 61
+  shipped 2026-08-22, v0.58.0 — see `docs/cycle-61-live-screen-context.md`.
 
 ## Found 2026-08-15, unfixed and unnumbered
 

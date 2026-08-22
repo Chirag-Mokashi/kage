@@ -227,6 +227,96 @@ def test_answer_once_cloud_arm_masking_survives_into_chat_layer_seed(monkeypatch
     assert result["egress_diff"] == [{"placeholder": "[EMAIL_1]", "value": "onlyseenonthearm@synthetic.test"}]
 
 
+# ── screen context (Cycle 61 Slice 4) ──────────────────────────────────────────
+
+def test_answer_once_screen_context_folds_into_context(monkeypatch):
+    """The wiring-reachability test per the test-strategy skill's Bug-2 lesson:
+    proving screen_context actually reaches the prompt, not just that screen.py's
+    own functions work in isolation."""
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    captured = {}
+
+    def fake_answer(question, history, context, destination, cfg, system_prompt=None):
+        captured["context"] = context
+        yield "ANSWER"
+    monkeypatch.setattr(cli, "_answer", fake_answer)
+
+    asyncio.run(engine.answer_once("what's on my screen?", [], "personal", None, {}, "ollama", "[screen] a very specific marker string"))
+    assert "SCREEN CONTEXT:" in captured["context"]
+    assert "a very specific marker string" in captured["context"]
+
+
+def test_answer_once_no_screen_context_omits_screen_context_block(monkeypatch):
+    """Negative / Bug-2-shaped case: screen_context absent must behave identically
+    to the feature not existing at all -- no 'SCREEN CONTEXT:' block appears."""
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    captured = {}
+
+    def fake_answer(question, history, context, destination, cfg, system_prompt=None):
+        captured["context"] = context
+        yield "ANSWER"
+    monkeypatch.setattr(cli, "_answer", fake_answer)
+
+    asyncio.run(engine.answer_once("no screen context here", [], "personal", None, {}, "ollama"))
+    assert "SCREEN CONTEXT:" not in captured["context"]
+
+
+def test_answer_once_screen_context_used_true_when_provided(monkeypatch):
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
+
+    result = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama", "[screen] something"))
+    assert result["screen_context_used"] is True
+
+
+def test_answer_once_screen_context_used_false_by_default(monkeypatch):
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
+
+    result = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama"))
+    assert result["screen_context_used"] is False
+
+
+def test_answer_once_screen_context_used_false_on_capture_failure_marker(monkeypatch):
+    """Consolidated-review finding: a bare capture-failure marker (screen.py's own
+    guaranteed non-empty output) was reported as 'used' -- conflating attempted
+    with succeeded. A real capture must still count as used even when combined
+    with the marker (e.g. AX failed but the self-report leg had real content)."""
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
+
+    bare_marker = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama", "[screen content unavailable]"))
+    assert bare_marker["screen_context_used"] is False
+
+    marker_plus_real_content = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama", "[screen content unavailable]\n\nreal self-report data"))
+    assert marker_plus_real_content["screen_context_used"] is True
+
+
+def test_answer_once_screen_context_gated_on_cloud_dispatch(monkeypatch):
+    """Consolidated-review finding: no existing test proved screen_context is
+    actually gated before reaching a cloud destination -- all prior screen-context
+    tests used destination='ollama'. Mirrors test_answer_once_cloud_gates_and_restores
+    but sources the secret from screen_context instead of note content."""
+    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
+
+    rec = _EchoCloud()
+    monkeypatch.setattr(runtime, "cloud", rec)
+
+    result = asyncio.run(engine.answer_once("what's on my screen?", [], "personal", None, {}, "claude", "[screen] call 9876543210@ybl for details"))
+
+    assert rec.calls, "cloud sink should have been called"
+    assert "9876543210@ybl" not in rec.all_text(), "raw screen-derived PII must never reach the cloud sink"
+    assert "9876543210@ybl" in result["answer"], "restore() must reconstruct the real value in the final answer"
+    assert result["screen_context_used"] is True
+
+
 def test_answer_once_local_non_network_arm_still_zero_masked(monkeypatch):
     """Cycle 58: a local turn with an arm that does NOT reach the network must still
     report 0 masked -- the fix must not manufacture masking events for arms that

@@ -113,7 +113,7 @@ def test_answer_stream_never_emits_a_placeholder(monkeypatch):
 
 @pytest.fixture
 def stream_server(monkeypatch):
-    async def fake_answer_stream(question, history, identity, project, cfg, destination):
+    async def fake_answer_stream(question, history, identity, project, cfg, destination, screen_context=""):
         yield {"type": "reasoning", "delta": "let me think"}
         yield {"type": "content", "delta": "final answer"}
         yield {"type": "provenance", "value": {
@@ -125,11 +125,12 @@ def stream_server(monkeypatch):
             "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "real@example.test"}],
             "provider": "claude",
             "sources": ["note-abc123"],
+            "screen_context_used": False,
         }}
     monkeypatch.setattr(serve.engine, "answer_stream", fake_answer_stream)
 
-    async def fake_answer_once(question, history, identity, project, cfg, destination):
-        return {"answer": "buffered answer", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
+    async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context=""):
+        return {"answer": "buffered answer", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False}
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 
     serve._Handler.cfg = {}

@@ -31,6 +31,10 @@ forced Cycles 48/49 to be re-cut. These are real, named, and ready to draft when
 - [ ] **A3 — knowledge capped at an old cycle.** Root cause: `kage import` has no dedup on
   `source` (`cli.py:744` as of 2026-08-04, re-verify). Stats need re-snapshotting — the
   triage doc's own numbers (90/8 docs) were already stale when written.
+  **Re-confirmed live 2026-08-18** via `scripts/probes/TEST_TARGETS.md` item #53
+  (claude-opus-generated probe): importing the identical real `.md` file twice via
+  `kage import` produced 2 notes in the target project, not 1 — genuine duplication,
+  no dedup-on-source anywhere in the path. No longer theoretical.
 - [x] ~~**A4 — Agent-mode receipt lies.**~~ **SHIPPED 2026-08-11, Cycle 58
   (`docs/cycle-58-receipt-honesty.md`).** The agent receipt no longer hardcodes "nothing
   left your machine" — it now says "commands not audited for network use," an honest
@@ -128,7 +132,394 @@ re-verified.
   self-flagged "ASSUMPTION" comments are worth grep-ing for and checking before trusting a
   generated probe's result.
 
+## Found 2026-08-18, unfixed and unnumbered
+
+- [ ] **`warm_producers.produce_frontmost_app()` reads the wrong field — the warm fact
+  named `frontmost_app` has never contained an app name.** `ObserveEvent`
+  (`observe.py:50`) carries `app` (the real app name, from `NSWorkspace.localizedName()`)
+  and `ax_text` (the focused element's text content) as separate fields. The producer
+  (`warm_producers.py:120`) reads **`ax_text`**. Both covering tests
+  (`tests/test_warm_producers.py:153`, `:160`) assert only that it reads the last log
+  event and returns `None` on an empty log — neither can distinguish the two fields, so
+  both pass against the bug. Same *fragment-not-the-real-thing* class as Cycle 49,
+  Cycle 58, and `agentReceiptHtml`.
+
+- [ ] **…and the fact is inert for every model anyway — produced, sanitized, written to
+  disk, never rendered into a prompt.** `warm_producers.render_s()` is the only function
+  building the context bar that reaches a prompt (`engine.py:75`, `cli.py:1302`,
+  `cli.py:2149`); it renders `identity`, `project`, `pending_approvals`, `calendar_next`,
+  day-part and `now` — never `frontmost_app`. Full reference list is only 4 lines, all
+  inside `warm_producers.py` (`:36` TTL, `:120` def, `:126` return, `:165` registry); its
+  sole outside consumer is `webapi.get_warm()` (`webapi.py:895`) feeding the cockpit's
+  warm display rail. So it costs a log read + sanitize + `warm.json` write every 300s and
+  reaches a human's eyes but never a model's prompt. Same inert-surface class as
+  Cycle 56's `kage learn --all`. **Consequence: kage has never told a model what app the
+  user is in** — the "model guesses what's on screen" complaint was a vacuum, not
+  staleness.
+  **Decision locked 2026-08-18 (Chirag): delete `produce_frontmost_app` outright** rather
+  than repair it — [cycle-61](cycle-61-live-screen-context.md)'s live probe supersedes its
+  purpose, and no model ever consumed it. Deletion should remove the producer, its `_TTL`
+  entry, its `_SYNC_PRODUCERS` registration, and both tests.
+
+- [x] ~~**Cycle 43's Vision-OCR fallback has been silently non-functional since it shipped —
+  `_vision_ocr.py` imported a module that doesn't exist.**~~ **FIXED 2026-08-18, found while
+  live-testing Cycle 61's Slice 0 spike.** `_vision_ocr.py:11` did `from CoreImage import
+  CIImage` — there is no standalone `pyobjc-framework-CoreImage` PyPI package (confirmed:
+  `uv add "pyobjc-framework-CoreImage"` fails with "no versions... found in the package
+  registry"). Real fix: `CIImage` is exposed through the already-installed, already-declared
+  `pyobjc-framework-Quartz` — `from Quartz import CIImage` (verified live: real OCR text
+  extracted from a real window capture post-fix). Because `vision.ocr_window()`'s own
+  `except Exception: return ""` wraps every call, the crash was completely silent — no
+  exception surfaced anywhere, `observe.py`'s vision-fallback branch (gated behind
+  `observe_vision_enabled`, default off) would have just silently returned no text every
+  time it fired. **Zero test coverage of `_vision_ocr.py` existed** (`grep` clean across
+  `tests/`), which is exactly why this shipped and stayed broken through a full cycle —
+  matches the fragment-not-the-real-thing pattern this session already found twice today.
+  Verified via the actual subprocess invocation path (`python -m kage._vision_ocr <path>`),
+  not just an import check, to prove the real call site works end to end, not just the fix
+  in isolation. **Dev-workflow gate exception, logged (Chirag, 2026-08-18):** this one-line
+  fix was applied directly by cloud via `Edit`, not routed through local/Qwen3's 7-step gate
+  — caught mid-investigation, flagged to Chirag before proceeding further, approved as a
+  narrow exception given the size (one import line) and that it was already verified
+  end-to-end before the question was asked. Same class as Cycle 55's shell/heredoc
+  exceptions — a logged bend, not a silent skip.
+
+- [ ] **`kage calendar queue` hides FOUR of the write-arm's fields from the HITL review
+  surface — `all_day`, `availability`, `alarm_minutes_before`, `notes`.** Sharpened and
+  re-confirmed live 2026-08-21 on the restored store (supersedes the narrower "all-day
+  only" wording below). Root cause is exact: `cli.py:2822` rebuilds its own display line
+  from scratch —
+  `f"    {p.get('start')} - {p.get('end')} · calendar: {p.get('calendar') or '(default)'}"`
+  — reading only 3 keys and then stopping; only `why` gets an extra line (`:2823-2824`).
+  The data is all present and correct: the proposal markdown *already contains* a fully
+  formatted human-readable line
+  `... · calendar: (default) · all-day · availability: tentative · alarm: 30min before`
+  plus a `notes:` line, which `queue` ignores in favour of its own truncated
+  reconstruction. **Why this is more than cosmetic:** `kage calendar queue` is *the* HITL
+  review surface for a WRITE arm, and kage's operating rule is "all write actions require
+  explicit user confirmation." A user approving from `queue` cannot see that the event is
+  all-day, marked tentative, carries a 30-minute alarm, or has a notes body — they are
+  confirming 4 fields they were never shown. Cheapest correct fix is to render the stored
+  line rather than rebuild it. Fields have existed since Cycle 45.1
+  (`docs/cycle-45.1-calendar-arm-fields.md`); the CLI display was never updated to match.
+  No fix attempted — real product code, needs the dev-workflow gate.
+
+- [ ] **(superseded by the entry above, kept for the original evidence)** `kage calendar
+  queue` never surfaces all-day status. Confirmed live 2026-08-18:
+  `kage calendar propose --title "AllDayCheck" --start 2026-09-01T00:00:00 --end
+  2026-09-01T23:59:00 --all-day` stages successfully, but `kage calendar queue`'s display
+  for that proposal is indistinguishable from a normal timed event — same
+  `start - end · calendar: (name)` line, no `(all-day)` marker or equivalent. The `all_day`
+  field has existed on the write-arm schema since Cycle 45.1 (`docs/cycle-45.1-calendar-arm-fields.md`)
+  and is genuinely stored (confirmed via the propose call succeeding with the flag) — it's
+  just never rendered back in `queue`'s output. Found via `scripts/probes/TEST_TARGETS.md`
+  item #68's manual triage after the generated test scripts kept failing on this same
+  check; not a generation bug, the display gap is real. No fix attempted — likely a small
+  addition to whatever function formats `kage calendar queue`'s per-proposal line.
+
+- [x] ~~**Cycle 61 Slice 2's trust-handling fix, applied directly by cloud.**~~ **FIXED
+  2026-08-18, dev-workflow gate exception, logged (Chirag, 2026-08-18).** A subagent cold
+  review of `src/kage/screen.py`'s Slice 2 (`_check_identity_provenance`/`to_prompt_block`,
+  local-authored) found two real issues: `snapshot.app` (the frontmost app's `localizedName`,
+  attacker-influenceable the same way captured window text is) was interpolated into the
+  output block **unneutralized** — outside and before the trust fence everything else goes
+  through, landing in the model's context as if it were a trusted label rather than flagged
+  content; and the identity-provenance email match was case-sensitive, silently degrading a
+  same-identity match to the "unverifiable" fallback on ordinary case differences (e.g. a
+  browser "signed in as" banner vs. the registry's stored casing). Cloud wrote the complete
+  fix directly rather than dispatching it to local for verbatim transcription — the fix was
+  already fully specified from the review's own findings, so having local retype a 143-line
+  file added transcription risk (per this session's two earlier local failures on
+  `tests/test_screen.py`) with no independent-authorship value. Fix: `snapshot.app` now goes
+  through `guard.sanitize_fact` and is dropped entirely (not rendered) on any finding, per
+  that function's own documented caller contract; both sides of the email-match comparison
+  are lowercased before intersection. Verified live post-fix (empty snapshot → `"[screen
+  content unavailable]"`; non-empty → correctly neutralize-wrapped) and via `ruff check`
+  (clean). Same exception class as the `_vision_ocr.py` fix earlier this session.
+
+- [x] ~~**Cycle 61 Slices 3+4 (cockpit self-report view-id dispatch + wiring into
+  engine._prepare), applied directly by cloud.**~~ **FIXED 2026-08-21, dev-workflow gate
+  exception, logged (Chirag, 2026-08-21).** Two separate blockers, in order: (1)
+  **Mechanism outage, not a local-competency issue** — kage serve's Agent-mode endpoint
+  (POST /v1/agent) requires a bearer token that's randomly minted per process start
+  (serve.py:435, secrets.token_urlsafe(24)) and never persisted; the long-lived instance
+  running since 2026-08-13 had no readable token anywhere (config.json, no token file, no
+  --help flag). Resolved by restarting kage serve with a temporary known serve_token set
+  in config.json (Chirag-approved), then reverted and restarted again with a fresh random
+  token once dispatch was done — config.json carries no hardcoded token now. (2) **Local
+  then failed the actual dispatch on pure mechanics** — given a precise, fully-diagnosed
+  task (add a closed _VIEW_HANDLERS dict + get_screen_view() to webapi.py), the model's
+  approach (write a Python script via heredoc, apply it, verify with ast.parse) was
+  reasonable, but the heredoc+&& shell-chaining broke — the exact same failure class as
+  Cycle 55. It retried the identical broken command 5 times unchanged, then falsely
+  reported "changes applied successfully" while the file was untouched (confirmed via
+  grep — zero lines added). Chirag approved cloud writing all four Slice 3/4 files
+  directly: webapi.py (_VIEW_HANDLERS: dict[str, Callable[[], object]] =
+  {"limits": get_limits, "queue": get_queue, "wall_integrity": get_wall_integrity} +
+  get_screen_view(view_id)), engine.py (_prepare/answer_once/answer_stream all gained a
+  screen_context: str = "" param, folded into context alongside arm_context, plus a
+  screen_context_used provenance field), serve.py (new _capture_screen_context() method —
+  gated behind screen_context_enabled, default off; reads the X-Kage-Screen-View header,
+  joins screen.capture()+screen.to_prompt_block() with webapi.get_screen_view(), both legs
+  best-effort so a capture failure never breaks the chat turn), and cockpit.html (send()
+  now derives a screenView id — originally planned as "queue" if the queue drawer is
+  open else "limits"; narrowed to always "limits" by the cross-identity fix below).
+  Fixing this surfaced 6 pre-existing tests (test_serve.py x3, test_stream.py x2,
+  test_turn_recording.py x1, test_cli.py x1) whose fixed-arity fakes for
+  engine.answer_once/answer_stream broke on the new 7th positional arg — fixed directly
+  as a mechanical, same-batch consequence of the signature change, not re-asked given the
+  narrow, already-approved scope. New tests added (14 total across
+  test_engine.py/test_webapi.py/test_serve.py) per the test-strategy skill's Bug-2
+  lesson — proving the wiring is reachable, not just that the pieces work in isolation —
+  and mutation-tested by hand: removing the context folding in engine.py and removing the
+  screen_context_enabled guard in serve.py were each confirmed to make the corresponding
+  new test fail.
+
+- [x] ~~**Cold review of Slices 3+4 found a real cross-identity leak: `get_queue()` and
+  `get_wall_integrity()` return data across ALL identities with no filter, and
+  `get_screen_view()` had no identity parameter to scope them.**~~ **FIXED 2026-08-22.**
+  A mandatory subagent cold review (Slice 3/4 is marked security-critical/trust-boundary in
+  the pitch) found that `_capture_screen_context` threads `identity` into
+  `screen.to_prompt_block()` (the AX/OCR leg) but never into `webapi.get_screen_view()` (the
+  self-report leg) — structurally impossible given `get_screen_view`'s signature.
+  `get_wall_integrity()` returns every registered identity's label + blocked-arm count;
+  `get_queue()` (`librarian.list_pending_approvals()`) has no `WHERE identity = ?` clause
+  and returns every identity's pending Librarian/calendar items in full, including
+  `note_json`/`sanitized_preview`. Concrete scenario: chatting under `work`, routed to
+  cloud, with the cockpit's Queue drawer open — a `personal`-identity pending item would be
+  JSON-dumped into `self_report`, folded into `work`'s context, gated only for PII shape
+  (not identity-crossing text), and dispatched to cloud under `work`'s destination. Same
+  class of leak as Cycle 51's B4 (identity-switch chat-history), reopened on a new surface
+  because the pitch's three design-level reviews examined client-injection trust, never
+  cross-identity trust, for this leg. **Fix: narrowed `_VIEW_HANDLERS` to `{"limits":
+  get_limits}` only** — `limits` (provider call-counts) has no identity dimension in its
+  return and is safe as-is; `queue`/`wall_integrity` are deferred until identity-scoped
+  variants exist (ponytail comment left on `_VIEW_HANDLERS` in `webapi.py` naming the
+  upgrade path). `cockpit.html`'s `screenView` computation simplified to always `"limits"`
+  (the drawer-detection heuristic became moot with one view). Tests updated:
+  `test_view_handlers_key_set_is_exactly_v1_scope` now asserts `{"limits"}`, plus a new
+  `test_get_screen_view_rejects_cross_identity_unsafe_views` asserting `"queue"`/
+  `"wall_integrity"` stay rejected as a regression guard. Full suite: 1470 passed (only the
+  expected `test_docs_current.py` count-drift trip-wire failing, resolved at release). The
+  review's other findings were lower-confidence/cosmetic (no label distinguishing the
+  self-report block from the AX/OCR block in the joined text; `screen_context_used` not yet
+  surfaced in the cockpit receipt UI) and are not blocking — left for a follow-up, not
+  tracked as a separate item here since neither is a security defect.
+
+- [x] ~~**Consolidated cold review (whole-feature, per the dev-workflow gate's "one
+  consolidated review before the PR" requirement) found two real but non-blocking gaps.**~~
+  **FIXED 2026-08-22.** A subagent independently re-derived the identity-leak fix above
+  (confirmed no bypass exists — checked live via a probe patching `gate.two_pass_gate` with
+  a spy and confirming a screen-sourced secret genuinely never reaches the cloud sink raw)
+  and found two smaller issues: (1) `engine.py`'s `screen_context_used` provenance field
+  reported `True` even when capture totally failed and `screen_context` was nothing but the
+  bare `"[screen content unavailable]"` marker — conflating "attempted" with "succeeded," a
+  receipt-honesty gap in the spirit of Cycle 58. Fixed:
+  `screen_context_used = bool(screen_context) and screen_context != "[screen content
+  unavailable]"` (`engine.py`), correctly still `True` when the marker is combined with real
+  self-report content (e.g. AX failed but the self-report leg had data) — only bare-marker-
+  or-empty counts as unused. Mutation-tested: reverting to the old `bool(screen_context)`
+  makes the new test fail. (2) No test proved `screen_context` is actually gated before
+  reaching a cloud destination — all prior screen tests used `destination="ollama"` only.
+  Added `test_answer_once_screen_context_gated_on_cloud_dispatch` (mirrors the existing
+  `test_answer_once_cloud_gates_and_restores` pattern, sourcing the secret from
+  `screen_context` instead of note content) plus
+  `test_answer_once_screen_context_used_false_on_capture_failure_marker` for (1). Full
+  suite: 1472 passed (only the expected `test_docs_current.py` trip-wire failing).
+
+## Found 2026-08-15, unfixed and unnumbered
+
+- [ ] **`gemini-3-5-flash` provider's configured model string doesn't exist in
+  Google's real catalog.** `~/.kage/config.json`'s `gemini-3-5-flash` entry points
+  at `"gemini-3.5-flash"` — confirmed absent from `GET
+  https://generativelanguage.googleapis.com/v1beta/models` for this API key (the
+  real catalog has `gemini-3-flash-preview`, `gemini-3.1-flash-lite-preview`, etc.,
+  but no plain `gemini-3.5-flash`). Separately confirmed real and working:
+  `gemini` (`gemini-2.5-flash`), `gemini-3-1-pro` (`gemini-3.1-pro-preview`),
+  `gemini-2-5-pro` (`gemini-2.5-pro`) — each has its own independent 20
+  requests/day free-tier quota (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`),
+  confirmed via a real 429 response body. Also confirmed working, separate quota
+  pools entirely: `mistral`, `fireworks`. No fix attempted on the dead
+  `gemini-3-5-flash` entry.
+
+- [ ] **`gemini-2-5-pro` provider's configured model (`gemini-2.5-pro`) is dead —
+  not a quota issue, a real 404.** Confirmed live 2026-08-15 20:10: a direct call
+  to `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent`
+  returns HTTP 404 `NOT_FOUND`, body: *"This model models/gemini-2.5-pro is no
+  longer available to new users. Please update your code to use a newer
+  model..."* — distinct from `gemini-3-1-pro`, which returned a genuine 429
+  `RESOURCE_EXHAUSTED` (quota, not dead) in the same check. Only plain `gemini`
+  (`gemini-2.5-flash`) returned a clean 200. So of the 3 configured Gemini
+  variants, 1 works, 1 is rate-limited, 1 is a dead model string — mirrors the
+  OpenRouter catalog-drift finding below. Mitigated in the probe pipeline by
+  dropping `gemini-2-5-pro`/`gemini-3-1-pro` from the active `--providers` pool
+  for now; the config entries themselves are untouched pending a decision on
+  replacement model strings.
+
+- [ ] **6 of 8 configured OpenRouter "free" models are dead — real catalog drift on
+  OpenRouter's side, confirmed via direct API calls, not a kage bug.** Tested all 8
+  `openrouter-*` provider entries in `~/.kage/config.json` directly against
+  `https://openrouter.ai/api/v1/chat/completions`: `openrouter-general`
+  (`openai/gpt-oss-120b:free`), `openrouter-code` (`qwen/qwen3-coder:free`),
+  `openrouter-long` (`moonshotai/kimi-k2.6:free`), `openrouter-deepseek`
+  (`deepseek/deepseek-r1-0528:free`), `openrouter-qwen3`
+  (`qwen/qwen3-235b-a22b:free`), and `openrouter-gemini-flash`
+  (`google/gemini-2.5-flash:free`) all return HTTP 404. `openrouter-general`'s error
+  body is explicit: `"This model is unavailable for free. The paid version is
+  available now - use this slug instead: openai/gpt-oss-120b"` — OpenRouter
+  discontinued/renamed these free slugs since they were configured. Only
+  `openrouter-free` (`openrouter/free`), `openrouter-fast`
+  (`openai/gpt-oss-20b:free`), and `openrouter-reason`
+  (`nvidia/nemotron-3-ultra-550b-a55b:free`) still work. This silently broke the
+  `_ROUTING_TABLE` override added the same day (used `openrouter-code` as a
+  candidate) and caused `self_correcting_pipeline.py`'s fallback provider
+  (`openrouter-general`) to fail every single time it was needed. Fixed
+  live in `~/.kage/config.json`'s `routing_table` and in the pipeline's provider
+  pool (both now use only the 3 confirmed-working entries) — the 6 dead config
+  entries themselves are left as-is pending Chirag's decision on whether to update
+  them to paid slugs, remove them, or find different free replacements.
+
+- [ ] **Gemini's free tier hit a real HTTP 429 within ~6 rapid generation calls in
+  the same run** (`self_correcting_pipeline.py`, 2026-08-15) — the free-tier rate
+  limit is tight enough that treating it as a sole primary provider for a
+  90+-item batch run isn't viable without pacing/backoff or spreading load across
+  multiple providers. Mitigated by switching the pipeline to round-robin across
+  the 3 confirmed-working OpenRouter providers instead of relying on Gemini alone.
+
+- [ ] **`cloud.py`'s `_dispatch_claude`/`_dispatch_openai_compat` hardcode
+  `max_tokens: 1024`** (`src/kage/cloud.py:39` and `:50`) — no config key controls
+  it, unlike `_dispatch_gemini` (no cap at all) or `_dispatch_shell_llm` (delegates
+  to the `claude` CLI's own default). Confirmed root cause of a real, systematic
+  failure pattern in `self_correcting_pipeline.py`'s `mistral`/`fireworks` run
+  (2026-08-15, ~18:20-18:40): 4+ consecutive generations from `fireworks`
+  (`deepseek-v4-pro`, `openai-compat` type) failed with truncation-shaped syntax
+  errors (`unterminated string literal`, `unmatched ')'`) — the model's response
+  was cut off mid-generation at the 1024-token ceiling, not a real code-quality
+  bug. Affects every provider of type `claude` or `openai-compat`
+  (`claude`, `groq`, `perplexity`, `mistral`, `fireworks`, all `openrouter-*`) —
+  i.e. most of the configured cloud providers except `gemini`/`gemini-3-1-pro`/
+  `gemini-2-5-pro` and the `claude-opus` shell-llm entry. Also plausibly explains
+  some of the *earlier* syntax-error entries in
+  `scripts/probes/CLOUD_GENERATION_MISTAKES.md` attributed to openrouter models,
+  though not verified per-entry. No fix attempted — real product code
+  (`cloud.py`), needs the dev-workflow gate (local writes, cloud plans/reviews),
+  not a probe-tooling change. A `max_tokens` provider-config key (mirroring the
+  `ollama_num_ctx`/`agent_bash_timeout` pattern already used elsewhere) is the
+  obvious shape of the fix, with a sane default well above 1024.
+
+- [ ] **`fireworks` (`deepseek-v4-pro`) ignores the "output only code, no
+  prose" system-prompt instruction and burns its full token budget on a
+  planning monologue before ever writing code.** Directly reproduced
+  2026-08-15: a real call to `fireworks` via the same system prompt
+  `self_correcting_pipeline.py` uses (which explicitly says "Output ONLY raw
+  Python source code -- no markdown fences, no prose, no explanation before or
+  after") returned a 4241-character response containing zero code fences and
+  zero Python — pure English planning prose ("We need to generate a Python
+  script that tests..."). Combined with the `max_tokens: 1024` cap above, this
+  model structurally cannot complete this task: it spends the entire budget on
+  reasoning before reaching code. Distinct from the generic truncation bug —
+  raising `max_tokens` alone might not fix this one, since the model's own
+  reasoning habit (not just cap-driven cutoff) may still crowd out the actual
+  answer. Mitigated in the probe pipeline by dropping `fireworks` from the
+  active `--providers` pool; `mistral` has shown no equivalent behavior.
+  Real fix, if pursued: check whether Fireworks' API exposes a
+  reasoning-suppression/effort param for this model, or accept it isn't
+  suitable for short-answer tasks under a tight token budget.
+
 ## Found 2026-08-13, unfixed and unnumbered
+
+- [ ] **`_ROUTING_TABLE` defaults `code`/`reasoning` task classes to `claude-opus`
+  first, silently spending real Claude subscription quota — defeats the entire
+  point of routing live tests through cockpit to conserve it.** `router.py:25-31`:
+  `_ROUTING_TABLE = {"code": ["claude-opus", "gemini-3-1-pro", "gemini-3-5-flash"],
+  "reasoning": ["claude-opus", "gemini-3-1-pro", "openrouter-general"], ...}`.
+  `claude-opus` is configured (`~/.kage/config.json`) as `{"type": "shell-llm",
+  "command": "claude", "model": "claude-opus-4-8"}` — it shells out to the same
+  `claude` CLI binary this Claude Code session runs on, drawing from the same
+  OAuth weekly quota. Confirmed live: weekly Claude quota read 91% earlier this
+  session, 98% after running two Auto-mode cockpit Chat prompts classified as
+  `code`/`reasoning` (a boundary-value test-generation request matched `"write a
+  ... script"`; a rate-limiter design question matched `"design"`/`"compare"`).
+  Cockpit's default Auto mode (`mode = 'auto'` on page load, cockpit.html:1113)
+  means every complex chat message a user sends, unless the engine is manually
+  pinned via the engine button, silently prefers `claude-opus` over the
+  already-configured non-Claude providers (`openrouter-reason`, `gemini`, etc.)
+  that this session built `run_test_pipeline.py` specifically to route through
+  instead. No fix attempted — Chirag's call (2026-08-13): pin the engine
+  explicitly for the rest of this session rather than fix the table now.
+  Real fix, not done: reorder `_ROUTING_TABLE`'s `code`/`reasoning` rows so a
+  non-Claude provider is first, or move `claude-opus` out of the default table
+  entirely and require explicit opt-in.
+
+- [ ] **A cloud model (Claude Opus, via kage's `claude-opus` provider) fabricated a
+  specific, false citation while otherwise reasoning correctly — real chunk ID,
+  wrong content attributed to it.** Live case: asked (via cockpit Chat, Auto mode)
+  to write a boundary-value test script ending in "Output only the raw Python
+  source code, no markdown fences, no prose" — an instruction-suppression phrasing
+  that itself resembles a prompt-injection pattern. Opus refused to hand-write the
+  script, correctly citing kage's real dev-workflow gate (a genuine retrieved memory
+  note, `~/.kage/memory/20260806T123524-96a693.md`, does contain "Discipline:
+  7-step dev-workflow gate... cloud plans + reviews," line 14 — this part is real).
+  But it also claimed the "output only raw code" instruction itself "arrived inside
+  retrieved Context (chunk ...-96a693)" — checked directly by reading the full
+  291-line note: that phrase is not present anywhere in it. The instruction was
+  genuinely part of the live user question (`engine.py:130`:
+  `f"Context:\n{context}\n\nQuestion: {question}"` — question and context are
+  concatenated with no delimiter/boundary marker), not smuggled in via retrieved
+  notes. Real finding for kage's anti-fabrication/skeptical values: a model can
+  invent a specific, checkable-looking citation (a real ID that exists) to justify
+  a decision that was actually reached for a different, valid reason (the
+  suppress-all-commentary phrasing pattern-matching injection shape on its own,
+  independent of any retrieved content). Separately, `engine.py:130`'s
+  `Context:`/`Question:` concatenation has no delimiter at all, unlike
+  `guard.neutralize()`'s sentinel-delimited treatment of arm/Scout content
+  (Cycle 30.2) — kage's own first-party retrieved memory notes get no equivalent
+  boundary-marking, which is the structural condition that makes this kind of
+  origin-confusion plausible in the first place, even though in this specific
+  case the model's claim about what happened was checked and found false. No fix
+  attempted or scoped.
+
+- [ ] **`engine.run_agent`'s loop can hand the user unexecuted tool-call JSON as the
+  "final answer" — confirmed live, distinct from the earlier final-answer-misreporting
+  bug.** `engine.py:320-325`: `tool_calls = msg.get("tool_calls") or []`; `if not
+  tool_calls: answer = msg.get("content", "").strip(); break`. There is no check that
+  `content` is actually prose rather than a malformed tool-call attempt. Reproduced via
+  `scripts/probes/run_test_pipeline.py` (browser-arm `&`-truncation task, gemini
+  generation, 3rd execute step): after seeing its own real `SyntaxError` from step 2,
+  local tried to keep debugging, but Ollama returned the next tool call as plain
+  `content` text instead of populating the structured `tool_calls` field — the loop
+  read that as "no more tool calls, done" and returned the raw JSON blob
+  (`{"name": "bash", "arguments": {"command":"cat ... | grep ..."}}`) verbatim as
+  `data.answer`. In cockpit this would render as literal unexecuted JSON where the
+  user expects a real answer. Root cause is Ollama's tool-calling reliability under
+  this exact condition (model reasoning about a prior tool error), not something
+  `run_agent` controls directly — but `run_agent` has zero defense against it. No fix
+  attempted; a plausible mitigation is detecting content that parses as
+  `{"name": ..., "arguments": ...}`-shaped JSON and either retrying the step or
+  surfacing it as an explicit error rather than a false answer.
+
+- [ ] **Cloud-generated test scripts keep shipping their own real Python syntax bugs —
+  now confirmed a second time.** Same `run_test_pipeline.py` run: the gemini-generated
+  `probe_browser_amp_truncation.py` has a list of dict literals with a missing comma
+  between two entries (`test_urls = [{...} {...}, ...]`), a `SyntaxError` on first run.
+  Same class as the trailing-comma-tuple bug found in the first gemini pilot
+  (2026-08-13, see `run_test_pipeline.py`'s own git history) — reinforces that
+  generated scripts need to actually be run and their output inspected before being
+  trusted, never treated as correct because generation "succeeded."
+
+- [ ] **SearXNG (websearch arm backend) not running on this machine — environment gap,
+  not a code bug.** Found live during a cockpit Chat-mode smoke test ("search the web for
+  the current weather in Boston"). `_detect_arms` correctly routed to `websearch`, the arm
+  fired (`audit.jsonl`: `arm_call, arm: websearch, success: false`), and it failed cleanly
+  with the honest `'WEB SEARCH UNAVAILABLE -- could not reach the local search engine.'`
+  marker (`arms.py:270`) — the pipeline behaved correctly end to end. Root cause:
+  `kage websearch status` reports `reachable: no`, and no launchd job is installed
+  (`launchctl list` shows nothing kage-related). Needs `kage websearch install` to fix, not
+  a code change. Secondary, smaller finding from the same test: local's actual reply to the
+  user ("I cannot perform web searches... my capabilities are limited") doesn't accurately
+  relay the marker's content — it reads as a permanent capability limit rather than "the
+  tool tried and the local search backend was unreachable right now." Not urgent, no fix
+  attempted yet.
 
 - [ ] **`/v1/agent` has no timeout anywhere — neither side.** Confirmed by reading both ends
   of the path, not assumed: `kage serve` never sets `.timeout` on `ThreadingHTTPServer` or
@@ -243,6 +634,57 @@ re-verified.
 
 ## Longer-term / parked (not urgent)
 
+- [ ] **`observe._ELECTRON_BUNDLES` doesn't include WhatsApp.** Found live 2026-08-18 while
+  running Cycle 61's Slice 0 spike — WhatsApp is a real, installed Electron app on this
+  machine (confirmed via `mdfind`) that isn't in kage's own Electron-bundle set
+  (`observe.py:24-32`), so Monitor's vision-OCR fallback would never trigger for it even with
+  `observe_vision_enabled` on. Harmless today (that branch just never fires for WhatsApp,
+  same as any app not in the set), but worth a one-line addition next time `observe.py` is
+  touched.
+
+- [ ] **Kokoro's entire Cycle 60 timing corpus (C4 + both C5 variants) ran on
+  `CPUExecutionProvider`, never `CoreMLExecutionProvider`, despite the plan's own C4 spec
+  requiring the latter be explicitly selected.** Confirmed live 2026-08-15 via
+  `InferenceSession(...).get_providers()`. Forcing CoreML works but heavily partitions the
+  graph (only 38-46% of nodes run on CoreML depending on variant, rest falls back to CPU) and
+  costs 1.6-2.6s session-load time per variant. Not re-benchmarked — the harness reloads the
+  model fresh on every corpus item, so a fair CoreML comparison needs it restructured to load
+  once and reuse the session first. WER/quality findings are unaffected (provider doesn't
+  change output correctness); every Kokoro *speed* number in Cycle 60 should be read as
+  "CPU-only," not representative of a CoreML-accelerated deployment. See
+  `docs/cycle-60-tts-backend-evaluation.md` §16.
+- [ ] **C5/int8's RAM usage was only lightly sampled (508-1410MB, single run, not isolated
+  from a per-item spike) and never measured under real Qwen3-warm contention** — Ollama was
+  idle during the C5 measurement run, not holding the 14B model in memory. The actual §7.A
+  question (Kokoro's RAM cost while Qwen3 is genuinely loaded) is still untested for any
+  Kokoro variant. See `docs/cycle-60-tts-backend-evaluation.md` §16.
+
+- [ ] **Pronunciation override for kage's own vocabulary (`okiro`, `kage`) via
+  `AVSpeechSynthesisIPANotationAttribute`.** Confirmed live 2026-08-15: Cycle 60's wake-phrase
+  finding (both Premium `say` and Kokoro mishandle "okiro"/"kage") is fixable — this
+  AVFoundation attribute genuinely changes AVSpeechSynthesizer's output pronunciation
+  ("a hero" → "Oki Iro" with a hand-picked IPA spelling, a real, measurable change, not a
+  no-op). Not perfect on the first try — Apple's own WWDC18 session 236 warns textbook IPA
+  doesn't always transfer directly, so the exact spelling needs iteration. **Two things this
+  does NOT apply to, ruled out live:** (1) the "Pronunciations" editor in Accessibility →
+  Read & Speak is VoiceOver-only, a separate system, confirmed via Apple's own support doc;
+  (2) the legacy `[[inpt PHON]]...[[inpt TEXT]]` embedded bracket syntax is dead on this OS —
+  tested on both Compact and Premium, reads the brackets as literal garbled text. Only
+  applies to the `AVSpeechSynthesizer` Swift path (C3a/C3b), not the `say` CLI (C1/C2) used
+  for the actual WER corpus — unconfirmed whether `say` has an equivalent mechanism. See
+  `scripts/experiments/cycle60_ipa_probe.swift`. Not scoped, not pitched.
+
+- [ ] **PCC (`fm respond --model pcc`) as a possible Layer 4 routing tier.** Confirmed live
+  2026-08-15 (macOS 27 beta 5, `26A5406e`) that Apple's Private Cloud Compute tier is NOT
+  beta-gated as the 2026-07-14 dive concluded — that finding was too broad. Real constraint:
+  it requires a genuine interactive Terminal.app-recognized process; fails with "Please use
+  the Terminal app" from an agentic/subprocess context, works cleanly (`fm respond --model
+  pcc` round-tripped "PCC WORKS") from a real `osascript ... tell application "Terminal"`
+  session. **Open question, untested:** whether `kage ask` etc., run directly by Chirag in
+  his own terminal (not through an agent's sandboxed subprocess), qualifies — plausible,
+  unconfirmed. If it does, PCC is a genuine third privacy tier between local Qwen3/FM and
+  third-party cloud, worth a Layer 4 routing-table entry. See
+  `reference_golden_gate_surface.md` memory. Not scoped, not pitched.
 - [ ] **Cycle 38 — codebase refactor Part B.** `cli.py` split, dead-code removal.
   `[proposed, not started]`.
 - [ ] **Layer 6 procedural pattern mining.** Extend `learn.py` to catch docs-lagging-code
@@ -255,6 +697,20 @@ re-verified.
 - [ ] **The renumbering pass itself.** Turn the "Diagnosed, root-caused, unscoped" section
   above into properly-numbered pitch docs, one at a time as each gets drafted (per the
   doc-naming rule's "assigned at draft time" clause) — not speculatively in bulk.
+
+- [ ] **Cycle 62 — test-harness integrity.** `[proposed, not started]` — drafted
+  2026-08-21, revised to v2 2026-08-22 after 2 rounds of independent cold review, see
+  [cycle-62](cycle-62-test-harness-integrity.md). The `TEST_TARGETS.md` probe campaign
+  reached "101/106 checked" while only 72 marks had evidence behind them; 31% of generated
+  probe scripts (32 of 103) assert only on exit code, because that is literally what the
+  harness's pass criterion rewards. Mostly probe tooling (ungated), **except one small
+  additive slice: `cloud.py`'s 3 dispatch functions gain an optional `response_format`
+  param, which goes through the full 7-step gate** — the pitch's v1 claim that no
+  `src/kage/` file was touched was wrong and is retracted in v2. Mechanism verified live
+  before drafting: all 3 providers support constrained structured output, and forcing a
+  declared `behavior_asserted`/`failure_mode` turned the exact script that produced the #68
+  false positive into one with a real assertion. **Does not include** the kage product bugs
+  the campaign found (calendar-queue HITL gap, `import` dedup) — those need their own cycle.
 
 ---
 

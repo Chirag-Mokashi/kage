@@ -2604,6 +2604,12 @@
         thinking.insertBefore(think, answerEl);
       }
 
+      // Cycle 61 S3.2: 'limits' is the only wired self-report view id -- 'queue' and
+      // 'wall_integrity' were dropped after a cold review found they return data
+      // across ALL identities with no filter, and this dispatch has no identity
+      // parameter to scope them (see webapi.py's _VIEW_HANDLERS comment).
+      var screenView = 'limits';
+
       try {
         var resp = await fetch('/v1/chat/completions', {
           method: 'POST',
@@ -2613,6 +2619,7 @@
             Authorization: 'Bearer ' + window.KAGE_TOKEN,
             'X-OpenWebUI-Chat-Id': chatId,
             'X-Kage-Identity': window.curId || 'personal',
+            'X-Kage-Screen-View': screenView,
           },
           body: JSON.stringify({
             model: (window.__getEngineModel ? window.__getEngineModel() : 'kage'),

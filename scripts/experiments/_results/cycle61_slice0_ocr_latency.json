@@ -1,0 +1,278 @@
+{
+  "apps": [
+    {
+      "app": "Safari",
+      "bundle": "com.apple.Safari",
+      "in_kage_electron_bundles": false,
+      "treated_as_electron_this_run": false,
+      "launch_ok": true,
+      "runs": [
+        {
+          "run": 0,
+          "ax_time_s": 0.0749,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.7562,
+          "ocr_text_len": 543,
+          "ocr_text_nonempty": true
+        },
+        {
+          "run": 1,
+          "ax_time_s": 0.0211,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.5066,
+          "ocr_text_len": 543,
+          "ocr_text_nonempty": true
+        },
+        {
+          "run": 2,
+          "ax_time_s": 0.0009,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.0663,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        }
+      ],
+      "frontmost_pid_at_measure": 40656
+    },
+    {
+      "app": "Terminal",
+      "bundle": "com.apple.Terminal",
+      "in_kage_electron_bundles": false,
+      "treated_as_electron_this_run": false,
+      "launch_ok": true,
+      "runs": [
+        {
+          "run": 0,
+          "ax_time_s": 0.0269,
+          "ax_text_len": 411,
+          "ax_text_nonempty": true,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3439,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        },
+        {
+          "run": 1,
+          "ax_time_s": 0.0024,
+          "ax_text_len": 411,
+          "ax_text_nonempty": true,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3626,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        },
+        {
+          "run": 2,
+          "ax_time_s": 0.0008,
+          "ax_text_len": 411,
+          "ax_text_nonempty": true,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3328,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        }
+      ],
+      "frontmost_pid_at_measure": 40656
+    },
+    {
+      "app": "Antigravity",
+      "bundle": "com.google.Antigravity",
+      "in_kage_electron_bundles": true,
+      "treated_as_electron_this_run": true,
+      "launch_ok": true,
+      "runs": [
+        {
+          "run": 0,
+          "ax_time_s": 0.0108,
+          "ax_text_len": 22,
+          "ax_text_nonempty": true,
+          "window_title_len": 0,
+          "ocr_time_s": 0.4077,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        },
+        {
+          "run": 1,
+          "ax_time_s": 0.0005,
+          "ax_text_len": 22,
+          "ax_text_nonempty": true,
+          "window_title_len": 0,
+          "ocr_time_s": 0.4112,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        },
+        {
+          "run": 2,
+          "ax_time_s": 0.0005,
+          "ax_text_len": 22,
+          "ax_text_nonempty": true,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3331,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        }
+      ],
+      "frontmost_pid_at_measure": 40656
+    },
+    {
+      "app": "Google Chrome",
+      "bundle": "com.google.Chrome",
+      "in_kage_electron_bundles": true,
+      "treated_as_electron_this_run": true,
+      "launch_ok": true,
+      "runs": [
+        {
+          "run": 0,
+          "ax_time_s": 0.0266,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3753,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        },
+        {
+          "run": 1,
+          "ax_time_s": 0.0003,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3317,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        },
+        {
+          "run": 2,
+          "ax_time_s": 0.0002,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3263,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        }
+      ],
+      "frontmost_pid_at_measure": 40656
+    },
+    {
+      "app": "WhatsApp",
+      "bundle": "com.whatsapp.WhatsApp",
+      "in_kage_electron_bundles": false,
+      "treated_as_electron_this_run": true,
+      "launch_ok": true,
+      "runs": [
+        {
+          "run": 0,
+          "ax_time_s": 0.0002,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3722,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        },
+        {
+          "run": 1,
+          "ax_time_s": 0.0019,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.4015,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        },
+        {
+          "run": 2,
+          "ax_time_s": 0.0003,
+          "ax_text_len": 0,
+          "ax_text_nonempty": false,
+          "window_title_len": 0,
+          "ocr_time_s": 0.3877,
+          "ocr_text_len": 0,
+          "ocr_text_nonempty": false
+        }
+      ],
+      "frontmost_pid_at_measure": 40656
+    }
+  ],
+  "summary": {
+    "rows": [
+      {
+        "app": "Safari",
+        "in_kage_electron_bundles": false,
+        "ax_nonempty_any_run": false,
+        "ax_nonempty_all_runs": false,
+        "ocr_nonempty_any_run": true,
+        "ocr_nonempty_all_runs": false,
+        "ax_time_s_min": 0.0009,
+        "ax_time_s_max": 0.0749,
+        "ax_time_s_disagreement": 0.074,
+        "ocr_time_s_min": 0.0663,
+        "ocr_time_s_max": 0.7562,
+        "ocr_time_s_disagreement": 0.6899
+      },
+      {
+        "app": "Terminal",
+        "in_kage_electron_bundles": false,
+        "ax_nonempty_any_run": true,
+        "ax_nonempty_all_runs": true,
+        "ocr_nonempty_any_run": false,
+        "ocr_nonempty_all_runs": false,
+        "ax_time_s_min": 0.0008,
+        "ax_time_s_max": 0.0269,
+        "ax_time_s_disagreement": 0.0261,
+        "ocr_time_s_min": 0.3328,
+        "ocr_time_s_max": 0.3626,
+        "ocr_time_s_disagreement": 0.0298
+      },
+      {
+        "app": "Antigravity",
+        "in_kage_electron_bundles": true,
+        "ax_nonempty_any_run": true,
+        "ax_nonempty_all_runs": true,
+        "ocr_nonempty_any_run": false,
+        "ocr_nonempty_all_runs": false,
+        "ax_time_s_min": 0.0005,
+        "ax_time_s_max": 0.0108,
+        "ax_time_s_disagreement": 0.0103,
+        "ocr_time_s_min": 0.3331,
+        "ocr_time_s_max": 0.4112,
+        "ocr_time_s_disagreement": 0.0781
+      },
+      {
+        "app": "Google Chrome",
+        "in_kage_electron_bundles": true,
+        "ax_nonempty_any_run": false,
+        "ax_nonempty_all_runs": false,
+        "ocr_nonempty_any_run": false,
+        "ocr_nonempty_all_runs": false,
+        "ax_time_s_min": 0.0002,
+        "ax_time_s_max": 0.0266,
+        "ax_time_s_disagreement": 0.0264,
+        "ocr_time_s_min": 0.3263,
+        "ocr_time_s_max": 0.3753,
+        "ocr_time_s_disagreement": 0.049
+      },
+      {
+        "app": "WhatsApp",
+        "in_kage_electron_bundles": false,
+        "ax_nonempty_any_run": false,
+        "ax_nonempty_all_runs": false,
+        "ocr_nonempty_any_run": false,
+        "ocr_nonempty_all_runs": false,
+        "ax_time_s_min": 0.0002,
+        "ax_time_s_max": 0.0019,
+        "ax_time_s_disagreement": 0.0017,
+        "ocr_time_s_min": 0.3722,
+        "ocr_time_s_max": 0.4015,
+        "ocr_time_s_disagreement": 0.0293
+      }
+    ]
+  }
+}

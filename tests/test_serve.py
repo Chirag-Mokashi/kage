@@ -1,15 +1,15 @@
+import http.client
 import json
 import threading
 import time
 import urllib.error
 import urllib.request
-import http.client
 from http.server import HTTPServer
+from types import SimpleNamespace
 
 import pytest
 
-from kage import serve
-from kage import webapi
+from kage import serve, webapi
 
 
 @pytest.fixture
@@ -21,12 +21,12 @@ def live_server(monkeypatch):
     serve.run() does in production -- otherwise every request would 403."""
     calls = []
 
-    async def fake_answer_once(question, history, identity, project, cfg, destination):
+    async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context=""):
         calls.append({
             "question": question, "history": history,
             "identity": identity, "project": project, "destination": destination,
         })
-        return {"answer": "FAKE ANSWER", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
+        return {"answer": "FAKE ANSWER", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False}
 
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 
@@ -682,8 +682,8 @@ def test_serve_chat_completions_model_auto_overrides_destination(live_server, mo
 
 def test_serve_chat_completions_masked_turn_never_persists_egress_diff(live_server, monkeypatch):
     base_url, calls = live_server
-    async def fake_answer_once(question, history, identity, project, cfg, destination):
-        return {"answer": "the answer", "sources": ["note1"], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 1, "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "realsecret@example.test"}]}
+    async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context=""):
+        return {"answer": "the answer", "sources": ["note1"], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 1, "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "realsecret@example.test"}], "screen_context_used": False}
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
     import kage.session as _session_mod
     captured_record_args = {}
@@ -724,7 +724,7 @@ def test_serve_record_persists_resolved_destination_not_server_default(live_serv
 def test_serve_chat_completions_returns_502_on_provider_failure(live_server, monkeypatch):
     base_url, _ = live_server
 
-    async def fake_broken_answer_once(question, history, identity, project, cfg, destination):
+    async def fake_broken_answer_once(question, history, identity, project, cfg, destination, screen_context=""):
         raise RuntimeError("simulated provider failure")
 
     monkeypatch.setattr(serve.engine, "answer_once", fake_broken_answer_once)
@@ -892,3 +892,62 @@ def test_serve_runbook_route_requires_no_auth(live_server):
         body = resp.read().decode("utf-8")
         assert resp.getcode() == 200
         assert "kage repair runbook" in body.lower()
+
+
+# ── _capture_screen_context (Cycle 61 Slice 4) ─────────────────────────────────
+
+def test_capture_screen_context_disabled_by_default_returns_empty(monkeypatch):
+    """Bug-2-shaped negative test: screen_context_enabled absent/false must behave
+    identically to the feature not existing -- no capture, no self-report, no call
+    into screen.py at all."""
+    from kage import screen as _screen
+
+    def _boom():
+        raise AssertionError("screen.capture must not be called when the feature is disabled")
+    monkeypatch.setattr(_screen, "capture", _boom)
+
+    fake_self = SimpleNamespace(cfg={})
+    assert serve._Handler._capture_screen_context(fake_self, "personal", "queue") == ""
+
+
+def test_capture_screen_context_enabled_combines_ax_and_self_report(monkeypatch):
+    from kage import screen as _screen
+
+    monkeypatch.setattr(_screen, "capture", lambda: "fake-snapshot")
+    monkeypatch.setattr(_screen, "to_prompt_block", lambda snap, identity: "[screen] AX BLOCK TEXT")
+    monkeypatch.setattr(webapi, "get_screen_view", lambda view_id: '{"self": "REPORT TEXT"}' if view_id == "queue" else "")
+
+    fake_self = SimpleNamespace(cfg={"screen_context_enabled": True})
+    result = serve._Handler._capture_screen_context(fake_self, "personal", "queue")
+    assert "AX BLOCK TEXT" in result
+    assert "REPORT TEXT" in result
+
+
+def test_capture_screen_context_empty_view_id_skips_self_report(monkeypatch):
+    from kage import screen as _screen
+
+    monkeypatch.setattr(_screen, "capture", lambda: "fake-snapshot")
+    monkeypatch.setattr(_screen, "to_prompt_block", lambda snap, identity: "[screen] AX ONLY")
+
+    def _boom(view_id):
+        raise AssertionError("get_screen_view must not be called when no view id was supplied")
+    monkeypatch.setattr(webapi, "get_screen_view", _boom)
+
+    fake_self = SimpleNamespace(cfg={"screen_context_enabled": True})
+    result = serve._Handler._capture_screen_context(fake_self, "personal", "")
+    assert result == "AX ONLY" or "AX ONLY" in result
+
+
+def test_capture_screen_context_capture_exception_falls_back_to_marker(monkeypatch):
+    """S3.1.1's capture-failure honesty applies here too: a raised exception must
+    not crash the request -- it degrades to the explicit unavailable marker."""
+    from kage import screen as _screen
+
+    def _boom():
+        raise RuntimeError("AX server unreachable")
+    monkeypatch.setattr(_screen, "capture", _boom)
+    monkeypatch.setattr(webapi, "get_screen_view", lambda view_id: "")
+
+    fake_self = SimpleNamespace(cfg={"screen_context_enabled": True})
+    result = serve._Handler._capture_screen_context(fake_self, "personal", "")
+    assert result == "[screen content unavailable]"

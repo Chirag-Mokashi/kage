@@ -11,6 +11,7 @@ import shutil
 import sqlite3
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
@@ -1075,3 +1076,27 @@ def get_wall_integrity() -> list[dict]:
         counts.setdefault(identity, 0)
 
     return [{"identity": identity, "blocked_n": n} for identity, n in sorted(counts.items())]
+
+
+_VIEW_HANDLERS: dict[str, Callable[[], object]] = {
+    "limits": get_limits,
+}
+# ponytail: "queue" and "wall_integrity" were dropped from v1 scope after a cold
+# review found get_queue()/get_wall_integrity() return data across ALL identities
+# with no filter, and this dispatch has no identity parameter to scope them --
+# the active thread's screen context could fold in a DIFFERENT identity's pending
+# item. Upgrade path: thread identity through get_screen_view and filter both
+# functions before re-adding them here.
+
+
+def get_screen_view(view_id: str) -> str:
+    """Cockpit self-report leg (Cycle 61 S3.2) -- view_id is looked up in a CLOSED
+    dict; an unknown id returns ''. No client-supplied data crosses this boundary,
+    only an id naming which panel to re-derive server-side."""
+    handler = _VIEW_HANDLERS.get(view_id)
+    if handler is None:
+        return ""
+    try:
+        return json.dumps(handler(), indent=2, default=str)
+    except Exception:
+        return ""

@@ -1145,3 +1145,51 @@ def test_get_scout_digest_days_back_past_mode(scout_home):
     d = webapi.get_scout_digest(days_back=1)
     assert d["mode"] == "past"
     assert d["date"] == yesterday.isoformat()
+
+
+# ── screen self-report view-id dispatch (Cycle 61 Slice 3) ────────────────────
+
+def test_view_handlers_key_set_is_exactly_v1_scope():
+    """The pitch's own drift guard: the closed dict must not silently grow beyond
+    the view(s) locked for v1 without a matching test case. 'queue' and
+    'wall_integrity' were dropped after a cold review found they return data
+    across ALL identities with no filter, and get_screen_view has no identity
+    parameter to scope them -- see the comment on _VIEW_HANDLERS."""
+    assert set(webapi._VIEW_HANDLERS.keys()) == {"limits"}
+
+
+def test_get_screen_view_rejects_cross_identity_unsafe_views():
+    """queue/wall_integrity must stay rejected until they're identity-scoped --
+    a regression here would silently fold a DIFFERENT identity's pending item
+    into the active identity's screen context."""
+    assert webapi.get_screen_view("queue") == ""
+    assert webapi.get_screen_view("wall_integrity") == ""
+
+
+def test_get_screen_view_dispatches_known_id(monkeypatch):
+    monkeypatch.setitem(webapi._VIEW_HANDLERS, "limits", lambda: {"a": 1})
+    result = webapi.get_screen_view("limits")
+    assert json.loads(result) == {"a": 1}
+
+
+def test_get_screen_view_rejects_unknown_id():
+    assert webapi.get_screen_view("nope") == ""
+
+
+def test_get_screen_view_rejects_parameterized_shaped_id():
+    """audit/scout-digest-shaped ids need a client-supplied day/hours param and are
+    explicitly out of v1 scope (S3.2) -- must be rejected like any other unknown
+    id, never silently accepted via a getattr-style guess."""
+    assert webapi.get_screen_view("audit") == ""
+    assert webapi.get_screen_view("scout_digest") == ""
+
+
+def test_get_screen_view_empty_id_rejected():
+    assert webapi.get_screen_view("") == ""
+
+
+def test_get_screen_view_handler_exception_returns_empty(monkeypatch):
+    def _boom():
+        raise RuntimeError("panel data unavailable")
+    monkeypatch.setitem(webapi._VIEW_HANDLERS, "limits", _boom)
+    assert webapi.get_screen_view("limits") == ""

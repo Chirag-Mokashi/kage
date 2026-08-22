@@ -33,7 +33,6 @@ _TTL = {
     "pending_approvals": 120,
     "scout_state": 1800,
     "machine_state": 60,
-    "frontmost_app": 300,
     "capability_state": 600,
     "interrupt_seed": 60,
 }
@@ -117,15 +116,6 @@ def produce_machine_state(identity: str) -> WarmFact:
     return _make_fact("machine_state", identity, value, "monitor")
 
 
-def produce_frontmost_app(identity: str) -> WarmFact:
-    try:
-        events = _monitor.read_observe_log(hours=0.25)
-        value = events[-1].get("ax_text") if events else None
-    except Exception:
-        value = None
-    return _make_fact("frontmost_app", identity, value, "monitor-observe")
-
-
 async def produce_capability_state(identity: str) -> WarmFact:
     try:
         health = await _monitor.check_mcp_health()
@@ -162,7 +152,6 @@ _SYNC_PRODUCERS: dict[str, Callable[[str], WarmFact]] = {
     "pending_approvals": produce_pending_approvals,
     "scout_state": produce_scout_state,
     "machine_state": produce_machine_state,
-    "frontmost_app": produce_frontmost_app,
     "interrupt_seed": produce_interrupt_seed,
 }
 

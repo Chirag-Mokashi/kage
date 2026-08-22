@@ -134,7 +134,7 @@ re-verified.
 
 ## Found 2026-08-18, unfixed and unnumbered
 
-- [ ] **`warm_producers.produce_frontmost_app()` reads the wrong field — the warm fact
+- [x] ~~**`warm_producers.produce_frontmost_app()` reads the wrong field — the warm fact
   named `frontmost_app` has never contained an app name.** `ObserveEvent`
   (`observe.py:50`) carries `app` (the real app name, from `NSWorkspace.localizedName()`)
   and `ax_text` (the focused element's text content) as separate fields. The producer
@@ -142,9 +142,9 @@ re-verified.
   (`tests/test_warm_producers.py:153`, `:160`) assert only that it reads the last log
   event and returns `None` on an empty log — neither can distinguish the two fields, so
   both pass against the bug. Same *fragment-not-the-real-thing* class as Cycle 49,
-  Cycle 58, and `agentReceiptHtml`.
+  Cycle 58, and `agentReceiptHtml`.~~
 
-- [ ] **…and the fact is inert for every model anyway — produced, sanitized, written to
+- [x] ~~**…and the fact is inert for every model anyway — produced, sanitized, written to
   disk, never rendered into a prompt.** `warm_producers.render_s()` is the only function
   building the context bar that reaches a prompt (`engine.py:75`, `cli.py:1302`,
   `cli.py:2149`); it renders `identity`, `project`, `pending_approvals`, `calendar_next`,
@@ -159,7 +159,13 @@ re-verified.
   **Decision locked 2026-08-18 (Chirag): delete `produce_frontmost_app` outright** rather
   than repair it — [cycle-61](cycle-61-live-screen-context.md)'s live probe supersedes its
   purpose, and no model ever consumed it. Deletion should remove the producer, its `_TTL`
-  entry, its `_SYNC_PRODUCERS` registration, and both tests.
+  entry, its `_SYNC_PRODUCERS` registration, and both tests.~~ **FIXED 2026-08-22.**
+  `produce_frontmost_app`, its `_TTL` entry, and its `_SYNC_PRODUCERS` registration
+  removed from `warm_producers.py`; both covering tests removed from
+  `tests/test_warm_producers.py`; `test_refresh_kernel_first_call_touches_all_nine_facts`
+  renamed/updated to reflect the new true count of 8 producers (5 sync + 3 async). Full
+  grep swept clean — no other reference to `frontmost_app` anywhere in `src/`, `tests/`,
+  or live code. 1480 tests pass (1477 by the docs' AST count).
 
 - [x] ~~**Cycle 43's Vision-OCR fallback has been silently non-functional since it shipped —
   `_vision_ocr.py` imported a module that doesn't exist.**~~ **FIXED 2026-08-18, found while

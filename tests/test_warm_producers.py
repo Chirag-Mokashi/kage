@@ -150,19 +150,6 @@ def test_produce_machine_state_formats_cpu_and_ram(monkeypatch):
     assert "8192" in fact.value
 
 
-def test_produce_frontmost_app_uses_last_event(monkeypatch):
-    monkeypatch.setattr(warm_producers._monitor, "read_observe_log",
-                         lambda hours=0.25: [{"ax_text": "Terminal"}, {"ax_text": "Safari"}])
-    fact = warm_producers.produce_frontmost_app("personal")
-    assert fact.value == "Safari"
-
-
-def test_produce_frontmost_app_empty_log_is_none(monkeypatch):
-    monkeypatch.setattr(warm_producers._monitor, "read_observe_log", lambda hours=0.25: [])
-    fact = warm_producers.produce_frontmost_app("personal")
-    assert fact.value is None
-
-
 def test_produce_capability_state_all_healthy(monkeypatch):
     async def fake_health():
         return {"calendar": {"status": "healthy"}}
@@ -199,11 +186,11 @@ def test_produce_interrupt_seed_no_alerts_is_none(mon_env):
     assert fact.value is None
 
 
-def test_refresh_kernel_first_call_touches_all_nine_facts(tmp_path, monkeypatch):
+def test_refresh_kernel_first_call_touches_all_eight_facts(tmp_path, monkeypatch):
     _stub_all_producers(monkeypatch)
     path = tmp_path / "warm.json"
     ops = asyncio.run(refresh_kernel(path, "personal"))
-    assert len(ops) == 9
+    assert len(ops) == 8
 
 
 def test_refresh_kernel_second_call_is_a_no_op_when_fresh(tmp_path, monkeypatch):

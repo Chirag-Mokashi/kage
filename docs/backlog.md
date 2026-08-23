@@ -681,6 +681,20 @@ re-verified.
   for the actual WER corpus — unconfirmed whether `say` has an equivalent mechanism. See
   `scripts/experiments/cycle60_ipa_probe.swift`. Not scoped, not pitched.
 
+- [ ] **Cycle 60 DoD item 2 — C3a/C3b never run through the full 91-item WER corpus.**
+  Deferred, not silently dropped (Chirag's call, 2026-08-23, when closing out Cycle 60's end
+  rituals). Only mechanism-probed at Compact tier (§12) and reconfirmed for
+  cancellation/burst-window timing at Premium tier (never the WER comparison itself). Lower
+  priority now that D10 dropped Kokoro entirely — the main reason to run this was a
+  Kokoro-vs-AVSpeechSynthesizer-framework comparison that's now moot; would still matter if a
+  future cycle needs framework-path (not `say` CLI) WER numbers specifically. See
+  `docs/cycle-60-tts-backend-evaluation.md` §18.
+- [ ] **Cycle 60 DoD item 4 — the 16-clip human listening set (prosody/naturalness) was never
+  assembled or rated.** Deferred, not silently dropped (Chirag's call, 2026-08-23). The D10
+  re-lock decision was made on automated WER/timing evidence alone. If Kokoro is ever
+  reconsidered, or if `say`/Premium's prosody quality itself is later questioned, this is the
+  concrete follow-up to run. See `docs/cycle-60-tts-backend-evaluation.md` §18.
+
 - [ ] **PCC (`fm respond --model pcc`) as a possible Layer 4 routing tier.** Confirmed live
   2026-08-15 (macOS 27 beta 5, `26A5406e`) that Apple's Private Cloud Compute tier is NOT
   beta-gated as the 2026-07-14 dive concluded — that finding was too broad. Real constraint:

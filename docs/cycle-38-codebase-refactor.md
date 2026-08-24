@@ -1,6 +1,22 @@
 # Cycle 38 — Codebase refactor (Part B: simplification/dedup/cli.py split)
 
-*Status: PITCH — **NOT started**, `[proposed, not started]`. v3 (2026-08-24) re-audited every count against current source after 24 cycles of drift; B3 and B4 below are now resolved/superseded by later cycles and should not be re-executed. v4 (2026-08-24, same day, a 3rd fully independent review round) found the July-19 ORIGINAL draft itself had two categorical errors that survived v1/v2/v3/v3.1 untouched — `cli.ask`'s line count was wrong by ~85% (344, not 186 — now the largest function in the god-function list, not the smallest), and 8 functions B7.1 called "real implementations, substrate to extract" were already thin re-export shims at draft time (several since Cycle 12, one — `_reindex_run` — since Cycle 35). Also caught an error in v3.1's OWN correction (`cli._search`'s monkeypatch count: v3.1 said 99, real number is 104) and an unverified blanket claim (B2b's "39 sites, confirmed unchanged" — real count is 63/74, never actually re-checked). See the v4 annotations throughout B1b/B6/B7 for the corrected figures. Part A (correctness/fail-loud) shipped separately as [Cycle 37](cycle-37-fail-loud-cleanup.md); this doc covers Part B only.*
+*Status: **EXECUTION IN PROGRESS, started 2026-08-24.** Phase 0 (§B7.3, the safety-net
+tests) is DONE — see the status block inside §B7.3 for what shipped. Phase 1 (§B7.4,
+the actual substrate-extraction moves) has NOT started; no code has moved yet. v3
+(2026-08-24) re-audited every count against current source after 24 cycles of drift;
+B3 and B4 below are now resolved/superseded by later cycles and should not be
+re-executed. v4 (2026-08-24, same day, a 3rd fully independent review round) found
+the July-19 ORIGINAL draft itself had two categorical errors that survived
+v1/v2/v3/v3.1 untouched — `cli.ask`'s line count was wrong by ~85% (344, not 186 —
+now the largest function in the god-function list, not the smallest), and 8
+functions B7.1 called "real implementations, substrate to extract" were already thin
+re-export shims at draft time (several since Cycle 12, one — `_reindex_run` — since
+Cycle 35). Also caught an error in v3.1's OWN correction (`cli._search`'s monkeypatch
+count: v3.1 said 99, real number is 104) and an unverified blanket claim (B2b's "39
+sites, confirmed unchanged" — real count is 63/74, never actually re-checked). See
+the v4 annotations throughout B1b/B6/B7 for the corrected figures. Part A
+(correctness/fail-loud) shipped separately as [Cycle 37](cycle-37-fail-loud-cleanup.md);
+this doc covers Part B only.*
 *Cycle number: **38**, assigned at draft time (doc-naming HARD RULE reversed 2026-07-20 — numbers are now assigned when a pitch is drafted, not deferred to execution). This doc was briefly `docs/codebase-cleanup-pitch.md` under the old rule; renamed the same day the rule flipped.*
 *Discipline: 7-step dev-workflow gate. Local (Qwen3) writes all code/tests; cloud reviews. Ponytail restrictions lifted post-Kaggle → complete fixes, not deferrals.*
 *Provenance: whole-codebase pass (37 modules, 10.8k LOC as of 2026-07-19; now 43 modules, 13.1k LOC as of the 2026-08-24 re-audit — `cli.py` itself barely moved, 3048→3136 LOC) for excess/dead/duplicated code, using the ponytail lens fresh — not keyed to existing `ponytail:` comments.*
@@ -231,10 +247,50 @@ Making the moved module call back through `cli` to preserve the patch point **cr
 
 ### B7.3 Phase 0 — safety net FIRST (no code moves)
 
-1. Record the green baseline (full suite; Cycle 37 landed at 1162 tests, 1163 with the pending follow-up fix).
-2. **Add a surface-guard test — asserting EFFECTIVENESS, not existence (cold-review BLOCKER 2).** v1 proposed asserting each preserved symbol still *exists* as a `cli` attribute. That is worthless here: a shim always satisfies it while being an ineffective patch point, so the guard would have stayed green through every break in §B7.2. The guard must instead, for each high-traffic seam symbol, **patch it and assert a downstream caller actually observes the fake** (e.g. patch `cli._embed`/`runtime.embed`, call `cli._search`, assert the fake was hit). Existence checks may accompany it for the §B6 external-import list, but they are not the safety device.
-3. Freeze both lists in the test file so drift is visible in review.
-4. **Inventory the patch targets per planned step** (which tests patch what) so each step's test-migration cost is known *before* the move, not discovered mid-way.
+> **STATUS: DONE, 2026-08-24.** All four items below are built and green on today's
+> tree; nothing in Phase 1 (§B7.4) has started. Full suite: **1485 passed** (was 1480
+> before this doc's own v3/v3.1/v4 re-audits added 0 tests; +5 from this phase).
+> Written via the 7-step dev-workflow gate: cloud planned + reviewed, local (Qwen3
+> via `kage ask`) wrote the test file (in two dispatches — the first hit an output
+> length limit mid-file and truncated; a second, smaller dispatch asked only for the
+> missing tail, verified byte-identical to the original spec, then mechanically
+> concatenated — no logic was cloud-authored). `tests/test_docs_current.py`'s
+> enforcement floor caught the doc drift this file's own addition caused (README/
+> CLAUDE.md test-count anchors), fixed in the same commit.
+
+1. ~~Record the green baseline~~ **DONE** — 1480 passed pre-Phase-0 (today's actual
+   baseline; the "1162/1163" figure above is a stale reference to Cycle 37's own
+   baseline at draft time, 24 cycles before this pitch was re-audited).
+2. ~~**Add a surface-guard test — asserting EFFECTIVENESS, not existence**~~ **DONE**
+   — `tests/test_cli_surface_guard.py` (5 tests): `test_embed_patch_reaches_search`
+   patches `cli._embed`, calls `cli._search`, and asserts the patched fake was
+   actually invoked with the real query text (not just present as an attribute);
+   `test_allowed_note_ids_patch_reaches_search_vec` patches `cli._allowed_note_ids`
+   to two different fake return values and asserts `cli._search_vec` produces two
+   different real outcomes (empty vs. the seeded note) — proving the patch is
+   genuinely observed, exactly the BLOCKER 2 property v1's existence-only guard
+   could never have caught. Both effectiveness tests will start failing the moment
+   a future step moves `_search`/`_search_vec` to `retrieval.py` without migrating
+   the patch target in the same commit — which is the entire point.
+3. ~~Freeze both lists in the test file~~ **DONE** — the 26-symbol B6 union
+   (`CLI_X_SYMBOLS`), scout's 2-symbol subset, and webapi's 7-symbol subset are all
+   frozen as module-level constants in `tests/test_cli_surface_guard.py`, each with
+   its own existence-check test (3 more of the file's 5 tests).
+4. ~~**Inventory the patch targets per planned step**~~ **DONE, but built as a
+   re-runnable script, not a static table** — `scripts/probes/cli_patch_inventory.py`
+   (ungated per Cycle 62's precedent, written directly, not through the gate — it is
+   tooling, not application code or a test). Computes per-symbol `cli.X` reference
+   counts and `monkeypatch.setattr(cli, "X"/'X', ...)` counts, per test file, live
+   from the actual tree. Built specifically because this doc's own count for
+   `cli._search`'s monkeypatch sites was wrong **three times in a row** (v2: 28, v3.1:
+   99, v4: 104) — each correction was still a manual grep a human/model had to
+   remember to re-run and cross-check by hand. Run before executing **any** B7.4
+   step; do not trust the numbers frozen in §B7.2/§B7.4 above without re-running it
+   first. Sanity-checked against v4's own figures immediately after being written:
+   agrees exactly pre-Phase-0 (`_search` 104, `_embed` 82, `_allowed_note_ids` 16,
+   `app` 297) and correctly reflects the +3/+2/+1 deltas Phase 0's own new test file
+   just added to those same counts — confirming the script measures reality rather
+   than reproducing whatever number was last hand-typed into this doc.
 
 ### B7.4 Phase 1 — extract substrate (implementation moves, shim stays)
 

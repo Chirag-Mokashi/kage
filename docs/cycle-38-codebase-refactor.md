@@ -319,7 +319,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 | 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
 | 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
 | 5 | `_read_body`, `_read_section`, `_new_id` — **all three already 2-line shims (v4, 2026-08-24) — `_new_id` actually forwards to `kage.session`, not `kage.notes` as this row originally claimed** | `notes.py` (exists) / `session.py` for `_new_id` | **DONE, 2026-08-24 — see execution report below** |
-| **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves — **`_rrf_fuse` already a 2-line shim, v4**) · 6b `_allowed_note_ids` (**already a 3-line shim, v4**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
+| **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves — **`_rrf_fuse` already a 2-line shim, v4**) — **DONE, 2026-08-24, see execution report below** · 6b `_allowed_note_ids` (**already a 3-line shim, v4**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
@@ -655,6 +655,77 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > this same step, which exercise real file I/O against a temp directory rather than
 > a mock — writing a throwaway note into the real `~/.kage` store for a manual smoke
 > test was deliberately skipped as unnecessary given that coverage already existed.
+
+> **Step 6a execution report (2026-08-24) — the first slice of the pitch's own
+> HIGHEST-risk step, scoped narrower than the table row names but the row itself
+> undercounted its own leaf cluster.** The table lists 6a as "`_rrf_fuse`+`_rerank`",
+> but `retrieval.py` (and cli.py's re-export layer) actually holds **five** tightly
+> coupled leaf symbols, not two: `_rrf_fuse`, `_rerank`, `_get_reranker` (a third
+> 2-line forwarder the table never named), plus `_RERANK_POOL` (a plain `int`
+> re-export, value 25, never reassigned at runtime — confirmed via grep, so unlike
+> Step 1's path constants this snapshot carried no staleness risk) and
+> `_reranker_cache` (a **shared mutable list reference**, not a value snapshot —
+> `cli._reranker_cache is _retrieval._reranker_cache`, so mutating either name
+> mutated the same object; its own in-code comment already said as much). All five
+> were folded into 6a rather than leaving cli.py with a half-migrated remnant of one
+> subsystem — confirmed via repo-wide grep that **none of the five have any external
+> reader outside cli.py/retrieval.py** (no engine.py/mcp_server.py/webapi.py/scout.py
+> changes needed, unlike every step so far).
+>
+> **Scope actually executed:** all five wrapper defs/re-export lines deleted from
+> cli.py outright; 7 internal call sites (4× `_rerank(`, 1× `_rrf_fuse(`, 2×
+> `_RERANK_POOL`) inside `_search` rewritten to `_retrieval._rerank(`/
+> `_retrieval._rrf_fuse(`/`_retrieval._RERANK_POOL`. One self-inflicted bug caught
+> immediately by the IDE's own live diagnostics mid-edit, before the test suite even
+> ran: a blanket `_RERANK_POOL` → `_retrieval._RERANK_POOL` substring replace also
+> matched inside the re-export definition line itself
+> (`_RERANK_POOL: int = _retrieval._RERANK_POOL`), corrupting it into
+> `_retrieval._RERANK_POOL: int = _retrieval._retrieval._RERANK_POOL` — caught by a
+> "Cannot annotate non-self attribute" type error the instant the edit landed, fixed
+> by deleting the (by-then-dead) re-export line entirely rather than patching the
+> corruption, since nothing needed it to exist anymore. Same failure class Steps 2-5
+> already guard against (delete the def/re-export line *before* the blanket
+> substring replace, never after) — this time the definition line wasn't a `def`
+> containing the target substring in a *callable* position, it was a value
+> re-export containing it in a *value* position, a variant the established
+> discipline hadn't specifically named before.
+>
+> **Test migration:** `test_cli.py` needed a fresh `from kage import ... retrieval
+> ...` import (not there before). 26 sites migrated from `cli` to `retrieval` as the
+> patched/called target: 13× `cli._reranker_cache[...]` (list-index reads/writes on
+> the shared object — correct either way since it's the same list, but migrated for
+> consistency and because `cli._reranker_cache` no longer exists once the re-export
+> line is gone), 3× `cli._get_reranker()`, 4× direct `cli._rerank(...)` calls in
+> dedicated behavioral tests, 3× `mock.patch.object(cli, "_rerank", ...)` and 1×
+> `mock.patch.object(cli, "_rrf_fuse", ...)` (both testing `cli._search`'s own
+> dispatch logic — these needed migrating because `_search`'s internals now call
+> `_retrieval._rerank`/`_retrieval._rrf_fuse` directly, so a patch left on `cli`
+> would have gone silently inert), and 2× direct `cli._rrf_fuse(...)` calls in
+> dedicated fusion-correctness tests. None of these symbols were ever in
+> `tests/test_cli_surface_guard.py`'s `CLI_X_SYMBOLS`/`SCOUT_IMPORTS`/
+> `WEBAPI_IMPORTS` frozen lists (confirmed via grep before starting), so that file
+> needed no changes this step — the first step in this cycle where that's been true.
+>
+> **Net:** 1486/1486 tests passing on the first full-suite run after all edits. Live
+> verification took an unplanned detour: `kage recall`/`kage doctor` against the
+> real `~/.kage` store returned "No matches" for queries known to hit real content,
+> which briefly looked like a regression — traced with a `git stash`/`stash pop`
+> round-trip to confirm the identical "No matches" result already existed at HEAD
+> *before* this step's changes (a pre-existing identity-wall/tagging state issue in
+> the real personal store, entirely unrelated to this refactor and out of scope for
+> it). Live verification instead ran directly against `kage.retrieval`:
+> `_rrf_fuse`'s dedup-and-fusion behavior, `_get_reranker()`'s real
+> not-installed-fallback path, and `_rerank`'s real fallback-when-no-model path all
+> confirmed working correctly post-migration.
+>
+> **One real issue from the independent cold review, fixed before commit:** deleting
+> the two re-export lines left only 1 blank line before `def _save` where ruff's
+> `I001` (Cycle 56's CI-gated import-sort/formatting check) wants 2 — `git
+> stash`-verified as a genuine regression, not pre-existing (HEAD has exactly 1
+> unrelated pre-existing `I001` at the `http` import; the working tree briefly had
+> 2). Fixed with a single blank line; `uvx ruff check src/kage/cli.py` now shows only
+> the same pre-existing error HEAD already had, and the full suite re-ran green
+> (1486/1486) after the fix.
 
 ### B7.5 Phase 2 — move the commands into a package
 

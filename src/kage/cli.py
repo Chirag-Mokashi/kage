@@ -220,9 +220,6 @@ from kage.chunk import (  # noqa: E402,F401  (re-export shim — used via cli.* 
     _window_by_pieces,
 )
 
-_RERANK_POOL: int = _retrieval._RERANK_POOL        # re-export (read-only alias)
-_reranker_cache: list = _retrieval._reranker_cache  # same list object — tests mutate [0]/[1] in-place
-
 
 def _save(
     text: str,
@@ -366,10 +363,10 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
         return []
     cfg = runtime.config.data
     use_rerank = cfg.get("rerank", False)
-    pool = max(limit * 2, _RERANK_POOL) if use_rerank else limit * 2
+    pool = max(limit * 2, _retrieval._RERANK_POOL) if use_rerank else limit * 2
     if not cfg.get("embeddings", True):
         rows = [(*row, None, None, None) for row in _search_fts(query, project, limit, any_terms, identity)]
-        return _rerank(rows, query, limit) if use_rerank else rows
+        return _retrieval._rerank(rows, query, limit) if use_rerank else rows
     def run_fts(): return _search_fts(query, project, pool, any_terms, identity)
     def run_vec(): return _search_vec(_embed(query), project, pool, identity)
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -380,9 +377,9 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
             vec_rows = vec_future.result()
         except OllamaUnavailable:
             rows = [(*row, None, None, None) for row in fts_rows[:limit]]
-            return _rerank(rows, query, limit) if use_rerank else rows
-    candidate_limit = _RERANK_POOL if use_rerank else limit
-    fused = _rrf_fuse(fts_rows, vec_rows)[:candidate_limit]
+            return _retrieval._rerank(rows, query, limit) if use_rerank else rows
+    candidate_limit = _retrieval._RERANK_POOL if use_rerank else limit
+    fused = _retrieval._rrf_fuse(fts_rows, vec_rows)[:candidate_limit]
     fts_ids = {row[0] for row in fts_rows}
     vec_by_id = {row[0]: row for row in vec_rows}
     result = []
@@ -399,7 +396,7 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
             section = (vec_row[5], vec_row[6], vec_row[7]) if vec_row else (None, None, None)
             row = (*row, *section)
         result.append(row)
-    return _rerank(result, query, limit) if use_rerank else result
+    return _retrieval._rerank(result, query, limit) if use_rerank else result
 
 
 from kage import http as _http  # noqa: E402
@@ -534,10 +531,6 @@ def _session_switch(session_id, new_destination, cfg, identity, project):
     return _session._session_switch(session_id, new_destination, cfg, identity, project)
 
 
-def _rrf_fuse(fts_rows: list, vec_rows: list, k: int = 60) -> list:
-    return _retrieval._rrf_fuse(fts_rows, vec_rows, k)
-
-
 def _embed(text: str) -> list[float]:
     """Embed text via Ollama /api/embed; raises OllamaUnavailable on failure."""
     return runtime.embed.embed(text, runtime.config.data)
@@ -546,14 +539,6 @@ def _embed(text: str) -> list[float]:
 def _get_chroma():
     cfg = runtime.config.data
     return runtime.vector.collection(runtime.config.chroma_dir, cfg.get("embed_model", "nomic-embed-text"))
-
-
-def _get_reranker():
-    return _retrieval._get_reranker()
-
-
-def _rerank(rows: list, query: str, top_n: int) -> list:
-    return _retrieval._rerank(rows, query, top_n)
 
 
 def _search_vec(query_vec: list[float], project: str | None, limit: int, identity: str = "personal") -> list:

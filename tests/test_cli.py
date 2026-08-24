@@ -27,7 +27,7 @@ from typer.testing import CliRunner
 from unittest import mock
 
 from contextlib import asynccontextmanager
-from kage import cli, cloud, notes, runtime
+from kage import cli, cloud, notes, retrieval, runtime
 from kage import privacy as kage_privacy
 from kage import embed as _embed_module
 from kage import identity as kage_identity
@@ -1695,7 +1695,7 @@ def test_rrf_fuse_preserves_fts_row_for_shared_id():
     fts = [("A", "p", "t", "a.md", "fts-snippet")]
     vec = [("A", "p", "t", "a.md", 0.9)]
 
-    result = cli._rrf_fuse(fts, vec, k=60)
+    result = retrieval._rrf_fuse(fts, vec, k=60)
     assert len(result) == 1                      # deduplicated
     assert result[0][4] == "fts-snippet"         # FTS row wins — snippet preserved, not float
 
@@ -1728,7 +1728,7 @@ def test_rrf_fuse_merges_correctly():
     fts = [("B", "p", "t", "b.md", "snip"), ("A", "p", "t", "a.md", "snip"), ("C", "p", "t", "c.md", "snip")]
     vec = [("B", "p", "t", "b.md", 0.9),   ("A", "p", "t", "a.md", 0.8),   ("D", "p", "t", "d.md", 0.7)]
 
-    result = cli._rrf_fuse(fts, vec, k=60)
+    result = retrieval._rrf_fuse(fts, vec, k=60)
     ids = [r[0] for r in result]
 
     assert ids[0] == "B"              # tops both lists — unambiguous winner
@@ -4042,12 +4042,12 @@ def test_ask_cloud_case3_pii_substituted_before_dispatch(monkeypatch, tmp_path):
 # ── Reranker tests (Cycle 8 Step 3) ─────────────────────────────────────────
 
 def test_get_reranker_returns_none_when_not_installed():
-    cli._reranker_cache[0] = False
-    cli._reranker_cache[1] = None
+    retrieval._reranker_cache[0] = False
+    retrieval._reranker_cache[1] = None
     original_modules = sys.modules.copy()
     sys.modules["sentence_transformers"] = None
     try:
-        result = cli._get_reranker()
+        result = retrieval._get_reranker()
         assert result is None
     finally:
         if "sentence_transformers" in original_modules:
@@ -4057,16 +4057,16 @@ def test_get_reranker_returns_none_when_not_installed():
 
 
 def test_get_reranker_caches_result():
-    cli._reranker_cache[0] = False
-    cli._reranker_cache[1] = None
+    retrieval._reranker_cache[0] = False
+    retrieval._reranker_cache[1] = None
     original_modules = sys.modules.copy()
     sys.modules["sentence_transformers"] = None
     try:
-        result1 = cli._get_reranker()
-        result2 = cli._get_reranker()
+        result1 = retrieval._get_reranker()
+        result2 = retrieval._get_reranker()
         assert result1 is None
         assert result2 is None
-        assert cli._reranker_cache[0] is True
+        assert retrieval._reranker_cache[0] is True
     finally:
         if "sentence_transformers" in original_modules:
             sys.modules["sentence_transformers"] = original_modules["sentence_transformers"]
@@ -4075,35 +4075,35 @@ def test_get_reranker_caches_result():
 
 
 def test_rerank_falls_back_when_no_reranker():
-    cli._reranker_cache[0] = True
-    cli._reranker_cache[1] = None
+    retrieval._reranker_cache[0] = True
+    retrieval._reranker_cache[1] = None
     rows = [
         ("id1", "p", "ts", "path", "snip",  "title", None, None),
         ("id2", "p", "ts", "path", "snip2", "title", None, None),
         ("id3", "p", "ts", "path", "snip3", "title", None, None),
     ]
-    result = cli._rerank(rows, "query", 2)
+    result = retrieval._rerank(rows, "query", 2)
     assert result == rows[:2]
 
 
 def test_rerank_falls_back_on_empty_rows():
-    cli._reranker_cache[0] = True
-    cli._reranker_cache[1] = None
-    result = cli._rerank([], "query", 5)
+    retrieval._reranker_cache[0] = True
+    retrieval._reranker_cache[1] = None
+    result = retrieval._rerank([], "query", 5)
     assert result == []
 
 
 def test_rerank_scores_and_reorders():
     mock_reranker = mock.MagicMock()
     mock_reranker.predict.return_value.tolist.return_value = [0.1, 0.9, 0.5]
-    cli._reranker_cache[0] = True
-    cli._reranker_cache[1] = mock_reranker
+    retrieval._reranker_cache[0] = True
+    retrieval._reranker_cache[1] = mock_reranker
     rows = [
         ("id1", "p", "ts", "path", "snip1", "title", None, None),
         ("id2", "p", "ts", "path", "snip2", "title", None, None),
         ("id3", "p", "ts", "path", "snip3", "title", None, None),
     ]
-    result = cli._rerank(rows, "q", 3)
+    result = retrieval._rerank(rows, "q", 3)
     assert result[0] == rows[1]
     assert result[2] == rows[0]
 
@@ -4111,14 +4111,14 @@ def test_rerank_scores_and_reorders():
 def test_rerank_respects_top_n():
     mock_reranker = mock.MagicMock()
     mock_reranker.predict.return_value.tolist.return_value = [0.1, 0.9, 0.5]
-    cli._reranker_cache[0] = True
-    cli._reranker_cache[1] = mock_reranker
+    retrieval._reranker_cache[0] = True
+    retrieval._reranker_cache[1] = mock_reranker
     rows = [
         ("id1", "p", "ts", "path", "snip1", "title", None, None),
         ("id2", "p", "ts", "path", "snip2", "title", None, None),
         ("id3", "p", "ts", "path", "snip3", "title", None, None),
     ]
-    result = cli._rerank(rows, "q", 2)
+    result = retrieval._rerank(rows, "q", 2)
     assert len(result) == 2
     assert result[0] == rows[1]
 
@@ -4127,7 +4127,7 @@ def test_search_rerank_off_by_default():
     with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={}):
         with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_embed", side_effect=cli.OllamaUnavailable("off")):
-                with mock.patch.object(cli, "_rerank") as mock_rerank:
+                with mock.patch.object(retrieval, "_rerank") as mock_rerank:
                     cli._search("hello", None, 5)
                     mock_rerank.assert_not_called()
 
@@ -4136,7 +4136,7 @@ def test_search_rerank_on_calls_rerank_fts_fallback():
     with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={"rerank": True}):
         with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_embed", side_effect=cli.OllamaUnavailable("off")):
-                with mock.patch.object(cli, "_rerank", return_value=["sentinel"]) as mock_rerank:
+                with mock.patch.object(retrieval, "_rerank", return_value=["sentinel"]) as mock_rerank:
                     result = cli._search("hello", None, 5)
                     assert result == ["sentinel"]
                     mock_rerank.assert_called_once()
@@ -4147,8 +4147,8 @@ def test_search_rerank_on_calls_rerank_hybrid():
         with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_search_vec", return_value=[("id1", "proj", "ts", "path", "snip", "title", 0, 10)]):
                 with mock.patch.object(cli, "_embed", return_value=[0.1, 0.2]):
-                    with mock.patch.object(cli, "_rrf_fuse", return_value=[("id1", "proj", "ts", "path", "snip")]):
-                        with mock.patch.object(cli, "_rerank", return_value=["sentinel"]) as mock_rerank:
+                    with mock.patch.object(retrieval, "_rrf_fuse", return_value=[("id1", "proj", "ts", "path", "snip")]):
+                        with mock.patch.object(retrieval, "_rerank", return_value=["sentinel"]) as mock_rerank:
                             result = cli._search("hello", None, 5)
                             assert result == ["sentinel"]
                             mock_rerank.assert_called_once()

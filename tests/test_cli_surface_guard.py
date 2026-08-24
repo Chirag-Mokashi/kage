@@ -49,10 +49,13 @@ def _mp_home(monkeypatch, tmp_path):
 # caller (cli.py's own internals, webapi.py, mcp_server.py) now calls
 # runtime.store.connect() / _runtime.store.connect() directly, so it is no
 # longer part of the preserved external surface. 26 -> 25.
+# _config retired from cli.py entirely by Cycle 38 Phase 1 Step 3 -- every
+# caller (cli.py's own internals, mcp_server.py) now reads
+# runtime.config.data / _runtime.config.data directly. 25 -> 24.
 CLI_X_SYMBOLS = [
     "CloudError", "DEFAULT_PROVIDERS", "KAGE_HOME", "OllamaUnavailable",
     "_CHAT_SYSTEM_PROMPT", "_answer", "_call_arm", "_call_cloud",
-    "_condense_query", "_config", "_detect_arms",
+    "_condense_query", "_detect_arms",
     "_disclosure_gate", "_gate_conversation", "_ollama_chat_payload",
     "_post_json", "_read_body", "_read_section", "_resolve_chat_destination",
     "_resolve_context", "_save", "_search", "_session_append",
@@ -70,7 +73,7 @@ WEBAPI_IMPORTS = [
 
 
 def test_cli_x_symbol_union_present():
-    assert len(CLI_X_SYMBOLS) == 25
+    assert len(CLI_X_SYMBOLS) == 24
     missing = [s for s in CLI_X_SYMBOLS if not hasattr(cli, s)]
     assert missing == [], f"B6 union symbols missing from cli: {missing}"
 

@@ -47,7 +47,7 @@ def kage_recall(query: str, project: str | None = None, limit: int = 5, identity
     Always gated at the MCP boundary: local_only notes are withheld, detected PII is masked."""
     identity, project, source = _cli._resolve_context(identity, project)
     rows = _cli._search(query, project, limit, identity=identity)
-    cfg = _cli._config()
+    cfg = _runtime.config.data
     notes_retrieved_count = len(rows)
     rows, withheld, mask_map = mcp_recall_gate(rows, cfg, identity, project)
     _cli._write_audit({
@@ -80,7 +80,7 @@ def kage_remember(text: str, project: str | None = None, local: bool = False, id
     Read-only identities cannot write. Set local=true to mark the note local-only (never sent to cloud providers).
     """
     from kage.identity import ReadOnlyIdentityError
-    cfg = _cli._config()
+    cfg = _runtime.config.data
     identity, project, _source = _cli._resolve_context(identity, project)
     if not cfg.get("mcp_allow_writes", False):
         return {
@@ -127,7 +127,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
                 "answer": None,
                 "session_id": session_id,
             }
-        cfg = _cli._config()
+        cfg = _runtime.config.data
         history = _cli._session_turns(session_id)
         condensed = _cli._condense_query(history, question)
         rows = _cli._search(condensed, s_project, 5, any_terms=True, identity=s_identity)
@@ -205,7 +205,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
         }
 
     rows = _cli._search(question, project, 5, any_terms=True, identity=identity)
-    cfg = _cli._config()
+    cfg = _runtime.config.data
 
     # 3e disclosure gate — MCP has no interactive prompt; auto-filter and report
     withheld_count = 0
@@ -369,7 +369,7 @@ def kage_status(identity: str | None = None) -> dict:
         ]
     finally:
         conn.close()
-    cfg = _cli._config()
+    cfg = _runtime.config.data
     model = cfg.get("model", "qwen3:14b")
     disk_target = _cli.KAGE_HOME if _cli.KAGE_HOME.exists() else Path.home()
     free_gb = shutil.disk_usage(disk_target).free / 1e9

@@ -247,7 +247,7 @@ def _save(
 ) -> str:
     """Write a memory (markdown source-of-truth #70) + index it (#71). Returns its id."""
     from kage import identity as _identity_mod
-    cfg = _config()
+    cfg = runtime.config.data
     if not local_only and project and project in cfg.get("local_only_projects", []):
         local_only = True
     if state is None:
@@ -376,7 +376,7 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
     """Hybrid FTS5 + vector search; falls back to FTS5 when embeddings are off or Ollama is down."""
     if not query or not query.strip():
         return []
-    cfg = _config()
+    cfg = runtime.config.data
     use_rerank = cfg.get("rerank", False)
     pool = max(limit * 2, _RERANK_POOL) if use_rerank else limit * 2
     if not cfg.get("embeddings", True):
@@ -412,10 +412,6 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
             row = (*row, *section)
         result.append(row)
     return _rerank(result, query, limit) if use_rerank else result
-
-
-def _config() -> dict:
-    return runtime.config.data
 
 
 # _post_json lives in kage.http (Cycle 12 Slice 1). Call-time forwarder so in-cli
@@ -562,11 +558,11 @@ def _rrf_fuse(fts_rows: list, vec_rows: list, k: int = 60) -> list:
 
 def _embed(text: str) -> list[float]:
     """Embed text via Ollama /api/embed; raises OllamaUnavailable on failure."""
-    return runtime.embed.embed(text, _config())
+    return runtime.embed.embed(text, runtime.config.data)
 
 
 def _get_chroma():
-    cfg = _config()
+    cfg = runtime.config.data
     return runtime.vector.collection(runtime.config.chroma_dir, cfg.get("embed_model", "nomic-embed-text"))
 
 
@@ -706,7 +702,7 @@ def remember(
 ) -> None:
     """Save a note to memory (markdown + index). Confirms before writing (the wall, #16)."""
     _require_init()
-    cfg = _config()
+    cfg = runtime.config.data
     _project_inferred = False
     if cfg.get("warm_context", False):
         from kage.context import _mark_project_inferred, _resolve_context_rich
@@ -1037,7 +1033,7 @@ def recall(
 @_arm_app.command("auth")
 def arm_auth() -> None:
     """One-time Google OAuth consent flow — stores refresh token in config."""
-    cfg = _config()
+    cfg = runtime.config.data
     oauth = cfg.get("google_oauth", {})
     client_id = oauth.get("client_id", "")
     client_secret = oauth.get("client_secret", "")
@@ -1170,7 +1166,7 @@ def ask(
 ) -> None:
     """Answer a question using your recalled notes — local model by default, --cloud to use a cloud provider."""
     _require_init()
-    cfg = _config()
+    cfg = runtime.config.data
     _warm_on = cfg.get("warm_context", False)
     if _warm_on:
         from kage.context import _mark_project_inferred, _resolve_context_rich
@@ -1635,7 +1631,7 @@ def status(
     for p, c in by_proj:
         typer.echo(f"             {c:>4}  {p}")
     typer.echo(f"  index    {_disp(runtime.config.db_path)}   ({db_kb:.0f} KB)")
-    _cfg = _config()
+    _cfg = runtime.config.data
     provider_name = _cfg.get("cloud_provider", "claude")
     _default_pcfg = DEFAULT_PROVIDERS.get(provider_name, {})
     _user_pcfg = _cfg.get("providers", {}).get(provider_name, {})
@@ -1767,7 +1763,7 @@ def doctor() -> None:
             pass
 
     # Advisory — embedding model mismatch between config and ChromaDB collection.
-    cfg = _config()
+    cfg = runtime.config.data
     config_model = cfg.get("embed_model", "nomic-embed-text")
     try:
         coll = _get_chroma()
@@ -2048,7 +2044,7 @@ def chat(
 ) -> None:
     """Dev/debug cockpit: stateful conversation with kage. Identity and project are pinned; destination is switchable via /use."""
     _require_init()
-    cfg = _config()
+    cfg = runtime.config.data
     _warm_on = cfg.get("warm_context", False)
     _project_inferred = False
     if _warm_on:
@@ -2230,7 +2226,7 @@ def serve() -> None:
     """Start the local OpenAI-compatible chat endpoint (kage's face). Localhost-only, token-gated."""
     _require_init()
     from kage import serve as _serve
-    _serve.run(_config())
+    _serve.run(runtime.config.data)
 
 
 @_mcp_app.command("serve")
@@ -2311,7 +2307,7 @@ def scout_bootstrap() -> None:
 def scout_status() -> None:
     """Show last run date, cache size, and enabled state."""
     from kage import scout as _scout
-    cfg = _config()
+    cfg = runtime.config.data
     scout_cfg = cfg.get("scout", {})
     enabled = scout_cfg.get("enabled", False)
     cache = _scout._load_seen_cache()
@@ -2327,7 +2323,7 @@ def scout_status() -> None:
 def librarian_run() -> None:
     """Process staging queue — distill, judge, and request approval for each item."""
     from kage import librarian as _lib
-    cfg = _config()
+    cfg = runtime.config.data
     result = _lib.run(cfg)
     typer.echo(result)
     pending = _lib.list_pending_approvals()
@@ -2448,7 +2444,7 @@ def librarian_scan() -> None:
     # includes staleness annotation. Upgrade path: add a dedicated scan-only LlmAgent prompt
     # that skips the PROMOTE/HOLD/DISCARD routing and only annotates stale notes.
     from kage import librarian as _lib
-    cfg = _config()
+    cfg = runtime.config.data
     result = _lib.run(cfg)
     typer.echo(result)
 
@@ -2471,7 +2467,7 @@ def librarian_status() -> None:
 def monitor_run() -> None:
     """Run one Monitor pass — observe (local) then digest (cloud)."""
     from kage import monitor as _mon
-    cfg = _config()
+    cfg = runtime.config.data
     typer.echo("Monitor: observing…")
     try:
         _mon._observe_impl(cfg)
@@ -2499,7 +2495,7 @@ def monitor_observe() -> None:
     """Run one MonitorObserve pass (local Qwen3 only)."""
     from kage import monitor as _mon
     try:
-        _mon._observe_impl(_config())
+        _mon._observe_impl(runtime.config.data)
     except Exception as e:
         typer.echo(f"observe error: {e}", err=True)
 
@@ -2509,7 +2505,7 @@ def monitor_digest() -> None:
     """Run MonitorDigest on today's accumulated observations (cloud)."""
     from kage import monitor as _mon
     try:
-        _mon._digest_impl(_config())
+        _mon._digest_impl(runtime.config.data)
     except Exception as e:
         typer.echo(f"digest error: {e}", err=True)
 
@@ -2909,7 +2905,7 @@ def learn(
         rollback as _learn_rollback,
     )
 
-    cfg = _config()
+    cfg = runtime.config.data
     pending_path = runtime.config.home / "pending_learned.json"
     learned_path = runtime.config.home / "learned_prompts.json"
 

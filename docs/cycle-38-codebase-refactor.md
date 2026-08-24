@@ -316,7 +316,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 |---|---|---|---|
 | 1 | path constants — **use existing `runtime.config.home` seam; do NOT create `paths.py`** (ponytail: 6th path authority + re-exported constants create two independent bindings, so `cli.KAGE_HOME` patches wouldn't reach it) | `runtime.config` (exists) | ~~low~~ **DONE, 2026-08-24 — turned out to be the biggest single step so far, see below** |
 | 2 | `_connect` — **already a 2-line shim to `runtime.store.connect()` (v4, 2026-08-24)** | `store.py` | **DONE, 2026-08-24 — see execution report below** |
-| 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
+| 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
 | 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
 | 5 | `_read_body`, `_read_section`, `_new_id` — **all three already 2-line shims to `kage.notes` (v4, 2026-08-24)** | `notes.py` (exists) | low — delete wrappers + repoint test patches; no logic to move |
 | **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves — **`_rrf_fuse` already a 2-line shim, v4**) · 6b `_allowed_note_ids` (**already a 3-line shim, v4**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
@@ -484,6 +484,66 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > subagent cold review of Step 1 (run before this step started) is what surfaced the
 > `mcp_server.py`-enumeration-gap pattern that made catching this step's own
 > `mcp_server.py` gap straightforward rather than another missed site.
+
+> **Step 3 execution report (2026-08-24) — the "low risk" label undercounted the real
+> test-patch surface by roughly 2.5×, though the production-code side really was as
+> small as advertised.** `_config`'s entire body was, like `_connect`, already
+> `return runtime.config.data` (confirmed via `git show` before touching anything) —
+> the production-code migration was genuinely trivial: 18 internal `cli.py` call
+> sites (13× `cfg = _config()`, plus `_cfg = _config()`, `runtime.embed.embed(text,
+> _config())`, `_serve.run(_config())`, `_mon._observe_impl(_config())`,
+> `_mon._digest_impl(_config())`) rewritten to `runtime.config.data`, the function
+> definition deleted outright (no shim, same reasoning as Step 2 — a plain property
+> read has no live-tracking problem a shim would solve, and both of its external
+> readers were migrated in the same commit), and `mcp_server.py`'s 5 `_cli._config()`
+> call sites repointed to `_runtime.config.data` via the `_runtime` import Step 2
+> already added. `webapi.py` was confirmed via grep to have **zero** `_config` usage
+> — nothing to touch there.
+>
+> **The real size was on the test side, and this pitch's own B7.1 count (line 221:
+> "`_disclosure_gate`/`_config`/`_answer` 14 each") was wrong before this step even
+> started** — the actual count, re-grepped fresh rather than trusted from the doc per
+> the invariant-enumeration rule, was **36 `cli._config` references across
+> `test_cli.py`** (24 monkeypatch/mock.patch injection sites returning a literal fake
+> dict, 10 direct `cfg = cli._config()` reads, 2 dedicated `_config`-behavior tests)
+> plus 2 more `monkeypatch.setattr("kage.cli._config", ...)` sites in `test_monitor.py`
+> — 38 total, not 14. Unlike `_connect` (at most 2 real monkeypatch sites), `_config`
+> was being used throughout the suite as a dependency-injection seam for arbitrary
+> config dicts, not merely as an accessor — a materially different, larger shape of
+> problem than the doc's risk classification implied, though still nowhere near
+> Step 6's `_search` cluster scale.
+>
+> **Migration mechanism chosen for the injection sites:** `runtime.config` is always a
+> real `Config` instance in every test (conftest.py's autouse fixture guarantees this),
+> and `Config.data` is a read-only `@property` with no setter — so
+> `monkeypatch.setattr(runtime.config, "data", {...})` is not legal Python (properties
+> without a setter reject instance-attribute assignment). The chosen equivalent,
+> applied uniformly at all 24 `test_cli.py` sites and both `test_monitor.py` sites, is
+> a **class-level property override**: `monkeypatch.setattr(type(runtime.config),
+> "data", property(lambda self: {...}))` for `monkeypatch.setattr(cli, "_config", ...)`
+> sites, and `mock.patch.object(type(runtime.config), "data", new_callable=
+> mock.PropertyMock, return_value={...})` for the 3 `mock.patch.object` sites — both
+> revert cleanly via their respective fixtures' normal teardown, and both affect only
+> the single `Config` instance actually live in each test (there is only ever one).
+> The 10 direct-read sites (`cfg = cli._config()`) became `cfg = runtime.config.data`;
+> the 2 `assert cli._config() == {}` reads became `assert runtime.config.data == {}`.
+> The two dedicated tests exercising `_config`'s missing-file/invalid-JSON fallback
+> behavior (`test_config_returns_empty_dict_when_file_missing`,
+> `...on_invalid_json`) were renamed to `test_config_data_...` and their docstrings/
+> section header updated to describe `Config.data` rather than the now-deleted
+> `cli._config` — the behavior itself is `Config.data`'s (in `config.py`, untouched by
+> this step) and was already correctly covered; only the name of what was being
+> asserted needed to change.
+>
+> **`tests/test_cli_surface_guard.py`'s `CLI_X_SYMBOLS` list dropped `_config`
+> (25 → 24)**, same mechanism as Step 2's `_connect` removal — Phase 0's own
+> existence-check test caught the omission immediately when first tried without
+> updating the list, the safety net working as designed rather than surprising anyone.
+>
+> **Net:** 1486/1486 tests passing on the first full-suite run after all edits (no
+> net change in test count — this step migrates existing test bodies, it doesn't add
+> or remove test cases), real `kage doctor` verified live against the actual
+> `~/.kage` after the migration.
 
 ### B7.5 Phase 2 — move the commands into a package
 

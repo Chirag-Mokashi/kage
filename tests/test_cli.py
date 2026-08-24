@@ -296,7 +296,7 @@ def test_search_falls_back_to_fts_when_embed_disabled(monkeypatch):
     def fake_fts(query, project, limit, any_terms=False, identity="personal"):
         captured["limit"] = limit
         return [("A", "p", "t", "a.md", "snip")]
-    monkeypatch.setattr(cli, "_config", lambda: {"embeddings": False})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": False}))
     monkeypatch.setattr(cli, "_search_fts", fake_fts)
     result = cli._search("hello", "p", 5)
     assert captured["limit"] == 5
@@ -304,7 +304,7 @@ def test_search_falls_back_to_fts_when_embed_disabled(monkeypatch):
 
 
 def test_search_falls_back_to_fts_when_ollama_down(monkeypatch):
-    monkeypatch.setattr(cli, "_config", lambda: {"embeddings": True})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": True}))
     monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("A", "p", "t", "a.md", "snip")])
     def raise_unavailable(*a, **kw):
         raise cli.OllamaUnavailable("down")
@@ -314,7 +314,7 @@ def test_search_falls_back_to_fts_when_ollama_down(monkeypatch):
 
 
 def test_search_hybrid_fuses_both_results(monkeypatch):
-    monkeypatch.setattr(cli, "_config", lambda: {"embeddings": True})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": True}))
     monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("A", "p", "t", "a.md", "snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [("B", "p", "t", "b.md", 0.9, "", 0, 10)])
@@ -685,7 +685,7 @@ def test_search_fts_empty_when_no_allowed_ids(monkeypatch, tmp_path):
 
 def test_search_embeddings_off_uses_wall(monkeypatch, tmp_path):
     _wall_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_config", lambda: {"embeddings": False, "rerank": False})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": False, "rerank": False}))
     conn = sqlite3.connect(cli.DB_PATH)
     conn.execute("INSERT INTO memory_fts(id, body) VALUES ('m1', 'beta personal note')")
     conn.execute("INSERT INTO memory_fts(id, body) VALUES ('m3', 'beta neu note')")
@@ -992,7 +992,7 @@ def _fake_chroma_client(metadata):
 
 def test_get_chroma_returns_collection_on_fresh_db(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
-    monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embed_model": "nomic-embed-text"}))
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
         {"embed_model": "nomic-embed-text", "schema_version": "4"}
@@ -1003,7 +1003,7 @@ def test_get_chroma_returns_collection_on_fresh_db(monkeypatch, tmp_path):
 
 def test_get_chroma_raises_on_embed_model_mismatch(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
-    monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embed_model": "nomic-embed-text"}))
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
         {"embed_model": "old-model", "schema_version": "4"}
@@ -1014,7 +1014,7 @@ def test_get_chroma_raises_on_embed_model_mismatch(monkeypatch, tmp_path):
 
 def test_get_chroma_raises_on_missing_schema_version(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
-    monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embed_model": "nomic-embed-text"}))
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
         {"embed_model": "nomic-embed-text"}  # no schema_version key
@@ -1025,7 +1025,7 @@ def test_get_chroma_raises_on_missing_schema_version(monkeypatch, tmp_path):
 
 def test_get_chroma_raises_on_wrong_schema_version(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
-    monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embed_model": "nomic-embed-text"}))
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
         {"embed_model": "nomic-embed-text", "schema_version": "3"}
@@ -1036,7 +1036,7 @@ def test_get_chroma_raises_on_wrong_schema_version(monkeypatch, tmp_path):
 
 def test_get_chroma_banner_printed_before_raise(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
-    monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embed_model": "nomic-embed-text"}))
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
         {"embed_model": "nomic-embed-text"}  # missing schema_version
@@ -1740,7 +1740,7 @@ def test_rrf_fuse_merges_correctly():
 # ── _search / ask normalization (Step 9) ────────────────────────────────────
 
 def test_search_embeddings_off_returns_8tuples(monkeypatch):
-    monkeypatch.setattr(cli, "_config", lambda: {"embeddings": False})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": False}))
     monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("id1","proj","2024","path/x.md","snippet")])
     result = cli._search("q", None, 5)
     assert len(result) == 1
@@ -1828,7 +1828,7 @@ def test_ask_uses_read_section_when_char_offsets_present(monkeypatch, tmp_path):
         return {"response": "x"}
     monkeypatch.setattr(cli, "_post_json", fake_post)
     monkeypatch.setattr(cli, "_require_init", lambda: None)
-    monkeypatch.setattr(cli, "_config", lambda: {})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {}))
     r = CliRunner()
     r.invoke(cli.app, ["ask", "what is intro"])
     assert calls
@@ -1845,7 +1845,7 @@ def test_ask_uses_read_body_when_no_char_offsets(monkeypatch, tmp_path):
         return {"response": "x"}
     monkeypatch.setattr(cli, "_post_json", fake_post)
     monkeypatch.setattr(cli, "_require_init", lambda: None)
-    monkeypatch.setattr(cli, "_config", lambda: {})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {}))
     r = CliRunner()
     r.invoke(cli.app, ["ask", "what"])
     assert calls
@@ -2659,21 +2659,21 @@ def test_search_fts_returns_empty_for_blank_query():
     assert cli._search_fts("   ", None, 5) == []
 
 
-# ── _config ───────────────────────────────────────────────────────────────────
+# ── Config.data (cli._config retired -- Cycle 38 Phase 1 Step 3) ────────────
 
-def test_config_returns_empty_dict_when_file_missing(monkeypatch, tmp_path):
-    """_config must return {} when config.json doesn't exist."""
+def test_config_data_returns_empty_dict_when_file_missing(monkeypatch, tmp_path):
+    """Config.data must return {} when config.json doesn't exist."""
     monkeypatch.setattr(runtime, "config", Config(tmp_path / "nonexistent"))
-    assert cli._config() == {}
+    assert runtime.config.data == {}
 
 
-def test_config_returns_empty_dict_on_invalid_json(monkeypatch, tmp_path):
-    """_config must return {} on JSON parse error."""
+def test_config_data_returns_empty_dict_on_invalid_json(monkeypatch, tmp_path):
+    """Config.data must return {} on JSON parse error."""
     bad_home = tmp_path / "bad"
     bad_home.mkdir()
     (bad_home / "config.json").write_text("not json {{{")
     monkeypatch.setattr(runtime, "config", Config(bad_home))
-    assert cli._config() == {}
+    assert runtime.config.data == {}
 
 
 # ── _call_cloud unknown type ───────────────────────────────────────────────────
@@ -3487,7 +3487,7 @@ def test_disclosure_gate_withholds_local_only_flag(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("secret", None, local_only=True)
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id)], cfg)
     assert allowed == []
     assert len(withheld) == 1
@@ -3504,7 +3504,7 @@ def test_disclosure_gate_withholds_local_only_project(monkeypatch, tmp_path):
     cfg_data = _json.loads((h / "config.json").read_text())
     cfg_data["local_only_projects"] = ["finance"]
     (h / "config.json").write_text(_json.dumps(cfg_data))
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "finance")], cfg)
     assert allowed == []
     assert withheld[0]["reason"] == "local_only:project:finance"
@@ -3515,7 +3515,7 @@ def test_disclosure_gate_pii_allowed_with_map(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("my key is sk-abcdefghijklmnopqrstuv1234567890xxxxx", None)
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, pii_map = cli._disclosure_gate([_fake_row(mem_id)], cfg)
     assert len(allowed) == 1
     assert withheld == []
@@ -3528,7 +3528,7 @@ def test_disclosure_gate_allows_clean_note(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("Python is a dynamically typed language", None)
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id)], cfg)
     assert len(allowed) == 1
     assert withheld == []
@@ -3539,7 +3539,7 @@ def test_disclosure_gate_withholds_always_local(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("dev correction note", "kage-corrections")
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "kage-corrections")], cfg)
     assert allowed == []
     assert len(withheld) == 1
@@ -3551,7 +3551,7 @@ def test_disclosure_gate_withholds_librarian_corrections(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("dev correction note", "kage-corrections-librarian")
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "kage-corrections-librarian")], cfg)
     assert allowed == []
     assert len(withheld) == 1
@@ -3563,7 +3563,7 @@ def test_disclosure_gate_allows_ordinary_project_not_blocked(monkeypatch, tmp_pa
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("regular work note", "my-project")
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "my-project")], cfg)
     assert len(allowed) == 1
     assert withheld == []
@@ -3893,7 +3893,7 @@ def test_disclosure_gate_uses_section_offsets(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("safe content about coding", None)
-    cfg = cli._config()
+    cfg = runtime.config.data
     row_with_offsets = (mem_id, None, "2026", f"memory/{mem_id}.md", "snip", "Intro", 0, 24)
     allowed, withheld, _ = cli._disclosure_gate([row_with_offsets], cfg)
     assert len(allowed) == 1
@@ -3906,7 +3906,7 @@ def test_disclosure_gate_missing_file_treated_as_clean(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("something", None)
     (h / "memory" / f"{mem_id}.md").unlink()
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id)], cfg)
     assert len(allowed) == 1
     assert withheld == []
@@ -4122,7 +4122,7 @@ def test_rerank_respects_top_n():
 
 
 def test_search_rerank_off_by_default():
-    with mock.patch.object(cli, "_config", return_value={}):
+    with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={}):
         with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_embed", side_effect=cli.OllamaUnavailable("off")):
                 with mock.patch.object(cli, "_rerank") as mock_rerank:
@@ -4131,7 +4131,7 @@ def test_search_rerank_off_by_default():
 
 
 def test_search_rerank_on_calls_rerank_fts_fallback():
-    with mock.patch.object(cli, "_config", return_value={"rerank": True}):
+    with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={"rerank": True}):
         with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_embed", side_effect=cli.OllamaUnavailable("off")):
                 with mock.patch.object(cli, "_rerank", return_value=["sentinel"]) as mock_rerank:
@@ -4141,7 +4141,7 @@ def test_search_rerank_on_calls_rerank_fts_fallback():
 
 
 def test_search_rerank_on_calls_rerank_hybrid():
-    with mock.patch.object(cli, "_config", return_value={"rerank": True}):
+    with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={"rerank": True}):
         with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_search_vec", return_value=[("id1", "proj", "ts", "path", "snip", "title", 0, 10)]):
                 with mock.patch.object(cli, "_embed", return_value=[0.1, 0.2]):
@@ -4192,7 +4192,7 @@ def test_search_vec_empty_collection_after_wall_filter(monkeypatch):
 
 
 def test_search_identity_threaded_to_search_vec(monkeypatch):
-    monkeypatch.setattr(cli, "_config", lambda: {})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {}))
     monkeypatch.setattr(cli, "_embed", lambda text: [0.1] * 4)
     monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: set())
     result = cli._search("anything", None, 5, identity="neu")
@@ -5893,7 +5893,7 @@ def test_egress_golden_clean_note_reaches_cloud(monkeypatch, tmp_path):
     note_id = cli._save("safe content about databases", "proj", embed=False)
     row = (note_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{note_id}.md", "snip", None, None, None)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [row])
-    monkeypatch.setattr(cli, "_config", lambda: {"require_approval": False, "cloud_provider": "claude"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
     monkeypatch.setattr(runtime, "cloud", rec)
@@ -5910,7 +5910,7 @@ def test_egress_golden_local_only_withheld(monkeypatch, tmp_path):
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     secret_row = (secret_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [clean_row, secret_row])
-    monkeypatch.setattr(cli, "_config", lambda: {"require_approval": False, "cloud_provider": "claude"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
     monkeypatch.setattr(runtime, "cloud", rec)
@@ -5928,7 +5928,7 @@ def test_egress_golden_pii_withheld(monkeypatch, tmp_path):
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     pii_row = (pii_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{pii_id}.md", "snip", None, None, None)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [clean_row, pii_row])
-    monkeypatch.setattr(cli, "_config", lambda: {"require_approval": False, "cloud_provider": "claude"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
     monkeypatch.setattr(runtime, "cloud", rec)
@@ -5944,7 +5944,7 @@ def test_egress_golden_all_withheld_no_cloud_call(monkeypatch, tmp_path):
     secret_id = cli._save("SECRET local banking PIN 9999", "proj", embed=False, local_only=True)
     secret_row = (secret_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [secret_row])
-    monkeypatch.setattr(cli, "_config", lambda: {"require_approval": False, "cloud_provider": "claude"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_post_json", lambda *a, **kw: {"response": "ollama fallback"})
     rec = RecordingCloud()
@@ -5961,7 +5961,7 @@ def test_egress_golden_identity_wall_withheld(monkeypatch, tmp_path):
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     work_row = (work_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{work_id}.md", "snip", None, None, None)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [clean_row, work_row])
-    monkeypatch.setattr(cli, "_config", lambda: {"require_approval": False, "cloud_provider": "claude"})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
     monkeypatch.setattr(runtime, "cloud", rec)
@@ -5980,11 +5980,11 @@ def test_egress_golden_local_only_project_withheld(monkeypatch, tmp_path):
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     secret_row = (secret_id, "secret-proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [clean_row, secret_row])
-    monkeypatch.setattr(cli, "_config", lambda: {
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {
         "require_approval": False,
         "cloud_provider": "claude",
         "local_only_projects": ["secret-proj"],
-    })
+    }))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
     monkeypatch.setattr(runtime, "cloud", rec)
@@ -7006,7 +7006,7 @@ def test_disclosure_gate_withholds_ctm_librarian(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("ctm precedent note", "kage-ctm-librarian")
-    cfg = cli._config()
+    cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "kage-ctm-librarian")], cfg)
     assert allowed == []
     assert len(withheld) == 1
@@ -7804,7 +7804,7 @@ def test_librarian_queue_shows_staging_backlog(monkeypatch):
 def test_librarian_run_approve_prompt(monkeypatch):
     import json
     fake_item = {'id': 'abc12345xyz', 'action': 'promote', 'reason': 'good', 'note_json': json.dumps({'title': 'T', 'body': 'B'}), 'sanitized_preview': 'prev', 'created_at': '2026-07-05', 'source': 'scout'}
-    monkeypatch.setattr(cli, '_config', lambda: {})
+    monkeypatch.setattr(type(runtime.config), 'data', property(lambda self: {}))
     monkeypatch.setattr('kage.librarian.run', lambda cfg: 'processed')
     monkeypatch.setattr('kage.librarian.list_pending_approvals', lambda: [fake_item])
     write_calls = []
@@ -7817,7 +7817,7 @@ def test_librarian_run_approve_prompt(monkeypatch):
 def test_librarian_run_skip_prompt(monkeypatch):
     import json
     fake_item = {'id': 'abc12345xyz', 'action': 'promote', 'reason': 'good', 'note_json': json.dumps({'title': 'T', 'body': 'B'}), 'sanitized_preview': 'prev', 'created_at': '2026-07-05', 'source': 'scout'}
-    monkeypatch.setattr(cli, '_config', lambda: {})
+    monkeypatch.setattr(type(runtime.config), 'data', property(lambda self: {}))
     monkeypatch.setattr('kage.librarian.run', lambda cfg: 'processed')
     monkeypatch.setattr('kage.librarian.list_pending_approvals', lambda: [fake_item])
     write_calls = []

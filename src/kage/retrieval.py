@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 from kage import identity as _identity
 from kage import notes as _notes
 from kage import runtime
+from kage.embed import OllamaUnavailable
 
 _RERANK_POOL = 25
 _reranker_cache: list = [False, None]  # [loaded_flag, instance_or_None]
@@ -139,3 +142,50 @@ def _rerank(rows: list, query: str, top_n: int) -> list:
     scores = reranker.predict(pairs).tolist()  # type: ignore[arg-type]
     ranked = sorted(zip(scores, rows), key=lambda x: x[0], reverse=True)
     return [r for _, r in ranked[:top_n]]
+
+
+def _search(query: str, project: str | None, limit: int, any_terms: bool = False, identity: str = "personal"):
+    """Hybrid FTS5 + vector search; falls back to FTS5 when embeddings are off or Ollama is down."""
+    if not query or not query.strip():
+        return []
+    cfg = runtime.config.data
+    use_rerank = cfg.get("rerank", False)
+    pool = max(limit * 2, _RERANK_POOL) if use_rerank else limit * 2
+    if not cfg.get("embeddings", True):
+        rows = [(*row, None, None, None) for row in _search_fts(query, project, limit, any_terms, identity)]
+        return _rerank(rows, query, limit) if use_rerank else rows
+    # cli._embed() stays in cli.py (not part of this move -- it has 3 other
+    # internal callers and 93 test-patch sites of its own, a separate migration,
+    # same reasoning as cli._get_chroma() in Step 6d). Lazy import for the same
+    # circular-import reason: cli.py imports retrieval at module level.
+    from kage import cli as _cli
+    def run_fts(): return _search_fts(query, project, pool, any_terms, identity)
+    def run_vec(): return _search_vec(_cli._embed(query), project, pool, identity)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        fts_future = executor.submit(run_fts)
+        vec_future = executor.submit(run_vec)
+        fts_rows = fts_future.result()
+        try:
+            vec_rows = vec_future.result()
+        except OllamaUnavailable:
+            rows = [(*row, None, None, None) for row in fts_rows[:limit]]
+            return _rerank(rows, query, limit) if use_rerank else rows
+    candidate_limit = _RERANK_POOL if use_rerank else limit
+    fused = _rrf_fuse(fts_rows, vec_rows)[:candidate_limit]
+    fts_ids = {row[0] for row in fts_rows}
+    vec_by_id = {row[0]: row for row in vec_rows}
+    result = []
+    for row in fused:
+        if row[0] not in fts_ids:
+            try:
+                body = _notes._read_body(row[3]).replace("\n", " ")
+                excerpt = (body[:70] + "…") if len(body) > 70 else body
+            except OSError:
+                excerpt = ""
+            row = (row[0], row[1], row[2], row[3], excerpt, row[5], row[6], row[7])
+        else:
+            vec_row = vec_by_id.get(row[0])
+            section = (vec_row[5], vec_row[6], vec_row[7]) if vec_row else (None, None, None)
+            row = (*row, *section)
+        result.append(row)
+    return _rerank(result, query, limit) if use_rerank else result

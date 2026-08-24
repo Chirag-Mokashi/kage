@@ -19,12 +19,13 @@ import urllib.request as _urllib_req
 from kage import arms as _arms
 from kage import cli as _cli
 from kage import notes as _notes
+from kage import retrieval as _retrieval
 from kage import runtime
 
 
 async def _prepare(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = "") -> dict:
     masked = destination != "ollama"
-    rows = _cli._search(question, project, 5, any_terms=True, identity=identity)
+    rows = _retrieval._search(question, project, 5, any_terms=True, identity=identity)
     withheld_count = 0
     if masked:
         rows, _withheld, _pii = _cli._disclosure_gate(rows, cfg, identity=identity, project=project)

@@ -8,7 +8,7 @@ from http.server import HTTPServer
 
 import pytest
 
-from kage import cli, engine, notes, runtime, serve
+from kage import cli, engine, notes, retrieval, runtime, serve
 from fakes import RecordingCloud
 
 _PLACEHOLDER_RE = re.compile(r"\[[A-Z0-9_]+_\d+\]")
@@ -28,7 +28,7 @@ async def _collect(agen):
 def test_answer_stream_local_streams_and_never_gates(monkeypatch):
     """destination='ollama' -> masked is False -> the gate must NEVER run, and the
     local streaming reader's deltas pass straight through."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
 
     def boom(*a, **kw):
@@ -55,7 +55,7 @@ def test_answer_stream_local_provenance_reflects_arm_masking(monkeypatch):
     """Cycle 58 A5: the LIVE cockpit path (answer_stream's local branch, since
     Cycle 52 made streaming unconditional) must derive masked_count/egress_diff
     from the arm's own masking event, not hardcode 0/[]."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
 
     async def fake_call_arm(arm_name, question, identity, mask_map=None):
@@ -79,7 +79,7 @@ def test_answer_stream_cloud_yields_exactly_one_content_delta_restored(monkeypat
     """LOAD-BEARING: the cloud path must buffer + restore whole, then yield ONE
     content delta. If someone makes cloud stream token-live, delta_count != 1 and
     this fails. Also proves restore happened and raw PII never reached the sink."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
@@ -99,7 +99,7 @@ def test_answer_stream_cloud_yields_exactly_one_content_delta_restored(monkeypat
 def test_answer_stream_never_emits_a_placeholder(monkeypatch):
     """Golden invariant: concatenate every delta across the (masking) cloud path;
     no placeholder-shaped substring may ever appear in the streamed output."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "email me at 9876543210@ybl or call 9998887777")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))

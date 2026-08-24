@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from kage import cli, engine, notes, runtime
+from kage import cli, engine, notes, retrieval, runtime
 from fakes import RecordingCloud
 
 
@@ -21,7 +21,7 @@ _ROW = ("id1", "proj", "2026-01-01T00:00:00+00:00", "memory/id1.md", "snip", Non
 def test_answer_once_local_no_gate(monkeypatch):
     """destination='ollama' must skip disclosure_gate and two_pass_gate entirely --
     local answers are not masked (only the cloud path is)."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
 
@@ -44,7 +44,7 @@ def test_answer_once_local_no_gate(monkeypatch):
 def test_answer_once_cloud_gates_and_restores(monkeypatch):
     """destination != 'ollama' must mask PII under one shared map before the cloud
     call, and restore it in the final answer -- the F13 one-map invariant."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
@@ -66,7 +66,7 @@ def test_answer_once_arms_injection_guard(monkeypatch):
     DATA (guard.neutralize's sentinel fence) and flagged/audited -- guard.py never
     mutates the matched span in place (would risk fragmenting a PII token before
     gate.two_pass_gate runs on the same text), it only wraps + reports."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["testarm"])
 
     async def fake_call_arm(arm_name, question, identity, **kw):
@@ -91,7 +91,7 @@ def test_answer_once_arms_injection_guard(monkeypatch):
 
 
 def test_answer_once_local_provenance_fields(monkeypatch):
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
@@ -108,7 +108,7 @@ def test_answer_once_local_provenance_fields(monkeypatch):
 # ── egressing_arms (Cycle 49 Slice 3) ──────────────────────────────────────────
 
 def test_answer_once_egressing_arms_includes_detected_arm_even_if_call_fails(monkeypatch):
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
     async def fake_call_arm(arm_name, question, identity, **kw):
         return None
@@ -119,7 +119,7 @@ def test_answer_once_egressing_arms_includes_detected_arm_even_if_call_fails(mon
     assert result["egressing_arms"] == ["browser"]
 
 def test_answer_once_egressing_arms_empty_for_non_egressing_arm(monkeypatch):
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["calendar"])
     async def fake_call_arm(arm_name, question, identity, **kw):
         return "some result"
@@ -131,7 +131,7 @@ def test_answer_once_egressing_arms_empty_for_non_egressing_arm(monkeypatch):
 
 
 def test_answer_once_cloud_provenance_includes_egress_diff(monkeypatch):
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
@@ -148,7 +148,7 @@ def test_answer_once_cloud_provenance_includes_egress_diff(monkeypatch):
 
 
 def test_answer_once_cloud_dispatch_audit_never_leaks_real_pii(monkeypatch):
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
@@ -169,7 +169,7 @@ def test_answer_once_cloud_dispatch_audit_never_leaks_real_pii(monkeypatch):
 
 
 def test_answer_once_local_no_dispatch_audit(monkeypatch):
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
@@ -185,7 +185,7 @@ def test_answer_once_local_masked_count_reflects_arm_masking(monkeypatch):
     """Cycle 58 A5: a local turn where a network arm's own query-masking already
     happened must show that masking in the receipt -- not the hardcoded 0/[] the
     bug produced before arm_mask_map threading existed."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
 
     async def fake_call_arm(arm_name, question, identity, mask_map=None):
@@ -207,7 +207,7 @@ def test_answer_once_cloud_arm_masking_survives_into_chat_layer_seed(monkeypatch
     the original version of this test used a question that repeated the same secret,
     so it passed even against the pre-fix code (the chat-layer pass alone masked it,
     coincidentally producing the same count with no seeding at all)."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
@@ -233,7 +233,7 @@ def test_answer_once_screen_context_folds_into_context(monkeypatch):
     """The wiring-reachability test per the test-strategy skill's Bug-2 lesson:
     proving screen_context actually reaches the prompt, not just that screen.py's
     own functions work in isolation."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     captured = {}
 
@@ -250,7 +250,7 @@ def test_answer_once_screen_context_folds_into_context(monkeypatch):
 def test_answer_once_no_screen_context_omits_screen_context_block(monkeypatch):
     """Negative / Bug-2-shaped case: screen_context absent must behave identically
     to the feature not existing at all -- no 'SCREEN CONTEXT:' block appears."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     captured = {}
 
@@ -264,7 +264,7 @@ def test_answer_once_no_screen_context_omits_screen_context_block(monkeypatch):
 
 
 def test_answer_once_screen_context_used_true_when_provided(monkeypatch):
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
 
@@ -273,7 +273,7 @@ def test_answer_once_screen_context_used_true_when_provided(monkeypatch):
 
 
 def test_answer_once_screen_context_used_false_by_default(monkeypatch):
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
 
@@ -286,7 +286,7 @@ def test_answer_once_screen_context_used_false_on_capture_failure_marker(monkeyp
     guaranteed non-empty output) was reported as 'used' -- conflating attempted
     with succeeded. A real capture must still count as used even when combined
     with the marker (e.g. AX failed but the self-report leg had real content)."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
 
@@ -302,7 +302,7 @@ def test_answer_once_screen_context_gated_on_cloud_dispatch(monkeypatch):
     actually gated before reaching a cloud destination -- all prior screen-context
     tests used destination='ollama'. Mirrors test_answer_once_cloud_gates_and_restores
     but sources the secret from screen_context instead of note content."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
 
@@ -321,7 +321,7 @@ def test_answer_once_local_non_network_arm_still_zero_masked(monkeypatch):
     """Cycle 58: a local turn with an arm that does NOT reach the network must still
     report 0 masked -- the fix must not manufacture masking events for arms that
     never egress."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["calendar"])
 
     async def fake_call_arm(arm_name, question, identity, mask_map=None):

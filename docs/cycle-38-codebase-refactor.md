@@ -323,7 +323,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 destination was wrong: no such symbol exists there; real home is a new
 `identity.allowed_note_ids`, since the function's actual job is combining
 `identity.active_group` with `runtime.store.allowed_note_ids`, not retrieval logic
-— DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines — **DONE, 2026-08-25, see execution report below**) · 6d `_search_vec` (40 real lines — **DONE, 2026-08-25, see execution report below**) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
+— DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines — **DONE, 2026-08-25, see execution report below**) · 6d `_search_vec` (40 real lines — **DONE, 2026-08-25, see execution report below**) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here — **DONE, 2026-08-25, see execution report below; ALL of Step 6 is now COMPLETE**) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
@@ -919,6 +919,122 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > above is the strongest live verification this cycle has run so far, since it
 > incidentally proves the new cli.py call-back path end-to-end against the real
 > ChromaDB collection, not just that the modules import cleanly.
+
+> **Step 6e execution report (2026-08-25) — the last and largest sub-step of the
+> whole `_search` cluster, and the first (only) one with a genuine external reader
+> beyond cli.py/retrieval.py: `scout.py`'s import-time binding.** `cli._search` was
+> the 40-line hybrid FTS5+vector orchestrator: resolves rerank config, dispatches
+> `_search_fts`/`_search_vec` concurrently via `ThreadPoolExecutor`, falls back to
+> FTS-only on `OllamaUnavailable`, fuses via RRF, backfills excerpts for vector-only
+> hits via `_notes._read_body`, and reranks if configured. Confirmed via `git show`
+> this was real, unshimmed logic.
+>
+> **Scope actually executed.** Moved byte-for-byte to the end of `retrieval.py`
+> (after `_rerank`, since it's the top-level orchestrator consuming everything else
+> already defined in the file). Every cross-module qualified reference
+> (`_retrieval._RERANK_POOL`/`_search_fts`/`_search_vec`/`_rrf_fuse`/`_rerank`)
+> became a bare local reference now that all five live in the same module.
+> `retrieval.py` gained two new module-level imports: `from concurrent.futures
+> import ThreadPoolExecutor` (stdlib, trivial) and `from kage.embed import
+> OllamaUnavailable` (the real class, no circularity risk — `embed.py` imports
+> neither `cli` nor `retrieval`). `cli._embed()` — the third lazy-call-back
+> candidate this cycle, after `_get_chroma` (Step 6d) — did **not** move: 3 other
+> internal cli.py callers, 93 of its own test-patch sites (re-grepped fresh, not
+> assumed), the same reasoning as Step 6d's `_get_chroma` decision almost exactly.
+> Handled identically: a lazy `from kage import cli as _cli` inside `_search`'s
+> body, `_cli._embed(query)` inside the `run_vec` closure.
+>
+> **cli.py cleanup beyond the function itself:** with `_search` gone, `_retrieval`
+> and `ThreadPoolExecutor` briefly looked unused — confirmed via grep that all of
+> cli.py's own `_retrieval.X` references lived *inside* `_search`, so removing the
+> function made the whole import dead everywhere else too... except cli.py's own 3
+> internal call sites to `_search` itself (in `list`, `ask`, and one more) still
+> need `_retrieval._search(...)`, so `_retrieval` stays imported for that. **A real
+> self-inflicted near-miss caught before it went anywhere**: an early pass removed
+> the `_retrieval` import based on a grep run *before* those 3 call sites had been
+> repointed from bare `_search(` to `_retrieval._search(` — caught immediately by
+> the IDE's live "Could not find name `_retrieval`" diagnostics the moment the
+> (correct, still-needed) import was deleted, restored in the same edit pass before
+> any test ran. `ThreadPoolExecutor` genuinely had zero remaining cli.py uses and
+> was removed for real.
+>
+> **External readers — the one genuinely new kind of change in this whole cluster.**
+> `engine.py` (1 site) and `mcp_server.py` (3 sites) each gained a `from kage import
+> retrieval as _retrieval` import and had their `_cli._search(...)` calls repointed
+> to `_retrieval._search(...)`. **`scout.py`'s `from kage.cli import _disclosure_gate,
+> _search`** — the import-time binding the pitch doc named specifically for this
+> step — split into `from kage.cli import _disclosure_gate` (unchanged home) plus a
+> new `from kage.retrieval import _search` (alphabetically placed after `kage.pii`,
+> matching the block's existing per-module ordering). Confirmed live:
+> `import kage.scout; kage.scout._search` resolves to the real function.
+> `webapi.py`/`serve.py` confirmed via grep to have zero `_search` usage.
+>
+> **Test migration — the largest single-symbol test surface in this entire cycle,
+> and the one place a real gap slipped through the first pass.** Re-grepped fresh:
+> `test_cli.py` had **100** sites (77 double-quote + 5 single-quote
+> `monkeypatch.setattr(cli, "_search", ...)` + 18 direct `cli._search(...)` calls),
+> all migrated to target `retrieval`. **A real gap: the first migration pass missed
+> a fourth patch *shape* entirely** — 5 sites using pytest's string-path form,
+> `monkeypatch.setattr("kage.cli._search", ...)`, inside `TestChatCommand` — a
+> variant none of Steps 1-6d's `_search`-cluster symbols had used, so no prior grep
+> pattern in this cycle had ever needed to check for it. This was NOT caught by
+> static review; it was caught by the full test suite itself, which is exactly what
+> that step of the workflow is for: 5 real `AttributeError: 'module' object at
+> kage.cli has no attribute '_search'` failures on the first full-suite run,
+> immediately traced to the missing pattern via a fresh grep for
+> `"kage\.cli\._search"` across all test files, fixed with the same blanket
+> substring replace, and confirmed via a repo-wide sweep that no other search-cluster
+> symbol (across all of Steps 1-6e) has this string-path variant still targeting
+> `cli` for something that actually moved. `test_engine.py` (18 sites) and
+> `test_stream.py` (4 sites) each needed a fresh `retrieval` import and the same
+> `cli`→`retrieval` migration for their `_search` patches (both files' internals
+> now reach `_search` via `engine.py`, which itself now calls `_retrieval._search`).
+> `tests/eval_retrieval.py` (5 direct calls) — **not part of the collected pytest
+> suite** (`testpaths = ["tests"]`, but pytest's default `python_files` pattern
+> only matches `test_*.py`/`*_test.py`, and this file is named `eval_retrieval.py`
+> — confirmed via `grep "python_files" pyproject.toml` returning nothing, i.e. no
+> override) — migrated anyway for correctness (a syntax-parse check confirmed it
+> still parses cleanly), since it would otherwise silently break the moment anyone
+> next tries to run it directly. `tests/test_scout.py`'s 5 `monkeypatch.setattr(scout,
+> "_search", ...)` sites (corrected from an initial miscount of 8, caught by the cold
+> review) needed **zero changes** — `scout.py` binds `_search` as its
+> own local name at import time, so patching `scout._search` directly was already
+> correct regardless of which module `_search`'s real home is, and stays correct
+> after this move.
+>
+> Phase 0's own effectiveness test, `test_embed_patch_reaches_search` in
+> `tests/test_cli_surface_guard.py`, had its own docstring predict this exact move
+> word-for-word ("If `cli._search` ever moves to another module (Step 6 in the
+> pitch), this test starts failing the moment the move happens without also
+> migrating the patch target") — updated to call `retrieval._search(...)` while
+> deliberately leaving its `cli._embed`/`cli._get_chroma` patches untouched (neither
+> moved), docstring rewritten to explain why. A **new** existence-check test,
+> `test_scout_retrieval_import_surface_present` (with a new frozen
+> `SCOUT_RETRIEVAL_IMPORTS = ["_search"]` list), was added to keep watching scout's
+> *new* direct-import surface the same way `test_scout_import_surface_present`
+> already watches its (now `_disclosure_gate`-only) import from `cli` — closing
+> what would otherwise have been a silent coverage gap for the exact kind of drift
+> this whole test file exists to catch. `CLI_X_SYMBOLS` dropped `_search` (21 → 20);
+> `SCOUT_IMPORTS` dropped `_search`, leaving `["_disclosure_gate"]`.
+>
+> **Doc-sync fallout:** the one new test function added a real test to the suite
+> (AST-counted total 1483 → 1484, 37 files unchanged), tripping
+> `tests/test_docs_current.py`'s enforced README.md/CLAUDE.md sync checks —
+> exactly the mechanism `.claude/skills/release-ritual` describes as the
+> "enforcement floor." Fixed: README.md's tree entry for `test_cli_surface_guard.py`
+> (6 → 7 tests, repositioned in the count-descending tree) and its totals line, plus
+> CLAUDE.md's test-count line, both updated to 1484.
+>
+> **Net:** 1487/1487 tests passing (pytest's own `--collect-only` count, inflated by
+> parametrization beyond the 1484 AST-def-count `test_docs_current.py` actually
+> checks — both numbers independently confirmed, not conflated). `uvx ruff check`
+> across all 5 touched production files shows only the single pre-existing error.
+> `kage doctor` clean; a live `kage ask "reply with exactly: OK"` round-tripped
+> through the fully-migrated `retrieval._search` orchestrator end-to-end (hybrid
+> dispatch, the lazy `_cli._embed` call-back, fallback logic, all of it) against
+> real Ollama and returned the correct answer — **this closes all of Step 6
+> (6a-6e), the pitch's own declared HIGHEST-risk step, with every sub-step
+> independently cold-reviewed and committed.**
 
 ### B7.5 Phase 2 — move the commands into a package
 

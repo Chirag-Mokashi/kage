@@ -287,8 +287,8 @@ def test_ask_honors_partition_and_returns_answer(monkeypatch, tmp_path):
 # ── _search hybrid router (Step 6) ─────────────────────────────────────────
 
 def test_search_returns_empty_for_empty_query():
-    assert cli._search("   ", None, 5) == []
-    assert cli._search("", None, 5) == []
+    assert retrieval._search("   ", None, 5) == []
+    assert retrieval._search("", None, 5) == []
 
 
 def test_search_falls_back_to_fts_when_embed_disabled(monkeypatch):
@@ -298,7 +298,7 @@ def test_search_falls_back_to_fts_when_embed_disabled(monkeypatch):
         return [("A", "p", "t", "a.md", "snip")]
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": False}))
     monkeypatch.setattr(retrieval, "_search_fts", fake_fts)
-    result = cli._search("hello", "p", 5)
+    result = retrieval._search("hello", "p", 5)
     assert captured["limit"] == 5
     assert result[0][0] == "A"
 
@@ -309,7 +309,7 @@ def test_search_falls_back_to_fts_when_ollama_down(monkeypatch):
     def raise_unavailable(*a, **kw):
         raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_embed", raise_unavailable)
-    result = cli._search("hello", "p", 5)
+    result = retrieval._search("hello", "p", 5)
     assert result[0][0] == "A"
 
 
@@ -319,7 +319,7 @@ def test_search_hybrid_fuses_both_results(monkeypatch):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
     monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [("B", "p", "t", "b.md", 0.9, "", 0, 10)])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "body")
-    result = cli._search("hello", "p", 5)
+    result = retrieval._search("hello", "p", 5)
     ids = [r[0] for r in result]
     assert "A" in ids
     assert "B" in ids
@@ -691,7 +691,7 @@ def test_search_embeddings_off_uses_wall(monkeypatch, tmp_path):
     conn.execute("INSERT INTO memory_fts(id, body) VALUES ('m3', 'beta neu note')")
     conn.commit()
     conn.close()
-    result = cli._search("beta", "kage", 10, identity="personal")
+    result = retrieval._search("beta", "kage", 10, identity="personal")
     ids = {r[0] for r in result}
     assert "m1" in ids
     assert "m3" not in ids
@@ -1576,7 +1576,7 @@ def test_search_hybrid_snippet_for_vec_only_results(monkeypatch, tmp_path):
     ])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
 
-    result = cli._search("neural networks", None, 5)
+    result = retrieval._search("neural networks", None, 5)
     assert len(result) == 1
     assert result[0][0] == "note-A"
     assert isinstance(result[0][4], str)      # must be a text snippet, not a float
@@ -1601,7 +1601,7 @@ def test_search_handles_missing_markdown_during_snippet_gen(monkeypatch, tmp_pat
     ])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
 
-    result = cli._search("anything", None, 5)
+    result = retrieval._search("anything", None, 5)
     assert len(result) == 1
     assert result[0][0] == "note-X"
     assert result[0][4] == ""   # empty excerpt, not an exception
@@ -1628,7 +1628,7 @@ def test_search_hybrid_limit_applies_after_fusion(monkeypatch, tmp_path):
     ])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
 
-    result = cli._search("query", None, 2)
+    result = retrieval._search("query", None, 2)
     assert len(result) == 2   # limit=2 applied after fusion of 3 candidates
 
 
@@ -1743,7 +1743,7 @@ def test_rrf_fuse_merges_correctly():
 def test_search_embeddings_off_returns_8tuples(monkeypatch):
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": False}))
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("id1","proj","2024","path/x.md","snippet")])
-    result = cli._search("q", None, 5)
+    result = retrieval._search("q", None, 5)
     assert len(result) == 1
     assert len(result[0]) == 8
     assert result[0][5] is None and result[0][6] is None and result[0][7] is None
@@ -1753,7 +1753,7 @@ def test_search_fts_rows_padded_to_8tuples(monkeypatch):
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("id1","proj","2024","path/x.md","snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [])
-    result = cli._search("q", None, 5)
+    result = retrieval._search("q", None, 5)
     assert len(result[0]) == 8
     assert result[0][5] is None and result[0][6] is None and result[0][7] is None
 
@@ -1766,7 +1766,7 @@ def test_search_shared_id_fts_row_gets_section_fields_from_vec(monkeypatch):
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [fts_row])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [vec_row])
-    result = cli._search("q", None, 5)
+    result = retrieval._search("q", None, 5)
     assert len(result) == 1
     row = result[0]
     assert row[4] == "fts snippet"     # FTS snippet preserved at [4]
@@ -1780,7 +1780,7 @@ def test_search_vec_only_row_excerpt_at_index4(monkeypatch):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [("id1","proj","2024","p/x.md",0.42,"Intro",0,50)])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "hello world")
-    result = cli._search("q", None, 5)
+    result = retrieval._search("q", None, 5)
     assert isinstance(result[0][4], str)
     assert result[0][4] == "hello world"
     assert result[0][5] == "Intro"
@@ -1791,7 +1791,7 @@ def test_search_vec_only_row_excerpt_at_index4(monkeypatch):
 def test_search_ollama_unavailable_fallback_returns_8tuples(monkeypatch):
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    result = cli._search("q", None, 5)
+    result = retrieval._search("q", None, 5)
     assert len(result) == 1
     assert len(result[0]) == 8
     assert result[0][5] is None
@@ -1821,7 +1821,7 @@ def test_ask_no_sources_suppresses_block(monkeypatch, tmp_path):
 
 def test_ask_uses_read_section_when_char_offsets_present(monkeypatch, tmp_path):
     calls = []
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip","Intro",5,50)])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip","Intro",5,50)])
     monkeypatch.setattr(notes, "_read_section", lambda path, cs, ce: calls.append((path, cs, ce)) or "section text here")
     captured = []
     def fake_post(url, payload, **kw):
@@ -1838,7 +1838,7 @@ def test_ask_uses_read_section_when_char_offsets_present(monkeypatch, tmp_path):
 
 def test_ask_uses_read_body_when_no_char_offsets(monkeypatch, tmp_path):
     calls = []
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip",None,None,None)])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip",None,None,None)])
     monkeypatch.setattr(notes, "_read_body", lambda path: calls.append(path) or "body text")
     captured = []
     def fake_post(url, payload, **kw):
@@ -2043,7 +2043,7 @@ def test_call_cloud_shell_llm_response_format_accepted_and_ignored(monkeypatch, 
 
 def test_ask_cloud_default_provider_is_claude(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
     monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
@@ -2052,7 +2052,7 @@ def test_ask_cloud_default_provider_is_claude(monkeypatch, tmp_path):
 
 def test_ask_cloud_provider_flag_overrides_default(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
     monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--provider", "openai"])
@@ -2062,7 +2062,7 @@ def test_ask_cloud_provider_flag_overrides_default(monkeypatch, tmp_path):
 def test_ask_cloud_config_provider_used_when_no_flag(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     (h / "config.json").write_text('{"cloud_provider": "groq"}')
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
     monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
@@ -2072,7 +2072,7 @@ def test_ask_cloud_config_provider_used_when_no_flag(monkeypatch, tmp_path):
 def test_ask_cloud_flag_overrides_config_provider(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     (h / "config.json").write_text('{"cloud_provider": "groq"}')
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
     monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--provider", "gemini"])
@@ -2081,7 +2081,7 @@ def test_ask_cloud_flag_overrides_config_provider(monkeypatch, tmp_path):
 
 def test_ask_cloud_error_exits_nonzero(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("bad key")))
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     assert r.exit_code == 1
@@ -2090,7 +2090,7 @@ def test_ask_cloud_error_exits_nonzero(monkeypatch, tmp_path):
 def test_ask_cloud_masks_question_pii_before_dispatch(monkeypatch, tmp_path):
     # B1 regression: question text must be masked before it reaches cloud.
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = {}
     def fake_cloud(_name, _system, user_msg, _cfg):
         captured["user_msg"] = user_msg
@@ -2103,7 +2103,7 @@ def test_ask_cloud_masks_question_pii_before_dispatch(monkeypatch, tmp_path):
 
 def test_ask_cloud_status_line_shows_model_and_provider(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "ans")
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--provider", "openai"])
     assert "gpt-4o" in r.output
@@ -2112,7 +2112,7 @@ def test_ask_cloud_status_line_shows_model_and_provider(monkeypatch, tmp_path):
 
 def test_ask_local_path_unchanged(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     calls = []
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: calls.append(url) or {"response": "local ans"})
     r = CliRunner().invoke(cli.app, ["ask", "q"])
@@ -2124,7 +2124,7 @@ def test_ask_local_path_unchanged(monkeypatch, tmp_path):
 
 def test_ask_local_payload_includes_default_num_ctx(monkeypatch, tmp_path):
     home = _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     calls = []
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: calls.append((url, payload)) or {"response": "local ans"})
     r = CliRunner().invoke(cli.app, ["ask", "q"])
@@ -2135,7 +2135,7 @@ def test_ask_local_payload_includes_default_num_ctx(monkeypatch, tmp_path):
 def test_ask_local_payload_honors_num_ctx_config_override(monkeypatch, tmp_path):
     home = _save_home(monkeypatch, tmp_path)
     (home / "config.json").write_text('{"ollama_num_ctx": 8192}')
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     calls = []
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: calls.append((url, payload)) or {"response": "local ans"})
     r = CliRunner().invoke(cli.app, ["ask", "q"])
@@ -2145,7 +2145,7 @@ def test_ask_local_payload_honors_num_ctx_config_override(monkeypatch, tmp_path)
 
 def test_ask_tripwire_warns_when_context_window_filled(monkeypatch, tmp_path):
     home = _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: {"response": "ans", "prompt_eval_count": 16380})
     r = CliRunner().invoke(cli.app, ["ask", "q"])
     assert "prompt filled the context window" in r.output
@@ -2153,7 +2153,7 @@ def test_ask_tripwire_warns_when_context_window_filled(monkeypatch, tmp_path):
 
 def test_ask_no_tripwire_when_context_window_not_filled(monkeypatch, tmp_path):
     home = _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: {"response": "ans", "prompt_eval_count": 500})
     r = CliRunner().invoke(cli.app, ["ask", "q"])
     assert "prompt filled the context window" not in r.output
@@ -2161,7 +2161,7 @@ def test_ask_no_tripwire_when_context_window_not_filled(monkeypatch, tmp_path):
 
 def test_ask_tripwire_writes_audit_record(monkeypatch, tmp_path):
     home = _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     audit_logs = []
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: {"response": "ans", "prompt_eval_count": 16380})
     monkeypatch.setattr(cli, "_write_audit", lambda record: audit_logs.append(record))
@@ -2563,7 +2563,7 @@ def test_mcp_remember_write_gate_on_persists_to_disk(monkeypatch, tmp_path):
 
 def test_mcp_ask_uses_read_section_when_char_offsets_present(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [
         ("id1", "proj", "2024", "memory/n.md", "snip", "Intro", 5, 50)
     ])
     read_calls = []
@@ -2580,7 +2580,7 @@ def test_mcp_ask_uses_read_section_when_char_offsets_present(monkeypatch, tmp_pa
 def test_mcp_ask_handles_missing_markdown_gracefully(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     # Search returns a hit with no char offsets; the markdown file doesn't exist
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [
         ("id1", "proj", "2024", "memory/gone.md", "snip", None, None, None)
     ])
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "fallback answer"})
@@ -2592,7 +2592,7 @@ def test_mcp_ask_handles_missing_markdown_gracefully(monkeypatch, tmp_path):
 
 def test_mcp_ask_local_unavailable_returns_error_dict(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
 
     import urllib.error
     monkeypatch.setattr(cli._http, "_post_json",
@@ -2956,7 +2956,7 @@ def test_recall_empty_query_exits_1(monkeypatch, tmp_path):
 def test_recall_no_matches(monkeypatch, tmp_path):
     """Lines 819-821: recall with no results must print 'No matches' and exit 0."""
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     r = CliRunner().invoke(cli.app, ["recall", "xyz"])
     assert r.exit_code == 0
     assert "No matches" in r.output
@@ -2965,7 +2965,7 @@ def test_recall_no_matches(monkeypatch, tmp_path):
 def test_recall_shows_matched_results(monkeypatch, tmp_path):
     """Lines 839-842: recall with results must print snippet, project, and ID."""
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [
         ("id1", "projA", "2026-01-01T00:00:00", "memory/id1.md", "quick brown fox", None, None, None)
     ])
     r = CliRunner().invoke(cli.app, ["recall", "fox"])
@@ -3011,7 +3011,7 @@ def test_recall_pipe_fallback_when_pbcopy_absent(monkeypatch, tmp_path):
 def test_ask_handles_missing_markdown_in_context_build(monkeypatch, tmp_path):
     """Lines 868-869: ask must silently skip a note whose markdown file can't be read (OSError)."""
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [
         ("id1", "proj", "2026", "memory/gone.md", "snip", None, None, None)
     ])
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "the answer"})
@@ -3023,7 +3023,7 @@ def test_ask_handles_missing_markdown_in_context_build(monkeypatch, tmp_path):
 def test_ask_local_urlerror_exits_1(monkeypatch, tmp_path):
     """Lines 909-911: ask must exit 1 with a friendly message when the local model is unreachable."""
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     import urllib.error as _ue
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: (_ for _ in ()).throw(_ue.URLError("refused")))
     r = CliRunner().invoke(cli.app, ["ask", "q"])
@@ -3034,7 +3034,7 @@ def test_ask_local_urlerror_exits_1(monkeypatch, tmp_path):
 def test_ask_think_flag_shows_thinking_block(monkeypatch, tmp_path):
     """Line 916: ask --think must print '[thinking]' block when model returns thinking text."""
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
 
     def fake_post(url, payload, headers=None, timeout=120):
         return {"response": "the final answer", "thinking": "step by step reasoning here"}
@@ -3584,7 +3584,7 @@ def test_ask_cloud_all_withheld_falls_back_to_ollama(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("my passport number", None, local_only=True)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_fake_row(mem_id)])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     cloud_calls: list[str] = []
     monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: cloud_calls.append(name) or "ans")
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local ans"})
@@ -3602,7 +3602,7 @@ def test_ask_cloud_some_withheld_prompts_user(monkeypatch, tmp_path):
     # local_only=True, clean text — withheld by flag, not PII
     secret_id = cli._save("launch presentation notes", None, local_only=True)
     clean_id = cli._save("recursion is a useful concept", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {})
@@ -3619,7 +3619,7 @@ def test_ask_cloud_user_denies_falls_back_to_ollama(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     secret_id = cli._save("confidential notes", None, local_only=True)
     clean_id = cli._save("clean note", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list[str] = []
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "ans")
@@ -3637,7 +3637,7 @@ def test_ask_cloud_session_approval_suppresses_reprompt(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     secret_id = cli._save("confidential notes", None, local_only=True)
     clean_id = cli._save("clean note", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {})
@@ -3655,7 +3655,7 @@ def test_ask_cloud_always_ask_overrides_session_memory(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     secret_id = cli._save("confidential notes", None, local_only=True)
     clean_id = cli._save("clean note", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {"claude": True})
@@ -3669,7 +3669,7 @@ def test_ask_cloud_always_ask_overrides_session_memory(monkeypatch, tmp_path):
 def test_audit_log_written_on_dispatch(monkeypatch, tmp_path):
     """Gate must write a JSONL record to audit.jsonl on each cloud dispatch."""
     h = _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
@@ -3684,7 +3684,7 @@ def test_audit_log_written_on_block(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("secret", None, local_only=True)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_fake_row(mem_id)])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local"})
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
@@ -3698,7 +3698,7 @@ def test_audit_log_written_on_denial(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     secret_id = cli._save("confidential notes", None, local_only=True)
     clean_id = cli._save("public note", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local"})
     monkeypatch.setattr(cli, "_session_approvals", {})
@@ -3723,7 +3723,7 @@ def test_status_shows_local_only_count(monkeypatch, tmp_path):
 def test_status_audit_flag_shows_records(monkeypatch, tmp_path):
     """kage status --audit must display dispatch records from the audit log."""
     h = _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     r = CliRunner().invoke(cli.app, ["status", "--audit"])
@@ -3775,7 +3775,7 @@ def test_mcp_kage_ask_gate_withholds_local_only(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("secret passport", None, local_only=True)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_fake_row(mem_id)])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     cloud_calls: list[str] = []
     monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: cloud_calls.append(name) or "ans")
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local ans"})
@@ -3790,7 +3790,7 @@ def test_mcp_kage_ask_gate_allows_clean_note(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("Python uses indentation", None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_fake_row(mem_id)])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
     result = asyncio.run(mcp_server.kage_ask("what about Python?", provider="groq"))
     assert result["withheld_count"] == 0
@@ -3801,7 +3801,7 @@ def test_mcp_kage_ask_audit_written(monkeypatch, tmp_path):
     """kage_ask MCP tool must write an audit record on every cloud dispatch."""
     from kage import mcp_server
     h = _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
     asyncio.run(mcp_server.kage_ask("q", provider="groq"))
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
@@ -3850,7 +3850,7 @@ def test_mcp_kage_ask_audit_identity_source_server_bound(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     from kage import mcp_server, context
     context._set_server_bind("school", "algorithms")
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
     asyncio.run(mcp_server.kage_ask("q", provider="groq"))
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
@@ -3974,7 +3974,7 @@ def test_ask_cloud_require_approval_false_skips_prompt_filters_and_audits_none(m
     (h / "config.json").write_text(_json.dumps(cfg_data))
     secret_id = cli._save("confidential notes", None, local_only=True)
     clean_id = cli._save("clean public note", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list = []
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "cloud answer")
@@ -3993,7 +3993,7 @@ def test_ask_cloud_session_approval_actually_calls_cloud(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     secret_id = cli._save("my Aadhaar 1234 5678 9012", None)
     clean_id = cli._save("clean note", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list = []
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "cloud answer")
@@ -4014,7 +4014,7 @@ def test_ask_cloud_session_remember_false_always_prompts(monkeypatch, tmp_path):
     (h / "config.json").write_text(_json.dumps(cfg_data))
     secret_id = cli._save("confidential notes", None, local_only=True)
     clean_id = cli._save("clean note", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {"claude": True})  # would suppress prompt if remembered
@@ -4029,7 +4029,7 @@ def test_ask_cloud_case3_pii_substituted_before_dispatch(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     pii_id = cli._save("my Aadhaar is 1234 5678 9012", None)
     clean_id = cli._save("clean note", None)
-    monkeypatch.setattr(cli, "_search",
+    monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(pii_id), _fake_row(clean_id)])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {})
@@ -4128,7 +4128,7 @@ def test_search_rerank_off_by_default():
         with mock.patch.object(retrieval, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_embed", side_effect=cli.OllamaUnavailable("off")):
                 with mock.patch.object(retrieval, "_rerank") as mock_rerank:
-                    cli._search("hello", None, 5)
+                    retrieval._search("hello", None, 5)
                     mock_rerank.assert_not_called()
 
 
@@ -4137,7 +4137,7 @@ def test_search_rerank_on_calls_rerank_fts_fallback():
         with mock.patch.object(retrieval, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_embed", side_effect=cli.OllamaUnavailable("off")):
                 with mock.patch.object(retrieval, "_rerank", return_value=["sentinel"]) as mock_rerank:
-                    result = cli._search("hello", None, 5)
+                    result = retrieval._search("hello", None, 5)
                     assert result == ["sentinel"]
                     mock_rerank.assert_called_once()
 
@@ -4149,7 +4149,7 @@ def test_search_rerank_on_calls_rerank_hybrid():
                 with mock.patch.object(cli, "_embed", return_value=[0.1, 0.2]):
                     with mock.patch.object(retrieval, "_rrf_fuse", return_value=[("id1", "proj", "ts", "path", "snip")]):
                         with mock.patch.object(retrieval, "_rerank", return_value=["sentinel"]) as mock_rerank:
-                            result = cli._search("hello", None, 5)
+                            result = retrieval._search("hello", None, 5)
                             assert result == ["sentinel"]
                             mock_rerank.assert_called_once()
 
@@ -4197,7 +4197,7 @@ def test_search_identity_threaded_to_search_vec(monkeypatch):
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {}))
     monkeypatch.setattr(cli, "_embed", lambda text: [0.1] * 4)
     monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: set())
-    result = cli._search("anything", None, 5, identity="neu")
+    result = retrieval._search("anything", None, 5, identity="neu")
     assert result == []
 
 
@@ -4222,7 +4222,7 @@ def test_recall_flag_threads_identity(monkeypatch, tmp_path):
     def fake_search(*args, **kwargs):
         captured.update(kwargs)
         return []
-    monkeypatch.setattr(cli, "_search", fake_search)
+    monkeypatch.setattr(retrieval, "_search", fake_search)
     CliRunner().invoke(cli.app, ["recall", "kage", "--identity", "neu"])
     assert captured.get("identity") == "neu"
 
@@ -4233,7 +4233,7 @@ def test_ask_flag_threads_identity(monkeypatch, tmp_path):
     def fake_search(*args, **kwargs):
         captured.update(kwargs)
         return []
-    monkeypatch.setattr(cli, "_search", fake_search)
+    monkeypatch.setattr(retrieval, "_search", fake_search)
     CliRunner().invoke(cli.app, ["ask", "what is kage?", "--identity", "neu"])
     assert captured.get("identity") == "neu"
 
@@ -4894,7 +4894,7 @@ class TestChatCommand:
         seq = iter(["what is kage?", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
         monkeypatch.setattr("kage.cli._answer", lambda question, history, context, destination, cfg: iter(["hello world"]))
-        monkeypatch.setattr("kage.cli._search", lambda *args, **kwargs: [])
+        monkeypatch.setattr("kage.retrieval._search", lambda *args, **kwargs: [])
         result = CliRunner().invoke(cli.app, ["chat"], catch_exceptions=False)
         assert "hello world" in result.output
         assert "tok]" in result.output
@@ -4915,7 +4915,7 @@ class TestChatCommand:
             captured.append({"question": question, "history": list(history), "context": context})
             return iter(["ok"])
         monkeypatch.setattr("kage.cli._answer", fake_answer)
-        monkeypatch.setattr("kage.cli._search", lambda *a, **k: [])
+        monkeypatch.setattr("kage.retrieval._search", lambda *a, **k: [])
         seq = iter(["contact test@example.com", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
         CliRunner().invoke(cli.app, ["chat", "--provider", "claude"], catch_exceptions=False)
@@ -4931,7 +4931,7 @@ class TestChatCommand:
             captured.append({"question": question})
             return iter(["ok"])
         monkeypatch.setattr("kage.cli._answer", fake_answer)
-        monkeypatch.setattr("kage.cli._search", lambda *a, **k: [])
+        monkeypatch.setattr("kage.retrieval._search", lambda *a, **k: [])
         seq = iter(["contact test@example.com", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
         CliRunner().invoke(cli.app, ["chat"], catch_exceptions=False)
@@ -4946,7 +4946,7 @@ class TestChatCommand:
             captured.append({"question": question, "history": list(history), "context": context})
             return iter(["ok"])
         monkeypatch.setattr("kage.cli._answer", fake_answer)
-        monkeypatch.setattr("kage.cli._search", lambda *a, **k: [])
+        monkeypatch.setattr("kage.retrieval._search", lambda *a, **k: [])
         seq = iter(["my email is test@example.com", "what was that", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
         CliRunner().invoke(cli.app, ["chat", "--provider", "claude"], catch_exceptions=False)
@@ -4957,7 +4957,7 @@ class TestChatCommand:
 
     def test_chat_restores_pii_in_answer(self, tmp_path, monkeypatch):
         self._setup(tmp_path, monkeypatch)
-        monkeypatch.setattr("kage.cli._search", lambda *a, **kw: [("note-pii-3", "test", "2026-06-30T00:00:00", "memory/test/note-pii-3.md", "", None, None, None)])
+        monkeypatch.setattr("kage.retrieval._search", lambda *a, **kw: [("note-pii-3", "test", "2026-06-30T00:00:00", "memory/test/note-pii-3.md", "", None, None, None)])
         monkeypatch.setattr("kage.notes._read_body", lambda path: "My email is pii-chat-test@secret.org")
         monkeypatch.setattr("kage.cli._disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
         monkeypatch.setattr("kage.cli._gate_conversation", lambda turns, cfg, identity, project: (turns, []))
@@ -4972,7 +4972,7 @@ class TestChatCommand:
 def test_mcp_kage_ask_session_restores_pii_in_answer(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     session_id = cli._session_create('personal', None, 'claude')
-    monkeypatch.setattr(cli, '_search', lambda *a, **kw: [("note-pii-4", "test", "2026-06-30T00:00:00", "memory/test/note-pii-4.md", "", None, None, None)])
+    monkeypatch.setattr(retrieval, '_search', lambda *a, **kw: [("note-pii-4", "test", "2026-06-30T00:00:00", "memory/test/note-pii-4.md", "", None, None, None)])
     monkeypatch.setattr(notes, '_read_body', lambda path: "My email is pii-mcpsession-test@secret.org")
     monkeypatch.setattr(cli, '_disclosure_gate', lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(cli, '_gate_conversation', lambda turns, cfg, identity, project: (turns, []))
@@ -4984,7 +4984,7 @@ def test_mcp_kage_ask_session_restores_pii_in_answer(monkeypatch, tmp_path):
 
 def test_mcp_kage_ask_single_shot_restores_pii_in_answer(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, '_search', lambda *a, **kw: [("note-pii-5", "test", "2026-06-30T00:00:00", "memory/test/note-pii-5.md", "", None, None, None)])
+    monkeypatch.setattr(retrieval, '_search', lambda *a, **kw: [("note-pii-5", "test", "2026-06-30T00:00:00", "memory/test/note-pii-5.md", "", None, None, None)])
     monkeypatch.setattr(notes, '_read_body', lambda path: "My email is pii-mcpsingle-test@secret.org")
     monkeypatch.setattr(cli, '_disclosure_gate', lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(cli, '_detect_arms', lambda *a, **kw: [])
@@ -5016,7 +5016,7 @@ def test_mcp_ask_session_ollama_returns_answer(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     session_id = cli._session_create('personal', None, 'ollama')
     monkeypatch.setattr(cli, '_answer', lambda question, history, context, destination, cfg: iter(['session answer']))
-    monkeypatch.setattr(cli, '_search', lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, '_search', lambda *a, **kw: [])
     result = asyncio.run(mcp_server.kage_ask('hello', session_id=session_id))
     assert result['answer'] == 'session answer'
     assert result['session_id'] == session_id
@@ -5044,14 +5044,14 @@ def test_mcp_ask_session_bound_identity_match_allowed(monkeypatch, tmp_path):
     session_id = cli._session_create("school", None, "ollama")
     context._set_server_bind("school", None)
     monkeypatch.setattr(cli, "_answer", lambda question, history, context, destination, cfg: iter(["session answer"]))
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     result = asyncio.run(mcp_server.kage_ask("hello", session_id=session_id))
     assert result["answer"] == "session answer"
 
 def test_mcp_ask_session_cloud_dispatch_writes_audit(monkeypatch, tmp_path):
     h = _mcp_home(monkeypatch, tmp_path)
     session_id = cli._session_create("personal", None, "claude")
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(cli, "_gate_conversation", lambda turns, cfg, identity, project: (turns, []))
     monkeypatch.setattr(cli, "_answer", lambda question, history, context, destination, cfg: iter(["cloud answer"]))
@@ -5066,7 +5066,7 @@ def test_mcp_ask_session_appends_turns_to_db(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     session_id = cli._session_create('personal', None, 'ollama')
     monkeypatch.setattr(cli, '_answer', lambda question, history, context, destination, cfg: iter(['hello back']))
-    monkeypatch.setattr(cli, '_search', lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, '_search', lambda *a, **kw: [])
     asyncio.run(mcp_server.kage_ask('hello', session_id=session_id))
     turns = cli._session_turns(session_id, token_budget=10_000_000)
     assert len(turns) == 2
@@ -5084,7 +5084,7 @@ def test_mcp_ask_session_history_threaded(monkeypatch, tmp_path):
         captured['history'] = history
         return iter(['new answer'])
     monkeypatch.setattr(cli, '_answer', fake_answer)
-    monkeypatch.setattr(cli, '_search', lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, '_search', lambda *a, **kw: [])
     asyncio.run(mcp_server.kage_ask('follow up question', session_id=session_id))
     assert len(captured['history']) >= 1
     assert any(t['role'] == 'assistant' for t in captured['history'])
@@ -5104,7 +5104,7 @@ class TestWarmContextBar:
 
     def test_ask_warm_context_off_by_default_no_bar(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         r = CliRunner().invoke(cli.app, ["ask", "hello"])
         assert "〔" not in r.output
         assert not (h / "state" / "warm.json").exists()
@@ -5112,7 +5112,7 @@ class TestWarmContextBar:
     def test_ask_warm_context_on_prints_bar(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"warm_context": True}))
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         from kage import warm_producers as _wp
         monkeypatch.setattr(_wp, "refresh_kernel", mock.AsyncMock(return_value={}))
         r = CliRunner().invoke(cli.app, ["ask", "hello"], catch_exceptions=False)
@@ -5121,7 +5121,7 @@ class TestWarmContextBar:
     def test_ask_cloud_masks_context_bar_before_dispatch(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"warm_context": True}))
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         from kage import warm, warm_producers as _wp
         monkeypatch.setattr(_wp, "refresh_kernel", mock.AsyncMock(return_value={}))
         now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -5141,7 +5141,7 @@ class TestWarmContextBar:
     def test_ask_local_bar_is_unmasked(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"warm_context": True}))
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         from kage import warm, warm_producers as _wp
         monkeypatch.setattr(_wp, "refresh_kernel", mock.AsyncMock(return_value={}))
         now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -5172,7 +5172,7 @@ class TestWarmContextBar:
             captured.append(question)
             return iter(["ok"])
         monkeypatch.setattr(cli, "_answer", fake_answer)
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         seq = iter(["what's next?", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
         CliRunner().invoke(cli.app, ["chat", "--provider", "claude"], catch_exceptions=False)
@@ -5187,7 +5187,7 @@ class TestWarmContextBar:
             captured.append(question)
             return iter(["ok"])
         monkeypatch.setattr(cli, "_answer", fake_answer)
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         seq = iter(["what's next?", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
         CliRunner().invoke(cli.app, ["chat"], catch_exceptions=False)
@@ -5235,7 +5235,7 @@ class TestBudgetTrimIntegration:
     def test_ask_local_trims_notes_when_over_num_ctx_budget(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"ollama_num_ctx": 3600, "reserved_output": 100}))
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: self._rows(5))
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: self._rows(5))
         monkeypatch.setattr(notes, "_read_body", lambda path: "y" * 5000)
         captured = {}
         def fake_post_json(url, payload, *a, **kw):
@@ -5249,7 +5249,7 @@ class TestBudgetTrimIntegration:
     def test_ask_cloud_does_not_trim_notes(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"ollama_num_ctx": 3600, "reserved_output": 100}))
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: self._rows(5))
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: self._rows(5))
         monkeypatch.setattr(notes, "_read_body", lambda path: "y" * 5000)
         monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
         captured = {}
@@ -5264,7 +5264,7 @@ class TestBudgetTrimIntegration:
     def test_chat_ollama_trims_notes_when_over_num_ctx_budget(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"ollama_num_ctx": 3600, "reserved_output": 100}))
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: self._rows(5))
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: self._rows(5))
         monkeypatch.setattr(notes, "_read_body", lambda path: "y" * 5000)
         captured = []
         def fake_answer(question, history, context, destination, cfg):
@@ -5296,7 +5296,7 @@ class TestMissMetric:
         monkeypatch.setattr(Path, "home", lambda: work)
         monkeypatch.setattr(Path, "cwd", lambda: work)
         (work / ".kage").write_text("project=widget\n")
-        monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+        monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "ok"})
         CliRunner().invoke(cli.app, ["ask", "hello"], catch_exceptions=False)
 
@@ -5894,7 +5894,7 @@ def test_egress_golden_clean_note_reaches_cloud(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     note_id = cli._save("safe content about databases", "proj", embed=False)
     row = (note_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{note_id}.md", "snip", None, None, None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [row])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [row])
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
@@ -5911,7 +5911,7 @@ def test_egress_golden_local_only_withheld(monkeypatch, tmp_path):
     secret_id = cli._save("SECRET local banking PIN 9999", "proj", embed=False, local_only=True)
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     secret_row = (secret_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [clean_row, secret_row])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [clean_row, secret_row])
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
@@ -5929,7 +5929,7 @@ def test_egress_golden_pii_withheld(monkeypatch, tmp_path):
     pii_id = cli._save("transfer to 9876543210@ybl for payment", "proj", embed=False)
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     pii_row = (pii_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{pii_id}.md", "snip", None, None, None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [clean_row, pii_row])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [clean_row, pii_row])
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
@@ -5945,7 +5945,7 @@ def test_egress_golden_all_withheld_no_cloud_call(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     secret_id = cli._save("SECRET local banking PIN 9999", "proj", embed=False, local_only=True)
     secret_row = (secret_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [secret_row])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [secret_row])
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "ollama fallback"})
@@ -5962,7 +5962,7 @@ def test_egress_golden_identity_wall_withheld(monkeypatch, tmp_path):
     work_id = cli._save("WORK SECRET confidential memo", "proj", embed=False, identities=["work"])
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     work_row = (work_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{work_id}.md", "snip", None, None, None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [clean_row, work_row])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [clean_row, work_row])
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     rec = RecordingCloud()
@@ -5981,7 +5981,7 @@ def test_egress_golden_local_only_project_withheld(monkeypatch, tmp_path):
     secret_id = cli._save("classified project notes", "secret-proj", embed=False)
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     secret_row = (secret_id, "secret-proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [clean_row, secret_row])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [clean_row, secret_row])
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {
         "require_approval": False,
         "cloud_provider": "claude",
@@ -6006,7 +6006,7 @@ def test_ask_local_path_arm_context_neutralized(monkeypatch, tmp_path):
     Cycle 30.2: guard.neutralize must run unconditionally, so even local
     Qwen3 sees wrapped content, not a raw untrusted page."""
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
 
     async def fake_call_arm(*a, **kw):
@@ -6024,7 +6024,7 @@ def test_ask_local_path_arm_context_neutralized(monkeypatch, tmp_path):
 
 def test_ask_cloud_path_arm_context_neutralized(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
 
     async def fake_call_arm(*a, **kw):
@@ -6040,7 +6040,7 @@ def test_ask_cloud_path_arm_context_neutralized(monkeypatch, tmp_path):
 
 def test_ask_arm_injection_writes_audit_and_notice(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
 
     async def fake_call_arm(*a, **kw):
@@ -6060,7 +6060,7 @@ def test_ask_arm_injection_writes_audit_and_notice(monkeypatch, tmp_path):
 
 def test_ask_arm_context_clean_no_notice(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
 
     async def fake_call_arm(*a, **kw):
@@ -6483,7 +6483,7 @@ def test_ask_arm_branch_prompt_has_anti_fabrication_clause():
 
 def test_ask_auto_routes_code_to_claude_opus(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "code")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: False)
@@ -6496,7 +6496,7 @@ def test_ask_auto_routes_code_to_claude_opus(monkeypatch, tmp_path):
 
 def test_ask_auto_chat_class_stays_local(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "chat")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: [])
     cloud_calls = []
@@ -6509,7 +6509,7 @@ def test_ask_auto_chat_class_stays_local(monkeypatch, tmp_path):
 
 def test_ask_auto_fallback_on_cloud_error(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "code")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus", "gemini-3-1-pro"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: False)
@@ -6528,7 +6528,7 @@ def test_ask_auto_fallback_on_cloud_error(monkeypatch, tmp_path):
 
 def test_ask_auto_all_candidates_fail_falls_to_local(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "code")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: False)
@@ -6541,7 +6541,7 @@ def test_ask_auto_all_candidates_fail_falls_to_local(monkeypatch, tmp_path):
 
 def test_ask_auto_research_shows_warning_on_failure(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "research")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["gemini-research"])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("fail")))
@@ -6564,7 +6564,7 @@ def test_ask_auto_mutually_exclusive_with_provider(monkeypatch, tmp_path):
 
 def test_ask_cloud_path_unchanged_without_auto(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
     monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--provider", "openai"])
@@ -6573,7 +6573,7 @@ def test_ask_cloud_path_unchanged_without_auto(monkeypatch, tmp_path):
 
 def test_ask_auto_multimodal_prints_notice(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "multimodal")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["gemini-3-5-flash"])
     monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "ans")
@@ -6660,7 +6660,7 @@ def test_triage_simple_foundation_models_exception_fails_closed(monkeypatch):
 
 def test_ask_auto_downroutes_simple_code_to_local(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "code")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: True)
@@ -6678,7 +6678,7 @@ def test_ask_auto_downroutes_simple_code_to_local(monkeypatch, tmp_path):
 
 def test_ask_auto_downroutes_simple_reasoning_to_local(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "reasoning")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: True)
@@ -6694,7 +6694,7 @@ def test_ask_auto_research_never_calls_triage(monkeypatch, tmp_path):
     # capability edge: research needs live web, local can never serve it, so the
     # triage call must not even fire regardless of how "simple" the query looks
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "research")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["gemini-research"])
     def fail_if_called(*a, **kw):
@@ -6709,7 +6709,7 @@ def test_ask_auto_research_never_calls_triage(monkeypatch, tmp_path):
 
 def test_ask_auto_multimodal_never_calls_triage(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "multimodal")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["gemini-3-5-flash"])
     def fail_if_called(*a, **kw):
@@ -6729,7 +6729,7 @@ def test_ask_cloud_substitutes_pii_before_dispatch(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     # fake row: (note_id, proj, created, path, snip, section_title, char_start, char_end)
     fake_row = ("note-pii-1", "test", "2026-06-30T00:00:00", "memory/test/note-pii-1.md", "", None, None, None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [fake_row])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [fake_row])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(notes, "_read_body", lambda path: "My email is pii-subtest@secret.org")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
@@ -6747,7 +6747,7 @@ def test_ask_cloud_substitutes_pii_before_dispatch(monkeypatch, tmp_path):
 def test_ask_cloud_restores_pii_in_answer(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     fake_row = ("note-pii-2", "test", "2026-06-30T00:00:00", "memory/test/note-pii-2.md", "", None, None, None)
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [fake_row])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [fake_row])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(notes, "_read_body", lambda path: "My email is pii-subtest@secret.org")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])

@@ -11,6 +11,7 @@ from mcp.server.fastmcp import FastMCP
 from kage import cli as _cli
 from kage import http as _http
 from kage import notes as _notes
+from kage import retrieval as _retrieval
 from kage import runtime as _runtime
 
 mcp = FastMCP("kage")
@@ -48,7 +49,7 @@ def kage_recall(query: str, project: str | None = None, limit: int = 5, identity
     Returns ranked notes matching the query, filtered to the declared identity and project partition.
     Always gated at the MCP boundary: local_only notes are withheld, detected PII is masked."""
     identity, project, source = _cli._resolve_context(identity, project)
-    rows = _cli._search(query, project, limit, identity=identity)
+    rows = _retrieval._search(query, project, limit, identity=identity)
     cfg = _runtime.config.data
     notes_retrieved_count = len(rows)
     rows, withheld, mask_map = mcp_recall_gate(rows, cfg, identity, project)
@@ -132,7 +133,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
         cfg = _runtime.config.data
         history = _cli._session_turns(session_id)
         condensed = _cli._condense_query(history, question)
-        rows = _cli._search(condensed, s_project, 5, any_terms=True, identity=s_identity)
+        rows = _retrieval._search(condensed, s_project, 5, any_terms=True, identity=s_identity)
         notes_retrieved_count = len(rows)
         withheld_count = 0
         if s_destination != "ollama":
@@ -206,7 +207,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
             "session_id": session_id,
         }
 
-    rows = _cli._search(question, project, 5, any_terms=True, identity=identity)
+    rows = _retrieval._search(question, project, 5, any_terms=True, identity=identity)
     cfg = _runtime.config.data
 
     # 3e disclosure gate — MCP has no interactive prompt; auto-filter and report

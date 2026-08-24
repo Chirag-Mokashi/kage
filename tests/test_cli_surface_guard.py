@@ -61,18 +61,30 @@ def _mp_home(monkeypatch, tmp_path):
 # and retrieval.py already did). 23 -> 21. _new_id also retired this step
 # (cli.py's own internals now call _session._new_id() directly) but was never
 # part of this preserved external surface -- no count change from it.
+# _search retired from cli.py entirely by Cycle 38 Phase 1 Step 6e (the last
+# of the _search cluster sub-steps, 6a-6e) -- every caller (cli.py's own
+# internals, engine.py, mcp_server.py, and scout.py's import-time binding,
+# now `from kage.retrieval import _search`) calls retrieval._search()
+# directly. 21 -> 20.
 CLI_X_SYMBOLS = [
     "CloudError", "DEFAULT_PROVIDERS", "KAGE_HOME", "OllamaUnavailable",
     "_CHAT_SYSTEM_PROMPT", "_answer", "_call_arm", "_call_cloud",
     "_condense_query", "_detect_arms",
     "_disclosure_gate", "_gate_conversation", "_ollama_chat_payload",
     "_resolve_chat_destination",
-    "_resolve_context", "_save", "_search", "_session_append",
+    "_resolve_context", "_save", "_session_append",
     "_session_load", "_session_turns", "_write_audit",
 ]
 
-# scout.py's narrower direct import: `from kage.cli import _search, _disclosure_gate`
-SCOUT_IMPORTS = ["_search", "_disclosure_gate"]
+# scout.py's narrower direct import: `from kage.cli import _disclosure_gate`
+# _search dropped from this list, Step 6e -- scout.py now imports it as
+# `from kage.retrieval import _search` instead (its import-time binding
+# updated in the same commit that retired _search from cli.py).
+SCOUT_IMPORTS = ["_disclosure_gate"]
+
+# scout.py's narrower direct import from retrieval.py, new as of Step 6e:
+# `from kage.retrieval import _search`
+SCOUT_RETRIEVAL_IMPORTS = ["_search"]
 
 # webapi.py's narrower direct import (Cycle 36) -- _connect dropped, Step 2
 WEBAPI_IMPORTS = [
@@ -82,7 +94,7 @@ WEBAPI_IMPORTS = [
 
 
 def test_cli_x_symbol_union_present():
-    assert len(CLI_X_SYMBOLS) == 21
+    assert len(CLI_X_SYMBOLS) == 20
     missing = [s for s in CLI_X_SYMBOLS if not hasattr(cli, s)]
     assert missing == [], f"B6 union symbols missing from cli: {missing}"
 
@@ -92,18 +104,30 @@ def test_scout_import_surface_present():
     assert missing == [], f"scout.py's direct cli imports missing: {missing}"
 
 
+def test_scout_retrieval_import_surface_present():
+    missing = [s for s in SCOUT_RETRIEVAL_IMPORTS if not hasattr(retrieval, s)]
+    assert missing == [], f"scout.py's direct retrieval imports missing: {missing}"
+
+
 def test_webapi_import_surface_present():
     missing = [s for s in WEBAPI_IMPORTS if not hasattr(cli, s)]
     assert missing == [], f"webapi.py's direct cli imports missing: {missing}"
 
 
 def test_embed_patch_reaches_search(monkeypatch, tmp_path):
-    """cli._search calls cli._embed(query) internally via a nested closure
-    (run_vec, cli.py). Patching cli._embed must be observed by cli._search --
-    proving the patch point is live. If cli._search ever moves to another
-    module (Step 6 in the pitch), this test starts failing the moment the
-    move happens without also migrating the patch target, which is exactly
-    the silent-break class cold-review BLOCKER 2 was written to catch.
+    """retrieval._search (moved from cli.py, Cycle 38 Phase 1 Step 6e) calls
+    cli._embed(query) internally via a nested closure (run_vec, retrieval.py) --
+    cli._embed itself did NOT move (3 other internal callers, 93 test-patch
+    sites of its own, the same reasoning as cli._get_chroma in Step 6d), so
+    retrieval._search reaches it via a lazy `from kage import cli` import at
+    call time. Patching cli._embed must be observed by retrieval._search --
+    proving that lazy call-back point is live, not merely present. This test's
+    own docstring predicted this exact move ("If cli._search ever moves to
+    another module (Step 6 in the pitch), this test starts failing the moment
+    the move happens without also migrating the patch target") -- it did move,
+    and updating cli._search(...) below to retrieval._search(...) is that
+    migration, while the cli._embed/cli._get_chroma patches deliberately stay
+    on cli since neither of those moved.
     """
     _mp_home(monkeypatch, tmp_path)
 
@@ -128,11 +152,11 @@ def test_embed_patch_reaches_search(monkeypatch, tmp_path):
 
     monkeypatch.setattr(cli, "_embed", search_embed)
 
-    cli._search("guarded vector query", "guardproj", 5)
+    retrieval._search("guarded vector query", "guardproj", 5)
 
     assert search_calls == ["guarded vector query"], (
-        "cli._search did not call the patched cli._embed -- the monkeypatch "
-        "point cli._embed no longer reaches cli._search's vector-search path"
+        "retrieval._search did not call the patched cli._embed -- the monkeypatch "
+        "point cli._embed no longer reaches retrieval._search's vector-search path"
     )
 
 

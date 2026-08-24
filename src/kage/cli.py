@@ -18,7 +18,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import typer
@@ -318,48 +317,6 @@ def _save(
                 pass  # needs_embed=1 stays — kage reindex will pick it up
 
     return mem_id
-
-
-def _search(query: str, project: str | None, limit: int, any_terms: bool = False, identity: str = "personal"):
-    """Hybrid FTS5 + vector search; falls back to FTS5 when embeddings are off or Ollama is down."""
-    if not query or not query.strip():
-        return []
-    cfg = runtime.config.data
-    use_rerank = cfg.get("rerank", False)
-    pool = max(limit * 2, _retrieval._RERANK_POOL) if use_rerank else limit * 2
-    if not cfg.get("embeddings", True):
-        rows = [(*row, None, None, None) for row in _retrieval._search_fts(query, project, limit, any_terms, identity)]
-        return _retrieval._rerank(rows, query, limit) if use_rerank else rows
-    def run_fts(): return _retrieval._search_fts(query, project, pool, any_terms, identity)
-    def run_vec(): return _retrieval._search_vec(_embed(query), project, pool, identity)
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        fts_future = executor.submit(run_fts)
-        vec_future = executor.submit(run_vec)
-        fts_rows = fts_future.result()
-        try:
-            vec_rows = vec_future.result()
-        except OllamaUnavailable:
-            rows = [(*row, None, None, None) for row in fts_rows[:limit]]
-            return _retrieval._rerank(rows, query, limit) if use_rerank else rows
-    candidate_limit = _retrieval._RERANK_POOL if use_rerank else limit
-    fused = _retrieval._rrf_fuse(fts_rows, vec_rows)[:candidate_limit]
-    fts_ids = {row[0] for row in fts_rows}
-    vec_by_id = {row[0]: row for row in vec_rows}
-    result = []
-    for row in fused:
-        if row[0] not in fts_ids:
-            try:
-                body = _notes._read_body(row[3]).replace("\n", " ")
-                excerpt = (body[:70] + "…") if len(body) > 70 else body
-            except OSError:
-                excerpt = ""
-            row = (row[0], row[1], row[2], row[3], excerpt, row[5], row[6], row[7])
-        else:
-            vec_row = vec_by_id.get(row[0])
-            section = (vec_row[5], vec_row[6], vec_row[7]) if vec_row else (None, None, None)
-            row = (*row, *section)
-        result.append(row)
-    return _retrieval._rerank(result, query, limit) if use_rerank else result
 
 
 from kage import http as _http  # noqa: E402
@@ -890,7 +847,7 @@ def recall(
     if not query.split():
         typer.echo("Empty query.", err=True)
         raise typer.Exit(code=1)
-    rows = _search(query, project, limit, identity=identity)
+    rows = _retrieval._search(query, project, limit, identity=identity)
 
     if not rows:
         typer.echo("No matches." + (f"  (project: {project})" if project else ""))
@@ -1067,7 +1024,7 @@ def ask(
         identity, project, _source = _resolve_context(identity, project)
         _project_inferred = False
 
-    rows = _search(question, project, limit, any_terms=True, identity=identity)
+    rows = _retrieval._search(question, project, limit, any_terms=True, identity=identity)
     candidates: list[str] = []
     task_class: str = _classify(question)
 
@@ -2017,7 +1974,7 @@ def chat(
             continue
         history = _session_turns(session_id)
         condensed = _condense_query(history, raw)
-        rows = _search(condensed, project, limit, any_terms=True, identity=identity)
+        rows = _retrieval._search(condensed, project, limit, any_terms=True, identity=identity)
         if destination != "ollama":
             all_turns = _session_turns(session_id, token_budget=10_000_000)
             safe_turns, withheld_turns = _gate_conversation(all_turns, cfg, identity, project)

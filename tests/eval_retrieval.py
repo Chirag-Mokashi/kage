@@ -19,7 +19,7 @@ from typing import NamedTuple
 import pytest
 from typer.testing import CliRunner
 
-from kage import cli
+from kage import cli, retrieval
 
 CORPUS_DIR = Path(__file__).parent / "fixtures" / "eval_corpus"
 
@@ -122,7 +122,7 @@ def _rank_of(note_id: str, rows: list) -> int | None:
 def _run_cases(slug_to_id: dict[str, str]) -> list[dict]:
     results = []
     for case in EVAL_CASES:
-        rows = cli._search(case.query, case.project, LIMIT, any_terms=True)
+        rows = retrieval._search(case.query, case.project, LIMIT, any_terms=True)
         result_ids = [row[0] for row in rows]
 
         expected_ids = [slug_to_id[s] for s in case.expected if s in slug_to_id]
@@ -250,16 +250,16 @@ def test_eval_identity_wall(wall_store, capsys):
     personal_id = wall_store["personal"]
     neu_id = wall_store["neu"]
 
-    rows = cli._search("glioblastoma tumor detection", None, 10, any_terms=True, identity="personal")
+    rows = retrieval._search("glioblastoma tumor detection", None, 10, any_terms=True, identity="personal")
     p1 = neu_id not in [r[0] for r in rows]
 
-    rows = cli._search("kage memory broker okiro", None, 10, any_terms=True, identity="neu")
+    rows = retrieval._search("kage memory broker okiro", None, 10, any_terms=True, identity="neu")
     p2 = personal_id not in [r[0] for r in rows]
 
-    rows = cli._search("glioblastoma tumor detection", None, 10, any_terms=True, identity="neu")
+    rows = retrieval._search("glioblastoma tumor detection", None, 10, any_terms=True, identity="neu")
     p3 = neu_id in [r[0] for r in rows]
 
-    rows = cli._search("kage memory broker okiro", None, 10, any_terms=True, identity="personal")
+    rows = retrieval._search("kage memory broker okiro", None, 10, any_terms=True, identity="personal")
     p4 = personal_id in [r[0] for r in rows]
 
     with capsys.disabled():

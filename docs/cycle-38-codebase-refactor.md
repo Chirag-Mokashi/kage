@@ -1,6 +1,6 @@
 # Cycle 38 — Codebase refactor (Part B: simplification/dedup/cli.py split)
 
-*Status: PITCH — **NOT started**, `[proposed, not started]`. v3 (2026-08-24) re-audited every count against current source after 24 cycles of drift; B3 and B4 below are now resolved/superseded by later cycles and should not be re-executed — see the v3 changelog. Part A (correctness/fail-loud) shipped separately as [Cycle 37](cycle-37-fail-loud-cleanup.md); this doc covers Part B only.*
+*Status: PITCH — **NOT started**, `[proposed, not started]`. v3 (2026-08-24) re-audited every count against current source after 24 cycles of drift; B3 and B4 below are now resolved/superseded by later cycles and should not be re-executed. v4 (2026-08-24, same day, a 3rd fully independent review round) found the July-19 ORIGINAL draft itself had two categorical errors that survived v1/v2/v3/v3.1 untouched — `cli.ask`'s line count was wrong by ~85% (344, not 186 — now the largest function in the god-function list, not the smallest), and 8 functions B7.1 called "real implementations, substrate to extract" were already thin re-export shims at draft time (several since Cycle 12, one — `_reindex_run` — since Cycle 35). Also caught an error in v3.1's OWN correction (`cli._search`'s monkeypatch count: v3.1 said 99, real number is 104) and an unverified blanket claim (B2b's "39 sites, confirmed unchanged" — real count is 63/74, never actually re-checked). See the v4 annotations throughout B1b/B6/B7 for the corrected figures. Part A (correctness/fail-loud) shipped separately as [Cycle 37](cycle-37-fail-loud-cleanup.md); this doc covers Part B only.*
 *Cycle number: **38**, assigned at draft time (doc-naming HARD RULE reversed 2026-07-20 — numbers are now assigned when a pitch is drafted, not deferred to execution). This doc was briefly `docs/codebase-cleanup-pitch.md` under the old rule; renamed the same day the rule flipped.*
 *Discipline: 7-step dev-workflow gate. Local (Qwen3) writes all code/tests; cloud reviews. Ponytail restrictions lifted post-Kaggle → complete fixes, not deferrals.*
 *Provenance: whole-codebase pass (37 modules, 10.8k LOC as of 2026-07-19; now 43 modules, 13.1k LOC as of the 2026-08-24 re-audit — `cli.py` itself barely moved, 3048→3136 LOC) for excess/dead/duplicated code, using the ponytail lens fresh — not keyed to existing `ponytail:` comments.*
@@ -47,7 +47,21 @@
 
 **B1b — God-functions to decompose.** Longest bodies: `mcp_server.kage_ask` (235), `cli.doctor` (219), `librarian.write_note` (207 — now includes the Cycle 37 Fix 2 chunking rewrite), `cli.ask` (186), `cli.chat` (186), `cli.learn` (132), `librarian.distill_and_judge` (115), `cli.status` (107), `cli._save` (99). B1a shrinks `ask`/`kage_ask`/`chat` directly. `doctor` (219) is a flat sequence of independent checks → extract one helper per check group.
 
-**B1c — `cli.py` god-module (3048 LOC, 59 Typer commands + 43 helpers).** **DECIDED: split it, incrementally** (Chirag, 2026-07-19 — future-proofing: a 3k god-module only grows toward 10k and unreadability). This is no longer "optional/lowest priority." **Full step-by-step plan: see §B7.**
+> **v4 correction (2026-08-24, a 3rd fully independent review round found this): `cli.ask` was
+> wrong by ~85% since the ORIGINAL 2026-07-19 draft — not later drift.** AST-measured today:
+> `cli.ask` is **344 lines** (L1125-1468), confirmed via `git show` at the original July 19 commit
+> that it was already 344 lines then. This survived v1's original measurement, v2's independent
+> cold review, and v3/v3.1's "re-derived every count" passes untouched — nobody had actually
+> opened this specific function body across 4 rounds of review. At 344 lines, `ask` is now the
+> **largest** function in this entire list — larger than `kage_ask` (248, also corrected from 235
+> — smaller drift, just normal growth over cycles), `write_note` (213), `doctor` (217). The
+> decomposition priority this list implies (`kage_ask` as the biggest target) is backwards; `ask`
+> is. Re-verified the rest of this list while at it: `doctor` 217 (was 219, minor), `chat` 183 (was
+> 186, minor), `learn` 131 (was 132, minor), `distill_and_judge` 104 (was 115, minor), `status` 104
+> (was 107, minor) — all close, drift-scale changes; only `ask` was categorically wrong.
+
+**B1c — `cli.py` god-module (3048 LOC, 59 Typer commands + 43 helpers — corrected 2026-08-24 to
+3136 LOC, 60 commands; see B7.1 for the full re-audit).** **DECIDED: split it, incrementally** (Chirag, 2026-07-19 — future-proofing: a 3k god-module only grows toward 10k and unreadability). This is no longer "optional/lowest priority." **Full step-by-step plan: see §B7.**
 
 ## B2. Duplication (mechanical DRY wins, clear + safe)
 
@@ -90,12 +104,19 @@ Chirag's concern, checked directly: does 35/36's new code depend on the base (cl
 
 **The cli.py public surface (what a split/unify MUST preserve).** cli.py is a *de-facto shared library*, not just a CLI entrypoint — **5 modules import its internals:**
 ```
-engine.py, mcp_server.py, serve.py   → import cli as _cli   (use ~25 _cli.X symbols)
+engine.py, mcp_server.py, serve.py   → import cli as _cli   (use 26 _cli.X symbols)
 scout.py                             → from kage.cli import _search, _disclosure_gate
 webapi.py (Cycle 36, NEW)            → from kage.cli import _connect, _reindex_run,
                                           KAGE_HOME, MEMORY_DIR, INDEX_DIR, DB_PATH, CONFIG_PATH
 ```
-The 25 `_cli.X` symbols in use: `CloudError, DEFAULT_PROVIDERS, KAGE_HOME, OllamaUnavailable, _CHAT_SYSTEM_PROMPT, _answer, _call_arm, _call_cloud, _condense_query, _config, _connect, _detect_arms, _disclosure_gate, _gate_conversation, _ollama_chat_payload, _post_json, _read_body, _read_section, _resolve_chat_destination, _resolve_context, _save, _search, _session_append, _session_load, _session_turns, _write_audit`.
+The 26 `_cli.X` symbols in use *(corrected from "~25"/"The 25" — the literal list here always had
+26 items; the prose calling it 25 was an uncorrected internal contradiction with the v3 changelog's
+own separate "26-symbol union" claim, now reconciled)*: `CloudError, DEFAULT_PROVIDERS, KAGE_HOME,
+OllamaUnavailable, _CHAT_SYSTEM_PROMPT, _answer, _call_arm, _call_cloud, _condense_query, _config,
+_connect, _detect_arms, _disclosure_gate, _gate_conversation, _ollama_chat_payload, _post_json,
+_read_body, _read_section, _resolve_chat_destination, _resolve_context, _save, _search,
+_session_append, _session_load, _session_turns, _write_audit`. **Re-confirmed unchanged 2026-08-24,
+3rd independent review round** — same 5 importers, same 26 symbols, same per-importer breakdown.
 
 **The specific breakage risks our refactors create (now mapped, not surprises):**
 - **B1c (cli split):** if it moves `_connect` / `_reindex_run` / the 5 path constants, **webapi.py breaks**; if it moves `_search` / `_disclosure_gate`, **scout.py breaks**. Mitigation = the Cycle-12 re-export-shim precedent, but now against this *exact* preserved list, plus updating the 5 importers in lockstep.
@@ -120,20 +141,71 @@ The 25 `_cli.X` symbols in use: `CloudError, DEFAULT_PROVIDERS, KAGE_HOME, Ollam
 
 ### B7.1 What's actually in cli.py (measured, not assumed)
 
-- **3048 LOC** = **59 Typer commands** + **43 module-level helpers**.
-- Commands by sub-app: **root 18** (init, use, where, remember, import, reindex, list, recall, ask, forget, status, doctor, migrate, chat, serve, learn) · **monitor 11** · **librarian 7** · **identity 6** · **scout 4** · **calendar 4** · **allow 3** · **sensitive 3** · **websearch 3** · **arm 1** · **mcp 1** · **privacy 1**.
+- **3136 LOC** (2026-08-24 re-audit; was 3048) = **60 Typer commands** (was stated 59 — the
+  original per-sub-app breakdown below always summed to more than its own stated total, an
+  internal arithmetic error present since v1 and never caught) + module-level helpers.
+- Commands by sub-app, corrected 2026-08-24: **root 17** (not 18) · **monitor 10** (not 11) ·
+  librarian 7 · identity 6 · scout 4 · calendar 4 · allow 3 · sensitive 3 · websearch 3 · arm 1 ·
+  mcp 1 · privacy 1 — these last 8 match the original exactly; only root and monitor were off,
+  both by one, in the same direction.
 - Helpers split into two very different groups:
-  - **Already thin shims (Cycle 12 legacy)** — e.g. `_call_arm`, `_detect_arms`, `_check_arm_health`, `_session_*`, `_condense_query`, `_new_id`, `_write_audit`, `_disclosure_gate`, `_gate_conversation`, `_embed`, `_get_chroma`, `_rerank`. These already delegate to extracted modules; **nothing to do**.
-  - **Real implementations still owned by cli.py** — `_save` (99 lines), `_reindex_force` (87), `_repair_identity_tags` (85), `_migrate_identity_axis` (63), `_answer` (45), `_search`/`_search_vec` (42 each), `_triage_simple` (38), `_call_cloud_chat` (29), `_read_body` (15), plus `_config`, `_post_json`, `_connect`, `_search_fts`, `_allowed_note_ids`, `_rrf_fuse`, `_ollama_status`, the 5 path constants. **These are the substrate to extract.**
+  - **Already thin shims — nothing to do.** `_call_arm`, `_detect_arms`, `_check_arm_health`,
+    `_session_*`, `_condense_query`, `_new_id`, `_write_audit`, `_disclosure_gate`,
+    `_gate_conversation`, `_embed`, `_get_chroma`, `_rerank` (all in the original list, confirmed).
+    **v4 addition (2026-08-24, a 3rd independent review round found this): several functions the
+    original list called "real implementations... the substrate to extract" were ALREADY thin
+    shims at the time of the original 2026-07-19 draft — not later drift, a misclassification
+    from day one that survived v1/v2/v3/v3.1 untouched.** AST-confirmed today, and confirmed via
+    `git show` at the July 19 commit that each was already this way then: `_connect` (2 lines,
+    `return runtime.store.connect()`), `_config` (2 lines, `return runtime.config.data`),
+    `_post_json` (2 lines, delegates to `kage.http._post_json` — its own comment literally says
+    *"Call-time forwarder ... during transition"*, a self-documented shim nobody read),
+    `_read_body`/`_read_section`/`_new_id` (2 lines each, delegate to `kage.notes`),
+    `_call_cloud_chat` (5 lines, not the stated 29 — delegates to `runtime.cloud.complete`),
+    `_reindex_run` (2 lines — this one WAS extracted, by Cycle 35, well before this pitch was even
+    drafted; CLAUDE.md's own Cycle 35 entry says so), `_rrf_fuse` (2 lines) and `_allowed_note_ids`
+    (3 lines, within the Step 6 search cluster). **This means Steps 2, 3, 4, 5, the `_call_cloud_chat`
+    portion of Step 7, the `_reindex_run` portion of Step 10, and the `_rrf_fuse`/`_allowed_note_ids`
+    portion of Step 6 in §B7.4 below are already logic-complete** — what remains for those specific
+    symbols is deleting the residual `cli.X` wrapper and repointing test patches / the one external
+    importer (`webapi` imports `_connect` and `_reindex_run`), not extracting real logic. This
+    LOWERS the real effort for those steps; it does NOT lower the test-patch-migration risk, since
+    patches still target the symbol regardless of how thin its body is.
+  - **Real implementations still owned by cli.py — genuinely need extraction (all line counts
+    re-verified 2026-08-24; corrections vs. the original in parens):** `_save` 97 (was 99), `_search`
+    40 (was 42), `_search_vec` 40 (was 42), `_search_fts` 30 (newly individually counted — real,
+    substantial logic, was folded into the cluster without its own number before), `_answer` 36
+    (was 45), `_triage_simple` 36 (was 38), `_reindex_force` 85 (was 87), `_reindex_pending` 57
+    (newly individually named — real, substantial logic, previously only referenced collectively
+    as "`_reindex_force/_pending/_run`"), `_repair_identity_tags` 83 (was 85),
+    `_migrate_identity_axis` 43 (was 63 — the one over-count in this batch, ~32% high), plus
+    `_ollama_status` and the 5 path constants (not independently re-measured — small/trivial by
+    inspection, low risk either way). **These, and only these, are the real substrate this cycle's
+    effort actually needs to spend on.**
 
 ### B7.2 The two hard constraints (why a naive split breaks everything)
 
-1. **External importers (from §B6):** 5 modules import cli internals — `engine`/`mcp_server`/`serve` (~25 `_cli.X` symbols), `scout` (`_search`, `_disclosure_gate`), `webapi` (`_connect`, `_reindex_run`, 5 path constants).
+1. **External importers (from §B6):** 5 modules import cli internals — `engine`/`mcp_server`/`serve` (26 `_cli.X` symbols — corrected from "~25", see B6), `scout` (`_search`, `_disclosure_gate`), `webapi` (`_connect`, `_reindex_run`, 5 path constants).
 2. **Test coupling is the real landmine — heavier than Cycle 12's:** tests reference `cli.X` **842 times** *(this body text originally said 845; corrected here in v3 to match the v2 "Count corrections" baseline above — the two had never been reconciled)*, including **~575 `monkeypatch.setattr(cli, …)`** (534 in `test_cli.py`, 32 `test_engine`, 12 `test_stream`, 5 `eval_retrieval`, 2 `test_serve`). Most-patched: `cli.app` **283**, `cli._save` **119**, `cli.OllamaUnavailable` **100**, `cli._search` 28, `cli._pii_scan` 21, `cli._session_create` 18, `_disclosure_gate`/`_config`/`_answer` 14 each.
 >
 > **v3 re-audit (2026-08-24): these counts drifted, re-pull before executing any step.** `cli.X` refs: **842 → 884**. `monkeypatch.setattr(cli, …)`: **575 → 627**. Unchanged: `test_cli.py` (534), `eval_retrieval.py` (5), `test_serve.py` (2). Grew: **`test_engine.py` more than doubled, 32 → 71**; `test_stream.py` 12 → 15 — almost certainly from Cycles 50/58/61 landing new `engine.py` behavior with their own patch-heavy tests. The two counts that matter most for Step 6's risk ranking are unchanged and re-confirmed: **`cli._embed` still 82**, `_allowed_note_ids` still 16. Risk ranking is unaffected; the exact per-symbol migration table still needs a fresh pull at execution time.
 >
-> **v3.1 correction (2026-08-24, caught by an independent cold review of the v3 pass itself):** the first v3 pass claimed to have "re-derived every count" but only actually re-checked `cli._embed`/`_allowed_note_ids` from the "most-patched" list above — the rest went unverified despite that claim. Re-checked properly now: **`cli.app` is 297 today, not 283** — this is the one correction that matters, since B7.5 calls it "the single highest-blast-radius symbol in the split" and states 283 as an unqualified present-tense fact. The rest of that list mixes two different measures inconsistently (some are `monkeypatch.setattr` counts specifically, others are total `cli.X` references) inherited from the original July methodology, which this doc never labeled clearly: `cli.OllamaUnavailable`'s **100** and `cli._save`'s **119** are *total references*, not monkeypatch counts — both symbols have **zero** `monkeypatch.setattr(cli, …)` patches today (confirmed: they're tested via direct calls / `pytest.raises`, not mocking), while `OllamaUnavailable`'s total-reference count is unchanged at exactly 100 and `_save`'s total-reference count is 135 today (was cited as 119). `cli._pii_scan` and `cli._session_create` are the same story — 0 monkeypatch hits today, tested by direct call instead. `cli._search`'s monkeypatch count is **99** today (not 28 — the original 28 likely undercounted or used a narrower pattern). None of this changes Step 6's risk ranking (still highest, now backed by a higher not lower `_search` patch count) or Step 11's (`_save`, now arguably *lower* risk than originally scoped if the real migration surface for that specific mechanism is 0 rather than 119) — but the per-symbol table must be re-pulled with a clearly labeled methodology (monkeypatch-count vs total-reference-count, not silently mixed) before either step executes.
+> **v3.1 correction (2026-08-24, caught by an independent cold review of the v3 pass itself):** the first v3 pass claimed to have "re-derived every count" but only actually re-checked `cli._embed`/`_allowed_note_ids` from the "most-patched" list above — the rest went unverified despite that claim. Re-checked properly now: **`cli.app` is 297 today, not 283** — this is the one correction that matters, since B7.5 calls it "the single highest-blast-radius symbol in the split" and states 283 as an unqualified present-tense fact. The rest of that list mixes two different measures inconsistently (some are `monkeypatch.setattr` counts specifically, others are total `cli.X` references) inherited from the original July methodology, which this doc never labeled clearly: `cli.OllamaUnavailable`'s **100** and `cli._save`'s **119** are *total references*, not monkeypatch counts — both symbols have **zero** `monkeypatch.setattr(cli, …)` patches today (confirmed: they're tested via direct calls / `pytest.raises`, not mocking), while `OllamaUnavailable`'s total-reference count is unchanged at exactly 100 and `_save`'s total-reference count is 135 today (was cited as 119). `cli._pii_scan` and `cli._session_create` are the same story — 0 monkeypatch hits today, tested by direct call instead (though `_session_create`'s own total-reference count has separately drifted 18→21, missed by this same v3.1 pass despite specifically re-examining this exact symbol — see v4 below). `cli._search`'s monkeypatch count is **99** today (not 28 — the original 28 turns out to be the total `cli._search` attribute-reference count, confirmed exactly, not an undercounted monkeypatch figure as speculated here). None of this changes Step 6's risk ranking (still highest, now backed by a higher not lower `_search` patch count) or Step 11's (`_save`, now arguably *lower* risk than originally scoped if the real migration surface for that specific mechanism is 0 rather than 119) — but the per-symbol table must be re-pulled with a clearly labeled methodology (monkeypatch-count vs total-reference-count, not silently mixed) before either step executes.
+>
+> **v4 correction (2026-08-24, a 3rd independent review round, this time catching an error in the
+> v3.1 correction ITSELF):** the "99" just above is wrong — missed the single-quote variant
+> (`monkeypatch.setattr(cli, '_search'`, 5 more instances). The real total is **104** (99
+> double-quote + 5 single-quote). Two corrections deep and still wrong until a third, fully
+> independent pass checked the checker — exactly the discipline this file's own cold-review rule
+> exists for. Also: B2b (audit-timestamp boilerplate, described elsewhere in this doc as "39
+> sites") was asserted "confirmed still present, none of this drifted" by the v3 changelog without
+> ever being individually re-counted. Real count today: **63** `isoformat(timespec="seconds")`
+> instances and **74** `_write_audit(` call sites — nearly double the stated 39, per-file
+> breakdown also wrong (`cli` 11 not 10, `librarian` 8 not 10, `scout` 15 not 9), driven largely by
+> Cycle 42's OAuth-quota audit events in `webapi.py` (now 9 calls, up from a stated "2 audit-ts
+> instances") that didn't exist when B6 was first written. `privacy.py`'s `_write_audit` still does
+> not self-stamp `ts` today — the B2b fix proposed in this doc is genuinely unapplied, and the real
+> debt is larger than stated, not smaller.
 
 **⚠ v1's mitigation was WRONG — corrected here (cold-review BLOCKER 1).** Cycle 12's shim pattern *does* exist in this file:
 ```python
@@ -171,16 +243,16 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 | Step | Move | → Home | Risk (v2, re-ranked) |
 |---|---|---|---|
 | 1 | path constants — **use existing `runtime.config.home` seam; do NOT create `paths.py`** (ponytail: 6th path authority + re-exported constants create two independent bindings, so `cli.KAGE_HOME` patches wouldn't reach it) | `runtime.config` (exists) | low, but **constants can't be shimmed as functions** — migrate the 6 `KAGE_HOME` / 4 `CONFIG_PATH` patches to the seam |
-| 2 | `_connect` | `store.py` | low |
-| 3 | `_config` | `config.py` (exists) | low |
-| 4 | `_post_json` | `http.py` (exists) | low |
-| 5 | `_read_body`, `_read_section`, `_new_id` | `notes.py` (exists) | low |
-| **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves) · 6b `_allowed_note_ids` · 6c `_search_fts` · 6d `_search_vec` · 6e `_search` (last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — 5 interdependent fns, ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`), + import-time-bound `scout` consumer |
-| 7 | `_call_cloud_chat`, `_ollama_chat_payload`, `_answer` | `cloud.py` / new `answer.py` | med |
-| 8 | `_triage_simple` | `router.py` (or `triage.py`) | low |
-| 9 | `_migrate_identity_axis`, `_repair_identity_tags` | `identity.py` (exists) | low |
-| 10 | `_reindex_force/_pending/_run` | **new `index.py`** | med (**webapi imports `_reindex_run`** — repoint in same commit) |
-| 11 | `_save` (99 lines) | `notes.py` | high (119 patches) — but **not** the worst; it's a leaf-ish writer. Still: alone, own commit. |
+| 2 | `_connect` — **already a 2-line shim to `runtime.store.connect()` (v4, 2026-08-24)** | `store.py` | low — delete wrapper + repoint `webapi.py`'s import + test patches; no logic to move |
+| 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
+| 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
+| 5 | `_read_body`, `_read_section`, `_new_id` — **all three already 2-line shims to `kage.notes` (v4, 2026-08-24)** | `notes.py` (exists) | low — delete wrappers + repoint test patches; no logic to move |
+| **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves — **`_rrf_fuse` already a 2-line shim, v4**) · 6b `_allowed_note_ids` (**already a 3-line shim, v4**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
+| 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
+| 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
+| 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
+| 10 | `_reindex_force` (85 real lines, was stated 87), `_reindex_pending` (57 real lines, individually named for the first time in v4 — previously only referenced collectively), `_reindex_run` (**already a 2-line shim, v4 — extracted by Cycle 35 before this pitch was even drafted**) | **new `index.py`** | med (**webapi imports `_reindex_run`** — repoint in same commit) — real work is `_reindex_force`/`_reindex_pending` only |
+| 11 | `_save` (97 lines, was stated 99) | `notes.py` | high (119 patches) — but **not** the worst; it's a leaf-ish writer. Still: alone, own commit. |
 
 Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provider`, `_write_audit` self-stamping `ts`) since these are the same files being touched.
 

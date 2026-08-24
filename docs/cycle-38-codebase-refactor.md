@@ -323,7 +323,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 destination was wrong: no such symbol exists there; real home is a new
 `identity.allowed_note_ids`, since the function's actual job is combining
 `identity.active_group` with `runtime.store.allowed_note_ids`, not retrieval logic
-— DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
+— DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines — **DONE, 2026-08-25, see execution report below**) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
@@ -797,6 +797,60 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > saved yet" — the same pre-existing real-data identity-tagging state Step 6a's
 > investigation already traced and ruled out as unrelated to this refactor, not a
 > new regression).
+
+> **Step 6c execution report (2026-08-25) — the first sub-step with a genuine move,
+> not a re-export retirement.** Unlike every leaf symbol in 6a/6b, `retrieval.py` had
+> no `_search_fts` at all (confirmed via grep before starting) — the pitch's "→
+> `retrieval.py` (exists)" destination was correct here, but this time because the
+> destination module already existed for OTHER reasons (it holds `_rrf_fuse`/
+> `_rerank`/`_get_reranker`), not because it already held this function. cli.py's
+> `_search_fts` was a real 30-line implementation (confirmed via `git show`): builds
+> an FTS5 MATCH query from the split query terms, resolves the identity-wall allow-set
+> via `identity.allowed_note_ids` (the function Step 6b just built), and executes
+> against `runtime.store.connect()`.
+>
+> **Scope actually executed:** the full function body moved into `retrieval.py`
+> byte-for-byte, placed before `_rrf_fuse` (its natural reading order — a search
+> function producing candidate rows, followed by the fusion/rerank functions that
+> consume them). `retrieval.py` gained two new module-level imports it didn't have
+> before — `from kage import identity as _identity` and `from kage import runtime`
+> (both confirmed circular-import-safe: `runtime.py` doesn't import `retrieval`,
+> `identity.py` has zero kage imports at module level) — matching this repo's
+> dominant conventions (`from kage import runtime` bare, no alias, per 9 other
+> modules; `from kage import identity as _identity`, per 3 other modules), and
+> consistent with `retrieval.py`'s own existing style of aliasing cross-module
+> imports with an underscore (`notes as _notes`). The function kept its underscore
+> prefix in its new home, matching `retrieval.py`'s existing symbols (`_rrf_fuse`,
+> `_get_reranker`, `_rerank` are all private-by-convention here, unlike
+> `identity.py`'s public-naming convention Step 6b followed) — the naming
+> convention is home-module-specific, not a blanket rule. cli.py's own copy deleted
+> outright; its 2 internal call sites (inside `_search`'s FTS-only and hybrid-fusion
+> branches) repointed to `_retrieval._search_fts(...)`. Confirmed via grep: zero
+> external readers of `_search_fts` anywhere outside cli.py — no engine.py/
+> mcp_server.py/webapi.py/scout.py involvement, the third of five 6-sub-steps where
+> that's held true (6b and this one; 6a needed none either).
+>
+> **Test migration:** 19 sites in `test_cli.py` — 11 `monkeypatch.setattr(cli,
+> "_search_fts", ...)` + 3 `mock.patch.object(cli, "_search_fts", ...)` (both testing
+> `cli._search`'s own dispatch/fusion logic, needing migration since `_search`'s
+> internals now call `_retrieval._search_fts` directly) + 5 direct `cli._search_fts(
+> ...)` calls in dedicated behavioral tests exercising the real FTS5
+> query/identity-wall-integration logic against a real temp SQLite DB — all
+> repointed to `retrieval` as the target, using the `retrieval` import Step 6a
+> already added to this file (no new import needed this step). `_search_fts` was
+> never in `test_cli_surface_guard.py`'s frozen lists and no other test file
+> references it (confirmed via grep), so no further test-file changes needed.
+>
+> **Net:** 1486/1486 tests passing on the first full-suite run after all edits.
+> `uvx ruff check src/kage/cli.py src/kage/retrieval.py` shows only the same 1
+> pre-existing error at the `http` import — no new regression, the Step 6a
+> blank-line lesson (verify blank-line count around every deletion site before
+> moving on) applied proactively again. `kage doctor` clean; a direct
+> `retrieval._search_fts(...)` call executed correctly against the real store,
+> returning `[]` for a query/identity combination with no matching allowed notes —
+> the same pre-existing sparse `memory_identities` tagging state already documented
+> in Step 6a's execution report, not a new issue, and not worth re-diagnosing here
+> given the migrated tests already cover the real logic against a controlled DB.
 
 ### B7.5 Phase 2 — move the commands into a package
 

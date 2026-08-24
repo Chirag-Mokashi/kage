@@ -297,7 +297,7 @@ def test_search_falls_back_to_fts_when_embed_disabled(monkeypatch):
         captured["limit"] = limit
         return [("A", "p", "t", "a.md", "snip")]
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": False}))
-    monkeypatch.setattr(cli, "_search_fts", fake_fts)
+    monkeypatch.setattr(retrieval, "_search_fts", fake_fts)
     result = cli._search("hello", "p", 5)
     assert captured["limit"] == 5
     assert result[0][0] == "A"
@@ -305,7 +305,7 @@ def test_search_falls_back_to_fts_when_embed_disabled(monkeypatch):
 
 def test_search_falls_back_to_fts_when_ollama_down(monkeypatch):
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": True}))
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("A", "p", "t", "a.md", "snip")])
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("A", "p", "t", "a.md", "snip")])
     def raise_unavailable(*a, **kw):
         raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_embed", raise_unavailable)
@@ -315,7 +315,7 @@ def test_search_falls_back_to_fts_when_ollama_down(monkeypatch):
 
 def test_search_hybrid_fuses_both_results(monkeypatch):
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": True}))
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("A", "p", "t", "a.md", "snip")])
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("A", "p", "t", "a.md", "snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [("B", "p", "t", "b.md", 0.9, "", 0, 10)])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "body")
@@ -665,9 +665,9 @@ def test_search_fts_enforces_identity_wall(monkeypatch, tmp_path):
     conn.execute("INSERT INTO memory_fts(id, body) VALUES ('m3', 'alpha unique quantum note')")
     conn.commit()
     conn.close()
-    personal_rows = cli._search_fts("alpha", "kage", 10, identity="personal")
+    personal_rows = retrieval._search_fts("alpha", "kage", 10, identity="personal")
     personal_ids = {r[0] for r in personal_rows}
-    neu_rows = cli._search_fts("alpha", "quantum", 10, identity="neu")
+    neu_rows = retrieval._search_fts("alpha", "quantum", 10, identity="neu")
     neu_ids = {r[0] for r in neu_rows}
     assert "m1" in personal_ids
     assert "m3" not in personal_ids
@@ -680,7 +680,7 @@ def test_search_fts_empty_when_no_allowed_ids(monkeypatch, tmp_path):
     conn.execute("INSERT INTO memory_fts(id, body) VALUES ('m1', 'hello world')")
     conn.commit()
     conn.close()
-    result = cli._search_fts("hello", None, 10, identity="ghost")
+    result = retrieval._search_fts("hello", None, 10, identity="ghost")
     assert result == []
 
 def test_search_embeddings_off_uses_wall(monkeypatch, tmp_path):
@@ -1570,7 +1570,7 @@ def test_search_hybrid_snippet_for_vec_only_results(monkeypatch, tmp_path):
     md_path = h / "memory" / "note-A.md"
     md_path.write_text("---\nid: note-A\n---\n\nNeural networks and transformers for semantic search")
 
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [])  # FTS returns nothing
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [])  # FTS returns nothing
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [
         ("note-A", "proj", "t", "memory/note-A.md", 0.95, "", 0, 100)  # 8-tuple vec row
     ])
@@ -1595,7 +1595,7 @@ def test_search_handles_missing_markdown_during_snippet_gen(monkeypatch, tmp_pat
     monkeypatch.setattr(cli, "CONFIG_PATH", config_path)
     monkeypatch.setattr(runtime, "config", Config(h))
 
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [
         ("note-X", "proj", "t", "memory/note-X.md", 0.9, "", 0, 100)  # markdown does NOT exist
     ])
@@ -1620,7 +1620,7 @@ def test_search_hybrid_limit_applies_after_fusion(monkeypatch, tmp_path):
         ("B", "p", "t", "b.md", "snip-b"),
         ("C", "p", "t", "c.md", "snip-c"),
     ]
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: shared)
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: shared)
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [
         ("A", "p", "t", "a.md", 0.9, "", 0, 10),
         ("B", "p", "t", "b.md", 0.8, "", 0, 10),
@@ -1742,7 +1742,7 @@ def test_rrf_fuse_merges_correctly():
 
 def test_search_embeddings_off_returns_8tuples(monkeypatch):
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": False}))
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("id1","proj","2024","path/x.md","snippet")])
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("id1","proj","2024","path/x.md","snippet")])
     result = cli._search("q", None, 5)
     assert len(result) == 1
     assert len(result[0]) == 8
@@ -1750,7 +1750,7 @@ def test_search_embeddings_off_returns_8tuples(monkeypatch):
 
 
 def test_search_fts_rows_padded_to_8tuples(monkeypatch):
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("id1","proj","2024","path/x.md","snip")])
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("id1","proj","2024","path/x.md","snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [])
     result = cli._search("q", None, 5)
@@ -1763,7 +1763,7 @@ def test_search_shared_id_fts_row_gets_section_fields_from_vec(monkeypatch):
     # section_title/char_start/char_end from the vec row (not Nones).
     fts_row = ("id1", "proj", "2024", "path/x.md", "fts snippet")
     vec_row = ("id1", "proj", "2024", "path/x.md", 0.9, "Layer 3e", 100, 500)
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [fts_row])
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [fts_row])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [vec_row])
     result = cli._search("q", None, 5)
@@ -1776,7 +1776,7 @@ def test_search_shared_id_fts_row_gets_section_fields_from_vec(monkeypatch):
 
 
 def test_search_vec_only_row_excerpt_at_index4(monkeypatch):
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [("id1","proj","2024","p/x.md",0.42,"Intro",0,50)])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "hello world")
@@ -1789,7 +1789,7 @@ def test_search_vec_only_row_excerpt_at_index4(monkeypatch):
 
 
 def test_search_ollama_unavailable_fallback_returns_8tuples(monkeypatch):
-    monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip")])
+    monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
     result = cli._search("q", None, 5)
     assert len(result) == 1
@@ -2656,8 +2656,8 @@ def test_require_init_exits_when_db_missing(monkeypatch, tmp_path):
 
 def test_search_fts_returns_empty_for_blank_query():
     """Line 291: _search_fts with no real terms must return [] without touching the DB."""
-    assert cli._search_fts("", None, 5) == []
-    assert cli._search_fts("   ", None, 5) == []
+    assert retrieval._search_fts("", None, 5) == []
+    assert retrieval._search_fts("   ", None, 5) == []
 
 
 # ── Config.data (cli._config retired -- Cycle 38 Phase 1 Step 3) ────────────
@@ -4125,7 +4125,7 @@ def test_rerank_respects_top_n():
 
 def test_search_rerank_off_by_default():
     with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={}):
-        with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
+        with mock.patch.object(retrieval, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_embed", side_effect=cli.OllamaUnavailable("off")):
                 with mock.patch.object(retrieval, "_rerank") as mock_rerank:
                     cli._search("hello", None, 5)
@@ -4134,7 +4134,7 @@ def test_search_rerank_off_by_default():
 
 def test_search_rerank_on_calls_rerank_fts_fallback():
     with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={"rerank": True}):
-        with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
+        with mock.patch.object(retrieval, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_embed", side_effect=cli.OllamaUnavailable("off")):
                 with mock.patch.object(retrieval, "_rerank", return_value=["sentinel"]) as mock_rerank:
                     result = cli._search("hello", None, 5)
@@ -4144,7 +4144,7 @@ def test_search_rerank_on_calls_rerank_fts_fallback():
 
 def test_search_rerank_on_calls_rerank_hybrid():
     with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={"rerank": True}):
-        with mock.patch.object(cli, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
+        with mock.patch.object(retrieval, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
             with mock.patch.object(cli, "_search_vec", return_value=[("id1", "proj", "ts", "path", "snip", "title", 0, 10)]):
                 with mock.patch.object(cli, "_embed", return_value=[0.1, 0.2]):
                     with mock.patch.object(retrieval, "_rrf_fuse", return_value=[("id1", "proj", "ts", "path", "snip")]):

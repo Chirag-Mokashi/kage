@@ -1,9 +1,43 @@
 from __future__ import annotations
 
+from kage import identity as _identity
 from kage import notes as _notes
+from kage import runtime
 
 _RERANK_POOL = 25
 _reranker_cache: list = [False, None]  # [loaded_flag, instance_or_None]
+
+
+def _search_fts(query: str, project: str | None, limit: int, any_terms: bool = False, identity: str = "personal"):
+    """Full-text search within the partition wall (#99). Rows: (id, project, created_at, content_path, snippet).
+
+    any_terms=True ORs the terms (lenient — for natural-language questions in `ask`);
+    default ANDs them (precise keyword search — for `recall`).
+    """
+    terms = [t for t in query.split() if t]
+    if not terms:
+        return []
+    joiner = " OR " if any_terms else " "
+    match = joiner.join('"' + t.replace('"', '""') + '"' for t in terms)
+    sql = (
+        "SELECT m.id, m.project, m.created_at, m.content_path, "
+        "snippet(memory_fts, 1, '[', ']', ' … ', 12) AS snip "
+        "FROM memory_fts JOIN memories m ON m.id = memory_fts.id "
+        "WHERE memory_fts MATCH ? "
+    )
+    allowed = _identity.allowed_note_ids(identity, project)
+    if not allowed:
+        return []
+    placeholders = ",".join("?" * len(allowed))
+    sql += f"AND m.id IN ({placeholders}) "
+    params: list = [match, *allowed]
+    sql += "ORDER BY rank LIMIT ?"
+    params.append(limit)
+    conn = runtime.store.connect()
+    try:
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
 
 
 def _rrf_fuse(fts_rows: list, vec_rows: list, k: int = 60) -> list:

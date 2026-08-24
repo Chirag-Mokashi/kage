@@ -320,39 +320,6 @@ def _save(
     return mem_id
 
 
-def _search_fts(query: str, project: str | None, limit: int, any_terms: bool = False, identity: str = "personal"):
-    """Full-text search within the partition wall (#99). Rows: (id, project, created_at, content_path, snippet).
-
-    any_terms=True ORs the terms (lenient — for natural-language questions in `ask`);
-    default ANDs them (precise keyword search — for `recall`).
-    """
-    terms = [t for t in query.split() if t]
-    if not terms:
-        return []
-    joiner = " OR " if any_terms else " "
-    match = joiner.join('"' + t.replace('"', '""') + '"' for t in terms)
-    sql = (
-        "SELECT m.id, m.project, m.created_at, m.content_path, "
-        "snippet(memory_fts, 1, '[', ']', ' … ', 12) AS snip "
-        "FROM memory_fts JOIN memories m ON m.id = memory_fts.id "
-        "WHERE memory_fts MATCH ? "
-    )
-    from kage import identity as _id
-    allowed = _id.allowed_note_ids(identity, project)
-    if not allowed:
-        return []
-    placeholders = ",".join("?" * len(allowed))
-    sql += f"AND m.id IN ({placeholders}) "
-    params: list = [match, *allowed]
-    sql += "ORDER BY rank LIMIT ?"
-    params.append(limit)
-    conn = runtime.store.connect()
-    try:
-        return conn.execute(sql, params).fetchall()
-    finally:
-        conn.close()
-
-
 def _search(query: str, project: str | None, limit: int, any_terms: bool = False, identity: str = "personal"):
     """Hybrid FTS5 + vector search; falls back to FTS5 when embeddings are off or Ollama is down."""
     if not query or not query.strip():
@@ -361,9 +328,9 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
     use_rerank = cfg.get("rerank", False)
     pool = max(limit * 2, _retrieval._RERANK_POOL) if use_rerank else limit * 2
     if not cfg.get("embeddings", True):
-        rows = [(*row, None, None, None) for row in _search_fts(query, project, limit, any_terms, identity)]
+        rows = [(*row, None, None, None) for row in _retrieval._search_fts(query, project, limit, any_terms, identity)]
         return _retrieval._rerank(rows, query, limit) if use_rerank else rows
-    def run_fts(): return _search_fts(query, project, pool, any_terms, identity)
+    def run_fts(): return _retrieval._search_fts(query, project, pool, any_terms, identity)
     def run_vec(): return _search_vec(_embed(query), project, pool, identity)
     with ThreadPoolExecutor(max_workers=2) as executor:
         fts_future = executor.submit(run_fts)

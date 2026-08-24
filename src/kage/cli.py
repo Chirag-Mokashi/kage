@@ -208,14 +208,6 @@ def _session_turns(session_id: str, token_budget: int = 4000) -> list[dict]:
 def _condense_query(history: list[dict], question: str) -> str:
     return _session._condense_query(history, question)
 
-def _new_id() -> str:
-    return _session._new_id()
-
-
-def _read_body(rel_path: str) -> str:
-    return _notes._read_body(rel_path)
-
-
 # Chunking lives in kage.chunk (audit WI-4). Re-exported here so cli.* stays the
 # test/patch surface and in-module callers (_save, reindex) remain patchable.
 from kage.chunk import (  # noqa: E402,F401  (re-export shim — used via cli.* in tests)
@@ -230,10 +222,6 @@ from kage.chunk import (  # noqa: E402,F401  (re-export shim — used via cli.* 
 
 _RERANK_POOL: int = _retrieval._RERANK_POOL        # re-export (read-only alias)
 _reranker_cache: list = _retrieval._reranker_cache  # same list object — tests mutate [0]/[1] in-place
-
-
-def _read_section(content_path: str, char_start: int, char_end: int) -> str:
-    return _notes._read_section(content_path, char_start, char_end)
 
 
 def _save(
@@ -254,7 +242,7 @@ def _save(
         state = "scoped" if project else "baseline"
     identities = [_identity_mod.resolve_write_identity(i) for i in (identities or ["personal"])]
 
-    mem_id = _new_id()
+    mem_id = _session._new_id()
     created = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
     rel_path = f"memory/{mem_id}.md"
     front = f"---\nid: {mem_id}\nproject: {project or ''}\ncreated_at: {created}\n"
@@ -401,7 +389,7 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
     for row in fused:
         if row[0] not in fts_ids:
             try:
-                body = _read_body(row[3]).replace("\n", " ")
+                body = _notes._read_body(row[3]).replace("\n", " ")
                 excerpt = (body[:70] + "…") if len(body) > 70 else body
             except OSError:
                 excerpt = ""
@@ -809,7 +797,7 @@ def _reindex_force() -> dict:
     for n, (mem_id, rel_path, project, created_at) in enumerate(note_rows, 1):
         lines.append(f"  [{n}/{total}] {mem_id}")
         try:
-            body = _read_body(rel_path)
+            body = _notes._read_body(rel_path)
         except OSError:
             lines.append(f"  ⚠ missing file, skipping: {rel_path}")
             continue
@@ -889,7 +877,7 @@ def _reindex_pending() -> dict:
 
     for n, (chunk_id, note_id, char_start, char_end, rel_path, project, created_at, section_title) in enumerate(pending, 1):
         lines.append(f"  [{n}/{total}] {chunk_id}")
-        chunk_text = _read_section(rel_path, char_start, char_end)
+        chunk_text = _notes._read_section(rel_path, char_start, char_end)
         if not chunk_text:
             lines.append(f"  ⚠ empty section, skipping: {rel_path}")
             continue
@@ -973,7 +961,7 @@ def list_(
     shown = f" (showing {len(rows)} of {total})" if len(rows) < total else ""
     typer.echo(f"\n{total} note(s){shown}:\n")
     for mem_id, proj, created, path in rows:
-        preview = _read_body(path).replace("\n", " ")
+        preview = _notes._read_body(path).replace("\n", " ")
         if len(preview) > 70:
             preview = preview[:70] + "…"
         typer.echo(f"  [{proj or 'no-project'}]  {preview}")
@@ -1003,7 +991,7 @@ def recall(
 
     if pipe:
         blocks = [
-            f"## [{proj or 'no-project'}] {created}\n{_read_body(path)}"
+            f"## [{proj or 'no-project'}] {created}\n{_notes._read_body(path)}"
             for _id, proj, created, path, _snip, *_ in rows
         ]
         payload = f'# Context from kage (query: "{query}")\n\n' + "\n\n".join(blocks) + "\n"
@@ -1283,10 +1271,10 @@ def ask(
     sources = []
     for note_id, proj, created, path, snip, section_title, char_start, char_end in rows:
         if char_start is not None and char_end is not None:
-            text = _read_section(path, char_start, char_end)
+            text = _notes._read_section(path, char_start, char_end)
         else:
             try:
-                text = _read_body(path)
+                text = _notes._read_body(path)
             except OSError:
                 text = ""
         if text:
@@ -1518,7 +1506,7 @@ def forget(
 
         mem_id, proj, path = matches[0]
         try:
-            body = _read_body(path)
+            body = _notes._read_body(path)
         except OSError:
             body = "(markdown file missing)"
         preview = (body[:70] + "…") if len(body) > 70 else body
@@ -2137,10 +2125,10 @@ def chat(
         note_ids_this_turn: list[str] = []
         for note_id, proj, created, path, snip, section_title, char_start, char_end in rows:
             if char_start is not None and char_end is not None:
-                text = _read_section(path, char_start, char_end)
+                text = _notes._read_section(path, char_start, char_end)
             else:
                 try:
-                    text = _read_body(path)
+                    text = _notes._read_body(path)
                 except OSError:
                     text = ""
             if text:

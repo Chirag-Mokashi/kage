@@ -318,7 +318,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 | 2 | `_connect` — **already a 2-line shim to `runtime.store.connect()` (v4, 2026-08-24)** | `store.py` | **DONE, 2026-08-24 — see execution report below** |
 | 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
 | 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
-| 5 | `_read_body`, `_read_section`, `_new_id` — **all three already 2-line shims to `kage.notes` (v4, 2026-08-24)** | `notes.py` (exists) | low — delete wrappers + repoint test patches; no logic to move |
+| 5 | `_read_body`, `_read_section`, `_new_id` — **all three already 2-line shims (v4, 2026-08-24) — `_new_id` actually forwards to `kage.session`, not `kage.notes` as this row originally claimed** | `notes.py` (exists) / `session.py` for `_new_id` | **DONE, 2026-08-24 — see execution report below** |
 | **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves — **`_rrf_fuse` already a 2-line shim, v4**) · 6b `_allowed_note_ids` (**already a 3-line shim, v4**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
@@ -594,6 +594,67 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > since `_post_json` sits directly on the real local-generation HTTP path: `kage ask
 > "reply with exactly: OK"` round-tripped through the migrated `_http._post_json`
 > call against the actual running Ollama and returned the correct single-word answer.
+
+> **Step 5 execution report (2026-08-24) — three symbols, two real homes, and the
+> table row's own "notes.py" destination was wrong for one of them.** All three —
+> `_read_body`, `_read_section`, `_new_id` — were, like the prior three shims,
+> already pure 2-line forwarders (confirmed via `git show`): `_read_body`/
+> `_read_section` to `kage.notes` (which already held the real implementation,
+> including frontmatter-stripping and the OSError→"" fallback), but `_new_id`
+> forwards to `kage.session._new_id()` — `kage.notes` has no such symbol at all.
+> The B7.4 table row's "→ `notes.py` (exists)" destination for all three, inherited
+> unchanged through the v1-v4 review rounds, was never actually re-checked
+> per-symbol; corrected in the table this step (see above).
+>
+> **Scope actually executed.** cli.py: all three wrapper `def`s deleted outright (no
+> shims — same reasoning as Steps 2-4); 7 internal `_read_body(` call sites and 3
+> internal `_read_section(` call sites rewritten to `_notes._read_body(`/
+> `_notes._read_section(` (cli.py already imports `notes as _notes`); the 1 internal
+> `_new_id()` call site (inside `_save`) rewritten to `_session._new_id()` (cli.py
+> already imports `session as _session`). **External readers, re-enumerated fresh
+> rather than trusted from any prior list:** `engine.py` had 2 sites
+> (`_cli._read_section`/`_cli._read_body`) and needed a new `from kage import notes
+> as _notes` import (it had none); `mcp_server.py` had 4 sites (2 matched pairs, not
+> the 3 pairs first assumed before grepping) and likewise needed a fresh `from kage
+> import notes as _notes` import. `privacy.py` and `retrieval.py` were confirmed via
+> grep to already call `_notes._read_body`/`_notes._read_section` directly — zero
+> changes needed there. `_new_id` has **no external readers at all** (confirmed via
+> repo-wide grep) and was never part of the B6-preserved `_cli.X` surface, so its
+> retirement is pure internal cleanup with no test-patch migration attached.
+>
+> **Test-patch migration — same undercount pattern as every prior step, smaller in
+> absolute terms than Steps 3/4 but still real.** Re-grepped fresh: `test_cli.py` had
+> 11 `_read_body` monkeypatch sites (8 double-quote object-form, 2 single-quote
+> object-form, 1 string-path form — `monkeypatch.setattr("kage.cli._read_body", ...)`,
+> a variant none of the prior three steps had encountered) plus 2 `_read_section`
+> monkeypatch sites and 4 direct `cli._read_section(...)` calls in dedicated
+> behavioral tests (proving the real frontmatter-stripping/slicing/missing-file
+> logic — these were repointed to call `notes._read_section(...)` directly rather
+> than deleted, same treatment `_post_json`'s one dedicated behavioral test got in
+> Step 4). `test_engine.py` had 7 more `_read_body` sites and `test_stream.py` had 2 —
+> both needed a fresh `from kage import notes` import added, since neither file had
+> ever needed to reach `notes.py` directly before (they'd always gone through
+> `cli._read_body`, which is exactly why the migration was necessary: patching
+> `cli.X` after `engine.py`'s internal calls move to `_notes.X` would silently stop
+> having any effect). All patch-object migrations were pure substring substitutions
+> (`cli` → `notes` as the patched target), each site's own fake-return-value body
+> left untouched — the same low-complexity mechanism `_post_json` used, since
+> `_read_body`/`_read_section` are plain functions, not a property (`_config`'s
+> problem) or requiring a fresh import at a new home (they already had one).
+>
+> **`tests/test_cli_surface_guard.py`'s `CLI_X_SYMBOLS` dropped both `_read_body`
+> and `_read_section` (23 → 21)**; `_new_id` was never in that list, so no entry to
+> remove for it. `SCOUT_IMPORTS`/`WEBAPI_IMPORTS` needed no change — neither symbol
+> was ever in either list (confirmed via grep).
+>
+> **Net:** 1486/1486 tests passing on the first full-suite run after all edits (no
+> net change in test count). `kage doctor` and a live `kage ask` empty-context
+> round-trip against real Ollama both verified post-migration; the deeper
+> retrieval-path behavior (frontmatter stripping, char-offset slicing, missing-file
+> handling) is covered by the 4 dedicated `notes._read_section` tests migrated in
+> this same step, which exercise real file I/O against a temp directory rather than
+> a mock — writing a throwaway note into the real `~/.kage` store for a manual smoke
+> test was deliberately skipped as unnecessary given that coverage already existed.
 
 ### B7.5 Phase 2 — move the commands into a package
 

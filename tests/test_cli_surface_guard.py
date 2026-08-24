@@ -55,12 +55,18 @@ def _mp_home(monkeypatch, tmp_path):
 # _post_json retired from cli.py entirely by Cycle 38 Phase 1 Step 4 -- every
 # caller (cli.py's own internals, mcp_server.py) now calls
 # _http._post_json() directly (webapi.py already did). 24 -> 23.
+# _read_body/_read_section retired from cli.py entirely by Cycle 38 Phase 1
+# Step 5 -- every caller (cli.py's own internals, engine.py, mcp_server.py)
+# now calls _notes._read_body()/_notes._read_section() directly (privacy.py
+# and retrieval.py already did). 23 -> 21. _new_id also retired this step
+# (cli.py's own internals now call _session._new_id() directly) but was never
+# part of this preserved external surface -- no count change from it.
 CLI_X_SYMBOLS = [
     "CloudError", "DEFAULT_PROVIDERS", "KAGE_HOME", "OllamaUnavailable",
     "_CHAT_SYSTEM_PROMPT", "_answer", "_call_arm", "_call_cloud",
     "_condense_query", "_detect_arms",
     "_disclosure_gate", "_gate_conversation", "_ollama_chat_payload",
-    "_read_body", "_read_section", "_resolve_chat_destination",
+    "_resolve_chat_destination",
     "_resolve_context", "_save", "_search", "_session_append",
     "_session_load", "_session_turns", "_write_audit",
 ]
@@ -76,7 +82,7 @@ WEBAPI_IMPORTS = [
 
 
 def test_cli_x_symbol_union_present():
-    assert len(CLI_X_SYMBOLS) == 23
+    assert len(CLI_X_SYMBOLS) == 21
     missing = [s for s in CLI_X_SYMBOLS if not hasattr(cli, s)]
     assert missing == [], f"B6 union symbols missing from cli: {missing}"
 

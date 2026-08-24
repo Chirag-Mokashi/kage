@@ -8,7 +8,7 @@ from http.server import HTTPServer
 
 import pytest
 
-from kage import cli, engine, runtime, serve
+from kage import cli, engine, notes, runtime, serve
 from fakes import RecordingCloud
 
 _PLACEHOLDER_RE = re.compile(r"\[[A-Z0-9_]+_\d+\]")
@@ -80,7 +80,7 @@ def test_answer_stream_cloud_yields_exactly_one_content_delta_restored(monkeypat
     content delta. If someone makes cloud stream token-live, delta_count != 1 and
     this fails. Also proves restore happened and raw PII never reached the sink."""
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
     rec = _EchoCloud()
@@ -100,7 +100,7 @@ def test_answer_stream_never_emits_a_placeholder(monkeypatch):
     """Golden invariant: concatenate every delta across the (masking) cloud path;
     no placeholder-shaped substring may ever appear in the streamed output."""
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "email me at 9876543210@ybl or call 9998887777")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "email me at 9876543210@ybl or call 9998887777")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
     rec = _EchoCloud()

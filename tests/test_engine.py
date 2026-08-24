@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from kage import cli, engine, runtime
+from kage import cli, engine, notes, runtime
 from fakes import RecordingCloud
 
 
@@ -22,7 +22,7 @@ def test_answer_once_local_no_gate(monkeypatch):
     """destination='ollama' must skip disclosure_gate and two_pass_gate entirely --
     local answers are not masked (only the cloud path is)."""
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
 
     def fake_disclosure_gate(*a, **kw):
@@ -45,7 +45,7 @@ def test_answer_once_cloud_gates_and_restores(monkeypatch):
     """destination != 'ollama' must mask PII under one shared map before the cloud
     call, and restore it in the final answer -- the F13 one-map invariant."""
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
 
@@ -92,7 +92,7 @@ def test_answer_once_arms_injection_guard(monkeypatch):
 
 def test_answer_once_local_provenance_fields(monkeypatch):
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "no sensitive info here")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
 
@@ -132,7 +132,7 @@ def test_answer_once_egressing_arms_empty_for_non_egressing_arm(monkeypatch):
 
 def test_answer_once_cloud_provenance_includes_egress_diff(monkeypatch):
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
 
@@ -149,7 +149,7 @@ def test_answer_once_cloud_provenance_includes_egress_diff(monkeypatch):
 
 def test_answer_once_cloud_dispatch_audit_never_leaks_real_pii(monkeypatch):
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
     audits = []
@@ -170,7 +170,7 @@ def test_answer_once_cloud_dispatch_audit_never_leaks_real_pii(monkeypatch):
 
 def test_answer_once_local_no_dispatch_audit(monkeypatch):
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "no sensitive info here")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
     audits = []
@@ -208,7 +208,7 @@ def test_answer_once_cloud_arm_masking_survives_into_chat_layer_seed(monkeypatch
     so it passed even against the pre-fix code (the chat-layer pass alone masked it,
     coincidentally producing the same count with no seeding at all)."""
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "no sensitive info here")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
 

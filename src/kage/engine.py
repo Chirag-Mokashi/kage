@@ -18,6 +18,7 @@ import urllib.request as _urllib_req
 
 from kage import arms as _arms
 from kage import cli as _cli
+from kage import notes as _notes
 from kage import runtime
 
 
@@ -33,10 +34,10 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
     sources = []
     for note_id, _proj, _created, path, _snip, section_title, char_start, char_end in rows:
         if char_start is not None and char_end is not None:
-            text = _cli._read_section(path, char_start, char_end)
+            text = _notes._read_section(path, char_start, char_end)
         else:
             try:
-                text = _cli._read_body(path)
+                text = _notes._read_body(path)
             except OSError:
                 text = ""
         if text:

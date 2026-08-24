@@ -27,7 +27,7 @@ from typer.testing import CliRunner
 from unittest import mock
 
 from contextlib import asynccontextmanager
-from kage import cli, cloud, runtime
+from kage import cli, cloud, notes, runtime
 from kage import privacy as kage_privacy
 from kage import embed as _embed_module
 from kage import identity as kage_identity
@@ -318,7 +318,7 @@ def test_search_hybrid_fuses_both_results(monkeypatch):
     monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [("A", "p", "t", "a.md", "snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [("B", "p", "t", "b.md", 0.9, "", 0, 10)])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "body")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "body")
     result = cli._search("hello", "p", 5)
     ids = [r[0] for r in result]
     assert "A" in ids
@@ -942,14 +942,15 @@ def test_window_by_pieces_tracks_positions():
         assert chunk["char_end"] > chunk["char_start"]
 
 
-# ── _read_section (Step 3) ──────────────────────────────────────────────────
+# ── notes._read_section (originally Step 3; cli._read_section retired, Cycle 38
+# Phase 1 Step 5) ────────────────────────────────────────────────────────────
 
 def test_read_section_returns_correct_slice(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "KAGE_HOME", tmp_path)
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
     (tmp_path / "memory").mkdir()
     (tmp_path / "memory" / "note.md").write_text("This is the body of the note.")
-    result = cli._read_section("memory/note.md", 5, 15)
+    result = notes._read_section("memory/note.md", 5, 15)
     assert result == "is the bod"
 
 
@@ -961,14 +962,14 @@ def test_read_section_with_frontmatter_file(monkeypatch, tmp_path):
         "---\ntitle: Test Note\n---\nThis is the body of the note."
     )
     # _read_body strips frontmatter + strips whitespace → body = "This is the body of the note."
-    result = cli._read_section("memory/note.md", 5, 15)
+    result = notes._read_section("memory/note.md", 5, 15)
     assert result == "is the bod"
 
 
 def test_read_section_returns_empty_on_missing_file(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "KAGE_HOME", tmp_path)
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
-    result = cli._read_section("memory/nonexistent.md", 0, 10)
+    result = notes._read_section("memory/nonexistent.md", 0, 10)
     assert result == ""
 
 
@@ -978,7 +979,7 @@ def test_read_section_full_body_slice(monkeypatch, tmp_path):
     (tmp_path / "memory").mkdir()
     body = "This is the body of the note."
     (tmp_path / "memory" / "note.md").write_text(body)
-    result = cli._read_section("memory/note.md", 0, len(body))
+    result = notes._read_section("memory/note.md", 0, len(body))
     assert result == body
 
 
@@ -1778,7 +1779,7 @@ def test_search_vec_only_row_excerpt_at_index4(monkeypatch):
     monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [("id1","proj","2024","p/x.md",0.42,"Intro",0,50)])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "hello world")
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "hello world")
     result = cli._search("q", None, 5)
     assert isinstance(result[0][4], str)
     assert result[0][4] == "hello world"
@@ -1821,7 +1822,7 @@ def test_ask_no_sources_suppresses_block(monkeypatch, tmp_path):
 def test_ask_uses_read_section_when_char_offsets_present(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip","Intro",5,50)])
-    monkeypatch.setattr(cli, "_read_section", lambda path, cs, ce: calls.append((path, cs, ce)) or "section text here")
+    monkeypatch.setattr(notes, "_read_section", lambda path, cs, ce: calls.append((path, cs, ce)) or "section text here")
     captured = []
     def fake_post(url, payload, **kw):
         captured.append(payload)
@@ -1838,7 +1839,7 @@ def test_ask_uses_read_section_when_char_offsets_present(monkeypatch, tmp_path):
 def test_ask_uses_read_body_when_no_char_offsets(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [("id1","proj","2024","p/x.md","snip",None,None,None)])
-    monkeypatch.setattr(cli, "_read_body", lambda path: calls.append(path) or "body text")
+    monkeypatch.setattr(notes, "_read_body", lambda path: calls.append(path) or "body text")
     captured = []
     def fake_post(url, payload, **kw):
         captured.append(payload)
@@ -2566,7 +2567,7 @@ def test_mcp_ask_uses_read_section_when_char_offsets_present(monkeypatch, tmp_pa
         ("id1", "proj", "2024", "memory/n.md", "snip", "Intro", 5, 50)
     ])
     read_calls = []
-    monkeypatch.setattr(cli, "_read_section",
+    monkeypatch.setattr(notes, "_read_section",
                         lambda path, cs, ce: read_calls.append((path, cs, ce)) or "section text")
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "answer"})
 
@@ -4957,7 +4958,7 @@ class TestChatCommand:
     def test_chat_restores_pii_in_answer(self, tmp_path, monkeypatch):
         self._setup(tmp_path, monkeypatch)
         monkeypatch.setattr("kage.cli._search", lambda *a, **kw: [("note-pii-3", "test", "2026-06-30T00:00:00", "memory/test/note-pii-3.md", "", None, None, None)])
-        monkeypatch.setattr("kage.cli._read_body", lambda path: "My email is pii-chat-test@secret.org")
+        monkeypatch.setattr("kage.notes._read_body", lambda path: "My email is pii-chat-test@secret.org")
         monkeypatch.setattr("kage.cli._disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
         monkeypatch.setattr("kage.cli._gate_conversation", lambda turns, cfg, identity, project: (turns, []))
         monkeypatch.setattr("kage.cli._answer", lambda question, history, context, destination, cfg: iter(["Your email is [EMAIL_1]"]))
@@ -4972,7 +4973,7 @@ def test_mcp_kage_ask_session_restores_pii_in_answer(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     session_id = cli._session_create('personal', None, 'claude')
     monkeypatch.setattr(cli, '_search', lambda *a, **kw: [("note-pii-4", "test", "2026-06-30T00:00:00", "memory/test/note-pii-4.md", "", None, None, None)])
-    monkeypatch.setattr(cli, '_read_body', lambda path: "My email is pii-mcpsession-test@secret.org")
+    monkeypatch.setattr(notes, '_read_body', lambda path: "My email is pii-mcpsession-test@secret.org")
     monkeypatch.setattr(cli, '_disclosure_gate', lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(cli, '_gate_conversation', lambda turns, cfg, identity, project: (turns, []))
     monkeypatch.setattr(cli, '_answer', lambda question, history, context, destination, cfg: iter(["Your email is [EMAIL_1]"]))
@@ -4984,7 +4985,7 @@ def test_mcp_kage_ask_session_restores_pii_in_answer(monkeypatch, tmp_path):
 def test_mcp_kage_ask_single_shot_restores_pii_in_answer(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, '_search', lambda *a, **kw: [("note-pii-5", "test", "2026-06-30T00:00:00", "memory/test/note-pii-5.md", "", None, None, None)])
-    monkeypatch.setattr(cli, '_read_body', lambda path: "My email is pii-mcpsingle-test@secret.org")
+    monkeypatch.setattr(notes, '_read_body', lambda path: "My email is pii-mcpsingle-test@secret.org")
     monkeypatch.setattr(cli, '_disclosure_gate', lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(cli, '_detect_arms', lambda *a, **kw: [])
     monkeypatch.setattr(cli, '_call_cloud', lambda provider, system, user_msg, cfg: "Your email is [EMAIL_1]")
@@ -5235,7 +5236,7 @@ class TestBudgetTrimIntegration:
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"ollama_num_ctx": 3600, "reserved_output": 100}))
         monkeypatch.setattr(cli, "_search", lambda *a, **kw: self._rows(5))
-        monkeypatch.setattr(cli, "_read_body", lambda path: "y" * 5000)
+        monkeypatch.setattr(notes, "_read_body", lambda path: "y" * 5000)
         captured = {}
         def fake_post_json(url, payload, *a, **kw):
             captured["prompt"] = payload["prompt"]
@@ -5249,7 +5250,7 @@ class TestBudgetTrimIntegration:
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"ollama_num_ctx": 3600, "reserved_output": 100}))
         monkeypatch.setattr(cli, "_search", lambda *a, **kw: self._rows(5))
-        monkeypatch.setattr(cli, "_read_body", lambda path: "y" * 5000)
+        monkeypatch.setattr(notes, "_read_body", lambda path: "y" * 5000)
         monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
         captured = {}
         def fake_cloud(_name, _system, user_msg, _cfg):
@@ -5264,7 +5265,7 @@ class TestBudgetTrimIntegration:
         h = self._setup(monkeypatch, tmp_path)
         (h / "config.json").write_text(json.dumps({"ollama_num_ctx": 3600, "reserved_output": 100}))
         monkeypatch.setattr(cli, "_search", lambda *a, **kw: self._rows(5))
-        monkeypatch.setattr(cli, "_read_body", lambda path: "y" * 5000)
+        monkeypatch.setattr(notes, "_read_body", lambda path: "y" * 5000)
         captured = []
         def fake_answer(question, history, context, destination, cfg):
             captured.append(context)
@@ -6730,7 +6731,7 @@ def test_ask_cloud_substitutes_pii_before_dispatch(monkeypatch, tmp_path):
     fake_row = ("note-pii-1", "test", "2026-06-30T00:00:00", "memory/test/note-pii-1.md", "", None, None, None)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [fake_row])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
-    monkeypatch.setattr(cli, "_read_body", lambda path: "My email is pii-subtest@secret.org")
+    monkeypatch.setattr(notes, "_read_body", lambda path: "My email is pii-subtest@secret.org")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     captured: dict = {}
     def fake_cloud(_provider, _system, user_msg, _cfg):
@@ -6748,7 +6749,7 @@ def test_ask_cloud_restores_pii_in_answer(monkeypatch, tmp_path):
     fake_row = ("note-pii-2", "test", "2026-06-30T00:00:00", "memory/test/note-pii-2.md", "", None, None, None)
     monkeypatch.setattr(cli, "_search", lambda *a, **kw: [fake_row])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
-    monkeypatch.setattr(cli, "_read_body", lambda path: "My email is pii-subtest@secret.org")
+    monkeypatch.setattr(notes, "_read_body", lambda path: "My email is pii-subtest@secret.org")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_call_cloud", lambda provider, system, user_msg, cfg: "Your email is [EMAIL_1]")
     r = CliRunner().invoke(cli.app, ["ask", "--cloud", "--provider", "claude", "what is my email?"])

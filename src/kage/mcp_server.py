@@ -10,6 +10,7 @@ from mcp.server.fastmcp import FastMCP
 
 from kage import cli as _cli
 from kage import http as _http
+from kage import notes as _notes
 from kage import runtime as _runtime
 
 mcp = FastMCP("kage")
@@ -148,10 +149,10 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
         note_ids_this_turn: list[str] = []
         for note_id, _proj, _created, path, _snip, section_title, char_start, char_end in rows:
             if char_start is not None and char_end is not None:
-                text = _cli._read_section(path, char_start, char_end)
+                text = _notes._read_section(path, char_start, char_end)
             else:
                 try:
-                    text = _cli._read_body(path)
+                    text = _notes._read_body(path)
                 except OSError:
                     text = ""
             if text:
@@ -235,10 +236,10 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
     sources: list[str] = []
     for note_id, _proj, _created, path, _snip, section_title, char_start, char_end in rows:
         if char_start is not None and char_end is not None:
-            text = _cli._read_section(path, char_start, char_end)
+            text = _notes._read_section(path, char_start, char_end)
         else:
             try:
-                text = _cli._read_body(path)
+                text = _notes._read_body(path)
             except OSError:
                 text = ""
         if text:

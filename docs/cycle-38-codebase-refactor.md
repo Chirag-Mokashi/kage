@@ -323,7 +323,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 destination was wrong: no such symbol exists there; real home is a new
 `identity.allowed_note_ids`, since the function's actual job is combining
 `identity.active_group` with `runtime.store.allowed_note_ids`, not retrieval logic
-— DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines — **DONE, 2026-08-25, see execution report below**) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
+— DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines — **DONE, 2026-08-25, see execution report below**) · 6d `_search_vec` (40 real lines — **DONE, 2026-08-25, see execution report below**) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
@@ -851,6 +851,74 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > the same pre-existing sparse `memory_identities` tagging state already documented
 > in Step 6a's execution report, not a new issue, and not worth re-diagnosing here
 > given the migrated tests already cover the real logic against a controlled DB.
+
+> **Step 6d execution report (2026-08-25) — same shape as 6c (a genuine ~40-line
+> move, `retrieval.py` didn't have this symbol before), plus one new architectural
+> decision this cycle hadn't needed yet: a real, deliberate call-back from
+> `retrieval.py` into `cli.py`.** `cli._search_vec` resolves the identity-wall
+> allow-set, then calls `_get_chroma()` (still in cli.py) to get a live ChromaDB
+> collection, queries it, deduplicates chunks by note_id keeping the
+> lowest-distance match, and returns 8-tuples. Confirmed via `git show` this was a
+> real 41-line function (def + body), not a shim.
+>
+> **Why `_get_chroma` did NOT move with it.** `_get_chroma` has 5 OTHER internal
+> cli.py callers beyond `_search_vec` (`_save`, `reindex`, `forget`, etc. — confirmed
+> via grep, corrected from an initial miscount of 6 caught by the cold review) and
+> **73 of its own test-patch sites** — a separate migration on a scale comparable to
+> this entire Step 6 cluster, never named anywhere in the B7.4 table.
+> Folding it into 6d would have silently tripled this sub-step's real scope; leaving
+> it in cli.py keeps 6d narrowly scoped to the one symbol the table actually names.
+> This means `retrieval._search_vec` must call back into `cli.py` — the reverse of
+> every other direction this cycle has moved in. Handled with a **lazy** `from kage
+> import cli as _cli` inside the function body (not at `retrieval.py`'s module
+> level, which would deadlock: `cli.py` already imports `retrieval` at ITS module
+> level, so a matching module-level import the other way would create a genuine
+> unresolvable cycle). By the time `_search_vec` is actually *called*, both modules
+> are already fully loaded — confirmed live, not just reasoned about: `from kage
+> import cli, retrieval` succeeds, and a real call to `retrieval._search_vec` with a
+> correctly-dimensioned (768-float) embedding against the actual `~/.kage` ChromaDB
+> collection returned real results end-to-end (`_get_chroma()` → real
+> `vector.collection` → real chromadb query), proving the call-back path is live,
+> not just importable. **This residual coupling is flagged here explicitly as a
+> known, deliberate scope boundary** — `_get_chroma`'s own eventual move (not
+> currently in this cycle's plan) would close the loop and let this lazy import be
+> deleted; it is not a regression or an architecture violation today, since cli.py
+> was always going to remain a real module in this system, just a thinner one.
+>
+> **Scope actually executed:** function moved byte-for-byte into `retrieval.py`
+> (right after `_search_fts`), with two changes beyond `_get_chroma`'s new lazy
+> import: the identity-wall resolution now uses the module-level `_identity` import
+> Step 6c already added (no new local import needed, unlike `_search_fts`'s
+> equivalent change) — everything else (the ChromaDB `where`/`count`/`query` calls,
+> the dedup-by-note_id loop, the 8-tuple return shape) is unchanged. cli.py's copy
+> deleted outright; its 1 internal call site (inside `_search`'s `run_vec` closure)
+> repointed to `_retrieval._search_vec(...)`. Confirmed via grep: zero external
+> readers of `_search_vec` outside cli.py/retrieval.py.
+>
+> **Test migration:** 21 sites in `test_cli.py` (7 `monkeypatch.setattr(cli,
+> "_search_vec", ...)` + 1 `mock.patch.object` + 13 direct `cli._search_vec(...)`
+> calls in dedicated behavioral tests) repointed to `retrieval`. **Deliberately left
+> unchanged**: every `monkeypatch.setattr(cli, "_get_chroma", ...)` site in those
+> same tests — `_get_chroma` never moved, so its patch target is still correctly
+> `cli`, and (per the live call-back check above) `retrieval._search_vec`'s lazy
+> `_cli._get_chroma()` reference resolves to that same patched module attribute at
+> call time. Also updated Phase 0's own effectiveness test in
+> `test_cli_surface_guard.py` (`test_allowed_note_ids_patch_reaches_search_vec`) —
+> its two direct `cli._search_vec(...)` calls became `retrieval._search_vec(...)`,
+> its docstring rewritten to describe the new home AND to explicitly call out that
+> the still-`cli`-targeted `_get_chroma` patch is itself proof the lazy call-back
+> path is genuinely live, not merely present — the exact "effectiveness rot"
+> discipline this file exists to enforce, applied to the new cross-module coupling
+> this step introduced, not just the symbol that moved. `_search_vec` was never in
+> any of `CLI_X_SYMBOLS`/`SCOUT_IMPORTS`/`WEBAPI_IMPORTS`, and no other test file
+> references it.
+>
+> **Net:** 1486/1486 tests passing on the first full-suite run after all edits.
+> `uvx ruff check` shows only the same 1 pre-existing error — no new regression.
+> `kage doctor` clean; the live 768-dim `retrieval._search_vec` round-trip described
+> above is the strongest live verification this cycle has run so far, since it
+> incidentally proves the new cli.py call-back path end-to-end against the real
+> ChromaDB collection, not just that the modules import cleanly.
 
 ### B7.5 Phase 2 — move the commands into a package
 

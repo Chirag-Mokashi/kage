@@ -317,7 +317,7 @@ def test_search_hybrid_fuses_both_results(monkeypatch):
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"embeddings": True}))
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("A", "p", "t", "a.md", "snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
-    monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [("B", "p", "t", "b.md", 0.9, "", 0, 10)])
+    monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [("B", "p", "t", "b.md", 0.9, "", 0, 10)])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "body")
     result = cli._search("hello", "p", 5)
     ids = [r[0] for r in result]
@@ -347,7 +347,7 @@ def test_search_vec_returns_correct_shape(monkeypatch):
             }
 
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeCollection())
-    result = cli._search_vec([0.1, 0.2], "p", 5)
+    result = retrieval._search_vec([0.1, 0.2], "p", 5)
     assert len(result) == 2
     assert len(result[0]) == 8   # 8-tuple: (note_id, project, created_at, path, score, title, cs, ce)
 
@@ -367,7 +367,7 @@ def test_search_vec_applies_project_filter(monkeypatch):
             ]], "distances": [[0.1]]}
 
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeCollection())
-    cli._search_vec([0.1], "projA", 5)
+    retrieval._search_vec([0.1], "projA", 5)
     assert "note_id" in captured["where"]
     assert set(captured["where"]["note_id"]["$in"]) == {"n1"}
 
@@ -380,7 +380,7 @@ def test_search_vec_returns_empty_on_empty_collection(monkeypatch):
         def get(self, where=None, include=None): return {"ids": []}
 
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeCollection())
-    assert cli._search_vec([0.1], "p", 5) == []
+    assert retrieval._search_vec([0.1], "p", 5) == []
 
 
 def test_search_vec_no_where_when_project_is_none(monkeypatch):
@@ -398,7 +398,7 @@ def test_search_vec_no_where_when_project_is_none(monkeypatch):
             ]], "distances": [[0.1]]}
 
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeCollection())
-    cli._search_vec([0.1], None, 5)
+    retrieval._search_vec([0.1], None, 5)
     assert "note_id" in captured["where"]
     assert set(captured["where"]["note_id"]["$in"]) == {"n1"}
 
@@ -1257,7 +1257,7 @@ def _fake_vec_coll(ids, metadatas, distances, project_ids=None, total_count=None
 def test_search_vec_returns_empty_when_no_docs(monkeypatch):
     monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: set())
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_vec_coll([], [], [], total_count=0))
-    assert cli._search_vec([0.1, 0.2], None, 10) == []
+    assert retrieval._search_vec([0.1, 0.2], None, 10) == []
 
 
 def test_search_vec_returns_8_tuples(monkeypatch):
@@ -1265,7 +1265,7 @@ def test_search_vec_returns_8_tuples(monkeypatch):
             "section_title": "Intro", "char_start": 0, "char_end": 100}
     monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_vec_coll(["n1_c0"], [meta], [0.1]))
-    result = cli._search_vec([0.1], None, 10)
+    result = retrieval._search_vec([0.1], None, 10)
     assert len(result) == 1
     assert len(result[0]) == 8
     note_id, proj, created, path, score, title, cs, ce = result[0]
@@ -1285,7 +1285,7 @@ def test_search_vec_deduplicates_chunks_by_note(monkeypatch):
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_vec_coll(
         ["n1_c0", "n1_c1"], [meta, meta2], [0.1, 0.3]
     ))
-    result = cli._search_vec([0.1], None, 10)
+    result = retrieval._search_vec([0.1], None, 10)
     assert len(result) == 1
     assert result[0][4] == 0.1   # lower distance kept
     assert result[0][5] == "A"   # section from best chunk
@@ -1301,7 +1301,7 @@ def test_search_vec_two_notes_both_returned(monkeypatch):
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_vec_coll(
         ["n1_c0", "n2_c0"], [meta_a, meta_b], [0.1, 0.2]
     ))
-    result = cli._search_vec([0.1], None, 10)
+    result = retrieval._search_vec([0.1], None, 10)
     assert len(result) == 2
 
 
@@ -1321,7 +1321,7 @@ def test_search_vec_per_project_count_uses_get_not_count(monkeypatch):
             return {"ids": [["n1_c0"]], "metadatas": [[meta]], "distances": [[0.1]]}
 
     monkeypatch.setattr(cli, "_get_chroma", lambda: Coll())
-    cli._search_vec([0.1], "proj", 10)
+    retrieval._search_vec([0.1], "proj", 10)
     assert queried_n[0] == 1   # capped at allowed-note chunk count, not total count
 
 
@@ -1488,7 +1488,7 @@ def test_vec_search_respects_project_partition(monkeypatch, tmp_path):
                     "content_path": "memory/note-B.md", "section_title": "", "char_start": 0, "char_end": 10}],
     )
 
-    result = cli._search_vec([1.0, 0.0, 0.0], "projA", 5)
+    result = retrieval._search_vec([1.0, 0.0, 0.0], "projA", 5)
     ids = [r[0] for r in result]
     assert "note-A" in ids
     assert "note-B" not in ids   # partition wall must hold in the vector path
@@ -1571,7 +1571,7 @@ def test_search_hybrid_snippet_for_vec_only_results(monkeypatch, tmp_path):
     md_path.write_text("---\nid: note-A\n---\n\nNeural networks and transformers for semantic search")
 
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [])  # FTS returns nothing
-    monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [
+    monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [
         ("note-A", "proj", "t", "memory/note-A.md", 0.95, "", 0, 100)  # 8-tuple vec row
     ])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
@@ -1596,7 +1596,7 @@ def test_search_handles_missing_markdown_during_snippet_gen(monkeypatch, tmp_pat
     monkeypatch.setattr(runtime, "config", Config(h))
 
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [
+    monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [
         ("note-X", "proj", "t", "memory/note-X.md", 0.9, "", 0, 100)  # markdown does NOT exist
     ])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
@@ -1621,7 +1621,7 @@ def test_search_hybrid_limit_applies_after_fusion(monkeypatch, tmp_path):
         ("C", "p", "t", "c.md", "snip-c"),
     ]
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: shared)
-    monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [
+    monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [
         ("A", "p", "t", "a.md", 0.9, "", 0, 10),
         ("B", "p", "t", "b.md", 0.8, "", 0, 10),
         ("C", "p", "t", "c.md", 0.7, "", 0, 10),
@@ -1752,7 +1752,7 @@ def test_search_embeddings_off_returns_8tuples(monkeypatch):
 def test_search_fts_rows_padded_to_8tuples(monkeypatch):
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [("id1","proj","2024","path/x.md","snip")])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
-    monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [])
     result = cli._search("q", None, 5)
     assert len(result[0]) == 8
     assert result[0][5] is None and result[0][6] is None and result[0][7] is None
@@ -1765,7 +1765,7 @@ def test_search_shared_id_fts_row_gets_section_fields_from_vec(monkeypatch):
     vec_row = ("id1", "proj", "2024", "path/x.md", 0.9, "Layer 3e", 100, 500)
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [fts_row])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
-    monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [vec_row])
+    monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [vec_row])
     result = cli._search("q", None, 5)
     assert len(result) == 1
     row = result[0]
@@ -1778,7 +1778,7 @@ def test_search_shared_id_fts_row_gets_section_fields_from_vec(monkeypatch):
 def test_search_vec_only_row_excerpt_at_index4(monkeypatch):
     monkeypatch.setattr(retrieval, "_search_fts", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
-    monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [("id1","proj","2024","p/x.md",0.42,"Intro",0,50)])
+    monkeypatch.setattr(retrieval, "_search_vec", lambda *a, **kw: [("id1","proj","2024","p/x.md",0.42,"Intro",0,50)])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "hello world")
     result = cli._search("q", None, 5)
     assert isinstance(result[0][4], str)
@@ -4145,7 +4145,7 @@ def test_search_rerank_on_calls_rerank_fts_fallback():
 def test_search_rerank_on_calls_rerank_hybrid():
     with mock.patch.object(type(runtime.config), "data", new_callable=mock.PropertyMock, return_value={"rerank": True}):
         with mock.patch.object(retrieval, "_search_fts", return_value=[("id1", "proj", "ts", "path", "snip")]):
-            with mock.patch.object(cli, "_search_vec", return_value=[("id1", "proj", "ts", "path", "snip", "title", 0, 10)]):
+            with mock.patch.object(retrieval, "_search_vec", return_value=[("id1", "proj", "ts", "path", "snip", "title", 0, 10)]):
                 with mock.patch.object(cli, "_embed", return_value=[0.1, 0.2]):
                     with mock.patch.object(retrieval, "_rrf_fuse", return_value=[("id1", "proj", "ts", "path", "snip")]):
                         with mock.patch.object(retrieval, "_rerank", return_value=["sentinel"]) as mock_rerank:
@@ -4158,7 +4158,7 @@ def test_search_rerank_on_calls_rerank_hybrid():
 
 def test_search_vec_returns_empty_when_no_allowed_ids(monkeypatch):
     monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: set())
-    result = cli._search_vec([0.1] * 4, None, 10)
+    result = retrieval._search_vec([0.1] * 4, None, 10)
     assert result == []
 
 
@@ -4176,7 +4176,7 @@ def test_search_vec_uses_allowed_ids_in_where_clause(monkeypatch):
     }
     monkeypatch.setattr(cli, "_get_chroma", lambda: mock_collection)
 
-    result = cli._search_vec([0.1] * 4, "kage", 5)
+    result = retrieval._search_vec([0.1] * 4, "kage", 5)
 
     mock_collection.get.assert_called_with(where={"note_id": {"$in": ANY}}, include=[])
     assert result[0][0] == "m1"
@@ -4189,7 +4189,7 @@ def test_search_vec_empty_collection_after_wall_filter(monkeypatch):
     mock_collection.get.return_value = {"ids": []}
     monkeypatch.setattr(cli, "_get_chroma", lambda: mock_collection)
 
-    result = cli._search_vec([0.1] * 4, None, 10)
+    result = retrieval._search_vec([0.1] * 4, None, 10)
     assert result == []
 
 

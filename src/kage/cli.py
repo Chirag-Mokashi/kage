@@ -331,7 +331,7 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
         rows = [(*row, None, None, None) for row in _retrieval._search_fts(query, project, limit, any_terms, identity)]
         return _retrieval._rerank(rows, query, limit) if use_rerank else rows
     def run_fts(): return _retrieval._search_fts(query, project, pool, any_terms, identity)
-    def run_vec(): return _search_vec(_embed(query), project, pool, identity)
+    def run_vec(): return _retrieval._search_vec(_embed(query), project, pool, identity)
     with ThreadPoolExecutor(max_workers=2) as executor:
         fts_future = executor.submit(run_fts)
         vec_future = executor.submit(run_vec)
@@ -502,49 +502,6 @@ def _embed(text: str) -> list[float]:
 def _get_chroma():
     cfg = runtime.config.data
     return runtime.vector.collection(runtime.config.chroma_dir, cfg.get("embed_model", "nomic-embed-text"))
-
-
-def _search_vec(query_vec: list[float], project: str | None, limit: int, identity: str = "personal") -> list:
-    from kage import identity as _id
-    allowed = _id.allowed_note_ids(identity, project)
-    if not allowed:
-        return []
-    collection = _get_chroma()
-    where = {"note_id": {"$in": list(allowed)}}
-    count = len(collection.get(where=where, include=[])["ids"])
-    if count == 0:
-        return []
-    n_results = min(limit, count)
-    results = collection.query(
-        query_embeddings=[query_vec],
-        n_results=n_results,
-        where=where,
-        include=["metadatas", "distances"],
-    )
-    ids = results["ids"][0]
-    metadatas = results["metadatas"][0]
-    distances = results["distances"][0]
-
-    # Deduplicate by note_id; keep best chunk (lowest distance = highest similarity) per note
-    note_best: dict[str, tuple] = {}
-    for mid, meta, dist in zip(ids, metadatas, distances):
-        note_id = meta.get("note_id")
-        if note_id not in note_best or dist < note_best[note_id][0]:
-            note_best[note_id] = (dist, meta)
-
-    return [
-        (
-            note_id,
-            meta.get("project"),
-            meta.get("created_at"),
-            meta.get("content_path"),
-            dist,
-            meta.get("section_title"),
-            meta.get("char_start"),
-            meta.get("char_end"),
-        )
-        for note_id, (dist, meta) in note_best.items()
-    ]
 
 
 def _ollama_status(cfg: dict, model: str) -> tuple[bool, str]:

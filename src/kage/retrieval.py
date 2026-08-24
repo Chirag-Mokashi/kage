@@ -40,6 +40,53 @@ def _search_fts(query: str, project: str | None, limit: int, any_terms: bool = F
         conn.close()
 
 
+def _search_vec(query_vec: list[float], project: str | None, limit: int, identity: str = "personal") -> list:
+    allowed = _identity.allowed_note_ids(identity, project)
+    if not allowed:
+        return []
+    # cli._get_chroma() stays in cli.py (not part of this move -- it has 6 other
+    # internal callers and 73 test-patch sites of its own, a separate migration).
+    # Lazy import here avoids a circular import: cli.py imports retrieval at
+    # module level, so retrieval can only reach back into cli lazily, at call time.
+    from kage import cli as _cli
+    collection = _cli._get_chroma()
+    where = {"note_id": {"$in": list(allowed)}}
+    count = len(collection.get(where=where, include=[])["ids"])
+    if count == 0:
+        return []
+    n_results = min(limit, count)
+    results = collection.query(
+        query_embeddings=[query_vec],
+        n_results=n_results,
+        where=where,
+        include=["metadatas", "distances"],
+    )
+    ids = results["ids"][0]
+    metadatas = results["metadatas"][0]
+    distances = results["distances"][0]
+
+    # Deduplicate by note_id; keep best chunk (lowest distance = highest similarity) per note
+    note_best: dict[str, tuple] = {}
+    for mid, meta, dist in zip(ids, metadatas, distances):
+        note_id = meta.get("note_id")
+        if note_id not in note_best or dist < note_best[note_id][0]:
+            note_best[note_id] = (dist, meta)
+
+    return [
+        (
+            note_id,
+            meta.get("project"),
+            meta.get("created_at"),
+            meta.get("content_path"),
+            dist,
+            meta.get("section_title"),
+            meta.get("char_start"),
+            meta.get("char_end"),
+        )
+        for note_id, (dist, meta) in note_best.items()
+    ]
+
+
 def _rrf_fuse(fts_rows: list, vec_rows: list, k: int = 60) -> list:
     """Merge FTS5 and vector candidates via Reciprocal Rank Fusion; caller slices to limit."""
     fts_n, vec_n = len(fts_rows), len(vec_rows)

@@ -1976,6 +1976,67 @@ def test_call_cloud_network_error_raises_cloud_error(monkeypatch):
         cli._call_cloud("openai", "sys", "msg", {})
 
 
+# Cycle 62 D1: response_format passthrough -- test-harness generation contract.
+def test_call_cloud_response_format_omitted_when_not_requested(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "oai-key")
+    calls = []
+    monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"choices": [{"message": {"content": "ans"}}]})
+    cli._call_cloud("openai", "sys", "msg", {})
+    assert "response_format" not in calls[0]
+
+
+def test_call_cloud_openai_compat_response_format_passed_through(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "oai-key")
+    calls = []
+    monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"choices": [{"message": {"content": "ans"}}]})
+    schema = {"type": "json_schema", "json_schema": {"name": "x", "schema": {}}}
+    cli._call_cloud("openai", "sys", "msg", {}, response_format=schema)
+    assert calls[0]["response_format"] == schema
+
+
+def test_call_cloud_gemini_response_format_becomes_generation_config(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-key")
+    calls = []
+    monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"candidates": [{"content": {"parts": [{"text": "ans"}]}}]})
+    schema = {"type": "OBJECT", "properties": {"code": {"type": "STRING"}}}
+    cli._call_cloud("gemini", "sys", "msg", {}, response_format=schema)
+    assert calls[0]["generationConfig"]["responseSchema"] == schema
+    assert calls[0]["generationConfig"]["responseMimeType"] == "application/json"
+
+
+def test_call_cloud_gemini_no_generation_config_when_response_format_omitted(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-key")
+    calls = []
+    monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"candidates": [{"content": {"parts": [{"text": "ans"}]}}]})
+    cli._call_cloud("gemini", "sys", "msg", {})
+    assert "generationConfig" not in calls[0]
+
+
+def test_call_cloud_claude_response_format_raises_not_implemented(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(cloud, "_post_json", lambda *a, **kw: {"content": [{"text": "ans"}]})
+    schema = {"type": "json_schema", "json_schema": {"name": "x", "schema": {}}}
+    with pytest.raises(cli.CloudError, match="not implemented"):
+        cli._call_cloud("claude", "sys", "msg", {}, response_format=schema)
+
+
+def test_call_cloud_claude_still_works_without_response_format(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(cloud, "_post_json", lambda *a, **kw: {"content": [{"text": "ans"}]})
+    result = cli._call_cloud("claude", "sys", "msg", {})
+    assert result == "ans"
+
+
+def test_call_cloud_shell_llm_response_format_accepted_and_ignored(monkeypatch, tmp_path):
+    fake_cmd = tmp_path / "fake-shell-llm"
+    fake_cmd.write_text("#!/bin/sh\necho ans\n")
+    fake_cmd.chmod(0o755)
+    cfg = {"providers": {"shell-test": {"type": "shell-llm", "command": str(fake_cmd), "model": "m"}}}
+    schema = {"type": "json_schema", "json_schema": {"name": "x", "schema": {}}}
+    result = cli._call_cloud("shell-test", "sys", "msg", cfg, response_format=schema)
+    assert result == "ans"
+
+
 # ── ask --provider (Cycle 5 Step 2) ──────────────────────────────────────
 
 def test_ask_cloud_default_provider_is_claude(monkeypatch, tmp_path):

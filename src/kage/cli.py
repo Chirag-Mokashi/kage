@@ -398,13 +398,15 @@ def _post_json(url: str, payload: dict, headers: dict | None = None, timeout: in
 # while existing cli._call_cloud / cli._call_cloud_chat patches keep working unchanged.
 
 
-def _call_cloud(provider_name: str, system: str, user_msg: str, cfg: dict) -> str:
+def _call_cloud(provider_name: str, system: str, user_msg: str, cfg: dict, *, response_format: dict | None = None) -> str:
     """Single-message dispatch — thin wrapper over _call_cloud_chat."""
-    return _call_cloud_chat(provider_name, system, [{"role": "user", "content": user_msg}], cfg)
+    return _call_cloud_chat(provider_name, system, [{"role": "user", "content": user_msg}], cfg, response_format=response_format)
 
 
-def _call_cloud_chat(provider_name: str, system: str, messages: list[dict], cfg: dict) -> str:
+def _call_cloud_chat(provider_name: str, system: str, messages: list[dict], cfg: dict, *, response_format: dict | None = None) -> str:
     """Multi-turn chat dispatch → the cloud egress sink (runtime.cloud.complete)."""
+    if response_format is not None:
+        return runtime.cloud.complete(provider_name, system, messages, cfg, response_format=response_format)
     return runtime.cloud.complete(provider_name, system, messages, cfg)
 
 

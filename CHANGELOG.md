@@ -13,6 +13,65 @@ Cycle 51.1 hotfix shipped in immediate succession and are recorded together
 under `0.51.0`), and `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
 recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`).
 
+## [0.59.0] — 2026-08-24
+
+Covers Cycle 62 — test-harness integrity, closing out the `TEST_TARGETS.md` probe
+campaign's real finding: the harness scoring generated test scripts couldn't tell a real
+test from one that cannot fail. The campaign had reached "101/106 checked," but only 72 of
+those marks had verifiable evidence behind them — 31% of generated probe scripts (32 of
+103) asserted only on a subprocess's exit code, because that was literally what the old
+pass criterion rewarded. Two changes close the gap. First, `cloud.py`'s three dispatch
+functions (`_dispatch_claude`, `_dispatch_openai_compat`, `_dispatch_gemini`) gain an
+optional, keyword-only `response_format` parameter, threaded through the full call chain
+(`cli._call_cloud`/`_call_cloud_chat` → `cloud.CloudClient.complete()`), letting the
+harness request schema-constrained JSON (`{code, behavior_asserted, failure_mode}`)
+instead of parsing free text — live-verified against OpenRouter, Mistral, and Gemini's
+real wire shapes; Claude's dispatch fails loud with `CloudError` rather than guessing an
+unverified shape, since claude isn't in the harness's generation pool and no
+`ANTHROPIC_API_KEY` was available to check one live. Second, a new AST-based junk
+detector (`scripts/probes/self_correcting_pipeline.py`) statically rejects a generated
+script whose only failure-detecting logic checks a returncode, with nothing asserted
+against real content (stdout/stderr/a file/a literal value) — structural rejection before
+a junk script ever reaches execution, not a post-hoc grade.
+
+The detector itself is the story of this cycle: it survived **four** independent
+adversarial review rounds after first "working," each one finding a real bug the prior
+rounds missed, live-reproduced before and after each fix. Round 1 found the naive
+per-line returncode check completely missed the dominant `if x.returncode != 0:
+sys.exit()` idiom (condition and exit on separate lines) — two already-checked items,
+`probe_target_30.py`/`probe_target_33.py`, had passed on nothing at all. The AST rewrite
+that followed missed the ternary idiom (`"PASS" if <check> else "FAIL"`, 22 of that
+rewrite's own 32 flagged files were false positives) and was trivially defeated by the
+near-universal `if __name__ == "__main__":` guard being read as "real content." Round 2
+fixed both, then missed a 2-hop boolean-flag chain (`safe = not leak; leak = "write" in
+out or "write" in err`) in a real generated script. Round 3, the mandatory consolidated
+pre-PR review, found `ast.walk`'s traversal is breadth-first, not source order, so a
+shallower-but-earlier assignment could be silently picked over a deeper-but-textually-
+later one that was the actual final value. Round 4 — run fresh, deliberately not trusted
+as "already reviewed," after the cycle doc had first been marked complete — found the
+name-resolution helper had no function/scope boundary at all: an unrelated, even
+never-called, helper function reusing a flag name like `ok` could hijack resolution of
+the real check in either direction. Fixed with a new `_scope_of` helper (a manual
+parent-scope descent, since `ast` gives no parent pointers) restricting resolution to the
+enclosing function or module of the usage site. Every round's fix was re-verified against
+all prior regression cases plus a full 103-file corpus re-scan before being trusted; the
+final corpus count (16/103 flagged as returncode-only junk) was unchanged across rounds 3
+and 4, confirming neither of the last two bugs had actually corrupted a real
+classification — both were latent risks for future generated code, not silent damage
+already done.
+
+Running the fixed detector as a full static sweep over the campaign's 80 then-checked
+items (not a sample) reopened 14 more genuine false passes on top of the 12 already
+caught live via targeted re-runs, plus 3 items that had been checked on nothing at all
+and 9 more whose generation providers (`openrouter-fast`, `gemini`) turned out to be
+dead (confirmed live via direct `HTTP 404`s). Honest completion number, restated in
+`TEST_TARGETS.md`: **66 of 106 (62%)**, not the campaign's believed 101/106. D8's
+originally-planned fresh 15-item live control-set re-run was replaced, by explicit
+agreement, with a write-up of the already-gathered static-sweep-plus-two-live-runs
+evidence — the control set had been mostly overtaken by the same-day fixes, and the full
+static sweep is stronger evidence than a fresh sample would have been. Full suite: 1480
+passed throughout.
+
 ## [0.58.0] — 2026-08-22
 
 Covers Cycle 61 — live screen context, giving kage's chat endpoint an on-demand, live

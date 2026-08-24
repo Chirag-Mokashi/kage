@@ -73,6 +73,34 @@ locked, not backlog.)*
   #6/#7: Scout/Librarian/Monitor/arms aren't callable from the cockpit at all until this
   exists (quota-pool cloud allowlist for Scout/Librarian/router).
 
+## Known bugs — confirmed live 2026-08-22/23
+
+- [ ] **Two more `PROVIDER_POOL` generation providers are dead: `openrouter-fast` and
+  `gemini`.** Found live during Cycle 62's D7/D8 27-item re-verification run
+  (2026-08-22/23): both returned `HTTP Error 404: Not Found` on every call, confirmed
+  again directly via `cli._call_cloud()` outside the harness. `openrouter-fast`'s
+  configured model (`openai/gpt-oss-20b:free`) appears discontinued on OpenRouter's free
+  tier, same failure class as the already-known-dead `openrouter-code`/`openrouter-long`.
+  `gemini`'s failure has a different, deeper root cause: its provider entry in
+  `~/.kage/config.json` was lost in the `~/.kage` deletion incident and never restored, so
+  it now falls back to `cloud.py`'s `DEFAULT_PROVIDERS["gemini"]` hardcoded model
+  (`gemini-2.0-flash`), which is itself now 404 — this is a real, out-of-scope `cloud.py`
+  bug (a stale hardcoded default model), separate from anything Cycle 62 touches. Removed
+  both from `PROVIDER_POOL` in `self_correcting_pipeline.py` (2026-08-23) as the pragmatic
+  harness-level fix; `cloud.py`'s stale default is left for its own cycle.
+- [ ] **`openrouter/free` (the router-alias model string, not a specific model) silently
+  ignores `response_format` on some backing models.** Found live during Cycle 62's D1
+  execution: an identical request with a `json_schema` `response_format` landed on
+  `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` in one call (honored the schema,
+  clean JSON) and `poolside/laguna-s-2.1:free` in another (ignored it entirely, returned
+  markdown-wrapped prose, no error from OpenRouter either way). The alias rotates which
+  real model serves a request; not every backing model supports structured output, and
+  OpenRouter does not surface that as an error — it just degrades silently. Cycle 62's
+  D3 junk-rejection / unparseable-output retry already provides a safety net for this
+  (a script that doesn't parse as the required schema fails and retries), but it's worth
+  naming directly: any code relying on `openrouter/free` honoring `response_format`
+  should not assume every call succeeds structurally, only that failures are detectable.
+
 ## Known bugs — confirmed live 2026-08-04, RE-CHECK BEFORE TRUSTING
 
 Several sibling items from the same sweep have since shipped (markdown rendering → Cycle 55;
@@ -719,19 +747,19 @@ re-verified.
   above into properly-numbered pitch docs, one at a time as each gets drafted (per the
   doc-naming rule's "assigned at draft time" clause) — not speculatively in bulk.
 
-- [ ] **Cycle 62 — test-harness integrity.** `[proposed, not started]` — drafted
-  2026-08-21, revised to v2 2026-08-22 after 2 rounds of independent cold review, see
-  [cycle-62](cycle-62-test-harness-integrity.md). The `TEST_TARGETS.md` probe campaign
-  reached "101/106 checked" while only 72 marks had evidence behind them; 31% of generated
-  probe scripts (32 of 103) assert only on exit code, because that is literally what the
-  harness's pass criterion rewards. Mostly probe tooling (ungated), **except one small
-  additive slice: `cloud.py`'s 3 dispatch functions gain an optional `response_format`
-  param, which goes through the full 7-step gate** — the pitch's v1 claim that no
-  `src/kage/` file was touched was wrong and is retracted in v2. Mechanism verified live
-  before drafting: all 3 providers support constrained structured output, and forcing a
-  declared `behavior_asserted`/`failure_mode` turned the exact script that produced the #68
-  false positive into one with a real assertion. **Does not include** the kage product bugs
-  the campaign found (calendar-queue HITL gap, `import` dedup) — those need their own cycle.
+- [x] ~~**Cycle 62 — test-harness integrity.**~~ **SHIPPED 2026-08-24**, see
+  [cycle-62](cycle-62-test-harness-integrity.md). Drafted 2026-08-21, v3 by 2026-08-22 after
+  2 independent pitch-level cold-review rounds. `cloud.py`'s 3 dispatch functions gained an
+  optional `response_format` param (7-step-gated); the harness's `_returncode_only_assertion`
+  AST detector went through **4** independent adversarial review rounds post-implementation,
+  each finding a real bug the prior rounds missed (missing `ast.IfExp` support + a `__name__`
+  false-negative; a 2-hop boolean-flag chain; a breadth-first-vs-source-order bug in
+  `_resolve_name`; and a 4th, run fresh after the doc was first marked SHIPPED, finding
+  `_resolve_name` had no function/scope boundary at all — fixed with a new `_scope_of`
+  helper). Honest completion number restated in `TEST_TARGETS.md`: 66/106 (62%), not the
+  campaign's believed 101/106. Full suite: 1480 passed. **Does not include** the kage
+  product bugs the campaign found (calendar-queue HITL gap, `import` dedup) — those still
+  need their own cycle.
 
 ---
 

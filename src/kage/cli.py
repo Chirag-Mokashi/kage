@@ -69,12 +69,50 @@ _websearch_app = typer.Typer(help="Websearch arm (SearXNG) commands.")
 app.add_typer(_websearch_app, name="websearch")
 
 # ── Layout ────────────────────────────────────────────────────────────────
-KAGE_HOME = Path(os.environ.get("KAGE_HOME") or Path.home() / ".kage")  # override for relocation/tests
-MEMORY_DIR = KAGE_HOME / "memory"          # 5A: markdown source of truth (#70)
-INDEX_DIR = KAGE_HOME / "indexes"
-DB_PATH = INDEX_DIR / "kage.db"            # 5B: derived SQLite index (#71)
-CONFIG_PATH = KAGE_HOME / "config.json"
-CHROMA_DIR  = KAGE_HOME / "chroma"
+# KAGE_HOME/MEMORY_DIR/INDEX_DIR/DB_PATH/CONFIG_PATH/CHROMA_DIR now live on
+# runtime.config (Cycle 38 Phase 1 Step 1) -- see the module __getattr__
+# below for the external back-compat shim. Internal code reads
+# runtime.config.<x> directly since __getattr__ never fires for a module's
+# own bare-name lookups (PEP 562 only intercepts external attribute access).
+
+_PATH_ATTRS = {
+    "KAGE_HOME": lambda: runtime.config.home,
+    "MEMORY_DIR": lambda: runtime.config.memory_dir,
+    "INDEX_DIR": lambda: runtime.config.index_dir,
+    "DB_PATH": lambda: runtime.config.db_path,
+    "CONFIG_PATH": lambda: runtime.config.config_path,
+    "CHROMA_DIR": lambda: runtime.config.chroma_dir,
+}
+
+
+def __getattr__(name: str):
+    """PEP 562 back-compat shim (Cycle 38 Phase 1 Step 1). Any external reader
+    of cli.KAGE_HOME etc. still gets a live value tracking runtime.config.
+    monkeypatch.setattr(cli, "KAGE_HOME", val) still works too -- it creates a
+    real module attribute, which normal lookup finds before __getattr__ ever
+    runs -- but that override no longer reaches cli.py's OWN internal code,
+    which reads runtime.config directly; patch runtime.config instead to
+    affect cli.py's real behavior.
+
+    Test-suite gotcha (confirmed, zero production impact): pytest's
+    monkeypatch.setattr/undo restores an attribute to a SNAPSHOTTED VALUE, not
+    a delattr -- because hasattr(cli, "KAGE_HOME") is True here even before
+    anything patches it, monkeypatch believes the attribute already existed.
+    So the FIRST test in a session that does
+    monkeypatch.setattr(cli, "KAGE_HOME", val) leaves a permanent, stale
+    cli.__dict__["KAGE_HOME"] entry behind after its own teardown, silently
+    defeating this shim's live-tracking for every later test that reads the
+    name without repatching it. Never happens in real usage -- nothing in
+    real kage ever monkeypatches itself -- but a test that needs to observe
+    genuinely live __getattr__ behavior must first clear any inherited
+    poisoning with monkeypatch.delattr(cli, name, raising=False); see
+    tests/test_cli_surface_guard.py's
+    test_path_attrs_getattr_shim_tracks_runtime_config for the confirmed repro.
+    """
+    try:
+        return _PATH_ATTRS[name]()
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
 
 # ── Arm routing forwarders ────────────────────────────────────────────────
 async def _call_arm(*a, **kw): return await _arms._call_arm(*a, **kw)
@@ -104,17 +142,17 @@ def init() -> None:
     created: list[Path] = []
     existed: list[Path] = []
 
-    for d in (KAGE_HOME, MEMORY_DIR, INDEX_DIR, CHROMA_DIR):
+    for d in (runtime.config.home, runtime.config.memory_dir, runtime.config.index_dir, runtime.config.chroma_dir):
         if d.exists():
             existed.append(d)
         else:
             d.mkdir(parents=True, exist_ok=True)
             created.append(d)
 
-    if CONFIG_PATH.exists():
-        existed.append(CONFIG_PATH)
+    if runtime.config.config_path.exists():
+        existed.append(runtime.config.config_path)
     else:
-        CONFIG_PATH.write_text(
+        runtime.config.config_path.write_text(
             json.dumps(
                 {
                     "version": "0.1.0",
@@ -128,11 +166,11 @@ def init() -> None:
             )
             + "\n"
         )
-        created.append(CONFIG_PATH)
+        created.append(runtime.config.config_path)
 
-    db_is_new = not DB_PATH.exists()
+    db_is_new = not runtime.config.db_path.exists()
     runtime.store.init_schema()
-    (created if db_is_new else existed).append(DB_PATH)
+    (created if db_is_new else existed).append(runtime.config.db_path)
 
     for p in created:
         typer.echo(f"  ✓ created   {_disp(p)}   (local)")
@@ -140,7 +178,7 @@ def init() -> None:
         typer.echo(f"  • exists    {_disp(p)}")
 
     typer.echo(
-        f"\n✓ kage is ready. Everything lives in {_disp(KAGE_HOME)} — "
+        f"\n✓ kage is ready. Everything lives in {_disp(runtime.config.home)} — "
         "100% on your Mac, nothing has left it."
     )
     typer.echo('  next:  kage remember "..."   ·   kage recall "..."   ·   kage status')
@@ -148,7 +186,7 @@ def init() -> None:
 
 def _require_init() -> None:
     """Bail with a friendly message if kage hasn't been set up."""
-    if not DB_PATH.exists():
+    if not runtime.config.db_path.exists():
         typer.echo("kage isn't set up yet. Run:  kage init", err=True)
         raise typer.Exit(code=1)
 
@@ -232,7 +270,7 @@ def _save(
     for ident in identities:
         front += f"  - {ident}\n"
     front += f"state: {state}\n"
-    (KAGE_HOME / rel_path).write_text(front + "---\n\n" + text.rstrip() + "\n")
+    (runtime.config.home / rel_path).write_text(front + "---\n\n" + text.rstrip() + "\n")
 
     body = text.strip()
     chunks = _chunk_note(body)
@@ -533,7 +571,7 @@ def _embed(text: str) -> list[float]:
 
 def _get_chroma():
     cfg = _config()
-    return runtime.vector.collection(CHROMA_DIR, cfg.get("embed_model", "nomic-embed-text"))
+    return runtime.vector.collection(runtime.config.chroma_dir, cfg.get("embed_model", "nomic-embed-text"))
 
 
 def _get_reranker():
@@ -700,7 +738,7 @@ def remember(
 
     mem_id = _save(text, project, local_only=local, identities=[_id.active_group(identity)], state=state)
     suffix = "  [local-only]" if local else ""
-    typer.echo(f"  ✓ saved   {_disp(KAGE_HOME / f'memory/{mem_id}.md')}   [{mem_id}]   (local){suffix}")
+    typer.echo(f"  ✓ saved   {_disp(runtime.config.home / f'memory/{mem_id}.md')}   [{mem_id}]   (local){suffix}")
 
 
 @app.command(name="import")
@@ -755,7 +793,7 @@ def import_(
 def _reindex_force() -> dict:
     lines = []
     import chromadb as _chromadb
-    client = _chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = _chromadb.PersistentClient(path=str(runtime.config.chroma_dir))
     try:
         client.delete_collection("chunks")
     except Exception:
@@ -996,7 +1034,7 @@ def recall(
     typer.echo(f"\n{len(rows)} match(es):\n")
     for mem_id, proj, created, path, snip, *_ in rows:
         typer.echo(f"  • [{proj or 'no-project'}] {snip}")
-        typer.echo(f"    {created}   {_disp(KAGE_HOME / path)}   [{mem_id}]\n")
+        typer.echo(f"    {created}   {_disp(runtime.config.home / path)}   [{mem_id}]\n")
 
 
 # DORMANT (Cycle 11) — see arms._get_google_token banner. Inert until a refresh_token exists.
@@ -1053,7 +1091,7 @@ def arm_auth() -> None:
         raise typer.Exit(code=1)
     cfg.setdefault("google_oauth", {})
     cfg["google_oauth"]["refresh_token"] = refresh_token
-    CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n")
+    runtime.config.config_path.write_text(json.dumps(cfg, indent=2) + "\n")
     typer.echo("✓ Refresh token saved to config.json — Google arms are ready.")
 
 
@@ -1418,7 +1456,7 @@ def ask(
         url = cfg.get("ollama_url", "http://localhost:11434") + "/api/generate"
         typer.echo(f"· asking {model} ({len(rows)} note(s) as context)…\n")
         from kage.learn import load_learned_prompt as _load_lp
-        _learned = _load_lp(task_class, home=KAGE_HOME)
+        _learned = _load_lp(task_class, home=runtime.config.home)
         if _learned:
             system = system + f"\n\n[kage learned rules — {task_class}]\n{_learned}"
         _bar_line = f"[{context_bar}]\n" if context_bar else ""
@@ -1464,7 +1502,7 @@ def ask(
     elif not no_sources and sources:
         typer.echo("\nSources:")
         for note_id, path, section_title in sources:
-            label = f"§ {section_title}" if section_title else _disp(KAGE_HOME / path)
+            label = f"§ {section_title}" if section_title else _disp(runtime.config.home / path)
             typer.echo(f"  • {note_id}  {label}")
 
 
@@ -1517,7 +1555,7 @@ def forget(
         # of what was actually retrieved at the time -- not a live reference. Rewriting it to hide
         # that a since-deleted note was once used would falsify that history. (Cycle 49.)
         conn.commit()
-        (KAGE_HOME / path).unlink(missing_ok=True)  # remove the source of truth
+        (runtime.config.home / path).unlink(missing_ok=True)  # remove the source of truth
     finally:
         conn.close()
 
@@ -1538,7 +1576,7 @@ def status(
     """Show what kage holds and where it lives."""
     _require_init()
 
-    _audit_path = KAGE_HOME / "audit.jsonl"
+    _audit_path = runtime.config.home / "audit.jsonl"
     if audit:
         if not _audit_path.exists():
             typer.echo(f"  no audit log yet — {_disp(_audit_path)}")
@@ -1576,10 +1614,10 @@ def status(
         conn.close()
 
     try:
-        version = json.loads(CONFIG_PATH.read_text()).get("version", "?")
+        version = json.loads(runtime.config.config_path.read_text()).get("version", "?")
     except (OSError, ValueError):
         version = "?"
-    db_kb = DB_PATH.stat().st_size / 1024 if DB_PATH.exists() else 0.0
+    db_kb = runtime.config.db_path.stat().st_size / 1024 if runtime.config.db_path.exists() else 0.0
     lo_suffix = f"  ({local_only_total} local-only)" if local_only_total else ""
 
     _ac_identity, _ac_project, _ac_source = _resolve_context(None, None)
@@ -1596,11 +1634,11 @@ def status(
             f"  3a       {_hit_rate}% project-inference hit-rate  "
             f"({_inf_total - _inf_misses}/{_inf_total} kept)"
         )
-    typer.echo(f"  store    {_disp(KAGE_HOME)}   (config v{version})")
+    typer.echo(f"  store    {_disp(runtime.config.home)}   (config v{version})")
     typer.echo(f"  memory   {total} note(s) across {len(by_proj)} project(s){lo_suffix}")
     for p, c in by_proj:
         typer.echo(f"             {c:>4}  {p}")
-    typer.echo(f"  index    {_disp(DB_PATH)}   ({db_kb:.0f} KB)")
+    typer.echo(f"  index    {_disp(runtime.config.db_path)}   ({db_kb:.0f} KB)")
     _cfg = _config()
     provider_name = _cfg.get("cloud_provider", "claude")
     _default_pcfg = DEFAULT_PROVIDERS.get(provider_name, {})
@@ -1608,7 +1646,7 @@ def status(
     _pcfg = {**_default_pcfg, **_user_pcfg}
     cloud_model = _pcfg.get("model", provider_name)
     typer.echo(f"  model    {_cfg.get('model', 'qwen3:14b')} local · {cloud_model} via {provider_name} (--cloud)")
-    free_gb = shutil.disk_usage(KAGE_HOME).free / 1e9
+    free_gb = shutil.disk_usage(runtime.config.home).free / 1e9
     typer.echo(f"  disk     {free_gb:.0f} GB free")
     arms_cfg = _cfg.get("arms", {})
     if arms_cfg:
@@ -1642,18 +1680,18 @@ def doctor() -> None:
     """Check kage's setup and flag anything broken (with how to fix it)."""
     checks: list[tuple[bool, str, str]] = []  # (ok, label, fix-hint)
 
-    store_ok = KAGE_HOME.exists() and MEMORY_DIR.exists() and INDEX_DIR.exists()
+    store_ok = runtime.config.home.exists() and runtime.config.memory_dir.exists() and runtime.config.index_dir.exists()
     checks.append((store_ok, "store layout (~/.kage)", "run: kage init"))
 
     try:
-        json.loads(CONFIG_PATH.read_text())
+        json.loads(runtime.config.config_path.read_text())
         cfg_ok = True
     except (OSError, ValueError):
         cfg_ok = False
     checks.append((cfg_ok, "config.json readable", "run: kage init"))
 
     db_ok, idx_count = False, 0
-    if DB_PATH.exists():
+    if runtime.config.db_path.exists():
         try:
             conn = _connect()
             tables = {r[0] for r in conn.execute(
@@ -1667,7 +1705,7 @@ def doctor() -> None:
             db_ok = False
     checks.append((db_ok, "database + schema", "run: kage init"))
 
-    md_count = len(list(MEMORY_DIR.glob("*.md"))) if MEMORY_DIR.exists() else 0
+    md_count = len(list(runtime.config.memory_dir.glob("*.md"))) if runtime.config.memory_dir.exists() else 0
     consistent = db_ok and md_count == idx_count
     checks.append((
         consistent,
@@ -1710,7 +1748,7 @@ def doctor() -> None:
         fix_message = ""
     checks.append((identity_ok, "identity tags canonical", fix_message))
 
-    free_gb = shutil.disk_usage(KAGE_HOME if KAGE_HOME.exists() else Path.home()).free / 1e9
+    free_gb = shutil.disk_usage(runtime.config.home if runtime.config.home.exists() else Path.home()).free / 1e9
     checks.append((free_gb >= 1.0, f"disk space ({free_gb:.1f} GB free)", "low disk — free up space"))
 
     typer.echo("\nkage doctor — checking your setup\n")
@@ -1816,11 +1854,11 @@ def doctor() -> None:
     # Advisory — audit log writable
     audit_ok = True
     try:
-        with open(KAGE_HOME / "audit.jsonl", "a"):
+        with open(runtime.config.home / "audit.jsonl", "a"):
             pass
     except OSError:
         audit_ok = False
-    typer.echo(f"  {'✓' if audit_ok else '⚠'} audit log  {_disp(KAGE_HOME / 'audit.jsonl')}")
+    typer.echo(f"  {'✓' if audit_ok else '⚠'} audit log  {_disp(runtime.config.home / 'audit.jsonl')}")
     if not audit_ok:
         typer.echo("      → check write permissions on ~/.kage")
 
@@ -1874,7 +1912,7 @@ def _migrate_identity_axis(dry_run: bool = False) -> dict:
         conn.close()
 
     frontmatter_updated = 0
-    md_files = sorted(MEMORY_DIR.glob("*.md"))
+    md_files = sorted(runtime.config.memory_dir.glob("*.md"))
     for md_path in md_files:
         text = md_path.read_text()
         parts = text.split("---\n", 2)
@@ -1970,7 +2008,7 @@ def _repair_identity_tags(dry_run: bool = False) -> dict:
     ident_block_re = re.compile(r"identities:\n((?:  - .+\n)+)")
 
     for mem_id, content_path in mem_id_paths.items():
-        file_path = KAGE_HOME / content_path
+        file_path = runtime.config.home / content_path
         try:
             text = file_path.read_text()
         except OSError:
@@ -2083,7 +2121,7 @@ def chat(
                 else:
                     typer.echo("Sources (last turn):")
                     for note_id, path, section_title in _last_sources:
-                        label = f"§ {section_title}" if section_title else _disp(KAGE_HOME / path)
+                        label = f"§ {section_title}" if section_title else _disp(runtime.config.home / path)
                         typer.echo(f"  • {note_id}  {label}")
             elif cmd == "/history":
                 turns = _session_turns(session_id, token_budget=10_000_000)
@@ -2483,7 +2521,7 @@ def monitor_digest() -> None:
 @_monitor_app.command("last")
 def monitor_last() -> None:
     """Print the most recent Monitor digest."""
-    monitor_dir = KAGE_HOME / "monitor"
+    monitor_dir = runtime.config.home / "monitor"
     mds = sorted(monitor_dir.glob("*.md"), reverse=True) if monitor_dir.exists() else []
     if not mds:
         typer.echo("No Monitor digests found. Run: kage monitor run")
@@ -2500,7 +2538,7 @@ def monitor_status() -> None:
         typer.echo(f"watching:      {'yes' if _mon.is_running(home) else 'no (paused)'}")
     else:
         typer.echo("watching:      not installed")
-    state_path = KAGE_HOME / "monitor" / "state.json"
+    state_path = runtime.config.home / "monitor" / "state.json"
     if not state_path.exists():
         typer.echo("No Monitor state found. Run: kage monitor run")
         return
@@ -2688,7 +2726,7 @@ def sensitive_add(label: str = typer.Argument(..., help="Short label for this pa
 def sensitive_scan() -> None:
     """Scan memory notes for built-in PII and vault pattern hits."""
     from kage.sensitive import bootstrap
-    results = bootstrap(MEMORY_DIR)
+    results = bootstrap(runtime.config.memory_dir)
     if not results:
         typer.echo("No sensitive patterns found in memory.")
     else:
@@ -2876,11 +2914,11 @@ def learn(
     )
 
     cfg = _config()
-    pending_path = KAGE_HOME / "pending_learned.json"
-    learned_path = KAGE_HOME / "learned_prompts.json"
+    pending_path = runtime.config.home / "pending_learned.json"
+    learned_path = runtime.config.home / "learned_prompts.json"
 
     if accept:
-        result = accept_pending(task_class, home=KAGE_HOME)
+        result = accept_pending(task_class, home=runtime.config.home)
         if not result["ok"]:
             if result["reason"] == "no_pending":
                 typer.echo("[kage] No pending learned prompts. Run 'kage learn' first.")
@@ -2922,13 +2960,13 @@ def learn(
                 typer.echo(f"  {'librarian':<12} (no learned prompt)")
         try:
             from kage.learn import _count_corrections
-            ctm_count = _count_corrections("kage-ctm-librarian", home=KAGE_HOME)
+            ctm_count = _count_corrections("kage-ctm-librarian", home=runtime.config.home)
             typer.echo(f"  {'ctm':<12} {ctm_count} approved precedents")
         except Exception:
             pass
 
     elif rollback:
-        result = _learn_rollback(rollback, home=KAGE_HOME)
+        result = _learn_rollback(rollback, home=runtime.config.home)
         if not result["ok"]:
             if result["reason"] == "nothing":
                 typer.echo(f"[kage] Nothing to roll back for '{rollback}'.")
@@ -2948,8 +2986,8 @@ def learn(
                 pending = json.loads(pending_path.read_text()) if pending_path.exists() else {}
             except (OSError, ValueError):
                 pending = {}
-            total = _count_corrections("kage-corrections-librarian", home=KAGE_HOME)
-            prompt, trace, ids = run_librarian_learning_pass("kage-corrections-librarian", _call_cloud, cfg, home=KAGE_HOME)
+            total = _count_corrections("kage-corrections-librarian", home=runtime.config.home)
+            prompt, trace, ids = run_librarian_learning_pass("kage-corrections-librarian", _call_cloud, cfg, home=runtime.config.home)
             if not prompt:
                 typer.echo("[kage] No Librarian corrections found — skipping")
             else:
@@ -2969,9 +3007,9 @@ def learn(
             pending = json.loads(pending_path.read_text()) if pending_path.exists() else {}
         except (OSError, ValueError):
             pending = {}
-        total = _count_total_corrections(home=KAGE_HOME)
+        total = _count_total_corrections(home=runtime.config.home)
         for cls in targets:
-            prompt, trace, ids = run_learning_pass(cls, _call_cloud, cfg, home=KAGE_HOME)
+            prompt, trace, ids = run_learning_pass(cls, _call_cloud, cfg, home=runtime.config.home)
             if not prompt:
                 typer.echo(f"[kage] No matching corrections for {cls} — skipping")
                 continue

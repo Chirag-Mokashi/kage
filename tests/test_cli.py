@@ -967,6 +967,7 @@ def test_read_section_with_frontmatter_file(monkeypatch, tmp_path):
 
 def test_read_section_returns_empty_on_missing_file(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "KAGE_HOME", tmp_path)
+    monkeypatch.setattr(runtime, "config", Config(tmp_path))
     result = cli._read_section("memory/nonexistent.md", 0, 10)
     assert result == ""
 
@@ -990,7 +991,7 @@ def _fake_chroma_client(metadata):
 
 
 def test_get_chroma_returns_collection_on_fresh_db(monkeypatch, tmp_path):
-    monkeypatch.setattr(cli, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(runtime, "config", Config(tmp_path))
     monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
@@ -1001,7 +1002,7 @@ def test_get_chroma_returns_collection_on_fresh_db(monkeypatch, tmp_path):
 
 
 def test_get_chroma_raises_on_embed_model_mismatch(monkeypatch, tmp_path):
-    monkeypatch.setattr(cli, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(runtime, "config", Config(tmp_path))
     monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
@@ -1012,7 +1013,7 @@ def test_get_chroma_raises_on_embed_model_mismatch(monkeypatch, tmp_path):
 
 
 def test_get_chroma_raises_on_missing_schema_version(monkeypatch, tmp_path):
-    monkeypatch.setattr(cli, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(runtime, "config", Config(tmp_path))
     monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
@@ -1023,7 +1024,7 @@ def test_get_chroma_raises_on_missing_schema_version(monkeypatch, tmp_path):
 
 
 def test_get_chroma_raises_on_wrong_schema_version(monkeypatch, tmp_path):
-    monkeypatch.setattr(cli, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(runtime, "config", Config(tmp_path))
     monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
@@ -1034,7 +1035,7 @@ def test_get_chroma_raises_on_wrong_schema_version(monkeypatch, tmp_path):
 
 
 def test_get_chroma_banner_printed_before_raise(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(cli, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(runtime, "config", Config(tmp_path))
     monkeypatch.setattr(cli, "_config", lambda: {"embed_model": "nomic-embed-text"})
     import chromadb
     monkeypatch.setattr(chromadb, "PersistentClient", lambda path: _fake_chroma_client(
@@ -1465,8 +1466,7 @@ def test_vec_search_respects_project_partition(monkeypatch, tmp_path):
     config_path = tmp_path / "config.json"
     config_path.write_text('{"embed_model": "nomic-embed-text"}')
 
-    monkeypatch.setattr(cli, "CHROMA_DIR", chroma_dir)
-    monkeypatch.setattr(cli, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(runtime, "config", Config(tmp_path))
     # Wall: projA identity wall returns only note-A; note-B is projB (different identity scope)
     monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"note-A"} if project == "projA" else {"note-B"})
 
@@ -1592,6 +1592,7 @@ def test_search_handles_missing_markdown_during_snippet_gen(monkeypatch, tmp_pat
 
     monkeypatch.setattr(cli, "KAGE_HOME", h)
     monkeypatch.setattr(cli, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(runtime, "config", Config(h))
 
     monkeypatch.setattr(cli, "_search_fts", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_search_vec", lambda *a, **kw: [

@@ -149,3 +149,42 @@ def test_allowed_note_ids_patch_reaches_search_vec(monkeypatch, tmp_path):
         "cli._allowed_note_ids was patched to allow it -- the patch point "
         "did not reach cli._search_vec"
     )
+
+
+def test_path_attrs_getattr_shim_tracks_runtime_config(monkeypatch, tmp_path):
+    """cli.KAGE_HOME/etc are no longer static module attributes -- they resolve
+    live from runtime.config via a PEP 562 module __getattr__ (Cycle 38 Phase 1
+    Step 1). Confirms the shim tracks runtime.config live across TWO separate
+    swaps in the same test (not a one-time snapshot), and that a direct
+    monkeypatch.setattr(cli, "KAGE_HOME", ...) still shadows it afterward.
+
+    Starts with an explicit monkeypatch.delattr(cli, name, raising=False) for
+    every name: a real, confirmed pytest quirk means any EARLIER test in this
+    session that did monkeypatch.setattr(cli, "KAGE_HOME", val) leaves a
+    permanent, stale cli.__dict__["KAGE_HOME"] entry behind after teardown --
+    pytest's own revert restores the attribute to a snapshotted VALUE, not a
+    delattr back to "no attribute, fall through to __getattr__", because
+    hasattr(cli, "KAGE_HOME") is True (via __getattr__) even before anything
+    ever patches it, so monkeypatch believes the attribute already existed.
+    Confirmed with a standalone repro against _pytest.monkeypatch.MonkeyPatch
+    directly. Zero production impact -- nothing in real kage usage ever
+    monkeypatches itself -- but it means this specific test must clear any
+    inherited poisoning before it can observe live __getattr__ behavior.
+    """
+    for name in ("KAGE_HOME", "MEMORY_DIR", "INDEX_DIR", "DB_PATH", "CONFIG_PATH", "CHROMA_DIR"):
+        monkeypatch.delattr(cli, name, raising=False)
+
+    home_a = tmp_path / "a"
+    monkeypatch.setattr(runtime, "config", Config(home_a))
+    assert cli.KAGE_HOME == home_a
+    assert cli.MEMORY_DIR == home_a / "memory"
+    assert cli.CHROMA_DIR == home_a / "chroma"
+
+    home_b = tmp_path / "b"
+    monkeypatch.setattr(runtime, "config", Config(home_b))
+    assert cli.KAGE_HOME == home_b   # tracks the SECOND swap too, not a one-time snapshot
+
+    override = tmp_path / "explicit-override"
+    monkeypatch.setattr(cli, "KAGE_HOME", override)
+    assert cli.KAGE_HOME == override
+    assert cli.KAGE_HOME != runtime.config.home

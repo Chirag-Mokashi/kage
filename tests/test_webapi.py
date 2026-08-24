@@ -11,7 +11,7 @@ from kage import warm as _warm
 @pytest.fixture
 def scout_home(tmp_path, monkeypatch):
     (tmp_path / "scout").mkdir()
-    monkeypatch.setattr(webapi, "KAGE_HOME", tmp_path)
+    monkeypatch.setattr(runtime, "config", Config(tmp_path))
     return tmp_path
 
 
@@ -53,7 +53,7 @@ def test_get_doctor_healthy_store_reports_all_ok(webapi_home):
 
 
 def test_get_doctor_detects_config_unreadable(webapi_home):
-    config_path = webapi.CONFIG_PATH
+    config_path = runtime.config.config_path
     config_path.write_text("{not valid json")
     result = webapi.get_doctor()
     found = False
@@ -518,7 +518,7 @@ def test_post_monitor_pause_targets_os_home_not_kage_home(webapi_home, monkeypat
     monkeypatch.setattr(webapi._monitor, "pause", lambda home: captured.setdefault("home", home) or True)
     webapi.post_monitor_pause()
     assert captured["home"] == Path.home()
-    assert captured["home"] != webapi.KAGE_HOME
+    assert captured["home"] != runtime.config.home
 
 
 def test_post_monitor_resume_targets_os_home_not_kage_home(webapi_home, monkeypatch):
@@ -527,7 +527,7 @@ def test_post_monitor_resume_targets_os_home_not_kage_home(webapi_home, monkeypa
     monkeypatch.setattr(webapi._monitor, "resume", lambda home: captured.setdefault("home", home) or True)
     webapi.post_monitor_resume()
     assert captured["home"] == Path.home()
-    assert captured["home"] != webapi.KAGE_HOME
+    assert captured["home"] != runtime.config.home
 
 
 def test_get_providers_returns_sorted_keys():

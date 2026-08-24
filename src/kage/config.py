@@ -8,12 +8,14 @@ import pathlib
 class Config:
     def __init__(self, home: pathlib.Path):
         self.home = home
+        self.memory_dir = home / "memory"
+        self.index_dir = home / "indexes"
         self.db_path = home / "indexes" / "kage.db"
         self.chroma_dir = home / "chroma"
         self.state_path = home / "state.json"
         self.warm_path = home / "state" / "warm.json"
         self.audit_path = home / "audit.jsonl"
-        self._config_path = home / "config.json"
+        self.config_path = home / "config.json"
 
     @classmethod
     def from_env(cls) -> Config:
@@ -23,7 +25,6 @@ class Config:
     @property
     def data(self) -> dict:
         try:
-            return json.loads(self._config_path.read_text())
+            return json.loads(self.config_path.read_text())
         except (OSError, ValueError):
             return {}
-

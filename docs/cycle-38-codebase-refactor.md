@@ -298,7 +298,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 
 | Step | Move | → Home | Risk (v2, re-ranked) |
 |---|---|---|---|
-| 1 | path constants — **use existing `runtime.config.home` seam; do NOT create `paths.py`** (ponytail: 6th path authority + re-exported constants create two independent bindings, so `cli.KAGE_HOME` patches wouldn't reach it) | `runtime.config` (exists) | low, but **constants can't be shimmed as functions** — migrate the 6 `KAGE_HOME` / 4 `CONFIG_PATH` patches to the seam |
+| 1 | path constants — **use existing `runtime.config.home` seam; do NOT create `paths.py`** (ponytail: 6th path authority + re-exported constants create two independent bindings, so `cli.KAGE_HOME` patches wouldn't reach it) | `runtime.config` (exists) | ~~low~~ **DONE, 2026-08-24 — turned out to be the biggest single step so far, see below** |
 | 2 | `_connect` — **already a 2-line shim to `runtime.store.connect()` (v4, 2026-08-24)** | `store.py` | low — delete wrapper + repoint `webapi.py`'s import + test patches; no logic to move |
 | 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
 | 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
@@ -311,6 +311,105 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 | 11 | `_save` (97 lines, was stated 99) | `notes.py` | high (119 patches) — but **not** the worst; it's a leaf-ish writer. Still: alone, own commit. |
 
 Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provider`, `_write_audit` self-stamping `ts`) since these are the same files being touched.
+
+> **Step 1 execution report (2026-08-24) — the "low risk" label was wrong; this was the
+> biggest step so far, and it surfaced two real findings neither v1-v4 review round caught.**
+>
+> **Finding A — a function shim and a constant shim are NOT the same mechanism.** PEP 562
+> module `__getattr__` only intercepts attribute access from OUTSIDE the module
+> (`cli.KAGE_HOME`, `from kage.cli import KAGE_HOME`); it never fires for a bare-name
+> lookup inside cli.py's own code (`LOAD_GLOBAL` reads `globals()` directly and raises
+> `NameError` on a miss, it does not fall through to `__getattr__`). This means making
+> `cli.KAGE_HOME` "live" for external readers does **nothing** for the ~62 internal
+> uses of the bare name inside cli.py — those had to be rewritten to read
+> `runtime.config.home` (etc.) directly, confirmed live: running `kage ask` after
+> removing the 6 static constants but before finishing the internal rewrite crashed
+> immediately with `NameError: name 'KAGE_HOME' is not defined` at the first untouched
+> call site. Real scope actually executed: `config.py` gained `memory_dir`/`index_dir`/
+> a public `config_path` (was private `_config_path`); `cli.py`'s 6 static constants
+> replaced with a `_PATH_ATTRS` dict + module `__getattr__` shim, and all 46 internal
+> call sites (44 usages + the definitions) rewritten to `runtime.config.<x>`;
+> `webapi.py`'s 5-constant import from `cli` dropped entirely in favor of its own
+> already-imported `_runtime.config.<x>` (17 call sites); `tests/conftest.py`'s shared
+> `webapi_home` fixture simplified from 5 individual `monkeypatch.setattr(webapi, ...)`
+> calls to one `monkeypatch.setattr(runtime, "config", Config(home))`; 8 loose
+> `test_cli.py` sites that patched a `cli.X` constant WITHOUT also patching
+> `runtime.config` fixed (found by grepping for exactly this pattern before touching
+> anything — see Finding B below for why that grep mattered, and for a count
+> correction to this number); `test_webapi.py`'s
+> `scout_home` fixture and 2 `post_monitor_pause/resume` assertions migrated off
+> `webapi.KAGE_HOME` (which no longer exists as an attribute at all post-migration).
+>
+> **Finding B — real, but its severity was overstated in an earlier draft of this
+> report; corrected here by an independent subagent cold review.** `test_vec_search_
+> respects_project_partition` writes to and reads from a REAL (unmocked) ChromaDB at a
+> test-controlled temp path; before the fix it patched `cli.CHROMA_DIR` directly, which
+> is exactly the kind of patch that goes silently dead the moment `_get_chroma()`'s
+> internals are rewritten to read `runtime.config.chroma_dir` instead. The first draft
+> of this report claimed this would have made the test "silently start reading the
+> developer's actual `~/.kage/chroma`" — **that's wrong.** `tests/conftest.py`'s
+> pre-existing autouse `_isolate_kage_home` fixture (shipped since Cycle 48, unrelated
+> to this step) already re-points `runtime.config` at an isolated tmp dir before
+> *every* test in the suite runs. So the real, verified failure mode is: `_get_chroma()`
+> would have resolved to that *other*, still-isolated autouse tmp dir — mismatched
+> against the specific tmp dir this test itself wrote real ChromaDB data into — producing
+> a hard, loud **test failure** (wrong/empty results), not a silent real-`~/.kage` data
+> leak. The fix (patch `runtime.config` instead of `cli.CHROMA_DIR`, in the same commit
+> as the internal rewrite) is equally necessary either way; only the failure-mode
+> description was wrong. The other 5 originally-loose sites (4 `_get_chroma` tests + 1
+> `_read_section` test) remain harmless in practice as originally assessed — the
+> `_get_chroma` tests fully mock `chromadb.PersistentClient` itself (ignoring whatever
+> path it's given), and the `_read_section` test's "missing file" assertion holds
+> regardless of which home directory is checked — but all were fixed uniformly rather
+> than leaving several "safe by luck, for now" patches sitting in the suite. Correction:
+> the count of loose sites fixed in `tests/test_cli.py` is **8, not 6** (1
+> `_read_section` + 5 `_get_chroma` + 1 `_vec_search` + 1 `_search_handles_missing_
+> markdown`) — an earlier draft of this report undercounted by 2.
+>
+> **Finding D (from the same independent review) — one external call site this report
+> initially missed, and one now-vestigial patch left as a deliberate deferral.**
+> `src/kage/mcp_server.py:373` reads `_cli.KAGE_HOME` twice via dotted attribute access
+> (`from kage import cli as _cli`, per B6) — a real external reader this report's
+> account of "which modules touch these constants" never enumerated. Functionally
+> fine: dotted external access is exactly the case PEP 562 `__getattr__` DOES
+> intercept, so it resolves live from `runtime.config.home` same as any other external
+> reader; nothing to fix. Separately: `tests/test_cli.py`'s shared `_patch_home` helper
+> (used by many tests, including the 4 bare `cli.DB_PATH` reads at lines 663/679/689/
+> 3079) still does the old bare `monkeypatch.setattr(cli, attr, val)` for all 6 names
+> in addition to patching `runtime.config` — those bare patches are now dead weight for
+> cli.py's own behavior (which reads `runtime.config` directly) and exist only to keep
+> those few legacy bare-read call sites passing; they're also the reason
+> `test_path_attrs_getattr_shim_tracks_runtime_config` needs its `monkeypatch.delattr`
+> workaround at all (see Finding C). Left as-is deliberately — dropping them is a real
+> but separate cleanup, out of scope for this step; noted here for whoever executes a
+> later step so it isn't rediscovered from scratch.
+>
+> **Finding C (found while writing this step's own regression test, not by the pitch or
+> prior review rounds) — pytest's `monkeypatch` and a PEP 562 module `__getattr__`
+> interact badly.** `monkeypatch.setattr(cli, "KAGE_HOME", val)` followed by teardown
+> does NOT restore "no attribute, fall through to `__getattr__`" — it restores
+> `cli.__dict__["KAGE_HOME"]` to a **snapshotted value** (whatever `runtime.config.home`
+> was at the moment of the *first* such patch), because `hasattr(cli, "KAGE_HOME")` is
+> `True` via `__getattr__` even before anything ever patches it, so monkeypatch believes
+> the attribute already existed and restores by value instead of by `delattr`. Confirmed
+> with a standalone repro against `_pytest.monkeypatch.MonkeyPatch` directly (see the
+> session transcript). Net effect: the *first* test in a pytest session that patches one
+> of these 6 names permanently poisons it in `cli.__dict__` for every later test that
+> reads it without repatching — defeating the shim's live-tracking silently, for the
+> rest of that session only. **Zero production impact** (nothing in real `kage` usage
+> ever monkeypatches itself) and zero impact on any of the 1480 pre-existing tests
+> (every one of them that reads a `cli.X` path constant already explicitly patches it
+> first, so none of them were ever relying on the dynamic fallback). The one test that
+> tries to prove the shim's live-tracking directly
+> (`test_path_attrs_getattr_shim_tracks_runtime_config`) has to clear any inherited
+> poisoning first via `monkeypatch.delattr(cli, name, raising=False)` before it can
+> observe genuine `__getattr__` behavior — documented in both the test's own docstring
+> and `cli.py`'s `__getattr__` docstring so a future reader doesn't have to
+> re-derive this.
+>
+> **Net:** `1480 → 1486` tests (the safety-net + this step's own regression test), full
+> suite green, real `kage doctor`/`status` verified live against the actual `~/.kage`
+> after the migration. Doc-currency floor (`tests/test_docs_current.py`) re-satisfied.
 
 ### B7.5 Phase 2 — move the commands into a package
 

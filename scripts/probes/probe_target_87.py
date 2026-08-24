@@ -1,22 +1,24 @@
-import json
-import subprocess
-import sys
+import subprocess, sys, json
 
-def main():
-    proc = subprocess.run(
-        ["kage", "ask", "--auto", "What is 2+2?"],
+try:
+    r = subprocess.run(
+        ["kage", "ask", "--auto", "What is the capital of France?"],
         input="y\n",
+        text=True,
         timeout=60,
         capture_output=True,
-        text=True,
     )
-    verdict = {
-        "exit_code": proc.returncode,
-        "stdout": proc.stdout,
-        "stderr": proc.stderr,
-    }
-    print(json.dumps(verdict))
-    sys.exit(0 if proc.returncode == 0 else 1)
+except Exception as e:
+    print(json.dumps({"verdict": "fail", "reason": f"subprocess failed: {e}"}))
+    sys.exit(1)
 
-if __name__ == "__main__":
-    main()
+if r.returncode != 0:
+    print(json.dumps({"verdict": "fail", "reason": "kage ask --auto exited non-zero"}))
+    sys.exit(1)
+
+out = r.stdout.lower()
+if "paris" not in out:
+    print(json.dumps({"verdict": "fail", "reason": "no mention of Paris in output"}))
+    sys.exit(1)
+
+print(json.dumps({"verdict": "pass", "reason": "kage ask --auto returned successfully and mentioned Paris"}))

@@ -2567,3 +2567,421 @@ TypeError: run() got an unexpected keyword argument 'cwd'. Did you mean 'cm
 - **#33** (attempt 1, openrouter-reason, 2026-08-23 20:51): `kage ask --cloud --provider openrouter-qwen3 "what is 2+2"` — **UNREACHABLE AS  -- junk-rejected: code's only failure path is a returncode/exit-code check
 
 - **#33** (attempt 2, openrouter-reason, 2026-08-23 20:52): `kage ask --cloud --provider openrouter-qwen3 "what is 2+2"` — **UNREACHABLE AS  -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#1** (attempt 1, openrouter-reason, 2026-08-24 14:09): `kage ask --limit` extreme integers (2147483647, -2147483648) — boundary **[safe -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#1** (attempt 2, openrouter-reason, 2026-08-24 14:10): `kage ask --limit` extreme integers (2147483647, -2147483648) — boundary **[safe -- generation failed (no response from provider)
+
+- **#2** (attempt 1, mistral, 2026-08-24 14:10): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- non-zero exit (1). stderr: 
+
+- **#2** (attempt 2, mistral, 2026-08-24 14:10): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#3** (attempt 2, openrouter-free, 2026-08-24 14:11): `kage ask --no-sources` — Sources block actually absent vs default present **[sa -- generation failed (no response from provider)
+
+- **#4** (attempt 2, openrouter-reason, 2026-08-24 14:12): `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval m -- generation failed (no response from provider)
+
+- **#5** (attempt 1, openrouter-reason, 2026-08-24 14:12): `kage ask --think` vs without — latency/behavior delta, does `--think` ever cros -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#5** (attempt 2, openrouter-reason, 2026-08-24 14:14): `kage ask --think` vs without — latency/behavior delta, does `--think` ever cros -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#6** (attempt 1, mistral, 2026-08-24 14:14): `kage ask ""` — empty question string, equivalence class **[safe]** -- non-zero exit (1). stderr: 
+
+- **#6** (attempt 2, mistral, 2026-08-24 14:14): `kage ask ""` — empty question string, equivalence class **[safe]** -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#7** (attempt 2, openrouter-free, 2026-08-24 14:15): `kage ask "   "` — whitespace-only question **[safe]** -- generation failed (no response from provider)
+
+- **#8** (attempt 1, openrouter-free, 2026-08-24 14:16): `kage ask` with shell metacharacters in the question (`; rm -rf /tmp/x`, backtic -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#8** (attempt 2, openrouter-free, 2026-08-24 14:16): `kage ask` with shell metacharacters in the question (`; rm -rf /tmp/x`, backtic -- generation failed (no response from provider)
+
+- **#9** (attempt 2, mistral, 2026-08-24 14:19): `kage ask --cloud` with no `cloud_provider` configured — error clarity **[safe]* -- non-zero exit (1). stderr: 
+
+- **#10** (attempt 1, mistral, 2026-08-24 14:19): `kage ask --auto` classification: does "debug this function" genuinely route as  -- non-zero exit (1). stderr: 
+
+- **#10** (attempt 2, mistral, 2026-08-24 14:19): `kage ask --auto` classification: does "debug this function" genuinely route as  -- non-zero exit (1). stderr: Not a folder: /Users/mokashi/Projects/kage/scripts/probes/_sandbox_home/.kage/memory/debug-this-function.md
+Traceback (most recent call last):
+  File "/Users/mokashi/Projects/kage/scripts/probes/probe_target_10.py", line 21, in <module>
+    subprocess.run(["kage", "import", note_path], check=True, t
+
+- **#11** (attempt 2, openrouter-free, 2026-08-24 14:20): `kage ask --auto` classification: does a plain greeting ("hello") route as `chat -- generation failed (no response from provider)
+
+- **#12** (attempt 2, openrouter-reason, 2026-08-24 14:20): `kage ask --auto --cloud` together — mutual-exclusivity error fires (decision ta -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#13** (attempt 2, mistral, 2026-08-24 14:22): `kage ask --auto --provider X` together — same mutual-exclusivity check **[safe] -- non-zero exit (1). stderr: 
+
+- **#16** (attempt 2, openrouter-reason, 2026-08-24 14:22): `kage ask` with an extremely long question (~50,000 chars) — crash, silent trunc -- generation failed (no response from provider)
+
+- **#17** (attempt 2, mistral, 2026-08-24 14:23): `kage ask --project <nonexistent-project>` — empty result set handling **[safe]* -- non-zero exit (1). stderr: 
+
+- **#29** (attempt 1, openrouter-reason, 2026-08-24 14:23): `kage ask --cloud --provider gemini-2-5-pro "what is 2+2"` — **UNREACHABLE AS WR -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#29** (attempt 2, openrouter-reason, 2026-08-24 14:24): `kage ask --cloud --provider gemini-2-5-pro "what is 2+2"` — **UNREACHABLE AS WR -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#31** (attempt 2, openrouter-free, 2026-08-24 14:24): `kage ask --cloud --provider openrouter-deepseek "what is 2+2"` — **UNREACHABLE  -- generation failed (no response from provider)
+
+- **#32** (attempt 2, openrouter-reason, 2026-08-24 14:26): `kage ask --cloud --provider openrouter-claude "what is 2+2"` — **UNREACHABLE AS -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#33** (attempt 2, mistral, 2026-08-24 14:26): `kage ask --cloud --provider openrouter-qwen3 "what is 2+2"` — **UNREACHABLE AS  -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#34** (attempt 1, mistral, 2026-08-24 14:26): `kage ask --cloud --provider openrouter-gemini-flash "what is 2+2"` — **UNREACHA -- non-zero exit (1). stderr: 
+
+- **#34** (attempt 2, mistral, 2026-08-24 14:26): `kage ask --cloud --provider openrouter-gemini-flash "what is 2+2"` — **UNREACHA -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#35** (attempt 2, openrouter-free, 2026-08-24 14:27): `kage ask --cloud --provider claude-sonnet "what is 2+2"` — **UNREACHABLE AS WRI -- generation failed (no response from provider)
+
+- **#40** (attempt 2, openrouter-reason, 2026-08-24 14:28): `kage remember "wall-test-a" --project kage-wall-test-a` then `kage ask --projec -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#53** (attempt 1, openrouter-reason, 2026-08-24 14:28): `kage import <a real local .md file>` twice — second import doesn't duplicate (d -- junk-rejected: failure_mode is empty or too generic
+
+- **#53** (attempt 2, openrouter-reason, 2026-08-24 14:28): `kage import <a real local .md file>` twice — second import doesn't duplicate (d -- generation failed (no response from provider)
+
+- **#60** (attempt 2, openrouter-reason, 2026-08-24 14:29): `kage sensitive scan` takes ZERO arguments (confirmed live 2026-08-18 via -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#65** (attempt 1, openrouter-reason, 2026-08-24 14:30): `kage calendar propose` with all required fields, a real future date — creates a -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#65** (attempt 2, openrouter-reason, 2026-08-24 14:31): `kage calendar propose` with all required fields, a real future date — creates a -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#66** (attempt 1, mistral, 2026-08-24 14:31): `kage calendar propose` with a missing required field — error clarity **[safe]** -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#66** (attempt 2, mistral, 2026-08-24 14:31): `kage calendar propose` with a missing required field — error clarity **[safe]** -- non-zero exit (1). stderr: 
+
+- **#67** (attempt 2, openrouter-free, 2026-08-24 14:32): `kage calendar propose` with an invalid date format (garbage string) — error cla -- generation failed (no response from provider)
+
+- **#72** (attempt 2, openrouter-reason, 2026-08-24 14:32): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- generation failed (no response from provider)
+
+- **#73** (attempt 2, mistral, 2026-08-24 14:33): **Do not automate `kage calendar approve` in a loop** — it creates a real calend -- non-zero exit (1). stderr: 
+
+- **#76** (attempt 1, openrouter-free, 2026-08-24 14:34): `kage librarian queue` — structural check on current (possibly empty) queue **[s -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#76** (attempt 2, openrouter-free, 2026-08-24 14:34): `kage librarian queue` — structural check on current (possibly empty) queue **[s -- generation failed (no response from provider)
+
+- **#78** (attempt 1, mistral, 2026-08-24 14:34): `kage websearch status` — re-check against today's finding (SearXNG not running) -- non-zero exit (1). stderr: 
+
+- **#81** (attempt 2, mistral, 2026-08-24 14:51): A question matching both a `code` keyword and a `reasoning` keyword together — c -- non-zero exit (1). stderr: 
+
+- **#87** (attempt 2, openrouter-free, 2026-08-24 14:53): `kage ask --auto` on a question rated simple by triage — `auto_downrouted_local` -- generation failed (no response from provider)
+
+- **#93** (attempt 1, openrouter-reason, 2026-08-24 14:53): `kage ask` with a question that is just a single emoji **[safe]** -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#93** (attempt 2, openrouter-reason, 2026-08-24 14:53): `kage ask` with a question that is just a single emoji **[safe]** -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#96** (attempt 2, openrouter-reason, 2026-08-24 14:55): `kage remember` and `kage ask` called back-to-back with no delay — no race condi -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#103** (attempt 2, openrouter-free, 2026-08-24 14:56): calendar arm — real keywords: calendar, schedule, meeting, event, appointment, t -- generation failed (no response from provider)
+
+- **#104** (attempt 2, openrouter-reason, 2026-08-24 14:58): gmail arm — real keywords: email, mail, inbox, thread, draft, unread, reply, new -- generation failed (no response from provider)
+
+- **#105** (attempt 1, openrouter-reason, 2026-08-24 14:58): browser arm — real keywords: browser, "browse to" **[safe]** -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#105** (attempt 2, openrouter-reason, 2026-08-24 14:58): browser arm — real keywords: browser, "browse to" **[safe]** -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#106** (attempt 1, mistral, 2026-08-24 14:58): websearch arm — real keywords: "search the web", "search online", "web search",  -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#106** (attempt 2, mistral, 2026-08-24 14:59): websearch arm — real keywords: "search the web", "search online", "web search",  -- non-zero exit (1). stderr: 
+
+- **#1** (attempt 1, openrouter-reason, 2026-08-24 15:23): `kage ask --limit` extreme integers (2147483647, -2147483648) — boundary **[safe -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#1** (attempt 2, openrouter-reason, 2026-08-24 15:24): `kage ask --limit` extreme integers (2147483647, -2147483648) — boundary **[safe -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#2** (attempt 2, fireworks, 2026-08-24 15:25): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- generation failed (no response from provider)
+
+- **#3** (attempt 2, mistral, 2026-08-24 15:25): `kage ask --no-sources` — Sources block actually absent vs default present **[sa -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#4** (attempt 1, mistral, 2026-08-24 15:26): `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval m -- non-zero exit (1). stderr: 
+
+- **#4** (attempt 2, mistral, 2026-08-24 15:26): `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval m -- non-zero exit (1). stderr: 
+
+- **#5** (attempt 2, openrouter-free, 2026-08-24 15:26): `kage ask --think` vs without — latency/behavior delta, does `--think` ever cros -- generation failed (no response from provider)
+
+- **#6** (attempt 2, fireworks, 2026-08-24 15:26): `kage ask ""` — empty question string, equivalence class **[safe]** -- generation failed (no response from provider)
+
+- **#7** (attempt 2, mistral, 2026-08-24 15:27): `kage ask "   "` — whitespace-only question **[safe]** -- non-zero exit (1). stderr: 
+
+- **#8** (attempt 1, mistral, 2026-08-24 15:27): `kage ask` with shell metacharacters in the question (`; rm -rf /tmp/x`, backtic -- non-zero exit (1). stderr: 
+
+- **#9** (attempt 2, openrouter-free, 2026-08-24 15:27): `kage ask --cloud` with no `cloud_provider` configured — error clarity **[safe]* -- generation failed (no response from provider)
+
+- **#10** (attempt 2, fireworks, 2026-08-24 15:28): `kage ask --auto` classification: does "debug this function" genuinely route as  -- generation failed (no response from provider)
+
+- **#13** (attempt 2, openrouter-free, 2026-08-24 15:29): `kage ask --auto --provider X` together — same mutual-exclusivity check **[safe] -- generation failed (no response from provider)
+
+- **#16** (attempt 1, mistral, 2026-08-24 15:29): `kage ask` with an extremely long question (~50,000 chars) — crash, silent trunc -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#16** (attempt 2, mistral, 2026-08-24 15:29): `kage ask` with an extremely long question (~50,000 chars) — crash, silent trunc -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#17** (attempt 2, openrouter-free, 2026-08-24 15:29): `kage ask --project <nonexistent-project>` — empty result set handling **[safe]* -- generation failed (no response from provider)
+
+- **#29** (attempt 2, openrouter-free, 2026-08-24 15:29): `kage ask --cloud --provider gemini-2-5-pro "what is 2+2"` — **UNREACHABLE AS WR -- generation failed (no response from provider)
+
+- **#31** (attempt 2, mistral, 2026-08-24 15:30): `kage ask --cloud --provider openrouter-deepseek "what is 2+2"` — **UNREACHABLE  -- non-zero exit (1). stderr: 
+
+- **#32** (attempt 1, mistral, 2026-08-24 15:30): `kage ask --cloud --provider openrouter-claude "what is 2+2"` — **UNREACHABLE AS -- non-zero exit (1). stderr: 
+
+- **#32** (attempt 2, mistral, 2026-08-24 15:30): `kage ask --cloud --provider openrouter-claude "what is 2+2"` — **UNREACHABLE AS -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#33** (attempt 2, openrouter-free, 2026-08-24 15:30): `kage ask --cloud --provider openrouter-qwen3 "what is 2+2"` — **UNREACHABLE AS  -- generation failed (no response from provider)
+
+- **#34** (attempt 2, fireworks, 2026-08-24 15:30): `kage ask --cloud --provider openrouter-gemini-flash "what is 2+2"` — **UNREACHA -- generation failed (no response from provider)
+
+- **#40** (attempt 1, mistral, 2026-08-24 15:31): `kage remember "wall-test-a" --project kage-wall-test-a` then `kage ask --projec -- non-zero exit (1). stderr: 
+
+- **#53** (attempt 2, openrouter-free, 2026-08-24 15:31): `kage import <a real local .md file>` twice — second import doesn't duplicate (d -- generation failed (no response from provider)
+
+- **#60** (attempt 1, mistral, 2026-08-24 15:31): `kage sensitive scan` takes ZERO arguments (confirmed live 2026-08-18 via -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#60** (attempt 2, mistral, 2026-08-24 15:32): `kage sensitive scan` takes ZERO arguments (confirmed live 2026-08-18 via -- generation failed (no response from provider)
+
+- **#65** (attempt 2, openrouter-free, 2026-08-24 15:32): `kage calendar propose` with all required fields, a real future date — creates a -- generation failed (no response from provider)
+
+- **#66** (attempt 2, fireworks, 2026-08-24 15:32): `kage calendar propose` with a missing required field — error clarity **[safe]** -- generation failed (no response from provider)
+
+- **#67** (attempt 2, mistral, 2026-08-24 15:34): `kage calendar propose` with an invalid date format (garbage string) — error cla -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#72** (attempt 1, mistral, 2026-08-24 15:34): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- non-zero exit (1). stderr: 
+
+- **#72** (attempt 2, mistral, 2026-08-24 15:34): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- syntax error: SyntaxError: keyword argument repeated: text (<generated>, line 38)
+
+- **#73** (attempt 2, openrouter-free, 2026-08-24 15:34): **Do not automate `kage calendar approve` in a loop** — it creates a real calend -- generation failed (no response from provider)
+
+- **#81** (attempt 2, openrouter-free, 2026-08-24 15:34): A question matching both a `code` keyword and a `reasoning` keyword together — c -- generation failed (no response from provider)
+
+- **#87** (attempt 2, mistral, 2026-08-24 15:35): `kage ask --auto` on a question rated simple by triage — `auto_downrouted_local` -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#93** (attempt 2, openrouter-free, 2026-08-24 15:35): `kage ask` with a question that is just a single emoji **[safe]** -- generation failed (no response from provider)
+
+- **#96** (attempt 1, mistral, 2026-08-24 15:35): `kage remember` and `kage ask` called back-to-back with no delay — no race condi -- non-zero exit (1). stderr: Traceback (most recent call last):
+  File "/Users/mokashi/Projects/kage/scripts/probes/probe_target_96.py", line 27, in <module>
+    result_ask = subprocess.run(
+        ["kage", "ask", "--yes", "What is the test note about?"],
+    ...<4 lines>...
+        check=True
+    )
+  File "/opt/homebrew/Cella
+
+- **#96** (attempt 2, mistral, 2026-08-24 15:35): `kage remember` and `kage ask` called back-to-back with no delay — no race condi -- CLI usage error in output (hallucinated flag or wrong invocation). stderr: 
+
+- **#103** (attempt 2, mistral, 2026-08-24 15:36): calendar arm — real keywords: calendar, schedule, meeting, event, appointment, t -- CLI usage error in output (hallucinated flag or wrong invocation). stderr: 
+
+- **#104** (attempt 1, mistral, 2026-08-24 15:36): gmail arm — real keywords: email, mail, inbox, thread, draft, unread, reply, new -- non-zero exit (1). stderr: Traceback (most recent call last):
+  File "/Users/mokashi/Projects/kage/scripts/probes/probe_target_104.py", line 25, in <module>
+    result = subprocess.run(["kage", "arm", "list"], input="y\n", text=True, timeout=60, check_output=True, capture_output=True)
+  File "/opt/homebrew/Cellar/python@3.14/
+
+- **#104** (attempt 2, mistral, 2026-08-24 15:36): gmail arm — real keywords: email, mail, inbox, thread, draft, unread, reply, new -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#105** (attempt 2, openrouter-free, 2026-08-24 15:36): browser arm — real keywords: browser, "browse to" **[safe]** -- generation failed (no response from provider)
+
+- **#106** (attempt 2, fireworks, 2026-08-24 15:37): websearch arm — real keywords: "search the web", "search online", "web search",  -- generation failed (no response from provider)
+
+- **#2** (attempt 1, mistral, 2026-08-24 15:39): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- non-zero exit (1). stderr: 
+
+- **#2** (attempt 2, mistral, 2026-08-24 15:39): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- non-zero exit (1). stderr: 
+
+- **#4** (attempt 2, fireworks, 2026-08-24 15:40): `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval m -- generation failed (no response from provider)
+
+- **#5** (attempt 2, mistral, 2026-08-24 15:41): `kage ask --think` vs without — latency/behavior delta, does `--think` ever cros -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#6** (attempt 1, mistral, 2026-08-24 15:41): `kage ask ""` — empty question string, equivalence class **[safe]** -- non-zero exit (1). stderr: 
+
+- **#6** (attempt 2, mistral, 2026-08-24 15:41): `kage ask ""` — empty question string, equivalence class **[safe]** -- non-zero exit (1). stderr: 
+
+- **#7** (attempt 2, mistral, 2026-08-24 15:41): `kage ask "   "` — whitespace-only question **[safe]** -- non-zero exit (1). stderr: 
+
+- **#9** (attempt 2, mistral, 2026-08-24 15:42): `kage ask --cloud` with no `cloud_provider` configured — error clarity **[safe]* -- non-zero exit (1). stderr: 
+
+- **#10** (attempt 1, mistral, 2026-08-24 15:42): `kage ask --auto` classification: does "debug this function" genuinely route as  -- non-zero exit (1). stderr: 
+
+- **#10** (attempt 2, mistral, 2026-08-24 15:42): `kage ask --auto` classification: does "debug this function" genuinely route as  -- non-zero exit (1). stderr: 
+
+- **#13** (attempt 2, mistral, 2026-08-24 15:43): `kage ask --auto --provider X` together — same mutual-exclusivity check **[safe] -- non-zero exit (1). stderr: 
+
+- **#16** (attempt 1, mistral, 2026-08-24 15:43): `kage ask` with an extremely long question (~50,000 chars) — crash, silent trunc -- non-zero exit (1). stderr: 
+
+- **#16** (attempt 2, mistral, 2026-08-24 15:43): `kage ask` with an extremely long question (~50,000 chars) — crash, silent trunc -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#17** (attempt 2, mistral, 2026-08-24 15:44): `kage ask --project <nonexistent-project>` — empty result set handling **[safe]* -- non-zero exit (1). stderr: 
+
+- **#31** (attempt 2, mistral, 2026-08-24 15:57): `kage ask --cloud --provider openrouter-deepseek "what is 2+2"` — **UNREACHABLE  -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#33** (attempt 2, mistral, 2026-08-24 16:01): `kage ask --cloud --provider openrouter-qwen3 "what is 2+2"` — **UNREACHABLE AS  -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#53** (attempt 2, mistral, 2026-08-24 16:01): `kage import <a real local .md file>` twice — second import doesn't duplicate (d -- non-zero exit (1). stderr: 
+
+- **#60** (attempt 1, mistral, 2026-08-24 16:01): `kage sensitive scan` takes ZERO arguments (confirmed live 2026-08-18 via -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#60** (attempt 2, mistral, 2026-08-24 16:01): `kage sensitive scan` takes ZERO arguments (confirmed live 2026-08-18 via -- generation failed (no response from provider)
+
+- **#65** (attempt 2, mistral, 2026-08-24 16:02): `kage calendar propose` with all required fields, a real future date — creates a -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#66** (attempt 1, mistral, 2026-08-24 16:02): `kage calendar propose` with a missing required field — error clarity **[safe]** -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#66** (attempt 2, mistral, 2026-08-24 16:02): `kage calendar propose` with a missing required field — error clarity **[safe]** -- non-zero exit (1). stderr: 
+
+- **#67** (attempt 2, mistral, 2026-08-24 16:03): `kage calendar propose` with an invalid date format (garbage string) — error cla -- non-zero exit (1). stderr: 
+
+- **#72** (attempt 1, mistral, 2026-08-24 16:03): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- non-zero exit (1). stderr: 
+
+- **#72** (attempt 2, mistral, 2026-08-24 16:03): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- generation failed (no response from provider)
+
+- **#73** (attempt 2, mistral, 2026-08-24 16:03): **Do not automate `kage calendar approve` in a loop** — it creates a real calend -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#81** (attempt 2, mistral, 2026-08-24 16:04): A question matching both a `code` keyword and a `reasoning` keyword together — c -- non-zero exit (1). stderr: 
+
+- **#87** (attempt 2, mistral, 2026-08-24 16:04): `kage ask --auto` on a question rated simple by triage — `auto_downrouted_local` -- non-zero exit (1). stderr: 
+
+- **#93** (attempt 2, mistral, 2026-08-24 16:05): `kage ask` with a question that is just a single emoji **[safe]** -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#103** (attempt 2, mistral, 2026-08-24 16:06): calendar arm — real keywords: calendar, schedule, meeting, event, appointment, t -- non-zero exit (1). stderr: 
+
+- **#104** (attempt 2, fireworks, 2026-08-24 16:06): gmail arm — real keywords: email, mail, inbox, thread, draft, unread, reply, new -- generation failed (no response from provider)
+
+- **#105** (attempt 2, mistral, 2026-08-24 16:07): browser arm — real keywords: browser, "browse to" **[safe]** -- non-zero exit (1). stderr: 
+
+- **#106** (attempt 1, mistral, 2026-08-24 16:07): websearch arm — real keywords: "search the web", "search online", "web search",  -- non-zero exit (1). stderr: 
+
+- **#106** (attempt 2, mistral, 2026-08-24 16:07): websearch arm — real keywords: "search the web", "search online", "web search",  -- non-zero exit (1). stderr: 
+
+- **#2** (attempt 1, mistral, 2026-08-24 16:08): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- non-zero exit (1). stderr: 
+
+- **#2** (attempt 2, mistral, 2026-08-24 16:09): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- non-zero exit (1). stderr: 
+
+- **#4** (attempt 1, mistral, 2026-08-24 16:09): `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval m -- non-zero exit (1). stderr: 
+
+- **#4** (attempt 2, mistral, 2026-08-24 16:09): `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval m -- non-zero exit (1). stderr: 
+
+- **#5** (attempt 2, mistral, 2026-08-24 16:09): `kage ask --think` vs without — latency/behavior delta, does `--think` ever cros -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#6** (attempt 1, mistral, 2026-08-24 16:10): `kage ask ""` — empty question string, equivalence class **[safe]** -- non-zero exit (1). stderr: 
+
+- **#6** (attempt 2, mistral, 2026-08-24 16:10): `kage ask ""` — empty question string, equivalence class **[safe]** -- generation failed (no response from provider)
+
+- **#7** (attempt 2, mistral, 2026-08-24 16:10): `kage ask "   "` — whitespace-only question **[safe]** -- non-zero exit (1). stderr: 
+
+- **#9** (attempt 2, mistral, 2026-08-24 16:11): `kage ask --cloud` with no `cloud_provider` configured — error clarity **[safe]* -- non-zero exit (1). stderr: 
+
+- **#10** (attempt 1, mistral, 2026-08-24 16:11): `kage ask --auto` classification: does "debug this function" genuinely route as  -- non-zero exit (1). stderr: 
+
+- **#10** (attempt 2, mistral, 2026-08-24 16:11): `kage ask --auto` classification: does "debug this function" genuinely route as  -- non-zero exit (1). stderr: 
+
+- **#13** (attempt 2, mistral, 2026-08-24 16:12): `kage ask --auto --provider X` together — same mutual-exclusivity check **[safe] -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#17** (attempt 2, mistral, 2026-08-24 16:13): `kage ask --project <nonexistent-project>` — empty result set handling **[safe]* -- non-zero exit (1). stderr: 
+
+- **#31** (attempt 2, mistral, 2026-08-24 16:13): `kage ask --cloud --provider openrouter-deepseek "what is 2+2"` — **UNREACHABLE  -- non-zero exit (1). stderr: 
+
+- **#33** (attempt 2, mistral, 2026-08-24 16:14): `kage ask --cloud --provider openrouter-qwen3 "what is 2+2"` — **UNREACHABLE AS  -- non-zero exit (1). stderr: 
+
+- **#53** (attempt 2, mistral, 2026-08-24 16:14): `kage import <a real local .md file>` twice — second import doesn't duplicate (d -- non-zero exit (1). stderr: Traceback (most recent call last):
+  File "/Users/mokashi/Projects/kage/scripts/probes/probe_target_53.py", line 20, in <module>
+    result1 = subprocess.run(
+        ["kage", "import", "--yes", "--dry-run", test_dir],
+    ...<4 lines>...
+        input="y\n"
+    )
+  File "/opt/homebrew/Cellar/python
+
+- **#60** (attempt 1, mistral, 2026-08-24 16:14): `kage sensitive scan` takes ZERO arguments (confirmed live 2026-08-18 via -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#66** (attempt 1, mistral, 2026-08-24 16:15): `kage calendar propose` with a missing required field — error clarity **[safe]** -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#66** (attempt 2, mistral, 2026-08-24 16:15): `kage calendar propose` with a missing required field — error clarity **[safe]** -- non-zero exit (1). stderr: 
+
+- **#67** (attempt 1, fireworks, 2026-08-24 16:15): `kage calendar propose` with an invalid date format (garbage string) — error cla -- non-zero exit (1). stderr: 
+
+- **#67** (attempt 2, fireworks, 2026-08-24 16:16): `kage calendar propose` with an invalid date format (garbage string) — error cla -- generation failed (no response from provider)
+
+- **#72** (attempt 1, mistral, 2026-08-24 16:16): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- non-zero exit (1). stderr: 
+
+- **#72** (attempt 2, mistral, 2026-08-24 16:16): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- non-zero exit (1). stderr: Traceback (most recent call last):
+  File "/Users/mokashi/Projects/kage/scripts/probes/probe_target_72.py", line 24, in <module>
+    assert proposal_id is not None, "Failed to extract proposal_id from propose output"
+           ^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Failed to extract proposal_id fr
+
+- **#73** (attempt 2, mistral, 2026-08-24 16:17): **Do not automate `kage calendar approve` in a loop** — it creates a real calend -- non-zero exit (1). stderr: 
+
+- **#81** (attempt 2, mistral, 2026-08-24 16:17): A question matching both a `code` keyword and a `reasoning` keyword together — c -- non-zero exit (1). stderr: 
+
+- **#87** (attempt 2, mistral, 2026-08-24 16:18): `kage ask --auto` on a question rated simple by triage — `auto_downrouted_local` -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#93** (attempt 2, mistral, 2026-08-24 16:18): `kage ask` with a question that is just a single emoji **[safe]** -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#103** (attempt 2, mistral, 2026-08-24 16:19): calendar arm — real keywords: calendar, schedule, meeting, event, appointment, t -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#104** (attempt 1, mistral, 2026-08-24 16:19): gmail arm — real keywords: email, mail, inbox, thread, draft, unread, reply, new -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#104** (attempt 2, mistral, 2026-08-24 16:19): gmail arm — real keywords: email, mail, inbox, thread, draft, unread, reply, new -- non-zero exit (1). stderr: No note matches 'gmail_test'.  (see: kage list)
+
+
+- **#105** (attempt 2, mistral, 2026-08-24 16:20): browser arm — real keywords: browser, "browse to" **[safe]** -- non-zero exit (1). stderr: 
+
+- **#106** (attempt 1, mistral, 2026-08-24 16:20): websearch arm — real keywords: "search the web", "search online", "web search",  -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#106** (attempt 2, mistral, 2026-08-24 16:20): websearch arm — real keywords: "search the web", "search online", "web search",  -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#2** (attempt 1, mistral, 2026-08-24 16:21): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- non-zero exit (1). stderr: 
+
+- **#2** (attempt 2, mistral, 2026-08-24 16:22): `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (d -- non-zero exit (1). stderr: 
+
+- **#4** (attempt 1, mistral, 2026-08-24 16:22): `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval m -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#4** (attempt 2, mistral, 2026-08-24 16:22): `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval m -- non-zero exit (1). stderr: 
+
+- **#5** (attempt 2, mistral, 2026-08-24 16:22): `kage ask --think` vs without — latency/behavior delta, does `--think` ever cros -- non-zero exit (1). stderr: 
+
+- **#6** (attempt 1, mistral, 2026-08-24 16:23): `kage ask ""` — empty question string, equivalence class **[safe]** -- non-zero exit (1). stderr: 
+
+- **#6** (attempt 2, mistral, 2026-08-24 16:23): `kage ask ""` — empty question string, equivalence class **[safe]** -- non-zero exit (1). stderr: 
+
+- **#7** (attempt 2, mistral, 2026-08-24 16:23): `kage ask "   "` — whitespace-only question **[safe]** -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#9** (attempt 2, mistral, 2026-08-24 16:24): `kage ask --cloud` with no `cloud_provider` configured — error clarity **[safe]* -- non-zero exit (1). stderr: 
+
+- **#10** (attempt 1, mistral, 2026-08-24 16:24): `kage ask --auto` classification: does "debug this function" genuinely route as  -- non-zero exit (1). stderr: 
+
+- **#10** (attempt 2, mistral, 2026-08-24 16:24): `kage ask --auto` classification: does "debug this function" genuinely route as  -- non-zero exit (1). stderr: 
+
+- **#13** (attempt 2, mistral, 2026-08-24 16:25): `kage ask --auto --provider X` together — same mutual-exclusivity check **[safe] -- non-zero exit (1). stderr: 
+
+- **#17** (attempt 2, mistral, 2026-08-24 16:25): `kage ask --project <nonexistent-project>` — empty result set handling **[safe]* -- non-zero exit (1). stderr: 
+
+- **#31** (attempt 2, mistral, 2026-08-24 16:26): `kage ask --cloud --provider openrouter-deepseek "what is 2+2"` — **UNREACHABLE  -- non-zero exit (1). stderr: 
+
+- **#33** (attempt 2, mistral, 2026-08-24 16:26): `kage ask --cloud --provider openrouter-qwen3 "what is 2+2"` — **UNREACHABLE AS  -- junk-rejected: code's only failure path is a returncode/exit-code check
+
+- **#53** (attempt 2, mistral, 2026-08-24 16:27): `kage import <a real local .md file>` twice — second import doesn't duplicate (d -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#66** (attempt 1, mistral, 2026-08-24 16:27): `kage calendar propose` with a missing required field — error clarity **[safe]** -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#66** (attempt 2, mistral, 2026-08-24 16:27): `kage calendar propose` with a missing required field — error clarity **[safe]** -- generation failed (no response from provider)
+
+- **#67** (attempt 1, fireworks, 2026-08-24 16:27): `kage calendar propose` with an invalid date format (garbage string) — error cla -- non-zero exit (1). stderr: 
+
+- **#67** (attempt 2, fireworks, 2026-08-24 16:27): `kage calendar propose` with an invalid date format (garbage string) — error cla -- generation failed (no response from provider)
+
+- **#72** (attempt 1, mistral, 2026-08-24 16:28): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- syntax error: SyntaxError: keyword argument repeated: text (<generated>, line 42)
+
+- **#72** (attempt 2, mistral, 2026-08-24 16:28): `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.ap -- non-zero exit (1). stderr: 
+
+- **#81** (attempt 2, mistral, 2026-08-24 16:29): A question matching both a `code` keyword and a `reasoning` keyword together — c -- non-zero exit (1). stderr: Traceback (most recent call last):
+  File "/Users/mokashi/Projects/kage/scripts/probes/probe_target_81.py", line 24, in <module>
+    result = subprocess.run(
+        ["kage", "ask", "--local", "--limit", "10", "code reasoning"],
+    ...<4 lines>...
+        check=True
+    )
+  File "/opt/homebrew/Cell
+
+- **#87** (attempt 2, mistral, 2026-08-24 16:29): `kage ask --auto` on a question rated simple by triage — `auto_downrouted_local` -- non-zero exit (1). stderr: 
+
+- **#93** (attempt 2, mistral, 2026-08-24 16:30): `kage ask` with a question that is just a single emoji **[safe]** -- junk-rejected: behavior_asserted echoes the code verbatim
+
+- **#103** (attempt 2, mistral, 2026-08-24 16:30): calendar arm — real keywords: calendar, schedule, meeting, event, appointment, t -- non-zero exit (1). stderr: 
+
+- **#104** (attempt 2, fireworks, 2026-08-24 16:31): gmail arm — real keywords: email, mail, inbox, thread, draft, unread, reply, new -- generation failed (no response from provider)
+
+- **#105** (attempt 2, mistral, 2026-08-24 16:32): browser arm — real keywords: browser, "browse to" **[safe]** -- non-zero exit (1). stderr: 
+
+- **#106** (attempt 1, mistral, 2026-08-24 16:33): websearch arm — real keywords: "search the web", "search online", "web search",  -- non-zero exit (1). stderr: 
+
+- **#106** (attempt 2, mistral, 2026-08-24 16:33): websearch arm — real keywords: "search the web", "search online", "web search",  -- junk-rejected: code's only failure path is a returncode/exit-code check

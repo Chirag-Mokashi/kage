@@ -1,14 +1,23 @@
-import subprocess, json, sys
+import subprocess, sys, json
 
-def test_calendar_propose_missing_field():
-    cmd = ["kage", "calendar", "propose"]
-    try:
-        subprocess.run(cmd, check=False, timeout=60, stderr=subprocess.PIPE, stdout=subprocess.PIPE)
-    except subprocess.TimeoutExpired:
-        verdict = {"test": "kage calendar propose missing field", "status": "fail", "reason": "timeout"}
-        print(json.dumps(verdict))
-        sys.exit(1)
-    verdict = {"test": "kage calendar propose missing field", "status": "pass"}
-    print(json.dumps(verdict))
+try:
+    r = subprocess.run(
+        ["kage", "calendar", "propose", "--title", "Test Event"],
+        input="y\n",
+        text=True,
+        capture_output=True,
+        timeout=60,
+    )
+except Exception as e:
+    print(json.dumps({"verdict": "fail", "reason": f"CLI invocation failed: {e}"}))
+    sys.exit(1)
 
-test_calendar_propose_missing_field()
+if r.returncode == 0:
+    print(json.dumps({"verdict": "fail", "reason": "kage calendar propose succeeded despite missing required --start/--end"}))
+    sys.exit(1)
+
+if "--start" not in r.stderr or "--end" not in r.stderr:
+    print(json.dumps({"verdict": "fail", "reason": "kage did not report missing --start/--end in stderr"}))
+    sys.exit(1)
+
+print(json.dumps({"verdict": "pass", "reason": "kage calendar propose correctly rejected missing required fields"}))

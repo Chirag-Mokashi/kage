@@ -1,20 +1,26 @@
-import subprocess, json, sys
+import subprocess, json, sys, os
 
-def run_kage_ask_cloud_provider_openrouter_deepseek():
-    cmd = ["kage", "ask", "--cloud", "--provider", "openrouter-deepseek", "what is 2+2"]
-    try:
-        res = subprocess.run(cmd, input="y\n", capture_output=True, text=True, timeout=60)
-    except subprocess.TimeoutExpired:
-        return {"status": "failure", "reason": "timeout"}
-    except Exception as e:
-        return {"status": "failure", "reason": f"exception: {e}"}
-    return {
-        "status": "success",
-        "returncode": res.returncode,
-        "stdout": res.stdout,
-        "stderr": res.stderr
-    }
+try:
+    result = subprocess.run(
+        ["kage", "ask", "--cloud", "--provider", "openrouter-deepseek", "what is 2+2"],
+        input="y\n",
+        timeout=60,
+        capture_output=True,
+        text=True,
+    )
+    stdout = result.stdout
+    stderr = result.stderr
+    code = result.returncode
+except Exception as e:
+    print(json.dumps({"verdict": "fail", "reason": f"subprocess exception: {e}"}), flush=True)
+    sys.exit(1)
 
-v = run_kage_ask_cloud_provider_openrouter_deepseek()
-print(json.dumps(v))
-sys.exit(0 if v["status"] == "success" else 1)
+if code != 0:
+    print(json.dumps({"verdict": "fail", "reason": f"non-zero exit {code}"}), flush=True)
+    sys.exit(1)
+
+if "4" not in stdout and "four" not in stdout.lower():
+    print(json.dumps({"verdict": "fail", "reason": "answer does not contain '4' or 'four'"}), flush=True)
+    sys.exit(1)
+
+print(json.dumps({"verdict": "pass", "reason": "provider responded with correct answer"}), flush=True)

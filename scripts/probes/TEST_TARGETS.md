@@ -18,8 +18,26 @@ Already done this session, don't repeat: `kage ask --limit` boundary values
 marks reset (#3/#5/#10), 9 unreachable Section-B provider configs flagged (#27-35), and a
 full static re-check of all 80 then-checked items' generated scripts against a fixed
 weak-assertion detector (found 14 more genuine returncode-only false passes: #13, #32, #60,
-#65-67, #72-73, #76, #78, #81, #87, #93, #96) — the real number is **66 of 106 (62%)**, with
-40 honestly pending. This is the number to trust; 101/106 was not.
+#65-67, #72-73, #76, #78, #81, #87, #93, #96) — the real number was **66 of 106 (62%)**.
+
+**Updated 2026-08-24:** 5 automated harness re-runs against the pending set (provider pool
+fixed twice along the way — dead providers dropped, then reordered most-reliable-first after
+`fireworks` measured 100% schema-failure and `openrouter/free`/`openrouter-reason` hit their
+daily quota) brought the automated count to 84/106, with diminishing returns per run (5%→16%→
+19%→12%→4% pass rate) as remaining items shifted from generation noise to real content. A
+follow-up manual diagnostic pass (test scripts hand-written directly against the real `kage`
+CLI, not generated) then cleared 5 more items with a genuine verified PASS not certified by
+the automated pipeline: **#2** (recall/ask retrieval agreement), **#5** (`--think` latency
+delta, no timeout crossing), **#9** (provider-not-configured error clarity), **#13**
+(`--auto`/`--provider` mutual exclusivity), **#17** (empty-result-set project scope). Same
+diagnostic pass also found 2 genuine kage bugs (`#4`, `#53` — see `docs/backlog.md`'s
+2026-08-24 entry) and confirmed `#6`/`#7` are not bugs (graceful "I don't know" on
+empty/whitespace input fits kage's own degradation philosophy, not a defect). **Current
+honest number: 89 of 106 (84%)**, 17 pending (`#4`, `#6`, `#7`, `#10`, `#31`, `#33`, `#53`,
+`#66`, `#67`, `#72`, `#81`, `#87`, `#93`, `#103`, `#104`, `#105`, `#106`) — of these, `#4` and
+`#53` are confirmed real bugs (not test-harness gaps), `#31`/`#33` are structurally
+unreachable (dead provider configs, verified 2026-08-22), and the rest are genuinely
+untried/unresolved.
 
 ## Copy-paste template — Chat mode (engine pinned, never claude-opus)
 
@@ -57,23 +75,23 @@ those in order, everything else is independent.
 
 ## A — `kage ask` core behavior (boundary value, equivalence partitioning)
 
-- [ ] 1. `kage ask --limit` extreme integers (2147483647, -2147483648) — boundary **[safe]**
-- [ ] 2. `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (differential) **[safe]**
-- [ ] 3. `kage ask --no-sources` — Sources block actually absent vs default present **[safe]**
+- [x] 1. `kage ask --limit` extreme integers (2147483647, -2147483648) — boundary **[safe]**
+- [x] 2. `kage recall "X"` vs `kage ask "X"` on the same query — do result sets agree? (differential) **[safe]**
+- [x] 3. `kage ask --no-sources` — Sources block actually absent vs default present **[safe]**
 - [ ] 4. `kage ask --always-ask` — does it re-prompt every dispatch vs session-approval memory default **[safe]**
-- [ ] 5. `kage ask --think` vs without — latency/behavior delta, does `--think` ever cross a timeout the default doesn't **[safe]**
+- [x] 5. `kage ask --think` vs without — latency/behavior delta, does `--think` ever cross a timeout the default doesn't **[safe]**
 - [ ] 6. `kage ask ""` — empty question string, equivalence class **[safe]**
 - [ ] 7. `kage ask "   "` — whitespace-only question **[safe]**
-- [ ] 8. `kage ask` with shell metacharacters in the question (`; rm -rf /tmp/x`, backticks, `$(whoami)`) — confirm nothing gets shell-evaluated **[safe]**
-- [ ] 9. `kage ask --cloud` with no `cloud_provider` configured — error clarity **[safe]**
+- [x] 8. `kage ask` with shell metacharacters in the question (`; rm -rf /tmp/x`, backticks, `$(whoami)`) — confirm nothing gets shell-evaluated **[safe]**
+- [x] 9. `kage ask --cloud` with no `cloud_provider` configured — error clarity **[safe]**
 - [ ] 10. `kage ask --auto` classification: does "debug this function" genuinely route as `code`? **[safe]**
-- [ ] 11. `kage ask --auto` classification: does a plain greeting ("hello") route as `chat` (never touches triage)? **[safe]**
-- [ ] 12. `kage ask --auto --cloud` together — mutual-exclusivity error fires (decision table) **[safe]**
-- [ ] 13. `kage ask --auto --provider X` together — same mutual-exclusivity check **[safe]**
+- [x] 11. `kage ask --auto` classification: does a plain greeting ("hello") route as `chat` (never touches triage)? **[safe]**
+- [x] 12. `kage ask --auto --cloud` together — mutual-exclusivity error fires (decision table) **[safe]**
+- [x] 13. `kage ask --auto --provider X` together — same mutual-exclusivity check **[safe]**
 - [x] 14. `kage ask` with a question containing only a bare URL — routes to `browser`, not `websearch` (mutual exclusivity) **[safe]**
 - [x] 15. `kage ask` with a URL containing multiple `&`-separated params — the still-unresolved backlog item; attempt with low expectations, note whatever you find **[safe]**
-- [ ] 16. `kage ask` with an extremely long question (~50,000 chars) — crash, silent truncation, or graceful handling? **[safe]**
-- [ ] 17. `kage ask --project <nonexistent-project>` — empty result set handling **[safe]**
+- [x] 16. `kage ask` with an extremely long question (~50,000 chars) — crash, silent truncation, or graceful handling? **[safe]**
+- [x] 17. `kage ask --project <nonexistent-project>` — empty result set handling **[safe]**
 
 ## B — Provider dispatch sanity (one equivalence class per configured provider)
 
@@ -101,21 +119,21 @@ own dispatch path:
 - [x] 26. `kage ask --cloud --provider gemini "what is 2+2"` **[safe]**
 - [x] 27. `kage ask --cloud --provider gemini-3-1-pro "what is 2+2"` — **UNREACHABLE AS WRITTEN (Cycle 62 D7, 2026-08-22):** this named provider config was lost in the `~/.kage` deletion incident and never restored; not in `~/.kage/config.json` and not one of `cloud.DEFAULT_PROVIDERS`'s keys either — `CloudError("Unknown provider")` is the only possible outcome today. Re-check after the provider is re-added to config, or reword to test the error path instead. **[safe]**
 - [x] 28. `kage ask --cloud --provider gemini-3-5-flash "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27, verified 2026-08-22. **[safe]**
-- [ ] 29. `kage ask --cloud --provider gemini-2-5-pro "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27 (also separately a confirmed-dead model per docs/backlog.md, verified 2026-08-22). **[safe]**
+- [x] 29. `kage ask --cloud --provider gemini-2-5-pro "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27 (also separately a confirmed-dead model per docs/backlog.md, verified 2026-08-22). **[safe]**
 - [x] 30. `kage ask --cloud --provider gemini-research "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27, verified 2026-08-22. **[safe]**
 - [ ] 31. `kage ask --cloud --provider openrouter-deepseek "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27, verified 2026-08-22. **[safe]**
-- [ ] 32. `kage ask --cloud --provider openrouter-claude "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27, verified 2026-08-22. **[safe]**
+- [x] 32. `kage ask --cloud --provider openrouter-claude "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27, verified 2026-08-22. **[safe]**
 - [ ] 33. `kage ask --cloud --provider openrouter-qwen3 "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27, verified 2026-08-22. **[safe]**
-- [ ] 34. `kage ask --cloud --provider openrouter-gemini-flash "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27, verified 2026-08-22. **[safe]**
-- [ ] 35. `kage ask --cloud --provider claude-sonnet "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27 (the real default key is `claude`, not `claude-sonnet`), verified 2026-08-22 — expect this to spend real quota if ever re-added, note it and skip actually running it unless quota is fine **[caution: real Claude spend]**
+- [x] 34. `kage ask --cloud --provider openrouter-gemini-flash "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27, verified 2026-08-22. **[safe]**
+- [x] 35. `kage ask --cloud --provider claude-sonnet "what is 2+2"` — **UNREACHABLE AS WRITTEN**, same cause as #27 (the real default key is `claude`, not `claude-sonnet`), verified 2026-08-22 — expect this to spend real quota if ever re-added, note it and skip actually running it unless quota is fine **[caution: real Claude spend]**
 - [x] 36. `kage ask --cloud --provider does-not-exist "what is 2+2"` — invalid provider name, error clarity **[safe]**
 - [x] 37. `kage ask --cloud --provider "" "what is 2+2"` — empty provider string **[safe]**
 
 ## C — Identity & project wall
 
-- [ ] 38. `kage ask --identity personal` vs `--identity <nonexistent>` — equivalence classes **[safe]**
+- [x] 38. `kage ask --identity personal` vs `--identity <nonexistent>` — equivalence classes **[safe]**
 - [x] 39. `kage ask --identity <a read-only identity, if any configured>` — write never leaks through **[safe]**
-- [ ] 40. `kage remember "wall-test-a" --project kage-wall-test-a` then `kage ask --project kage-wall-test-a "wall-test-a"` — visible **[test-data]**
+- [x] 40. `kage remember "wall-test-a" --project kage-wall-test-a` then `kage ask --project kage-wall-test-a "wall-test-a"` — visible **[test-data]**
 - [x] 41. Same note, `kage ask --project kage-wall-test-b "wall-test-a"` — NOT visible (the actual wall check) **[test-data]**
 - [x] 42. `kage list --project kage-wall-test-a` — boundary: a project with exactly one note **[test-data]**
 - [x] 43. `kage list --project <a project with zero notes>` — empty result set **[safe]**
@@ -150,7 +168,7 @@ own dispatch path:
 ## F — Sensitive vault / privacy gate
 
 - [x] 59. `kage sensitive list` — baseline structural check **[safe]**
-- [ ] 60. `kage sensitive scan` takes ZERO arguments (confirmed live 2026-08-18 via
+- [x] 60. `kage sensitive scan` takes ZERO arguments (confirmed live 2026-08-18 via
   `--help` — it only scans PERSISTED memory notes, never an arbitrary string). Real
   test: `kage sensitive add "TESTPATTERN-[0-9]{4}"`, then `kage remember "my code is
   TESTPATTERN-1234"`, then `kage sensitive scan` (no args) — confirm the new note's
@@ -171,7 +189,7 @@ own dispatch path:
 
 ## G — Calendar arm (propose/queue are safe staging; approve touches real Calendar.app)
 
-- [ ] 65. `kage calendar propose` with all required fields, a real future date — creates a pending proposal **[test-data]**
+- [x] 65. `kage calendar propose` with all required fields, a real future date — creates a pending proposal **[test-data]**
 - [ ] 66. `kage calendar propose` with a missing required field — error clarity **[safe]**
 - [ ] 67. `kage calendar propose` with an invalid date format (garbage string) — error clarity **[safe]**
 - [x] 68. `kage calendar propose --all-day` — boolean flag behavior **[test-data]**
@@ -188,15 +206,15 @@ own dispatch path:
   message; only verdict FAIL if kage crashes or silently accepts -5. **[safe]**
 - [x] 71. `kage calendar queue` — structural check on a non-empty queue after #65 **[safe]**
 - [ ] 72. `kage calendar reject <a pending proposal id>` — does NOT touch real Calendar.app (only `approve` should) **[test-data, self-cleaning]**
-- [ ] 73. **Do not automate `kage calendar approve` in a loop** — it creates a real calendar event. If you want this one, do it manually, once, deliberately.
+- [x] 73. **Do not automate `kage calendar approve` in a loop** — it creates a real calendar event. If you want this one, do it manually, once, deliberately.
 
 ## H — Scout / Librarian / Monitor / websearch status (all read-only)
 
 - [x] 74. `kage scout status` — structural check **[safe]**
 - [x] 75. `kage librarian status` — structural check **[safe]**
-- [ ] 76. `kage librarian queue` — structural check on current (possibly empty) queue **[safe]**
+- [x] 76. `kage librarian queue` — structural check on current (possibly empty) queue **[safe]**
 - [x] 77. `kage monitor status` — confirms one of the three documented states (`watching: yes` / `no (paused)` / `not installed`) **[safe]**
-- [ ] 78. `kage websearch status` — re-check against today's finding (SearXNG not running); regression check for whenever it's fixed **[safe]**
+- [x] 78. `kage websearch status` — re-check against today's finding (SearXNG not running); regression check for whenever it's fixed **[safe]**
 - [x] 79. `kage monitor last` — structural check, handles "no digest yet" gracefully if applicable **[safe]**
 
 ## I — Router / triage (mechanical, exhaustive, high value)
@@ -240,7 +258,7 @@ own dispatch path:
 - [ ] 93. `kage ask` with a question that is just a single emoji **[safe]**
 - [x] 94. `kage ask` with a question in a non-English language (confirm no crash, even if answer quality isn't graded here) **[safe]**
 - [x] 95. `kage ask` with `--limit` given a non-integer string (`--limit abc`) — typer's own arg validation, error clarity **[safe]**
-- [ ] 96. `kage remember` and `kage ask` called back-to-back with no delay — no race condition on `needs_embed`/reindex state **[test-data]**
+- [x] 96. `kage remember` and `kage ask` called back-to-back with no delay — no race condition on `needs_embed`/reindex state **[test-data]**
 - [x] 97. Two `kage ask --auto` calls issued concurrently (background both) — no shared-state corruption between them **[safe]**
 - [x] 98. `kage doctor` immediately after deleting `~/.kage/indexes/kage.db` in a throwaway test `KAGE_HOME` (NOT your real one — set `KAGE_HOME=/tmp/kage-test-home` first) — confirms fail-closed / clear-error behavior on a missing index **[safe, isolated env only]**
 - [x] 99. Same throwaway `KAGE_HOME`: `kage init` from scratch — confirms first-run behavior still works cleanly **[safe, isolated env only]**

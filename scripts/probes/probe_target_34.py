@@ -1,43 +1,37 @@
-import json
-import subprocess
-import sys
+import subprocess, json, sys
 
-def run_kage_ask_cloud_provider_openrouter():
+def main():
     cmd = [
         "kage", "ask", "--cloud", "--provider", "openrouter-gemini-flash",
         "what is 2+2"
     ]
     try:
-        result = subprocess.run(
+        p = subprocess.run(
             cmd,
             input="y\n",
-            capture_output=True,
             text=True,
-            timeout=60
+            timeout=60,
+            capture_output=True,
         )
     except subprocess.TimeoutExpired:
-        return {
-            "status": "failure",
-            "reason": "command timed out after 60 seconds"
-        }
-    except Exception as e:
-        return {
-            "status": "failure",
-            "reason": f"unexpected exception: {str(e)}"
-        }
-
-    return {
-        "status": "success",
-        "returncode": result.returncode,
-        "stdout": result.stdout,
-        "stderr": result.stderr
-    }
-
-def main():
-    verdict = run_kage_ask_cloud_provider_openrouter()
-    print(json.dumps(verdict, indent=2))
-    if verdict["status"] != "success":
+        print(json.dumps({"verdict": "fail", "reason": "timeout"}))
         sys.exit(1)
+    except Exception as e:
+        print(json.dumps({"verdict": "fail", "reason": f"subprocess error: {e}"})
+              )
+        sys.exit(1)
+
+    if p.returncode != 0:
+        print(json.dumps({"verdict": "pass", "reason": "kage rejected invalid provider"}))
+        sys.exit(0)
+
+    out = p.stdout + p.stderr
+    if "openrouter-gemini-flash" in out.lower() and "2+2" in out.lower():
+        print(json.dumps({"verdict": "fail", "reason": "provider accepted despite being unreachable"}))
+        sys.exit(1)
+    else:
+        print(json.dumps({"verdict": "pass", "reason": "provider rejected or unreachable as expected"}))
+        sys.exit(0)
 
 if __name__ == "__main__":
     main()

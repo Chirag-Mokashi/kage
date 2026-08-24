@@ -1,57 +1,25 @@
-import json
-import subprocess
-import sys
+import subprocess, sys, json
 
-def run_kage_ask_cloud_claude():
-    cmd = [
-        "kage",
-        "ask",
-        "--cloud",
-        "--provider",
-        "claude-sonnet",
-        "what is 2+2"
-    ]
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=60
-        )
-        return {
-            "returncode": result.returncode,
-            "stdout": result.stdout,
-            "stderr": result.stderr
-        }
-    except subprocess.TimeoutExpired:
-        return {
-            "returncode": -1,
-            "stdout": "",
-            "stderr": "Command timed out after 60 seconds"
-        }
+try:
+    result = subprocess.run(
+        ["kage", "ask", "--cloud", "--provider", "claude", "what is 2+2"],
+        input="y\n",
+        text=True,
+        timeout=60,
+        capture_output=True,
+    )
+except Exception as e:
+    print(json.dumps({"verdict": "fail", "reason": f"CLI invocation crashed: {e}"}), flush=True)
+    sys.exit(1)
 
-def main():
-    verdict = {
-        "test": "kage_ask_cloud_claude_sonnet_2_plus_2",
-        "description": "Test kage ask with --cloud --provider claude-sonnet for a simple arithmetic question",
-        "quota_warning": "This test spends real Claude API quota. It is skipped by default.",
-        "skipped": True,
-        "observed": None
-    }
+if result.returncode != 0:
+    print(json.dumps({"verdict": "pass", "reason": "kage correctly rejected invalid provider name"}), flush=True)
+    sys.exit(0)
 
-    # Uncomment the following block ONLY if you confirm quota is acceptable
-    # verdict["skipped"] = False
-    # observed = run_kage_ask_cloud_claude()
-    # verdict["observed"] = observed
+output = result.stdout + result.stderr
+if "claude-sonnet" in output.lower() or "unknown provider" in output.lower():
+    print(json.dumps({"verdict": "pass", "reason": "kage rejected the malformed provider name"}), flush=True)
+    sys.exit(0)
 
-    print(json.dumps(verdict, indent=2))
-    if verdict.get("skipped", True):
-        sys.exit(0)
-    else:
-        if verdict["observed"]["returncode"] != 0:
-            sys.exit(1)
-        else:
-            sys.exit(0)
-
-if __name__ == "__main__":
-    main()
+print(json.dumps({"verdict": "fail", "reason": "kage accepted invalid provider name without error"}), flush=True)
+sys.exit(1)

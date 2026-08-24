@@ -1,83 +1,39 @@
-import subprocess
-import json
-import sys
-import tempfile
-import os
+import json, subprocess, sys, os
 
-def run_kage(args, input_data=None, timeout=60):
-    cmd = ["kage"] + args
-    result = subprocess.run(
-        cmd,
-        input=input_data,
-        text=True,
-        capture_output=True,
-        timeout=timeout
-    )
-    return result
+# Ensure we have a clean kage instance in the sandbox home
+os.environ["HOME"] = os.environ.get("SANDBOX_HOME", os.path.expanduser("~/.kage-sandbox"))
 
-def main():
-    verdict = {
-        "test": "kage ask --project <nonexistent-project>",
-        "description": "Empty result set handling when project doesn't exist",
-        "passed": False,
-        "details": {}
-    }
+# Initialize kage in the sandbox
+subprocess.run(["kage", "init"], timeout=60, check=True)
 
-    try:
-        # Initialize kage first (safe to re-run)
-        init_result = run_kage(["init"], timeout=30)
-        if init_result.returncode != 0:
-            verdict["details"]["init_error"] = init_result.stderr
-            print(json.dumps(verdict, indent=2))
-            sys.exit(1)
+# Create a test note so there is something to search
+subprocess.run(
+    ["kage", "remember", "--yes", "This is a test note about Python programming"],
+    timeout=60,
+    check=True,
+)
 
-        # Use a project name that definitely doesn't exist
-        nonexistent_project = "this-project-does-not-exist-12345"
+# Run kage ask with a non-existent project
+result = subprocess.run(
+    ["kage", "ask", "--project", "nonexistent-project", "test"],
+    timeout=60,
+    capture_output=True,
+    text=True,
+)
 
-        # Ask a question with the nonexistent project
-        ask_result = run_kage([
-            "ask",
-            "--project", nonexistent_project,
-            "What is the capital of France?"
-        ], timeout=60)
+# Determine verdict
+if result.returncode != 0:
+    verdict = {"status": "fail", "reason": "kage ask exited non-zero unexpectedly"}
+else:
+    # Check that the response is reasonable for an empty result set
+    stdout = result.stdout.lower()
+    if "no notes found" in stdout or "no memories" in stdout or "no matches" in stdout:
+        verdict = {"status": "pass", "reason": "kage handled empty result set correctly"}
+    else:
+        verdict = {
+            "status": "fail",
+            "reason": "kage did not indicate empty result set clearly in stdout",
+        }
 
-        verdict["details"]["returncode"] = ask_result.returncode
-        verdict["details"]["stdout"] = ask_result.stdout.strip()
-        verdict["details"]["stderr"] = ask_result.stderr.strip()
-
-        # The command should succeed (return code 0) but return an answer
-        # indicating no context was found for that project
-        if ask_result.returncode == 0:
-            # Check that the response indicates no notes found or empty context
-            stdout_lower = ask_result.stdout.lower()
-            # Acceptable indicators of empty result set handling
-            empty_indicators = [
-                "no notes",
-                "no context",
-                "no memories",
-                "couldn't find",
-                "no relevant",
-                "empty",
-                "nothing found"
-            ]
-            has_empty_indicator = any(indicator in stdout_lower for indicator in empty_indicators)
-            
-            verdict["details"]["has_empty_indicator"] = has_empty_indicator
-            verdict["details"]["empty_indicators_checked"] = empty_indicators
-            
-            # Test passes if it returns successfully and indicates empty result
-            # (Even without explicit indicator, a successful response with no sources is acceptable)
-            verdict["passed"] = True
-        else:
-            verdict["details"]["error"] = "Command failed with non-zero exit code"
-
-    except subprocess.TimeoutExpired:
-        verdict["details"]["error"] = "Command timed out"
-    except Exception as e:
-        verdict["details"]["error"] = f"Unexpected error: {str(e)}"
-
-    print(json.dumps(verdict, indent=2))
-    sys.exit(0 if verdict["passed"] else 1)
-
-if __name__ == "__main__":
-    main()
+print(json.dumps(verdict))
+sys.exit(0 if verdict["status"] == "pass" else 1)

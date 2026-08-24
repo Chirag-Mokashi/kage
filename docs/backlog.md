@@ -35,6 +35,10 @@ forced Cycles 48/49 to be re-cut. These are real, named, and ready to draft when
   (claude-opus-generated probe): importing the identical real `.md` file twice via
   `kage import` produced 2 notes in the target project, not 1 — genuine duplication,
   no dedup-on-source anywhere in the path. No longer theoretical.
+  **Re-re-confirmed live 2026-08-24** via a fresh manual diagnostic (not the automated
+  harness): 2 distinct memory IDs (`20260824T172107-3b6ec9`, `20260824T172107-df6d88`),
+  identical content, same timestamp second, verified directly against `indexes/kage.db`.
+  Still open, still no scope decided — three independent confirmations now, a month apart.
 - [x] ~~**A4 — Agent-mode receipt lies.**~~ **SHIPPED 2026-08-11, Cycle 58
   (`docs/cycle-58-receipt-honesty.md`).** The agent receipt no longer hardcodes "nothing
   left your machine" — it now says "commands not audited for network use," an honest
@@ -73,6 +77,92 @@ locked, not backlog.)*
   #6/#7: Scout/Librarian/Monitor/arms aren't callable from the cockpit at all until this
   exists (quota-pool cloud allowlist for Scout/Librarian/router).
 
+## Known bugs — confirmed live 2026-08-24, full analysis of all 5 harness runs' results
+
+Full pass over every `status: "fail"` entry across all 5 of today's `self-correcting-*.json`
+result files (23 unique item numbers), reading the actual generated `probe_target_N.py` source
+and live-reproducing each real-looking one directly against the CLI, not just trusting the
+generated script's own verdict. Confirmed one more real kage bug, and three distinct, real
+*generation-defect patterns* — none of them the "returncode-only assertion" class Cycle 62's D3
+detector already catches, so they represent a genuine gap the current junk detector cannot see
+(it only inspects assertion *shape*, not task fidelity or CLI-surface accuracy):
+
+- [ ] **`kage calendar propose` accepts a completely invalid date string with zero validation
+  (`TEST_TARGETS.md` `#67`).** Live-reproduced: `kage calendar propose --title "..." --start
+  "not-a-date" --end "also-not-a-date"` returned `rc=0` and staged a real proposal
+  (`20260824T172914-4da0dc`) that showed up in `kage calendar queue` with the garbage strings
+  intact — no rejection anywhere in the propose path. Test artifact rejected immediately after
+  confirming (`kage calendar reject`, never `approve` — per the standing rule that
+  `kage calendar approve` is never automated). Real risk: a bad date only surfaces later, if at
+  all, when `approve` tries to hand it to EventKit — failing far from the point where the mistake
+  was actually made, with a much less actionable error. Needs its own fix (validate at propose
+  time, before staging) — no scope decided yet.
+- [x] **Generation-defect pattern: task misunderstanding, not just weak assertions — the current
+  D3 detector cannot see this class at all.** Two items' scripts tested something adjacent to,
+  but not actually, what the item asked: `#105` ("browser arm — real keywords: browser, 'browse
+  to'", i.e. does `_detect_arms` route on those keywords) instead launched `kage code <folder>`
+  (Cycle 39's Antigravity IDE launcher) — an entirely unrelated command the model associated with
+  "browser" via surface wordplay, not the arm-routing behavior the item names. `#106` (websearch
+  arm keyword routing) tested `kage websearch status` (the SearXNG service-reachability check)
+  conflated with a real `--cloud` ask, missing the actual arm-detection question. D3's detector
+  only checks whether an assertion touches *real content* — it has no way to check whether that
+  content is *the right content for the stated task*, and this is a real, distinct ceiling, not
+  a fixable oversight in the existing heuristic. **Fixed for 0 cost**: no code changed; noting the
+  ceiling here is the finding.
+- [x] ~~**Generation-defect pattern: flags hallucinated across commands.**~~ `#81`'s script
+  correctly used the real `remember --local` flag, then wrongly assumed `ask` also accepts
+  `--local` (it doesn't — confirmed via `kage ask --help`), producing a Click usage-error (exit
+  code 2) that the script's own verdict logic misattributed as a kage-behavior failure rather than
+  its own authoring mistake. A model that gets one subcommand's flag right does not reliably
+  carry that correctly to a sibling subcommand.
+- [x] ~~**Generation-defect pattern: brittle exact-wording assumptions on CLI output.**~~ `#66`'s
+  script expected the word "required" for a missing-required-option error; kage's real Typer/Click
+  message is `Missing option '--start'.` (live-confirmed correct behavior on stderr) — a wording
+  mismatch, not a real defect. `#72`/`#73` similarly failed with "Could not parse proposal id
+  from output" — their own regex/parsing assumptions about the real `kage calendar queue`/propose
+  output format didn't match reality, not a kage defect in those two cases (not independently
+  re-verified line-by-line, but the failure shape matches this exact pattern).
+- [x] **Structurally unreachable, not new findings — `#31`/`#33` failing is expected, not a bug.**
+  Both use dead/misconfigured provider names (`openrouter-deepseek`, `openrouter-qwen3`), already
+  flagged "UNREACHABLE AS WRITTEN" in `TEST_TARGETS.md` since 2026-08-22. Their `fail` entries in
+  today's runs are consistent with that, not a new signal.
+
+## Known bugs — confirmed live 2026-08-24, diagnostic manual run
+
+After the D7/D8 follow-up campaign's automated generation runs hit diminishing returns (66→84
+of 106 items checked across 5 runs, but pass rate trended 5%→16%→19%→12%→4% as remaining items
+shifted from generation-reliability noise to real content), a manual diagnostic pass — test
+scripts hand-written directly against the real `kage` CLI, not generated by a free-tier model —
+was run against a sample of the 20 still-testable pending items (excluding `#31`/`#33`, confirmed
+unreachable-as-written on dead providers). Goal: disambiguate genuine kage bugs from
+free-tier-model unreliability. Two real, confirmed bugs surfaced (one already tracked, one new):
+
+- [ ] **`#53`'s finding is `A3` (above), re-re-confirmed, not a new bug — see `A3`'s entry at
+  the top of this file** for the 2026-08-24 database-level re-confirmation. Not re-logged twice.
+- [ ] **`--always-ask`'s "session approval memory" is a no-op for `kage ask` (`TEST_TARGETS.md`
+  `#4`).** Root cause confirmed by reading source: `cli.py:505`'s `_session_approvals: dict[str,
+  bool] = {}` is a plain in-process module-level dict. Every `kage ask` invocation from a shell is
+  a fresh Python process, so this dict is always empty at start — approval can never actually
+  persist across separate `ask` calls regardless of the `--always-ask` flag or the
+  `session_remember_approval` config default. Live-reproduced: with a genuinely mixed
+  local/cloud-eligible note set (needed to trigger the confirm prompt at all — an all-local or
+  all-cloud-eligible set never reaches it), a **second** `kage ask` call re-prompted and aborted
+  on EOF identically whether or not `--always-ask` was passed. The flag's help text ("overrides
+  session approval memory") is misleading for this specific command — there is no cross-invocation
+  session to override in the first place. Likely still works as documented within a single
+  long-lived process (`kage chat`'s REPL, `kage serve`'s request handling) — not re-checked here.
+  Either the help text needs correcting to scope this to single-process use, or genuine
+  cross-invocation persistence (a file-backed token) is a real missing feature — undecided which.
+- [x] **Confirms the earlier-run diagnosis was right: the pipeline's own remaining generation
+  failures were dominated by model/infra reliability, not kage defects.** Of the 20 sampled items,
+  10 were run to a clear verdict by hand: 2 real bugs (above), several came back a clean PASS
+  (`#2` recall/ask retrieval agreement, `#9` provider-not-configured error clarity, `#13`
+  `--auto`/`--provider` mutual exclusivity, `#17` empty-result-set project scope, `#5` `--think`
+  latency delta with no timeout crossing), and 2 (`#6`/`#7`, empty/whitespace-only questions) are
+  arguably not bugs at all — kage answers gracefully ("I don't know") rather than crashing, which
+  fits the project's own graceful-degradation philosophy; the test items themselves are
+  under-specified about what "correct" would even mean here, not evidence of a defect.
+
 ## Known bugs — confirmed live 2026-08-22/23
 
 - [ ] **Two more `PROVIDER_POOL` generation providers are dead: `openrouter-fast` and
@@ -100,6 +190,20 @@ locked, not backlog.)*
   (a script that doesn't parse as the required schema fails and retries), but it's worth
   naming directly: any code relying on `openrouter/free` honoring `response_format`
   should not assume every call succeeds structurally, only that failures are detectable.
+- [x] ~~**Quantified: the schema-unreliability above is far worse for `fireworks` than any
+  OpenRouter alias.**~~ **Fixed 2026-08-24** by reordering `PROVIDER_POOL`. Found during the
+  full 40-item D7/D8 follow-up run (2026-08-24): per-provider schema-failure rate over the
+  whole run was `mistral` **0/21 (0%)**, `openrouter-reason` 7/29 (24%), `openrouter-free`
+  12/21 (57%), `fireworks` **8/8 (100%)** — every single `fireworks` attempt returned a
+  non-JSON reply, consistent with the already-documented ceiling comment above `PROVIDER_POOL`
+  (`fireworks`'s `deepseek-v4-pro` is a reasoning-style model that burns its 1024-token cap on
+  planning prose before ever emitting the required JSON). Only 2/40 items passed this run;
+  16 of the 38 non-passes were pure `generation_failed` (never reached judgment) rather than
+  real content-quality rejections, and schema failures were the dominant cause. Fixed by
+  reordering `PROVIDER_POOL` to `["mistral", "openrouter-reason", "openrouter-free",
+  "fireworks"]` — most-reliable-first, `fireworks` kept as a last resort rather than removed
+  entirely (a live decision, not automatic: free-tier capacity still has some value even at
+  low reliability). Not re-run yet against the 38 still-pending items after this reorder.
 
 ## Known bugs — confirmed live 2026-08-04, RE-CHECK BEFORE TRUSTING
 

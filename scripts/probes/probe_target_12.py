@@ -1,23 +1,26 @@
-import subprocess, json, sys
+import subprocess, sys, json
 
 try:
-    r = subprocess.run(
+    p = subprocess.run(
         ["kage", "ask", "--auto", "--cloud", "anything"],
         input="y\n",
+        text=True,
         timeout=60,
         capture_output=True,
-        text=True,
     )
-except Exception as e:
-    print(json.dumps({"verdict": "fail", "reason": f"subprocess failed: {e}"}))
+except subprocess.TimeoutExpired:
+    print(json.dumps({"code":"TIMEOUT","message":"kage ask --auto --cloud timed out"}))
     sys.exit(1)
 
-if r.returncode == 0:
-    print(json.dumps({"verdict": "fail", "reason": "kage ask --auto --cloud should reject mutually-exclusive flags"}))
+if p.returncode == 0:
+    print(json.dumps({"code":"UNEXPECTED_SUCCESS","message":"kage ask --auto --cloud succeeded when it should have failed"}))
     sys.exit(1)
 
-if "mutually-exclusive" not in r.stderr and "mutually-exclusive" not in r.stdout:
-    print(json.dumps({"verdict": "fail", "reason": "kage did not emit a mutually-exclusive error message"}))
+out = p.stdout + p.stderr
+if "mutually exclusive" in out.lower():
+    verdict = {"code":"PASS","message":"kage correctly rejected mutually exclusive flags --auto and --cloud"}
+    print(json.dumps(verdict))
+    sys.exit(0)
+else:
+    print(json.dumps({"code":"WRONG_ERROR","message":"kage rejected --auto --cloud but did not mention mutual exclusivity"}))
     sys.exit(1)
-
-print(json.dumps({"verdict": "pass", "reason": "kage correctly rejected mutually-exclusive flags"}))

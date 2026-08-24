@@ -1,14 +1,36 @@
-import subprocess
-import sys
-from pathlib import Path
+import subprocess, json, os, sys
 
-# Remember the test note
-subprocess.run(["kage", "remember", "wall-test-a", "--project", "kage-wall-test-a"], input="y\n", timeout=60)
+# Initialize kage in the sandbox home
+subprocess.run(["kage", "init"], timeout=60, text=True, input="y\n", capture_output=True)
 
-# Ask using the project context
-a_output = subprocess.run(["kage", "ask", "wall-test-a", "--project", "kage-wall-test-a"], capture_output=True, timeout=60)
+# Remember a test note
+remember = subprocess.run(
+    ["kage", "remember", "wall-test-a", "--project", "kage-wall-test-a", "--yes"],
+    timeout=60,
+    text=True,
+    input="y\n",
+    capture_output=True,
+)
 
-# Check both exit code and whether the result contains the test note content
-verdict = {"exit_code": a_output.returncode} if any(b"wall-test-a" in out for out in [a_output.stdout, a_output.stderr]) else {"exit_code": a_output.returncode, "verdict": "failure"}
-print(verdict)
-sys.exit(0 if "verdict" not in verdict else 1)
+# Ask about the note using the same project context
+ask = subprocess.run(
+    ["kage", "ask", "--project", "kage-wall-test-a", "wall-test-a"],
+    timeout=60,
+    text=True,
+    input="y\n",
+    capture_output=True,
+)
+
+# Determine verdict
+if ask.returncode != 0:
+    verdict = {"status": "fail", "reason": "ask failed", "stderr": ask.stderr}
+    print(json.dumps(verdict))
+    sys.exit(1)
+
+if "wall-test-a" not in ask.stdout:
+    verdict = {"status": "fail", "reason": "answer does not contain expected text", "stdout": ask.stdout}
+    print(json.dumps(verdict))
+    sys.exit(1)
+
+verdict = {"status": "pass"}
+print(json.dumps(verdict))

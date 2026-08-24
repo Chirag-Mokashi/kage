@@ -1,20 +1,24 @@
-import subprocess, json, sys
+import subprocess, sys, json
 
 try:
-    r = subprocess.run(
+    result = subprocess.run(
         ["kage", "ask", "--cloud", "--provider", "openrouter-qwen3", "what is 2+2"],
-        input="y\n",
         timeout=60,
-        capture_output=True,
+        input="y\n",
         text=True,
+        capture_output=True,
     )
 except Exception as e:
-    print(json.dumps({"code": 1, "message": f"subprocess failed: {e}"}))
+    print(json.dumps({"verdict": "fail", "reason": f"CLI invocation failed: {e}"}))
     sys.exit(1)
 
-if r.returncode != 0:
-    print(json.dumps({"code": 0, "message": "kage correctly rejected the unreachable provider"}))
-    sys.exit(0)
+if result.returncode != 0:
+    print(json.dumps({"verdict": "fail", "reason": "kage exited non-zero unexpectedly"}))
+    sys.exit(1)
 
-print(json.dumps({"code": 1, "message": "kage accepted an unreachable provider"}))
-sys.exit(1)
+output = result.stdout.lower()
+if "2+2" in output and "4" in output:
+    print(json.dumps({"verdict": "pass", "reason": "kage responded correctly to cloud ask with openrouter-qwen3"}))
+else:
+    print(json.dumps({"verdict": "fail", "reason": "kage output did not contain expected answer for 2+2"}))
+    sys.exit(1)

@@ -1,23 +1,30 @@
-import subprocess, sys, json
+import subprocess, json, sys, os
 
-try:
-    r = subprocess.run(
-        ["kage", "ask", "--cloud", "--no-sources", "dummy"],
-        input="y\n",
-        timeout=60,
-        capture_output=True,
-        text=True,
-    )
-except Exception as e:
-    print(json.dumps({"verdict": "fail", "reason": f"subprocess failed: {e}"}))
-    sys.exit(1)
+# Ensure we have a clean kage instance in the sandbox
+subprocess.run(["kage", "init"], input="y\n", text=True, timeout=60)
 
-if r.returncode == 0:
-    print(json.dumps({"verdict": "fail", "reason": "kage ask --cloud succeeded unexpectedly"}))
-    sys.exit(1)
+# Attempt to ask a question using cloud provider when none is configured
+result = subprocess.run(
+    ["kage", "ask", "--cloud", "What is the meaning of life?"],
+    input="y\n",
+    text=True,
+    timeout=60,
+    capture_output=True,
+)
 
-if "--provider" not in r.stderr and "cloud_provider" not in r.stderr:
-    print(json.dumps({"verdict": "fail", "reason": "kage did not mention --provider or cloud_provider in error"}))
-    sys.exit(1)
+# Determine verdict
+if result.returncode != 0 and (
+    "cloud_provider" in result.stderr.lower()
+    or "no cloud provider configured" in result.stderr.lower()
+):
+    verdict = {"status": "pass", "message": "kage correctly rejects --cloud when no provider is configured"}
+else:
+    verdict = {
+        "status": "fail",
+        "message": "kage did not reject --cloud without a configured provider",
+        "returncode": result.returncode,
+        "stderr": result.stderr,
+    }
 
-print(json.dumps({"verdict": "pass", "reason": "kage correctly rejected missing cloud_provider"}))
+print(json.dumps(verdict))
+sys.exit(0 if verdict["status"] == "pass" else 1)

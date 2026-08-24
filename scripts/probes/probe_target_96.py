@@ -1,33 +1,45 @@
-import subprocess, json, sys, os, tempfile, shutil
-
-def run_kage(args, input=None, timeout=60):
-    cmd = ["kage"] + args
-    try:
-        result = subprocess.run(cmd, input=input, capture_output=True, text=True, timeout=timeout)
-        return result.returncode, result.stdout, result.stderr
-    except subprocess.TimeoutExpired:
-        return -1, "", "timeout"
+import os
+import subprocess
+import sys
+import tempfile
+import shutil
+from pathlib import Path
 
 def main():
-    tmpdir = tempfile.mkdtemp()
-    try:
-        note_path = os.path.join(tmpdir, "note.md")
-        with open(note_path, "w") as f:
-            f.write("# Test Note\nThis is a test note for kage remember and ask.")
+    sandbox = Path(tempfile.mkdtemp(prefix="kage_test_"))
+    os.environ["HOME"] = str(sandbox)
+    kage_home = sandbox / ".kage"
 
-        code, out, err = run_kage(["remember", note_path], input="y\n", timeout=60)
-        if code != 0:
-            print(json.dumps({"status":"fail","reason":"remember_failed","returncode":code,"stderr":err}))
-            sys.exit(1)
+    # Initialize kage
+    subprocess.run(["kage", "init"], timeout=60, check=True, capture_output=True)
 
-        code, out, err = run_kage(["ask", "--project", "test", "--limit", "1", "What is in the test note?"], timeout=60)
-        if code != 0:
-            print(json.dumps({"status":"fail","reason":"ask_failed","returncode":code,"stderr":err}))
-            sys.exit(1)
+    # Create a temporary note file to import
+    note_dir = sandbox / "notes"
+    note_dir.mkdir()
+    note_file = note_dir / "test.md"
+    note_file.write_text("This is a test note for race condition check.")
 
-        print(json.dumps({"status":"pass","remember_output":out,"ask_output":out}))
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
+    # Import the note
+    subprocess.run(["kage", "import", str(note_dir)], timeout=60, check=True, capture_output=True)
+
+    # Reindex to ensure embedding is triggered
+    subprocess.run(["kage", "reindex"], timeout=60, check=True, capture_output=True)
+
+    # Immediately ask a question that should use the embedded note
+    result = subprocess.run(
+        ["kage", "ask", "What is the content of the test note?"],
+        timeout=60,
+        capture_output=True,
+        text=True,
+        input="y\n"
+    )
+
+    # Check that the answer contains the expected text
+    if "test note for race condition check" not in result.stdout.lower():
+        print({"verdict": "fail", "reason": "kage ask did not return expected content from the note"})
+        sys.exit(1)
+
+    print({"verdict": "pass", "reason": "kage remember->ask pipeline completed without race condition"})
 
 if __name__ == "__main__":
     main()

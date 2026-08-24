@@ -1,51 +1,35 @@
 import subprocess, sys, json, time
 
-# Measure latency delta between kage ask (default) and kage ask --think
-# We expect --think to be slower; if it exceeds 60s while default does not, we fail.
+# Measure latency delta between `kage ask` with and without --think
+base_args = ["kage", "ask", "--yes", "--limit", "0", "--no-sources"]
+think_args = base_args + ["--think"]
 
-def run_kage(args, input_text="y\n"):
-    cmd = ["kage"] + args
-    start = time.time()
-    try:
-        proc = subprocess.run(cmd, input=input_text, text=True, timeout=60, capture_output=True)
-        elapsed = time.time() - start
-        return proc.returncode, elapsed, proc.stdout, proc.stderr
-    except subprocess.TimeoutExpired:
-        return -1, 61.0, "", "timeout"
+# Warm-up run to avoid cold-start skew
+try:
+    subprocess.run(["kage", "init"], timeout=60, capture_output=True, text=True)
+except Exception:
+    pass
 
-# Ensure kage is initialized in the sandbox
-init_ret, init_elapsed, init_out, init_err = run_kage(["init"])
-if init_ret != 0:
-    print(json.dumps({"verdict": "fail", "reason": "kage init failed"}))
-    sys.exit(1)
+# Baseline without --think
+start = time.time()
+rc = subprocess.run(base_args + ["What is the capital of France?"], timeout=60, capture_output=True, text=True)
+base_elapsed = time.time() - start
 
-# Save a short note so ask has something to recall
-remember_ret, remember_elapsed, remember_out, remember_err = run_kage(["remember", "--yes", "-y", "The quick brown fox jumps over the lazy dog."])
-if remember_ret != 0:
-    print(json.dumps({"verdict": "fail", "reason": "kage remember failed"}))
-    sys.exit(1)
-
-# Run default ask (local model, no think)
-default_ret, default_elapsed, default_out, default_err = run_kage(["ask", "--yes", "-y", "What did the quick brown fox do?"])
-
-# Run ask with --think
-think_ret, think_elapsed, think_out, think_err = run_kage(["ask", "--yes", "-y", "--think", "What did the quick brown fox do?"])
+# With --think
+start = time.time()
+rc_think = subprocess.run(think_args + ["What is the capital of France?"], timeout=60, capture_output=True, text=True)
+think_elapsed = time.time() - start
 
 # Determine verdict
-if default_ret != 0 and think_ret != 0:
-    print(json.dumps({"verdict": "fail", "reason": "both ask calls failed"}))
-    sys.exit(1)
-elif default_ret != 0:
-    print(json.dumps({"verdict": "fail", "reason": "default ask failed while --think succeeded"}))
-    sys.exit(1)
-elif think_ret != 0:
-    print(json.dumps({"verdict": "fail", "reason": "--think ask failed while default succeeded"}))
-    sys.exit(1)
+if rc.returncode != 0 or rc_think.returncode != 0:
+    verdict = "failure"
+    failure_mode = "one or both invocations failed"
+elif think_elapsed > base_elapsed * 2.0:
+    verdict = "failure"
+    failure_mode = "--think incurred >2x latency vs default"
 else:
-    # Both succeeded; check latency delta
-    if think_elapsed > 60.0 and default_elapsed <= 60.0:
-        print(json.dumps({"verdict": "fail", "reason": "--think exceeded 60s while default did not"}))
-        sys.exit(1)
-    else:
-        print(json.dumps({"verdict": "pass", "default_elapsed": default_elapsed, "think_elapsed": think_elapsed}))
-        sys.exit(0)
+    verdict = "success"
+    failure_mode = None
+
+print(json.dumps({"verdict": verdict, "failure_mode": failure_mode, "base_elapsed": base_elapsed, "think_elapsed": think_elapsed}))
+sys.exit(0 if verdict == "success" else 1)

@@ -1,62 +1,75 @@
-import subprocess
-import json
-import sys
+import subprocess, json, sys, tempfile, os
 
-def main():
-	try:
-		process_ask = subprocess.run(
-			["kage", "ask", "test question", "--cloud", "--provider", "groq"],
-			capture_output=True,
-			text=True,
-			timeout=60
-		)
-		process_recall = subprocess.run(
-			["kage", "recall", "test question"],
-			capture_output=True,
-			text=True,
-			timeout=60
-		)
+def run_kage(args, input=None):
+    cmd = ["kage"] + args
+    return subprocess.run(
+        cmd,
+        input=input,
+        text=True,
+        timeout=60,
+        capture_output=True,
+    )
 
-		ask_response = process_ask.stdout
-		recall_response = process_recall.stdout
+# Initialize a fresh kage instance in the sandbox
+init = run_kage(["init"])
+if init.returncode != 0:
+    print(json.dumps({"status": "failed", "reason": "kage init failed"}))
+    sys.exit(1)
 
-		answer_present_in_ask = "Answers:" in ask_response
-		answer_present_in_recall = "Answers:" in recall_response
+# Remember a note so recall/ask have something to work with
+remember = run_kage(["remember", "--yes", "-y", "This is a test note about Python and JSON."])
+if remember.returncode != 0:
+    print(json.dumps({"status": "failed", "reason": "kage remember failed"}))
+    sys.exit(1)
 
-		verdict = {
-			"test_case": "recall_vs_ask_differential",
-			"result": {
-				"ask_response_has_answers": answer_present_in_ask,
-				"recall_response_has_answers": answer_present_in_recall,
-				"responses_match": answer_present_in_ask == answer_present_in_recall
-			},
-			"differential_test_error": False,
-			"error_messages": []
-		}
+# Reindex to ensure the note is indexed
+reindex = run_kage(["reindex"])
+if reindex.returncode != 0:
+    print(json.dumps({"status": "failed", "reason": "kage reindex failed"}))
+    sys.exit(1)
 
-		if answer_present_in_ask != answer_present_in_recall:
-			verdict["result"]["responses_match"] = False
-			verdict["result"]["differential_test_error"] = True
-			verdict["error_messages"].append(
-				"Divergent behavior detected: 'kage ask' and 'kage recall' produced inconsistent answer presentation"
-			)
+# Run recall with the same query as ask
+query = "Python JSON"
+recall = run_kage(["recall", query])
+if recall.returncode != 0:
+    print(json.dumps({"status": "failed", "reason": "kage recall failed"}))
+    sys.exit(1)
 
-		print(json.dumps(verdict, indent=2))
-		sys.exit(0 if verdict["result"]["responses_match"] else 1)
+ask = run_kage(["ask", query])
+if ask.returncode != 0:
+    print(json.dumps({"status": "failed", "reason": "kage ask failed"}))
+    sys.exit(1)
 
-	except subprocess.CalledProcessError as e:
-		print(json.dumps({
-			"error": f"Command failed with exit code {e.returncode}",
-			"stdout": e.stdout,
-			"stderr": e.stderr
-		}), indent=2)
-		sys.exit(1)
-	except Exception as e:
-		print(json.dumps({
-			"error": str(e),
-			"traceback": sys.exc_info()[2]
-		}), indent=2)
-		sys.exit(1)
+# Extract note IDs from recall output (one per line, id only)
+recall_ids = set()
+for line in recall.stdout.splitlines():
+    if line.strip():
+        recall_ids.add(line.strip().split()[0])
 
-if __name__ == "__main__":
-	main()
+# Extract note IDs from ask output (look for "Sources:" block)
+ask_ids = set()
+lines = ask.stdout.splitlines()
+in_sources = False
+for line in lines:
+    if line.strip().startswith("Sources:"):
+        in_sources = True
+        continue
+    if in_sources:
+        if line.strip() == "":
+            break
+        parts = line.strip().split()
+        if parts:
+            ask_ids.add(parts[0])
+
+# Compare result sets
+if recall_ids == ask_ids:
+    print(json.dumps({"status": "passed", "reason": "recall and ask returned the same set of notes"}))
+    sys.exit(0)
+else:
+    print(json.dumps({
+        "status": "failed",
+        "reason": "recall and ask returned different sets of notes",
+        "recall_ids": sorted(recall_ids),
+        "ask_ids": sorted(ask_ids),
+    }))
+    sys.exit(1)

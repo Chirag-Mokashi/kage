@@ -120,9 +120,15 @@ MAX_ATTEMPTS = 2
 # back to cloud.py's own stale DEFAULT_PROVIDERS entry (gemini-2.0-flash),
 # itself now 404 -- a real, separate, out-of-scope cloud.py bug.
 PROVIDER_POOL = [
-    "openrouter-free", "openrouter-reason",
-    "mistral", "fireworks",
+    "mistral", "openrouter-reason", "openrouter-free", "fireworks",
 ]
+# Reordered 2026-08-24 after the 40-item D7/D8 follow-up run measured a real
+# per-provider schema-failure rate ("did not honor the structured-output
+# schema" -- generate() got a non-JSON reply): mistral 0/21 (0%),
+# openrouter-reason 7/29 (24%), openrouter-free 12/21 (57%), fireworks 8/8
+# (100%, consistent with the reasoning-prose ceiling noted above). Most
+# reliable first so a 2-attempt budget is spent on real judgment, not burned
+# retrying providers already known to fail structurally.
 INTER_CALL_DELAY_S = 3
 
 

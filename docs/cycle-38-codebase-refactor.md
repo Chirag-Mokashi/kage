@@ -319,7 +319,11 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 | 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
 | 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
 | 5 | `_read_body`, `_read_section`, `_new_id` — **all three already 2-line shims (v4, 2026-08-24) — `_new_id` actually forwards to `kage.session`, not `kage.notes` as this row originally claimed** | `notes.py` (exists) / `session.py` for `_new_id` | **DONE, 2026-08-24 — see execution report below** |
-| **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves — **`_rrf_fuse` already a 2-line shim, v4**) — **DONE, 2026-08-24, see execution report below** · 6b `_allowed_note_ids` (**already a 3-line shim, v4**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
+| **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves — **`_rrf_fuse` already a 2-line shim, v4**) — **DONE, 2026-08-24, see execution report below** · 6b `_allowed_note_ids` (**already a 3-line shim, v4 — but its "→ retrieval.py"
+destination was wrong: no such symbol exists there; real home is a new
+`identity.allowed_note_ids`, since the function's actual job is combining
+`identity.active_group` with `runtime.store.allowed_note_ids`, not retrieval logic
+— DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
@@ -726,6 +730,73 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > 2). Fixed with a single blank line; `uvx ruff check src/kage/cli.py` now shows only
 > the same pre-existing error HEAD already had, and the full suite re-ran green
 > (1486/1486) after the fix.
+
+> **Step 6b execution report (2026-08-24) — the table's own destination for this
+> symbol was wrong, the same class of gap Step 5 found for `_new_id`.** cli.py's
+> `_allowed_note_ids(identity, project)` was a real 3-line function (confirmed via
+> `git show`) — `from kage import identity as _id; return
+> runtime.store.allowed_note_ids(_id.active_group(identity), project)` — combining
+> two existing seams (`identity.active_group`, `runtime.store.allowed_note_ids`).
+> **`retrieval.py` has no `_allowed_note_ids` symbol at all** (confirmed via grep) —
+> unlike every prior symbol in this cycle, there was no single existing module
+> holding the real implementation to repoint callers at.
+>
+> **Design choice: a new function in `identity.py`, not 3 inlined call sites.**
+> Inlining `runtime.store.allowed_note_ids(_id.active_group(identity), project)` at
+> each of cli.py's 3 internal call sites would have duplicated 2 lines of real
+> combining logic three times — against this project's own "three similar lines is
+> better than a premature abstraction" guidance in spirit, but this isn't three
+> similar lines, it's the same two lines of logic copy-pasted, which is different.
+> `identity.py` already owns `active_group` and already uses the identical
+> lazy-import-`runtime`-to-avoid-circular-deps pattern twice (`_stores_dir`,
+> `save_identities`) — so a new `identity.allowed_note_ids(label, project)`,
+> following that same established local-import convention, keeps the combining logic
+> in exactly one place and fits the module's existing shape. Named without a leading
+> underscore, matching every other symbol already in `identity.py`
+> (`load_identities`, `active_group`, `resolve_write_identity`, etc. — all public,
+> no underscore prefix; the underscore was cli.py's own internal-function
+> convention, not a property of the real function).
+>
+> **Scope actually executed:** new `identity.allowed_note_ids` added; cli.py's
+> wrapper deleted outright; its 3 internal call sites (`_search_fts`, `_search_vec`,
+> the `list` command) each gained a local `from kage import identity as _id` import
+> (matching cli.py's own established convention — `identity` is imported locally 13
+> times in this file at HEAD, one of which is the retired `_allowed_note_ids`
+> wrapper's own body, so the count genuinely elsewhere (outside the function this
+> step deletes) is 12, not 13 — corrected here after the cold review caught the
+> off-by-one. Never at module level either way, and this was true before this step;
+> confirmed there's no actual circular-import constraint forcing that pattern, it's
+> simply the file's existing style, so a 3rd instance of it here is consistency, not
+> a new precedent) and now call `_id.allowed_note_ids(identity,
+> project)`. Confirmed via repo-wide grep: zero external readers of
+> `_allowed_note_ids` anywhere outside cli.py — no engine.py/mcp_server.py/
+> webapi.py/scout.py involvement, the second consecutive sub-step where that's true.
+>
+> **Test migration:** 29 sites in `test_cli.py` (14 `monkeypatch.setattr(cli,
+> "_allowed_note_ids", ...)` patches, 15 direct `cli._allowed_note_ids(...)` calls in
+> dedicated identity-wall-invariant behavioral tests) migrated to target
+> `kage_identity` — the module's existing import alias in this file (`from kage
+> import identity as kage_identity`, already present, no new import needed). Also
+> updated Phase 0's own dedicated effectiveness test,
+> `test_allowed_note_ids_patch_reaches_search_vec` in
+> `tests/test_cli_surface_guard.py` — this is precisely the "effectiveness rot"
+> class that file's own module docstring names as its second failure mode (a
+> re-export shim satisfying `hasattr()` after the real monkeypatch point has moved
+> elsewhere): the test's patch target moved from `cli` to the new `identity` import,
+> and its docstring/assertion messages were rewritten to describe the real seam
+> rather than silently going stale describing an architecture that no longer
+> exists. `_allowed_note_ids` was never in any of `CLI_X_SYMBOLS`/`SCOUT_IMPORTS`/
+> `WEBAPI_IMPORTS` (confirmed via grep), so no frozen-list changes needed.
+>
+> **Net:** 1486/1486 tests passing on the first full-suite run after all edits.
+> `uvx ruff check` shows only the same 1 pre-existing error HEAD already had (no new
+> lint regression this time — the Step 6a blank-line lesson was applied proactively
+> during this step's edits). `kage doctor` clean; a direct
+> `identity.allowed_note_ids('personal', None)` call and a live `kage list --limit
+> 3` both executed correctly post-migration (the latter correctly reported "Nothing
+> saved yet" — the same pre-existing real-data identity-tagging state Step 6a's
+> investigation already traced and ruled out as unrelated to this refactor, not a
+> new regression).
 
 ### B7.5 Phase 2 — move the commands into a package
 

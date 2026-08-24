@@ -100,6 +100,11 @@ def active_group(label: str) -> str:
     return entry.get("group", label)
 
 
+def allowed_note_ids(label: str, project: str | None) -> set[str]:
+    from kage import runtime
+    return runtime.store.allowed_note_ids(active_group(label), project)
+
+
 def resolve_write_identity(label: str) -> str:
     """Group-resolve a label for tagging a memory write; raise if read-only.
     EVERY writer to memory_identities MUST route its tag through this function.

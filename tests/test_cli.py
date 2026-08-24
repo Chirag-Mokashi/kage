@@ -329,7 +329,7 @@ def test_search_hybrid_fuses_both_results(monkeypatch):
 
 def test_search_vec_returns_correct_shape(monkeypatch):
     # v0.4: rows are 8-tuples (note_id, project, created_at, path, score, title, cs, ce)
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"n1", "n2"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1", "n2"})
 
     class FakeCollection:
         def count(self): return 2
@@ -354,7 +354,7 @@ def test_search_vec_returns_correct_shape(monkeypatch):
 
 def test_search_vec_applies_project_filter(monkeypatch):
     captured = {}
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"n1"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
 
     class FakeCollection:
         def count(self): return 1
@@ -373,7 +373,7 @@ def test_search_vec_applies_project_filter(monkeypatch):
 
 
 def test_search_vec_returns_empty_on_empty_collection(monkeypatch):
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"n1"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
 
     class FakeCollection:
         def count(self): return 0
@@ -385,7 +385,7 @@ def test_search_vec_returns_empty_on_empty_collection(monkeypatch):
 
 def test_search_vec_no_where_when_project_is_none(monkeypatch):
     captured = {}
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"n1"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
 
     class FakeCollection:
         def count(self): return 1
@@ -627,33 +627,33 @@ def _wall_home(monkeypatch, tmp_path):
 
 def test_allowed_note_ids_personal_kage(monkeypatch, tmp_path):
     _wall_home(monkeypatch, tmp_path)
-    assert cli._allowed_note_ids("personal", "kage") == {"m1", "m2", "m6"}
+    assert kage_identity.allowed_note_ids("personal", "kage") == {"m1", "m2", "m6"}
 
 def test_allowed_note_ids_personal_no_project(monkeypatch, tmp_path):
     _wall_home(monkeypatch, tmp_path)
-    assert cli._allowed_note_ids("personal", None) == {"m1", "m2", "m6"}
+    assert kage_identity.allowed_note_ids("personal", None) == {"m1", "m2", "m6"}
 
 def test_allowed_note_ids_neu_quantum(monkeypatch, tmp_path):
     _wall_home(monkeypatch, tmp_path)
-    assert cli._allowed_note_ids("neu", "quantum") == {"m2", "m3", "m4", "m6"}
+    assert kage_identity.allowed_note_ids("neu", "quantum") == {"m2", "m3", "m4", "m6"}
 
 def test_allowed_note_ids_neu_no_project(monkeypatch, tmp_path):
     _wall_home(monkeypatch, tmp_path)
-    assert cli._allowed_note_ids("neu", None) == {"m2", "m3", "m4", "m5", "m6"}
+    assert kage_identity.allowed_note_ids("neu", None) == {"m2", "m3", "m4", "m5", "m6"}
 
 def test_allowed_note_ids_wall_invariant(monkeypatch, tmp_path):
     _wall_home(monkeypatch, tmp_path)
-    personal_all = cli._allowed_note_ids("personal", None)
-    neu_all = cli._allowed_note_ids("neu", None)
+    personal_all = kage_identity.allowed_note_ids("personal", None)
+    neu_all = kage_identity.allowed_note_ids("neu", None)
     assert "m1" not in neu_all
     assert "m3" not in personal_all
     assert "m5" not in personal_all
 
 def test_allowed_note_ids_pending_never_returned(monkeypatch, tmp_path):
     _wall_home(monkeypatch, tmp_path)
-    assert "m7" not in cli._allowed_note_ids("personal", None)
-    assert "m7" not in cli._allowed_note_ids("personal", "kage")
-    assert "m7" not in cli._allowed_note_ids("personal", "some-other-project")
+    assert "m7" not in kage_identity.allowed_note_ids("personal", None)
+    assert "m7" not in kage_identity.allowed_note_ids("personal", "kage")
+    assert "m7" not in kage_identity.allowed_note_ids("personal", "some-other-project")
 
 
 # ── _search_fts wall (Cycle 9, Step 5) — FTS enforces identity ─────────────
@@ -816,9 +816,9 @@ def test_save_round_trips_through_allowed_note_ids(monkeypatch, tmp_path):
     fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
     mem_id = cli._save("kage context note", "kage", identities=["personal"])
-    result = cli._allowed_note_ids("personal", "kage")
+    result = kage_identity.allowed_note_ids("personal", "kage")
     assert mem_id in result
-    result_neu = cli._allowed_note_ids("neu", "kage")
+    result_neu = kage_identity.allowed_note_ids("neu", "kage")
     assert mem_id not in result_neu
 
 
@@ -1255,7 +1255,7 @@ def _fake_vec_coll(ids, metadatas, distances, project_ids=None, total_count=None
 
 
 def test_search_vec_returns_empty_when_no_docs(monkeypatch):
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: set())
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: set())
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_vec_coll([], [], [], total_count=0))
     assert cli._search_vec([0.1, 0.2], None, 10) == []
 
@@ -1263,7 +1263,7 @@ def test_search_vec_returns_empty_when_no_docs(monkeypatch):
 def test_search_vec_returns_8_tuples(monkeypatch):
     meta = {"note_id": "n1", "project": "proj", "created_at": "t", "content_path": "p.md",
             "section_title": "Intro", "char_start": 0, "char_end": 100}
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"n1"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_vec_coll(["n1_c0"], [meta], [0.1]))
     result = cli._search_vec([0.1], None, 10)
     assert len(result) == 1
@@ -1281,7 +1281,7 @@ def test_search_vec_deduplicates_chunks_by_note(monkeypatch):
     meta = {"note_id": "n1", "project": "p", "created_at": "t", "content_path": "f.md",
             "section_title": "A", "char_start": 0, "char_end": 50}
     meta2 = {**meta, "section_title": "B", "char_start": 50, "char_end": 100}
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"n1"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_vec_coll(
         ["n1_c0", "n1_c1"], [meta, meta2], [0.1, 0.3]
     ))
@@ -1297,7 +1297,7 @@ def test_search_vec_two_notes_both_returned(monkeypatch):
               "section_title": "A", "char_start": 0, "char_end": 50}
     meta_b = {"note_id": "n2", "project": "p", "created_at": "t", "content_path": "b.md",
               "section_title": "B", "char_start": 0, "char_end": 50}
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"n1", "n2"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1", "n2"})
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_vec_coll(
         ["n1_c0", "n2_c0"], [meta_a, meta_b], [0.1, 0.2]
     ))
@@ -1311,7 +1311,7 @@ def test_search_vec_per_project_count_uses_get_not_count(monkeypatch):
     meta = {"note_id": "n1", "project": "proj", "created_at": "t", "content_path": "f.md",
             "section_title": "", "char_start": 0, "char_end": 50}
     queried_n = []
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"n1"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
 
     class Coll:
         def count(self): return 10
@@ -1469,7 +1469,7 @@ def test_vec_search_respects_project_partition(monkeypatch, tmp_path):
 
     monkeypatch.setattr(runtime, "config", Config(tmp_path))
     # Wall: projA identity wall returns only note-A; note-B is projB (different identity scope)
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"note-A"} if project == "projA" else {"note-B"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"note-A"} if project == "projA" else {"note-B"})
 
     client = chromadb.PersistentClient(path=str(chroma_dir))
     coll = client.get_or_create_collection(
@@ -4157,7 +4157,7 @@ def test_search_rerank_on_calls_rerank_hybrid():
 # ── _search_vec identity wall (Cycle 9, Step 6) ─────────────────────────────
 
 def test_search_vec_returns_empty_when_no_allowed_ids(monkeypatch):
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: set())
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: set())
     result = cli._search_vec([0.1] * 4, None, 10)
     assert result == []
 
@@ -4165,7 +4165,7 @@ def test_search_vec_returns_empty_when_no_allowed_ids(monkeypatch):
 def test_search_vec_uses_allowed_ids_in_where_clause(monkeypatch):
     from unittest.mock import Mock, ANY
 
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"m1", "m6"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"m1", "m6"})
 
     mock_collection = Mock()
     mock_collection.get.return_value = {"ids": ["chunk1"]}
@@ -4183,7 +4183,7 @@ def test_search_vec_uses_allowed_ids_in_where_clause(monkeypatch):
 
 
 def test_search_vec_empty_collection_after_wall_filter(monkeypatch):
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {"m1", "m2"})
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"m1", "m2"})
 
     mock_collection = mock.Mock()
     mock_collection.get.return_value = {"ids": []}
@@ -4196,7 +4196,7 @@ def test_search_vec_empty_collection_after_wall_filter(monkeypatch):
 def test_search_identity_threaded_to_search_vec(monkeypatch):
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {}))
     monkeypatch.setattr(cli, "_embed", lambda text: [0.1] * 4)
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: set())
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: set())
     result = cli._search("anything", None, 5, identity="neu")
     assert result == []
 
@@ -4636,7 +4636,7 @@ class TestSessionSwitch:
 
         CliRunner().invoke(cli.app, ["init"])
         monkeypatch.setattr(cli, "_gate_conversation", lambda *a, **kw: ([], []))
-        monkeypatch.setattr(cli, "_allowed_note_ids", lambda *a: set())
+        monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda *a: set())
         session_id = cli._session_create("personal", None, "ollama")
         cli._session_switch(session_id, "claude", {}, "personal", None)
         conn = sqlite3.connect(str(h / "indexes" / "kage.db"))
@@ -4668,7 +4668,7 @@ class TestSessionSwitch:
         h = tmp_path / ".kage"
 
         CliRunner().invoke(cli.app, ["init"])
-        monkeypatch.setattr(cli, "_allowed_note_ids", lambda *a: set())
+        monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda *a: set())
         session_id = cli._session_create("personal", None, "ollama")
         cli._session_append(session_id, "user", "4111 1111 1111 1111", [], "ollama", None, None, None)
         _, safe, withheld = cli._session_switch(session_id, "claude", {}, "personal", None)
@@ -5412,8 +5412,8 @@ class TestActiveContext:
         cli._write_active({"identity": "neu", "project": "kaggle-capstone"})
         neu_id = cli._save("kaggle capstone note", "kaggle-capstone", identities=["neu"])
         personal_id = cli._save("personal diary entry", None, identities=["personal"])
-        personal_allowed = cli._allowed_note_ids("personal", None)
-        neu_allowed = cli._allowed_note_ids("neu", "kaggle-capstone")
+        personal_allowed = kage_identity.allowed_note_ids("personal", None)
+        neu_allowed = kage_identity.allowed_note_ids("neu", "kaggle-capstone")
         assert personal_id in personal_allowed
         assert neu_id not in personal_allowed
         assert neu_id in neu_allowed

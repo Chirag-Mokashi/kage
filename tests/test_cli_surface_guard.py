@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typer.testing import CliRunner
 
-from kage import cli, runtime
+from kage import cli, identity, runtime
 from kage.config import Config
 from kage.store import Store
 
@@ -137,12 +137,14 @@ def test_embed_patch_reaches_search(monkeypatch, tmp_path):
 
 
 def test_allowed_note_ids_patch_reaches_search_vec(monkeypatch, tmp_path):
-    """cli._search_vec calls cli._allowed_note_ids(identity, project) directly
-    at module scope. Patching cli._allowed_note_ids to an empty set must
-    short-circuit cli._search_vec to []; patching it to include a seeded
-    note's id must let that note come back -- two different fake return
-    values must produce two different real outcomes, proving the patch is
-    genuinely observed rather than merely present as an attribute.
+    """cli._search_vec calls identity.allowed_note_ids(identity, project) via a
+    local import (cli._allowed_note_ids retired, Cycle 38 Phase 1 Step 6b -- the
+    real combining logic now lives in identity.py, not a cli.py re-export).
+    Patching identity.allowed_note_ids to an empty set must short-circuit
+    cli._search_vec to []; patching it to include a seeded note's id must let
+    that note come back -- two different fake return values must produce two
+    different real outcomes, proving the patch is genuinely observed rather
+    than merely present as an attribute.
     """
     _mp_home(monkeypatch, tmp_path)
 
@@ -151,18 +153,18 @@ def test_allowed_note_ids_patch_reaches_search_vec(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
     mem_id = cli._save("a note reachable only via the guarded allow-set", "guardproj")
 
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: set())
+    monkeypatch.setattr(identity, "allowed_note_ids", lambda identity, project: set())
     blocked = cli._search_vec([1.0, 0.0], "guardproj", 5)
     assert blocked == [], (
-        "cli._search_vec returned results even though cli._allowed_note_ids "
+        "cli._search_vec returned results even though identity.allowed_note_ids "
         "was patched to deny everything -- the patch point is dead"
     )
 
-    monkeypatch.setattr(cli, "_allowed_note_ids", lambda identity, project: {mem_id})
+    monkeypatch.setattr(identity, "allowed_note_ids", lambda identity, project: {mem_id})
     allowed = cli._search_vec([1.0, 0.0], "guardproj", 5)
     assert any(row[0] == mem_id for row in allowed), (
         "cli._search_vec did not return the seeded note even though "
-        "cli._allowed_note_ids was patched to allow it -- the patch point "
+        "identity.allowed_note_ids was patched to allow it -- the patch point "
         "did not reach cli._search_vec"
     )
 

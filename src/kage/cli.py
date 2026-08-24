@@ -320,11 +320,6 @@ def _save(
     return mem_id
 
 
-def _allowed_note_ids(identity: str, project: str | None) -> set[str]:
-    from kage import identity as _id
-    return runtime.store.allowed_note_ids(_id.active_group(identity), project)
-
-
 def _search_fts(query: str, project: str | None, limit: int, any_terms: bool = False, identity: str = "personal"):
     """Full-text search within the partition wall (#99). Rows: (id, project, created_at, content_path, snippet).
 
@@ -342,7 +337,8 @@ def _search_fts(query: str, project: str | None, limit: int, any_terms: bool = F
         "FROM memory_fts JOIN memories m ON m.id = memory_fts.id "
         "WHERE memory_fts MATCH ? "
     )
-    allowed = _allowed_note_ids(identity, project)
+    from kage import identity as _id
+    allowed = _id.allowed_note_ids(identity, project)
     if not allowed:
         return []
     placeholders = ",".join("?" * len(allowed))
@@ -542,7 +538,8 @@ def _get_chroma():
 
 
 def _search_vec(query_vec: list[float], project: str | None, limit: int, identity: str = "personal") -> list:
-    allowed = _allowed_note_ids(identity, project)
+    from kage import identity as _id
+    allowed = _id.allowed_note_ids(identity, project)
     if not allowed:
         return []
     collection = _get_chroma()
@@ -922,7 +919,8 @@ def list_(
     _require_init()
     identity, project, _source = _resolve_context(identity, project)
 
-    allowed = _allowed_note_ids(identity, project)
+    from kage import identity as _id
+    allowed = _id.allowed_note_ids(identity, project)
     if not allowed:
         typer.echo(f'Nothing saved yet. (identity: {identity})   Add one:  kage remember "..."')
         raise typer.Exit()

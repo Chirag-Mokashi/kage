@@ -9,6 +9,7 @@ from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 
 from kage import cli as _cli
+from kage import http as _http
 from kage import runtime as _runtime
 
 mcp = FastMCP("kage")
@@ -324,7 +325,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
         else:
             prompt = f"{system}\n\nQUESTION: {question}"
         try:
-            out = _cli._post_json(url, {"model": model, "prompt": prompt, "stream": False, "options": {"num_ctx": cfg.get("ollama_num_ctx", 16384)}})
+            out = _http._post_json(url, {"model": model, "prompt": prompt, "stream": False, "options": {"num_ctx": cfg.get("ollama_num_ctx", 16384)}})
             _num_ctx = cfg.get("ollama_num_ctx", 16384)
             _peval = out.get("prompt_eval_count")
             if _peval is not None and _peval >= _num_ctx - 8:

@@ -317,7 +317,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 | 1 | path constants — **use existing `runtime.config.home` seam; do NOT create `paths.py`** (ponytail: 6th path authority + re-exported constants create two independent bindings, so `cli.KAGE_HOME` patches wouldn't reach it) | `runtime.config` (exists) | ~~low~~ **DONE, 2026-08-24 — turned out to be the biggest single step so far, see below** |
 | 2 | `_connect` — **already a 2-line shim to `runtime.store.connect()` (v4, 2026-08-24)** | `store.py` | **DONE, 2026-08-24 — see execution report below** |
 | 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
-| 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
+| 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | **DONE, 2026-08-24 — see execution report below** |
 | 5 | `_read_body`, `_read_section`, `_new_id` — **all three already 2-line shims to `kage.notes` (v4, 2026-08-24)** | `notes.py` (exists) | low — delete wrappers + repoint test patches; no logic to move |
 | **6** | **`_search` cluster — SPLIT INTO SUB-STEPS, do not move as one commit:** 6a `_rrf_fuse`+`_rerank` (leaves — **`_rrf_fuse` already a 2-line shim, v4**) · 6b `_allowed_note_ids` (**already a 3-line shim, v4**) · 6c `_search_fts` (30 real lines) · 6d `_search_vec` (40 real lines) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
@@ -544,6 +544,56 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > net change in test count — this step migrates existing test bodies, it doesn't add
 > or remove test cases), real `kage doctor` verified live against the actual
 > `~/.kage` after the migration.
+
+> **Step 4 execution report (2026-08-24) — the smallest production change of the
+> three shim retirements so far, but the largest single test-patch surface: 70 sites
+> in one file, not the comment's own claimed "~39."** `_post_json`'s entire body was,
+> like `_connect`/`_config`, already `return _http._post_json(url, payload, headers,
+> timeout)` (confirmed via `git show`) — and `kage.http._post_json` itself needed
+> zero changes; three of its four production consumers (`cloud.py`, `embed.py`,
+> `webapi.py`) already imported it directly from `kage.http`, confirmed via grep
+> before touching anything, so this step's real production surface was just the two
+> stragglers still going through `cli.py`: `cli.py`'s own 4 internal call sites
+> (rewritten to `_http._post_json(...)`) and `mcp_server.py`'s 1 external call site
+> (`_cli._post_json(...)` → `_http._post_json(...)`, needing a new `from kage import
+> http as _http` import mcp_server.py didn't have — the same "external reader nobody
+> enumerated per-symbol" gap class Steps 1 and 2's cold reviews both caught, this time
+> found directly rather than needing a review pass). `guard.py`'s own `guard._http`
+> patch sites (`test_guard.py`) were already correct and untouched by this step —
+> confirmed via grep, not assumed.
+>
+> **The real test-patch count, re-grepped fresh rather than trusted from either the
+> doc's table or cli.py's own in-code comment:** 68 `monkeypatch.setattr(cli,
+> "_post_json", ...)` sites + 1 single-quote variant + 1 direct `cli._post_json(...)`
+> call in `test_cli.py` = 70, not the ~39 the comment at the deleted wrapper's own
+> definition site claimed. (A separate cluster of ~4 `cloud._post_json` patches in the
+> same file, testing `cloud.py`'s dispatch functions, was already correctly targeting
+> `cloud.py`'s own direct `kage.http` import from a prior cycle and is untouched by
+> this step — confirmed by reading the surrounding code, not by pattern-matching the
+> string alone, since a naive grep for `_post_json` would have conflated the two.)
+> Unlike `_config` (a property needing a class-level override) or `_connect` (a bound
+> method on a singleton object), `_post_json` is a plain module-level function, so the
+> migration was a pure substitution of the patched *object* — `cli` → `cli._http` (the
+> existing `from kage import http as _http` binding cli.py already carries) — with
+> every site's own fake-response body left untouched, applied as one blanket
+> substring replace (`monkeypatch.setattr(cli, "_post_json"` → `monkeypatch.setattr(
+> cli._http, "_post_json"`) plus a second pass for the single-quote variant and the
+> one direct call. The one dedicated behavioral test (`test_post_json_success_return`,
+> exercising the real HTTP-response-parsing logic against a faked `urlopen`) was kept
+> in place and repointed to call `cli._http._post_json(...)` directly, with its
+> docstring updated to note the retirement rather than silently going stale.
+>
+> **`tests/test_cli_surface_guard.py`'s `CLI_X_SYMBOLS` dropped `_post_json`
+> (24 → 23)**; `WEBAPI_IMPORTS` needed no change — confirmed via grep that `webapi.py`
+> never imported `_post_json` from `cli` at all (it already had its own direct
+> `kage.http` import), so unlike Steps 2 and 3 there was nothing to drop from that
+> list this time.
+>
+> **Net:** 1486/1486 tests passing on the first full-suite run after all edits (no
+> net change in test count). Live-verified beyond just `kage doctor` this time,
+> since `_post_json` sits directly on the real local-generation HTTP path: `kage ask
+> "reply with exactly: OK"` round-tripped through the migrated `_http._post_json`
+> call against the actual running Ollama and returned the correct single-word answer.
 
 ### B7.5 Phase 2 — move the commands into a package
 

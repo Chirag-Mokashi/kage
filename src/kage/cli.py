@@ -414,13 +414,7 @@ def _search(query: str, project: str | None, limit: int, any_terms: bool = False
     return _rerank(result, query, limit) if use_rerank else result
 
 
-# _post_json lives in kage.http (Cycle 12 Slice 1). Call-time forwarder so in-cli
-# callers and the ~39 cli._post_json test patches keep working during transition.
 from kage import http as _http  # noqa: E402
-
-
-def _post_json(url: str, payload: dict, headers: dict | None = None, timeout: int = 120) -> dict:
-    return _http._post_json(url, payload, headers, timeout)
 
 
 # Cloud dispatch lives in kage.cloud.CloudClient (Cycle 12 Slice 1). These call-time
@@ -501,7 +495,7 @@ def _answer(
         ollama_url = cfg.get("ollama_url", "http://localhost:11434") + "/api/chat"
         payload = _ollama_chat_payload(messages, cfg, False, system_prompt)
         try:
-            out = _post_json(ollama_url, payload)
+            out = _http._post_json(ollama_url, payload)
             _num_ctx = payload["options"]["num_ctx"]
             _peval = out.get("prompt_eval_count")
             if _peval is not None and _peval >= _num_ctx - 8:
@@ -1111,7 +1105,7 @@ def _triage_simple(question: str, cfg: dict) -> bool:
         else:
             model = cfg.get("model", "qwen3:14b")
             url = cfg.get("ollama_url", "http://localhost:11434") + "/api/generate"
-            out = _post_json(
+            out = _http._post_json(
                 url,
                 {"model": model, "prompt": prompt, "stream": False, "think": False},
                 timeout=timeout,
@@ -1462,7 +1456,7 @@ def ask(
                 cfg.get("ollama_num_ctx", 16384),
                 cfg.get("reserved_output", budget.DEFAULT_RESERVED_OUTPUT),
             )
-            out = _post_json(url, {"model": model, "prompt": prompt, "stream": False, "think": think, "options": {"num_ctx": cfg.get("ollama_num_ctx", 16384), "num_predict": _num_predict}}, timeout=300)
+            out = _http._post_json(url, {"model": model, "prompt": prompt, "stream": False, "think": think, "options": {"num_ctx": cfg.get("ollama_num_ctx", 16384), "num_predict": _num_predict}}, timeout=300)
         except urllib.error.URLError:
             typer.echo("Can't reach the local model. Is Ollama running? (`ollama serve`) — or use --cloud.", err=True)
             raise typer.Exit(code=1)
@@ -1788,7 +1782,7 @@ def doctor() -> None:
         num_ctx = cfg.get("ollama_num_ctx", 16384)
         ollama_url = cfg.get("ollama_url", "http://localhost:11434")
         try:
-            resp = _post_json(ollama_url + "/api/show", {"model": model})
+            resp = _http._post_json(ollama_url + "/api/show", {"model": model})
             native_ctx = None
             for key, value in resp.get("model_info", {}).items():
                 if key.endswith(".context_length"):

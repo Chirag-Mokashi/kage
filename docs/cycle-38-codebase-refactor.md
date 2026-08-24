@@ -324,7 +324,7 @@ destination was wrong: no such symbol exists there; real home is a new
 `identity.allowed_note_ids`, since the function's actual job is combining
 `identity.active_group` with `runtime.store.allowed_note_ids`, not retrieval logic
 — DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines — **DONE, 2026-08-25, see execution report below**) · 6d `_search_vec` (40 real lines — **DONE, 2026-08-25, see execution report below**) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here — **DONE, 2026-08-25, see execution report below; ALL of Step 6 is now COMPLETE**) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
-| 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work |
+| 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work — **DONE, 2026-08-25, see execution report below** |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
 | 10 | `_reindex_force` (85 real lines, was stated 87), `_reindex_pending` (57 real lines, individually named for the first time in v4 — previously only referenced collectively), `_reindex_run` (**already a 2-line shim, v4 — extracted by Cycle 35 before this pitch was even drafted**) | **new `index.py`** | med (**webapi imports `_reindex_run`** — repoint in same commit) — real work is `_reindex_force`/`_reindex_pending` only |
@@ -1035,6 +1035,147 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > real Ollama and returned the correct answer — **this closes all of Step 6
 > (6a-6e), the pitch's own declared HIGHEST-risk step, with every sub-step
 > independently cold-reviewed and committed.**
+
+> **Step 7 execution report (2026-08-25) — four real symbols across two
+> destination modules (one brand new), plus two constants the table never
+> named, plus a self-caught design mistake mid-step.** The table names 3
+> symbols; the real cluster had 6: `_call_cloud` (3 lines) and `_call_cloud_chat`
+> (5 lines, confirmed real not a shim) both dispatch to `runtime.cloud.complete`;
+> `_ollama_chat_payload` (17 lines) builds the shared Ollama `/api/chat` payload;
+> `_answer` (36 lines) is the local-vs-cloud answer generator; `_LOCAL_SYSTEM_PROMPT`
+> and `_CHAT_SYSTEM_PROMPT` are string constants `_answer`/`_ollama_chat_payload`
+> default to or accept. `_call_cloud` was folded in even though the table's list
+> didn't name it, because it's a 1-line forward to `_call_cloud_chat` AND has a
+> real external reader (`mcp_server.py`) — the same "tightly-coupled unnamed
+> sibling" pattern Step 6a hit with `_get_reranker`.
+>
+> **Destinations, decided by what the code actually does, not by symbol
+> grouping:** `_call_cloud`/`_call_cloud_chat` → `cloud.py` (which already existed,
+> and whose own module docstring had *already* predicted this exact move: "cli
+> re-exports `CloudError` + `DEFAULT_PROVIDERS` and forwards `_call_cloud_chat`/
+> `_call_cloud` to `runtime.cloud.complete()`" — pure cloud-dispatch logic, no
+> local-answer concern). `_ollama_chat_payload`/`_answer`/both system-prompt
+> constants → a genuinely new `src/kage/answer.py` (the table's own suggested
+> name) — these are about generating an answer from either source, a different
+> concern than raw cloud transport, and `answer.py` needed to import `cloud.py`
+> for `_answer`'s cloud branch anyway. `_call_cloud`/`_call_cloud_chat` kept
+> their underscore prefix in `cloud.py`, matching that module's existing
+> `_dispatch_claude`/`_dispatch_openai_compat`/etc. private-helper convention
+> (its *public* symbols — `CloudClient`, `register_provider_type` — are the
+> registration API, a different tier).
+>
+> **Circular-import handling, now the third and fourth instances of the same
+> established pattern (Steps 6d/6e):** `runtime.py` imports `CloudClient` from
+> `cloud.py` at module level, so `cloud.py` cannot import `runtime` at ITS
+> module level without a genuine cycle — `_call_cloud_chat` lazily imports
+> `runtime` inside its own body instead. Separately, `cli.py`'s `_write_audit`
+> (11 other internal callers, 6 test-patch sites — its own future migration,
+> not part of this step) stays in cli.py, so `_answer`'s ollama branch (which
+> logs a context-window-filled event) reaches it via a lazy `from kage import
+> cli as _cli` inside `_answer`'s body — the same shape as `_get_chroma` (6d)
+> and `_embed` (6e), now clearly an established idiom rather than a one-off.
+> `answer.py` itself needed no lazy imports for `cloud`/`http`/`embed` — none of
+> those import `cli` or `answer` back, confirmed via grep before writing the
+> module.
+>
+> **A real design mistake caught and reversed before it left this step.** The
+> first pass kept `_call_cloud`/`_call_cloud_chat`/`_answer`/`_ollama_chat_payload`/
+> both prompts as **module-level value aliases** in cli.py (e.g. `_answer =
+> _answer_mod._answer`) rather than deleting them outright — a pattern no
+> other step in this cycle has used, and one that would have silently
+> reintroduced the exact indirection this whole refactor exists to remove
+> (a test patching `cli._answer` would still work for cli.py's *own* internal
+> callers, since Python resolves a bare global name through the module's
+> `__dict__` at call time, but it would quietly diverge from every other
+> step's discipline of moving the test surface to the real owning module).
+> Caught by re-reading the diff before running anything, reversed in the same
+> pass: the aliases were deleted, and cli.py's own 3 internal call sites
+> (`_call_cloud` × 2, `_answer` × 1) were repointed to `_cloud._call_cloud(...)`
+> / `_answer_mod._answer(...)` like every other step.
+>
+> **A second, real gap that DID require the full suite to catch — two
+> functions passed as bare callback REFERENCES, not calls.** `_call_cloud` is
+> passed by name (not invoked) to `run_librarian_learning_pass`/
+> `run_learning_pass` at two call sites — a shape no earlier step's `grep
+> "_call_cloud("` (parenthesis-anchored) could ever match, since there's no
+> paren. Ruff's own `F821 Undefined name` check caught both immediately once
+> the definition was deleted, fixed by passing `_cloud._call_cloud` instead.
+> Worth naming as a fourth patch/reference *shape* this cycle has now hit,
+> alongside the string-path monkeypatch form 6e found: object-attribute calls,
+> object-attribute patches, string-path patches, and now bare reference-passing.
+>
+> **A third gap, caught only by the full suite itself (not ruff, not grep):**
+> 4 single-quote object-form monkeypatch sites — `monkeypatch.setattr(cli,
+> '_answer', ...)` — survived the first migration pass because every prior
+> grep in this step checked double-quote and string-path forms but not the
+> single-quote *object*-form variant specifically for `_answer` (6e's own
+> single-quote check had been for a different symbol). 4 real `AttributeError`
+> failures on the first full-suite run, found via a fresh single-quote-specific
+> grep, fixed identically to the other 76 sites.
+>
+> **Test migration, final tally in `test_cli.py`:** `_call_cloud`
+> (39 double-quote + 1 single-quote monkeypatch + 18 direct calls = 58),
+> `_call_cloud_chat` (1 monkeypatch + 2 direct calls = 3), `_answer` (5
+> double-quote + 4 single-quote monkeypatch + 9 direct calls + 5 string-path =
+> 23) — 84 sites total, all migrated to target `cloud`/`answer` respectively
+> (a fresh `answer` import added; `cloud` was already imported).
+> `_ollama_chat_payload` has zero direct test-patch sites in `test_cli.py` — only
+> exercised indirectly through `_answer`. `test_engine.py`'s 13 `_answer`
+> monkeypatch sites (engine.py's internals now call `_answer_mod._answer`/
+> `_answer_mod._ollama_chat_payload` directly) migrated the same way, with a
+> fresh `answer` import. `test_stream.py` had zero real hits (its `answer_stream`/
+> `answer_once` name matches were engine.py's own unrelated functions, confirmed
+> by reading each site, not just grep-matching the substring "answer").
+> `tests/test_cli_surface_guard.py`'s `CLI_X_SYMBOLS` dropped `_CHAT_SYSTEM_PROMPT`,
+> `_answer`, `_call_cloud`, `_ollama_chat_payload` (20 → 16); `SCOUT_IMPORTS`/
+> `WEBAPI_IMPORTS`/`SCOUT_RETRIEVAL_IMPORTS` needed no change (none ever
+> referenced these symbols). `_LOCAL_SYSTEM_PROMPT`/`_CHAT_SYSTEM_PROMPT` have
+> zero test-patch sites anywhere (only ever read as plain string constants,
+> confirmed via repo-wide grep).
+>
+> **Net:** 1487/1487 tests passing (pytest's collect-count; AST-def count
+> unchanged at 1484 since no test functions were added or removed this step —
+> purely migration). `uvx ruff check` across all 5 touched production files
+> shows only the single pre-existing `I001`, re-confirmed against HEAD via
+> `git stash` to rule out a new regression at the (slightly larger, now
+> 3-line) `# noqa: E402` import block. `kage doctor` clean; a live `kage ask
+> "reply with exactly: OK"` round-tripped through the fully-migrated
+> `answer._answer` local-Ollama branch end-to-end and returned the correct
+> answer. The cloud-dispatch branch (`cloud._call_cloud_chat`) was not
+> exercised with a real paid API call in this verification pass — its
+> dispatch logic is covered by the extensive existing behavioral test suite
+> (58+ `_call_cloud`/`_call_cloud_chat` test sites, now all passing against
+> the new location) rather than a live production API round-trip, consistent
+> with how this cycle has avoided incurring real external costs for
+> verification wherever a real test suite already covers the same logic.
+>
+> **A fourth real issue, found by the independent cold review, not by any
+> re-verification pass in this step: a fifth reference shape.** `_call_cloud`
+> is also called directly from four `scripts/probes/*.py` dev-tooling scripts
+> as `_cli._call_cloud(...)` — external-script attribute access on `cli`,
+> distinct from all four in-repo patch/call shapes already found this cycle
+> (object-call, object-patch, string-path-patch, bare-reference-passing).
+> This step's own sweeps only checked `src/` and `tests/`, never `scripts/`,
+> so the break went undetected until the cold review grepped more broadly.
+> Two of the four are tracked, already-committed files
+> (`run_test_pipeline.py`, `self_correcting_pipeline.py`); two are untracked
+> new files (`generate_and_run_all_probes.py`, `_gen_helper.py`). None crashed
+> loudly — each call site is wrapped in a broad `try/except Exception`, so the
+> break degraded to a silently-swallowed error in the pipeline's JSON log
+> rather than a visible traceback, arguably worse than a hard failure. Fixed
+> directly (`scripts/probes/*` is explicitly ungated tooling per CLAUDE.md, no
+> dev-workflow-gate detour needed): each file's import changed from `cli as
+> _cli` to (`cloud as _cloud`, added alongside where `_cli` was still needed
+> for `_triage_simple`, or replacing it outright where `_call_cloud` was the
+> only use), and each call site now reads `_cloud._call_cloud(...)`. Verified
+> via `ast.parse` on all four files plus a live `from kage import cloud;
+> cloud._call_cloud` resolution check. Two stale comments (cloud.py's own
+> module docstring, one test_cli.py comment) describing the now-inaccurate
+> "cli re-exports _call_cloud_chat/_call_cloud" architecture were also
+> corrected in the same pass. Full suite re-ran green (1487/1487) after these
+> fixes; `scripts/probes/*`'s own pre-existing, unrelated lint debt (import
+> ordering, an `re.S` vs `re.DOTALL` nit) was left untouched — confirmed via a
+> targeted `ruff check` that none of it is new or caused by this fix.
 
 ### B7.5 Phase 2 — move the commands into a package
 

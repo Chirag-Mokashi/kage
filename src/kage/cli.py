@@ -17,7 +17,6 @@ import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Iterator
 from pathlib import Path
 
 import typer
@@ -320,104 +319,8 @@ def _save(
 
 
 from kage import http as _http  # noqa: E402
-
-
-# Cloud dispatch lives in kage.cloud.CloudClient (Cycle 12 Slice 1). These call-time
-# forwarders route to runtime.cloud — the swappable egress sink (RecordingCloud in tests) —
-# while existing cli._call_cloud / cli._call_cloud_chat patches keep working unchanged.
-
-
-def _call_cloud(provider_name: str, system: str, user_msg: str, cfg: dict, *, response_format: dict | None = None) -> str:
-    """Single-message dispatch — thin wrapper over _call_cloud_chat."""
-    return _call_cloud_chat(provider_name, system, [{"role": "user", "content": user_msg}], cfg, response_format=response_format)
-
-
-def _call_cloud_chat(provider_name: str, system: str, messages: list[dict], cfg: dict, *, response_format: dict | None = None) -> str:
-    """Multi-turn chat dispatch → the cloud egress sink (runtime.cloud.complete)."""
-    if response_format is not None:
-        return runtime.cloud.complete(provider_name, system, messages, cfg, response_format=response_format)
-    return runtime.cloud.complete(provider_name, system, messages, cfg)
-
-
-_LOCAL_SYSTEM_PROMPT = (
-    "You are kage, a local context broker. Answer the user question using the provided context. "
-    "Be concise and accurate. If the context does not contain relevant information, say so."
-)
-
-_CHAT_SYSTEM_PROMPT = (
-    "You are kage, the user's personal AI assistant. Answer helpfully and conversationally.\n"
-    "For GENERAL or creative questions (facts, explanations, ideas, writing, code), answer directly "
-    "from your own knowledge -- do not refuse just because your notes do not cover it.\n"
-    "For questions about the USER'S OWN data -- their calendar, email, notes, schedule, contacts, "
-    "files, or anything a connected tool would supply -- you may ONLY use the CONTEXT and live tool "
-    "data provided below. If that data is empty, missing, or a tool failed, say so plainly (e.g. "
-    "'your calendar shows no events today' or 'I couldn't reach your email'). NEVER invent, guess, or "
-    "fabricate personal data such as calendar events, emails, names, or appointments -- a made-up "
-    "answer about the user's life is worse than admitting you don't have it.\n"
-    "When the user EXPLICITLY asks you to use a tool -- search or look something up on the web, browse "
-    "a site, check email or calendar -- your answer MUST come from that tool's returned data in the "
-    "ARM DATA section below. If ARM DATA shows an error, block, CAPTCHA, an HTTP error such as 429, or "
-    "no results, tell the user plainly that the tool could not return results. Do NOT answer from your "
-    "own knowledge instead, and NEVER present remembered or guessed facts as if the tool returned them "
-    "-- for example, do not invent search results, news headlines, article text, prices, or links."
-)
-
-
-def _ollama_chat_payload(messages: list[dict], cfg: dict, stream: bool, system_prompt: str | None = None) -> dict:
-    """Shared /api/chat payload for _answer (buffered) and engine._stream_local (streaming)
-    -- one source of truth for model, system prompt, options budget, and the think flag."""
-    from kage import budget
-    system_prompt = system_prompt or _LOCAL_SYSTEM_PROMPT
-    _num_ctx = cfg.get("ollama_num_ctx", 16384)
-    _reserved = cfg.get("reserved_output", budget.DEFAULT_RESERVED_OUTPUT)
-    payload: dict = {
-        "model": cfg.get("ollama_model", "qwen3:14b"),
-        "messages": [{"role": "system", "content": system_prompt}] + messages,
-        "stream": stream,
-        "options": {"num_ctx": _num_ctx, "num_predict": budget.num_predict_for(_num_ctx, _reserved)},
-    }
-    think = cfg.get("ollama_think", False)
-    if think is not None:
-        payload["think"] = think
-    return payload
-
-
-def _answer(
-    question: str,
-    history: list[dict],
-    context: str,
-    destination: str,
-    cfg: dict,
-    system_prompt: str | None = None,
-) -> Iterator[str]:
-    system_prompt = system_prompt or _LOCAL_SYSTEM_PROMPT
-    user_content = f"Context:\n{context}\n\nQuestion: {question}" if context else question
-    messages = [
-        {"role": t["role"], "content": t["content"]} for t in history
-    ] + [{"role": "user", "content": user_content}]
-
-    if destination == "ollama":
-        ollama_url = cfg.get("ollama_url", "http://localhost:11434") + "/api/chat"
-        payload = _ollama_chat_payload(messages, cfg, False, system_prompt)
-        try:
-            out = _http._post_json(ollama_url, payload)
-            _num_ctx = payload["options"]["num_ctx"]
-            _peval = out.get("prompt_eval_count")
-            if _peval is not None and _peval >= _num_ctx - 8:
-                typer.echo(
-                    "[kage] ⚠ prompt filled the context window — output may be missing context",
-                    err=True,
-                )
-                _write_audit({
-                    "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-                    "type": "context_window_filled",
-                    "prompt_eval_count": _peval, "num_ctx": _num_ctx,
-                })
-            yield out["message"]["content"].strip()
-        except (urllib.error.URLError, KeyError, TimeoutError) as exc:
-            raise OllamaUnavailable(str(exc)) from exc
-    else:
-        yield _call_cloud_chat(destination, system_prompt, messages, cfg)
+from kage import answer as _answer_mod  # noqa: E402
+from kage import cloud as _cloud  # noqa: E402
 
 
 # ── Privacy gate (Layer 3e) ────────────────────────────────────────────────
@@ -1265,7 +1168,7 @@ def ask(
                     typer.echo("[kage] Multimodal route: no attachment provided — answering from notes only.")
                 typer.echo(f"· asking {_model} via {pname} ({len(rows)} note(s) as context)…\n")
                 try:
-                    answer = _call_cloud(pname, system, user_msg, cfg)
+                    answer = _cloud._call_cloud(pname, system, user_msg, cfg)
                     if pname != candidates[0]:
                         _write_audit({"ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"), "provider": pname, "project": project, "notes_retrieved": len(rows), "notes_withheld": 0, "withheld_reasons": [], "pii_detected": [], "user_approved": True, "outcome": "dispatched_fallback", "substitution_count": len(sub_mapping), "pii_type_counts": {t: sum(1 for k in sub_mapping if k.lstrip("[").rsplit("_", 1)[0] == t) for t in sorted({k.lstrip("[").rsplit("_", 1)[0] for k in sub_mapping})}})
                     break
@@ -1285,7 +1188,7 @@ def ask(
             model = pcfg.get("model", provider_name)
             typer.echo(f"· asking {model} via {provider_name} ({len(rows)} note(s) as context)…\n")
             try:
-                answer = _call_cloud(provider_name, system, user_msg, cfg)
+                answer = _cloud._call_cloud(provider_name, system, user_msg, cfg)
             except CloudError as e:
                 typer.echo(str(e), err=True)
                 raise typer.Exit(code=1)
@@ -2040,7 +1943,7 @@ def chat(
             history_for_answer = masked_history
             context, _req_map = gate.two_pass_gate(context, source="chat", existing_mapping=_req_map)
         try:
-            answer = next(iter(_answer(condensed_for_answer, history_for_answer, context, destination, cfg)))
+            answer = next(iter(_answer_mod._answer(condensed_for_answer, history_for_answer, context, destination, cfg)))
         except OllamaUnavailable as e:
             typer.echo(f"[kage] Ollama unavailable: {e}", err=True)
             continue
@@ -2825,7 +2728,7 @@ def learn(
             except (OSError, ValueError):
                 pending = {}
             total = _count_corrections("kage-corrections-librarian", home=runtime.config.home)
-            prompt, trace, ids = run_librarian_learning_pass("kage-corrections-librarian", _call_cloud, cfg, home=runtime.config.home)
+            prompt, trace, ids = run_librarian_learning_pass("kage-corrections-librarian", _cloud._call_cloud, cfg, home=runtime.config.home)
             if not prompt:
                 typer.echo("[kage] No Librarian corrections found — skipping")
             else:
@@ -2847,7 +2750,7 @@ def learn(
             pending = {}
         total = _count_total_corrections(home=runtime.config.home)
         for cls in targets:
-            prompt, trace, ids = run_learning_pass(cls, _call_cloud, cfg, home=runtime.config.home)
+            prompt, trace, ids = run_learning_pass(cls, _cloud._call_cloud, cfg, home=runtime.config.home)
             if not prompt:
                 typer.echo(f"[kage] No matching corrections for {cls} — skipping")
                 continue

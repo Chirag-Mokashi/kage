@@ -74,7 +74,7 @@ from kage import cli as _cli
 
 req = json.loads(sys.stdin.read())
 try:
-    text = _cli._call_cloud(
+    text = _cloud._call_cloud(
         req["provider"], req["system"], req["user_msg"], req["cfg"],
         response_format=req.get("response_format"),
     )

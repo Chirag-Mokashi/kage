@@ -27,7 +27,7 @@ from typer.testing import CliRunner
 from unittest import mock
 
 from contextlib import asynccontextmanager
-from kage import cli, cloud, notes, retrieval, runtime
+from kage import answer, cli, cloud, notes, retrieval, runtime
 from kage import privacy as kage_privacy
 from kage import embed as _embed_module
 from kage import identity as kage_identity
@@ -1892,25 +1892,25 @@ def test_doctor_no_schema_line_when_chroma_raises(monkeypatch, tmp_path):
 
 def test_call_cloud_unknown_provider(monkeypatch):
     with pytest.raises(cli.CloudError) as e:
-        cli._call_cloud("no_such", "sys", "msg", {})
+        cloud._call_cloud("no_such", "sys", "msg", {})
     assert "Unknown provider" in str(e.value)
 
 
 def test_call_cloud_missing_env_var(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(cli.CloudError) as e:
-        cli._call_cloud("openai", "sys", "msg", {})
+        cloud._call_cloud("openai", "sys", "msg", {})
     assert "OPENAI_API_KEY" in str(e.value)
 
 
 # Cycle 12 Slice 1: cloud dispatch moved to kage.cloud.CloudClient, so these provider-
-# dispatch tests now patch cloud._post_json (the http call site in cloud.py). They still
-# enter via cli._call_cloud (a call-time forwarder → runtime.cloud.complete).
+# dispatch tests patch cloud._post_json (the http call site in cloud.py) and enter via
+# cloud._call_cloud directly (cli._call_cloud retired, Cycle 38 Phase 1 Step 7).
 def test_call_cloud_claude_uses_anthropic_url(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append((url, kw)) or {"content": [{"text": "ans"}]})
-    result = cli._call_cloud("claude", "sys", "msg", {})
+    result = cloud._call_cloud("claude", "sys", "msg", {})
     assert result == "ans"
     assert "anthropic.com" in calls[0][0]
     assert calls[0][1]["headers"]["x-api-key"] == "test-key"
@@ -1920,7 +1920,7 @@ def test_call_cloud_openai_uses_bearer_auth(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "oai-key")
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append((url, kw)) or {"choices": [{"message": {"content": "ans"}}]})
-    result = cli._call_cloud("openai", "sys", "msg", {})
+    result = cloud._call_cloud("openai", "sys", "msg", {})
     assert result == "ans"
     assert "openai.com/v1/chat/completions" in calls[0][0]
     assert calls[0][1]["headers"]["Authorization"] == "Bearer oai-key"
@@ -1930,7 +1930,7 @@ def test_call_cloud_groq_url_has_v1_path(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "groq-key")
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(url) or {"choices": [{"message": {"content": "ans"}}]})
-    cli._call_cloud("groq", "sys", "msg", {})
+    cloud._call_cloud("groq", "sys", "msg", {})
     assert calls[0] == "https://api.groq.com/openai/v1/chat/completions"
 
 
@@ -1938,7 +1938,7 @@ def test_call_cloud_perplexity_url_has_no_v1(monkeypatch):
     monkeypatch.setenv("PERPLEXITY_API_KEY", "ppl-key")
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(url) or {"choices": [{"message": {"content": "ans"}}]})
-    cli._call_cloud("perplexity", "sys", "msg", {})
+    cloud._call_cloud("perplexity", "sys", "msg", {})
     assert calls[0] == "https://api.perplexity.ai/chat/completions"
 
 
@@ -1946,7 +1946,7 @@ def test_call_cloud_gemini_key_in_header(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "gem-key")
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append((url, kw)) or {"candidates": [{"content": {"parts": [{"text": "ans"}]}}]})
-    result = cli._call_cloud("gemini", "sys", "msg", {})
+    result = cloud._call_cloud("gemini", "sys", "msg", {})
     assert result == "ans"
     assert "?key=" not in calls[0][0]
     assert "generateContent" in calls[0][0]
@@ -1957,7 +1957,7 @@ def test_call_cloud_gemini_safety_block_raises(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "gem-key")
     monkeypatch.setattr(cloud, "_post_json", lambda *a, **kw: {"candidates": [{}]})
     with pytest.raises(cli.CloudError):
-        cli._call_cloud("gemini", "sys", "msg", {})
+        cloud._call_cloud("gemini", "sys", "msg", {})
 
 
 def test_call_cloud_user_config_partial_override_keeps_defaults(monkeypatch):
@@ -1965,7 +1965,7 @@ def test_call_cloud_user_config_partial_override_keeps_defaults(monkeypatch):
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"choices": [{"message": {"content": "ans"}}]})
     cfg = {"providers": {"openai": {"model": "gpt-4o-mini"}}}
-    cli._call_cloud("openai", "sys", "msg", cfg)
+    cloud._call_cloud("openai", "sys", "msg", cfg)
     assert calls[0]["model"] == "gpt-4o-mini"
 
 
@@ -1975,7 +1975,7 @@ def test_call_cloud_network_error_raises_cloud_error(monkeypatch):
     def bad_post(*a, **kw): raise urllib.error.URLError("timeout")
     monkeypatch.setattr(cloud, "_post_json", bad_post)
     with pytest.raises(cli.CloudError, match="request failed"):
-        cli._call_cloud("openai", "sys", "msg", {})
+        cloud._call_cloud("openai", "sys", "msg", {})
 
 
 # Cycle 62 D1: response_format passthrough -- test-harness generation contract.
@@ -1983,7 +1983,7 @@ def test_call_cloud_response_format_omitted_when_not_requested(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "oai-key")
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"choices": [{"message": {"content": "ans"}}]})
-    cli._call_cloud("openai", "sys", "msg", {})
+    cloud._call_cloud("openai", "sys", "msg", {})
     assert "response_format" not in calls[0]
 
 
@@ -1992,7 +1992,7 @@ def test_call_cloud_openai_compat_response_format_passed_through(monkeypatch):
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"choices": [{"message": {"content": "ans"}}]})
     schema = {"type": "json_schema", "json_schema": {"name": "x", "schema": {}}}
-    cli._call_cloud("openai", "sys", "msg", {}, response_format=schema)
+    cloud._call_cloud("openai", "sys", "msg", {}, response_format=schema)
     assert calls[0]["response_format"] == schema
 
 
@@ -2001,7 +2001,7 @@ def test_call_cloud_gemini_response_format_becomes_generation_config(monkeypatch
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"candidates": [{"content": {"parts": [{"text": "ans"}]}}]})
     schema = {"type": "OBJECT", "properties": {"code": {"type": "STRING"}}}
-    cli._call_cloud("gemini", "sys", "msg", {}, response_format=schema)
+    cloud._call_cloud("gemini", "sys", "msg", {}, response_format=schema)
     assert calls[0]["generationConfig"]["responseSchema"] == schema
     assert calls[0]["generationConfig"]["responseMimeType"] == "application/json"
 
@@ -2010,7 +2010,7 @@ def test_call_cloud_gemini_no_generation_config_when_response_format_omitted(mon
     monkeypatch.setenv("GEMINI_API_KEY", "gem-key")
     calls = []
     monkeypatch.setattr(cloud, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"candidates": [{"content": {"parts": [{"text": "ans"}]}}]})
-    cli._call_cloud("gemini", "sys", "msg", {})
+    cloud._call_cloud("gemini", "sys", "msg", {})
     assert "generationConfig" not in calls[0]
 
 
@@ -2019,13 +2019,13 @@ def test_call_cloud_claude_response_format_raises_not_implemented(monkeypatch):
     monkeypatch.setattr(cloud, "_post_json", lambda *a, **kw: {"content": [{"text": "ans"}]})
     schema = {"type": "json_schema", "json_schema": {"name": "x", "schema": {}}}
     with pytest.raises(cli.CloudError, match="not implemented"):
-        cli._call_cloud("claude", "sys", "msg", {}, response_format=schema)
+        cloud._call_cloud("claude", "sys", "msg", {}, response_format=schema)
 
 
 def test_call_cloud_claude_still_works_without_response_format(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     monkeypatch.setattr(cloud, "_post_json", lambda *a, **kw: {"content": [{"text": "ans"}]})
-    result = cli._call_cloud("claude", "sys", "msg", {})
+    result = cloud._call_cloud("claude", "sys", "msg", {})
     assert result == "ans"
 
 
@@ -2035,7 +2035,7 @@ def test_call_cloud_shell_llm_response_format_accepted_and_ignored(monkeypatch, 
     fake_cmd.chmod(0o755)
     cfg = {"providers": {"shell-test": {"type": "shell-llm", "command": str(fake_cmd), "model": "m"}}}
     schema = {"type": "json_schema", "json_schema": {"name": "x", "schema": {}}}
-    result = cli._call_cloud("shell-test", "sys", "msg", cfg, response_format=schema)
+    result = cloud._call_cloud("shell-test", "sys", "msg", cfg, response_format=schema)
     assert result == "ans"
 
 
@@ -2045,7 +2045,7 @@ def test_ask_cloud_default_provider_is_claude(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     assert captured[0] == "claude"
 
@@ -2054,7 +2054,7 @@ def test_ask_cloud_provider_flag_overrides_default(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--provider", "openai"])
     assert captured[0] == "openai"
 
@@ -2064,7 +2064,7 @@ def test_ask_cloud_config_provider_used_when_no_flag(monkeypatch, tmp_path):
     (h / "config.json").write_text('{"cloud_provider": "groq"}')
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     assert captured[0] == "groq"
 
@@ -2074,7 +2074,7 @@ def test_ask_cloud_flag_overrides_config_provider(monkeypatch, tmp_path):
     (h / "config.json").write_text('{"cloud_provider": "groq"}')
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--provider", "gemini"])
     assert captured[0] == "gemini"
 
@@ -2082,7 +2082,7 @@ def test_ask_cloud_flag_overrides_config_provider(monkeypatch, tmp_path):
 def test_ask_cloud_error_exits_nonzero(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("bad key")))
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("bad key")))
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     assert r.exit_code == 1
 
@@ -2095,7 +2095,7 @@ def test_ask_cloud_masks_question_pii_before_dispatch(monkeypatch, tmp_path):
     def fake_cloud(_name, _system, user_msg, _cfg):
         captured["user_msg"] = user_msg
         return "ok"
-    monkeypatch.setattr(cli, "_call_cloud", fake_cloud)
+    monkeypatch.setattr(cloud, "_call_cloud", fake_cloud)
     CliRunner().invoke(cli.app, ["ask", "contact secret@synthetic.test", "--cloud"])
     assert "secret@synthetic.test" not in captured.get("user_msg", "")
     assert "[EMAIL_1]" in captured.get("user_msg", "")
@@ -2104,7 +2104,7 @@ def test_ask_cloud_masks_question_pii_before_dispatch(monkeypatch, tmp_path):
 def test_ask_cloud_status_line_shows_model_and_provider(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "ans")
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--provider", "openai"])
     assert "gpt-4o" in r.output
     assert "openai" in r.output
@@ -2456,7 +2456,7 @@ def test_mcp_ask_with_provider(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     cli._save("dogs are mammals", "test", embed=False)
 
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, sys, msg, cfg: "Yes, dogs are mammals.")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, sys, msg, cfg: "Yes, dogs are mammals.")
 
     result = asyncio.run(mcp_server.kage_ask("are dogs mammals", provider="claude"))
     assert result["answer"] == "Yes, dogs are mammals."
@@ -2466,7 +2466,7 @@ def test_mcp_ask_with_provider(monkeypatch, tmp_path):
 def test_mcp_ask_cloud_error_returns_error_message(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
 
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("bad key")))
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("bad key")))
 
     result = asyncio.run(mcp_server.kage_ask("q", provider="openai"))
     assert "bad key" in result["answer"]
@@ -2684,7 +2684,7 @@ def test_call_cloud_unknown_provider_type_raises(monkeypatch):
     monkeypatch.setenv("CUSTOM_KEY", "x")
     cfg = {"providers": {"custom": {"type": "magic-type", "api_key_env": "CUSTOM_KEY", "model": "m"}}}
     with pytest.raises(cli.CloudError, match="Unknown provider type"):
-        cli._call_cloud("custom", "sys", "msg", cfg)
+        cloud._call_cloud("custom", "sys", "msg", cfg)
 
 
 # ── _embed HTTP errors ────────────────────────────────────────────────────────
@@ -3586,7 +3586,7 @@ def test_ask_cloud_all_withheld_falls_back_to_ollama(monkeypatch, tmp_path):
     mem_id = cli._save("my passport number", None, local_only=True)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     cloud_calls: list[str] = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: cloud_calls.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: cloud_calls.append(name) or "ans")
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local ans"})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     assert r.exit_code == 0
@@ -3604,7 +3604,7 @@ def test_ask_cloud_some_withheld_prompts_user(monkeypatch, tmp_path):
     clean_id = cli._save("recursion is a useful concept", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"], input="y\n")
     assert r.exit_code == 0
@@ -3622,7 +3622,7 @@ def test_ask_cloud_user_denies_falls_back_to_ollama(monkeypatch, tmp_path):
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list[str] = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "ans")
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local ans"})
     monkeypatch.setattr(cli, "_session_approvals", {})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"], input="n\n")
@@ -3639,7 +3639,7 @@ def test_ask_cloud_session_approval_suppresses_reprompt(monkeypatch, tmp_path):
     clean_id = cli._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {})
 
     r1 = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"], input="y\n")
@@ -3657,7 +3657,7 @@ def test_ask_cloud_always_ask_overrides_session_memory(monkeypatch, tmp_path):
     clean_id = cli._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {"claude": True})
 
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--always-ask"], input="y\n")
@@ -3670,7 +3670,7 @@ def test_audit_log_written_on_dispatch(monkeypatch, tmp_path):
     """Gate must write a JSONL record to audit.jsonl on each cloud dispatch."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "answer")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
     assert len(records) == 1
@@ -3724,7 +3724,7 @@ def test_status_audit_flag_shows_records(monkeypatch, tmp_path):
     """kage status --audit must display dispatch records from the audit log."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "answer")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     r = CliRunner().invoke(cli.app, ["status", "--audit"])
     assert "dispatched" in r.output
@@ -3777,7 +3777,7 @@ def test_mcp_kage_ask_gate_withholds_local_only(monkeypatch, tmp_path):
     mem_id = cli._save("secret passport", None, local_only=True)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     cloud_calls: list[str] = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: cloud_calls.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: cloud_calls.append(name) or "ans")
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local ans"})
     result = asyncio.run(mcp_server.kage_ask("what is my passport?", provider="groq"))
     assert cloud_calls == []
@@ -3791,7 +3791,7 @@ def test_mcp_kage_ask_gate_allows_clean_note(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     mem_id = cli._save("Python uses indentation", None)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
     result = asyncio.run(mcp_server.kage_ask("what about Python?", provider="groq"))
     assert result["withheld_count"] == 0
     assert result["answer"] == "cloud answer"
@@ -3802,7 +3802,7 @@ def test_mcp_kage_ask_audit_written(monkeypatch, tmp_path):
     from kage import mcp_server
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "answer")
     asyncio.run(mcp_server.kage_ask("q", provider="groq"))
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
     assert records[0]["provider"] == "groq"
@@ -3851,7 +3851,7 @@ def test_mcp_kage_ask_audit_identity_source_server_bound(monkeypatch, tmp_path):
     from kage import mcp_server, context
     context._set_server_bind("school", "algorithms")
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "answer")
     asyncio.run(mcp_server.kage_ask("q", provider="groq"))
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
     assert records[0]["identity_source"] == "mcp-server-bound"
@@ -3977,7 +3977,7 @@ def test_ask_cloud_require_approval_false_skips_prompt_filters_and_audits_none(m
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "cloud answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     assert r.exit_code == 0
@@ -3996,7 +3996,7 @@ def test_ask_cloud_session_approval_actually_calls_cloud(monkeypatch, tmp_path):
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "cloud answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: cloud_calls.append(1) or "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {"claude": True})  # already approved
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     assert r.exit_code == 0
@@ -4016,7 +4016,7 @@ def test_ask_cloud_session_remember_false_always_prompts(monkeypatch, tmp_path):
     clean_id = cli._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {"claude": True})  # would suppress prompt if remembered
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"], input="y\n")
     assert r.exit_code == 0
@@ -4031,7 +4031,7 @@ def test_ask_cloud_case3_pii_substituted_before_dispatch(monkeypatch, tmp_path):
     clean_id = cli._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(pii_id), _fake_row(clean_id)])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "cloud answer")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
     monkeypatch.setattr(cli, "_session_approvals", {})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
     assert r.exit_code == 0
@@ -4686,7 +4686,7 @@ class TestAnswerDispatcher:
     def test_answer_ollama_calls_api_chat(self, monkeypatch):
         fake, calls = self._fake_post({"message": {"content": "  hello  "}})
         monkeypatch.setattr(cli._http, "_post_json", fake)
-        result = list(cli._answer("q", [], "", "ollama", {}))
+        result = list(answer._answer("q", [], "", "ollama", {}))
         assert len(calls) == 1
         assert calls[0][0].endswith("/api/chat")
         assert result == ["hello"]
@@ -4696,14 +4696,14 @@ class TestAnswerDispatcher:
         monkeypatch.setattr(cli._http, "_post_json", fake)
         history = [{"role": "user", "content": "prev", "idx": 0, "note_ids": [],
                     "destination": "ollama", "model": None, "reason": None, "tokens": None, "ts": "t"}]
-        list(cli._answer("q", history, "", "ollama", {}))
+        list(answer._answer("q", history, "", "ollama", {}))
         payload = calls[0][1]
         assert any(m["role"] == "user" and m["content"] == "prev" for m in payload["messages"])
 
     def test_answer_ollama_injects_context(self, monkeypatch):
         fake, calls = self._fake_post({"message": {"content": "x"}})
         monkeypatch.setattr(cli._http, "_post_json", fake)
-        list(cli._answer("q", [], "some context", "ollama", {}))
+        list(answer._answer("q", [], "some context", "ollama", {}))
         payload = calls[0][1]
         user_msgs = [m for m in payload["messages"] if m["role"] == "user"]
         assert "some context" in user_msgs[-1]["content"]
@@ -4712,7 +4712,7 @@ class TestAnswerDispatcher:
     def test_answer_no_context_sends_raw_question(self, monkeypatch):
         fake, calls = self._fake_post({"message": {"content": "x"}})
         monkeypatch.setattr(cli._http, "_post_json", fake)
-        list(cli._answer("my question", [], "", "ollama", {}))
+        list(answer._answer("my question", [], "", "ollama", {}))
         payload = calls[0][1]
         user_msgs = [m for m in payload["messages"] if m["role"] == "user"]
         assert user_msgs[-1]["content"] == "my question"
@@ -4720,41 +4720,41 @@ class TestAnswerDispatcher:
     def test_answer_ollama_sets_num_predict(self, monkeypatch):
         fake, calls = self._fake_post({"message": {"content": "x"}})
         monkeypatch.setattr(cli._http, "_post_json", fake)
-        list(cli._answer("q", [], "", "ollama", {}))
+        list(answer._answer("q", [], "", "ollama", {}))
         payload = calls[0][1]
         assert payload["options"]["num_predict"] == 1500
 
     def test_answer_ollama_num_predict_respects_reserved_output_config(self, monkeypatch):
         fake, calls = self._fake_post({"message": {"content": "x"}})
         monkeypatch.setattr(cli._http, "_post_json", fake)
-        list(cli._answer("q", [], "", "ollama", {"reserved_output": 200}))
+        list(answer._answer("q", [], "", "ollama", {"reserved_output": 200}))
         payload = calls[0][1]
         assert payload["options"]["num_predict"] == 200
 
     def test_answer_yields_once(self, monkeypatch):
         fake, _ = self._fake_post({"message": {"content": "x"}})
         monkeypatch.setattr(cli._http, "_post_json", fake)
-        assert len(list(cli._answer("q", [], "", "ollama", {}))) == 1
+        assert len(list(answer._answer("q", [], "", "ollama", {}))) == 1
 
     def test_answer_ollama_raises_unavailable_on_error(self, monkeypatch):
         def bad_post(url, payload, **kw):
             raise urllib.error.URLError("down")
         monkeypatch.setattr(cli._http, "_post_json", bad_post)
         with pytest.raises(cli.OllamaUnavailable):
-            list(cli._answer("q", [], "", "ollama", {}))
+            list(answer._answer("q", [], "", "ollama", {}))
 
     def test_answer_cloud_delegates_to_call_cloud_chat(self, monkeypatch):
-        monkeypatch.setattr(cli, "_call_cloud_chat", lambda *a, **kw: "cloud answer")
-        assert list(cli._answer("q", [], "", "claude", {})) == ["cloud answer"]
+        monkeypatch.setattr(cloud, "_call_cloud_chat", lambda *a, **kw: "cloud answer")
+        assert list(answer._answer("q", [], "", "claude", {})) == ["cloud answer"]
 
     def test_call_cloud_chat_unknown_provider_raises(self):
         with pytest.raises(cli.CloudError):
-            cli._call_cloud_chat("no-such", "sys", [], {})
+            cloud._call_cloud_chat("no-such", "sys", [], {})
 
     def test_call_cloud_chat_missing_key_raises(self, monkeypatch):
         monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
         with pytest.raises(cli.CloudError):
-            cli._call_cloud_chat("claude", "sys", [], {})
+            cloud._call_cloud_chat("claude", "sys", [], {})
 
 
 class TestCondenseQuery:
@@ -4893,7 +4893,7 @@ class TestChatCommand:
         self._setup(tmp_path, monkeypatch)
         seq = iter(["what is kage?", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
-        monkeypatch.setattr("kage.cli._answer", lambda question, history, context, destination, cfg: iter(["hello world"]))
+        monkeypatch.setattr("kage.answer._answer", lambda question, history, context, destination, cfg: iter(["hello world"]))
         monkeypatch.setattr("kage.retrieval._search", lambda *args, **kwargs: [])
         result = CliRunner().invoke(cli.app, ["chat"], catch_exceptions=False)
         assert "hello world" in result.output
@@ -4914,7 +4914,7 @@ class TestChatCommand:
         def fake_answer(question, history, context, destination, cfg):
             captured.append({"question": question, "history": list(history), "context": context})
             return iter(["ok"])
-        monkeypatch.setattr("kage.cli._answer", fake_answer)
+        monkeypatch.setattr("kage.answer._answer", fake_answer)
         monkeypatch.setattr("kage.retrieval._search", lambda *a, **k: [])
         seq = iter(["contact test@example.com", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
@@ -4930,7 +4930,7 @@ class TestChatCommand:
         def fake_answer(question, history, context, destination, cfg):
             captured.append({"question": question})
             return iter(["ok"])
-        monkeypatch.setattr("kage.cli._answer", fake_answer)
+        monkeypatch.setattr("kage.answer._answer", fake_answer)
         monkeypatch.setattr("kage.retrieval._search", lambda *a, **k: [])
         seq = iter(["contact test@example.com", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
@@ -4945,7 +4945,7 @@ class TestChatCommand:
         def fake_answer(question, history, context, destination, cfg):
             captured.append({"question": question, "history": list(history), "context": context})
             return iter(["ok"])
-        monkeypatch.setattr("kage.cli._answer", fake_answer)
+        monkeypatch.setattr("kage.answer._answer", fake_answer)
         monkeypatch.setattr("kage.retrieval._search", lambda *a, **k: [])
         seq = iter(["my email is test@example.com", "what was that", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
@@ -4961,7 +4961,7 @@ class TestChatCommand:
         monkeypatch.setattr("kage.notes._read_body", lambda path: "My email is pii-chat-test@secret.org")
         monkeypatch.setattr("kage.cli._disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
         monkeypatch.setattr("kage.cli._gate_conversation", lambda turns, cfg, identity, project: (turns, []))
-        monkeypatch.setattr("kage.cli._answer", lambda question, history, context, destination, cfg: iter(["Your email is [EMAIL_1]"]))
+        monkeypatch.setattr("kage.answer._answer", lambda question, history, context, destination, cfg: iter(["Your email is [EMAIL_1]"]))
         seq = iter(["what is my email?", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
         result = CliRunner().invoke(cli.app, ["chat", "--provider", "claude"], catch_exceptions=False)
@@ -4976,7 +4976,7 @@ def test_mcp_kage_ask_session_restores_pii_in_answer(monkeypatch, tmp_path):
     monkeypatch.setattr(notes, '_read_body', lambda path: "My email is pii-mcpsession-test@secret.org")
     monkeypatch.setattr(cli, '_disclosure_gate', lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(cli, '_gate_conversation', lambda turns, cfg, identity, project: (turns, []))
-    monkeypatch.setattr(cli, '_answer', lambda question, history, context, destination, cfg: iter(["Your email is [EMAIL_1]"]))
+    monkeypatch.setattr(answer, '_answer', lambda question, history, context, destination, cfg: iter(["Your email is [EMAIL_1]"]))
     result = asyncio.run(mcp_server.kage_ask("what is my email?", session_id=session_id))
     assert "pii-mcpsession-test@secret.org" in result["answer"]
     assert "[EMAIL_1]" not in result["answer"]
@@ -4988,7 +4988,7 @@ def test_mcp_kage_ask_single_shot_restores_pii_in_answer(monkeypatch, tmp_path):
     monkeypatch.setattr(notes, '_read_body', lambda path: "My email is pii-mcpsingle-test@secret.org")
     monkeypatch.setattr(cli, '_disclosure_gate', lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(cli, '_detect_arms', lambda *a, **kw: [])
-    monkeypatch.setattr(cli, '_call_cloud', lambda provider, system, user_msg, cfg: "Your email is [EMAIL_1]")
+    monkeypatch.setattr(cloud, '_call_cloud', lambda provider, system, user_msg, cfg: "Your email is [EMAIL_1]")
     result = asyncio.run(mcp_server.kage_ask("what is my email?", provider="claude"))
     assert "pii-mcpsingle-test@secret.org" in result["answer"]
     assert "[EMAIL_1]" not in result["answer"]
@@ -5015,7 +5015,7 @@ def test_mcp_ask_session_stateless_unchanged(monkeypatch, tmp_path):
 def test_mcp_ask_session_ollama_returns_answer(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     session_id = cli._session_create('personal', None, 'ollama')
-    monkeypatch.setattr(cli, '_answer', lambda question, history, context, destination, cfg: iter(['session answer']))
+    monkeypatch.setattr(answer, '_answer', lambda question, history, context, destination, cfg: iter(['session answer']))
     monkeypatch.setattr(retrieval, '_search', lambda *a, **kw: [])
     result = asyncio.run(mcp_server.kage_ask('hello', session_id=session_id))
     assert result['answer'] == 'session answer'
@@ -5043,7 +5043,7 @@ def test_mcp_ask_session_bound_identity_match_allowed(monkeypatch, tmp_path):
     from kage import context
     session_id = cli._session_create("school", None, "ollama")
     context._set_server_bind("school", None)
-    monkeypatch.setattr(cli, "_answer", lambda question, history, context, destination, cfg: iter(["session answer"]))
+    monkeypatch.setattr(answer, "_answer", lambda question, history, context, destination, cfg: iter(["session answer"]))
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     result = asyncio.run(mcp_server.kage_ask("hello", session_id=session_id))
     assert result["answer"] == "session answer"
@@ -5054,7 +5054,7 @@ def test_mcp_ask_session_cloud_dispatch_writes_audit(monkeypatch, tmp_path):
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(cli, "_gate_conversation", lambda turns, cfg, identity, project: (turns, []))
-    monkeypatch.setattr(cli, "_answer", lambda question, history, context, destination, cfg: iter(["cloud answer"]))
+    monkeypatch.setattr(answer, "_answer", lambda question, history, context, destination, cfg: iter(["cloud answer"]))
     result = asyncio.run(mcp_server.kage_ask("hello", session_id=session_id))
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
     session_records = [r for r in records if r.get("outcome") == "dispatched_mcp_session"]
@@ -5065,7 +5065,7 @@ def test_mcp_ask_session_cloud_dispatch_writes_audit(monkeypatch, tmp_path):
 def test_mcp_ask_session_appends_turns_to_db(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
     session_id = cli._session_create('personal', None, 'ollama')
-    monkeypatch.setattr(cli, '_answer', lambda question, history, context, destination, cfg: iter(['hello back']))
+    monkeypatch.setattr(answer, '_answer', lambda question, history, context, destination, cfg: iter(['hello back']))
     monkeypatch.setattr(retrieval, '_search', lambda *a, **kw: [])
     asyncio.run(mcp_server.kage_ask('hello', session_id=session_id))
     turns = cli._session_turns(session_id, token_budget=10_000_000)
@@ -5083,7 +5083,7 @@ def test_mcp_ask_session_history_threaded(monkeypatch, tmp_path):
     def fake_answer(question, history, context, destination, cfg):
         captured['history'] = history
         return iter(['new answer'])
-    monkeypatch.setattr(cli, '_answer', fake_answer)
+    monkeypatch.setattr(answer, '_answer', fake_answer)
     monkeypatch.setattr(retrieval, '_search', lambda *a, **kw: [])
     asyncio.run(mcp_server.kage_ask('follow up question', session_id=session_id))
     assert len(captured['history']) >= 1
@@ -5133,7 +5133,7 @@ class TestWarmContextBar:
         def fake_cloud(_name, _system, user_msg, _cfg):
             captured["user_msg"] = user_msg
             return "ok"
-        monkeypatch.setattr(cli, "_call_cloud", fake_cloud)
+        monkeypatch.setattr(cloud, "_call_cloud", fake_cloud)
         CliRunner().invoke(cli.app, ["ask", "what's next?", "--cloud"], catch_exceptions=False)
         assert "secret@synthetic.test" not in captured.get("user_msg", "")
         assert "[EMAIL_1]" in captured.get("user_msg", "")
@@ -5171,7 +5171,7 @@ class TestWarmContextBar:
         def fake_answer(question, history, context, destination, cfg):
             captured.append(question)
             return iter(["ok"])
-        monkeypatch.setattr(cli, "_answer", fake_answer)
+        monkeypatch.setattr(answer, "_answer", fake_answer)
         monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         seq = iter(["what's next?", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
@@ -5186,7 +5186,7 @@ class TestWarmContextBar:
         def fake_answer(question, history, context, destination, cfg):
             captured.append(question)
             return iter(["ok"])
-        monkeypatch.setattr(cli, "_answer", fake_answer)
+        monkeypatch.setattr(answer, "_answer", fake_answer)
         monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
         seq = iter(["what's next?", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
@@ -5256,7 +5256,7 @@ class TestBudgetTrimIntegration:
         def fake_cloud(_name, _system, user_msg, _cfg):
             captured["user_msg"] = user_msg
             return "ok"
-        monkeypatch.setattr(cli, "_call_cloud", fake_cloud)
+        monkeypatch.setattr(cloud, "_call_cloud", fake_cloud)
         CliRunner().invoke(cli.app, ["ask", "q", "--cloud"], catch_exceptions=False)
         included = sum(1 for i in range(5) if f"[note{i}]" in captured["user_msg"])
         assert included == 5
@@ -5270,7 +5270,7 @@ class TestBudgetTrimIntegration:
         def fake_answer(question, history, context, destination, cfg):
             captured.append(context)
             return iter(["ok"])
-        monkeypatch.setattr(cli, "_answer", fake_answer)
+        monkeypatch.setattr(answer, "_answer", fake_answer)
         seq = iter(["q", "/exit"])
         monkeypatch.setattr("builtins.input", lambda _: next(seq))
         CliRunner().invoke(cli.app, ["chat"], catch_exceptions=False)
@@ -6488,7 +6488,7 @@ def test_ask_auto_routes_code_to_claude_opus(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: False)
     captured = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert r.exit_code == 0
     assert captured == ["claude-opus"]
@@ -6500,7 +6500,7 @@ def test_ask_auto_chat_class_stays_local(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_classify", lambda q: "chat")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: [])
     cloud_calls = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(True) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: cloud_calls.append(True) or "ans")
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "local ans"})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert r.exit_code == 0
@@ -6519,7 +6519,7 @@ def test_ask_auto_fallback_on_cloud_error(monkeypatch, tmp_path):
         if name == "claude-opus":
             raise cli.CloudError("unavailable")
         return "fallback ans"
-    monkeypatch.setattr(cli, "_call_cloud", fake_cloud)
+    monkeypatch.setattr(cloud, "_call_cloud", fake_cloud)
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert r.exit_code == 0
     assert call_log == ["claude-opus", "gemini-3-1-pro"]
@@ -6532,7 +6532,7 @@ def test_ask_auto_all_candidates_fail_falls_to_local(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_classify", lambda q: "code")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: False)
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("fail")))
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("fail")))
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "local fallback"})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert r.exit_code == 0
@@ -6544,7 +6544,7 @@ def test_ask_auto_research_shows_warning_on_failure(monkeypatch, tmp_path):
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "research")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["gemini-research"])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("fail")))
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: (_ for _ in ()).throw(cli.CloudError("fail")))
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "local ans"})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert "Web search unavailable" in r.output
@@ -6566,7 +6566,7 @@ def test_ask_cloud_path_unchanged_without_auto(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     captured = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud", "--provider", "openai"])
     assert captured == ["openai"]
 
@@ -6576,7 +6576,7 @@ def test_ask_auto_multimodal_prints_notice(monkeypatch, tmp_path):
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_classify", lambda q: "multimodal")
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["gemini-3-5-flash"])
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "ans")
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert "no attachment" in r.output
 
@@ -6665,7 +6665,7 @@ def test_ask_auto_downroutes_simple_code_to_local(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: True)
     cloud_calls = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(True) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: cloud_calls.append(True) or "ans")
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "local ans", "thinking": ""})
     audit_records = []
     monkeypatch.setattr(cli, "_write_audit", lambda record: audit_records.append(record))
@@ -6683,7 +6683,7 @@ def test_ask_auto_downroutes_simple_reasoning_to_local(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_candidates", lambda cls, cfg: ["claude-opus"])
     monkeypatch.setattr(cli, "_triage_simple", lambda *a, **kw: True)
     cloud_calls = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda *a, **kw: cloud_calls.append(True) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: cloud_calls.append(True) or "ans")
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "local ans", "thinking": ""})
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert r.exit_code == 0
@@ -6701,7 +6701,7 @@ def test_ask_auto_research_never_calls_triage(monkeypatch, tmp_path):
         raise AssertionError("_triage_simple must never be called for research class")
     monkeypatch.setattr(cli, "_triage_simple", fail_if_called)
     captured = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert r.exit_code == 0
     assert captured == ["gemini-research"]
@@ -6716,7 +6716,7 @@ def test_ask_auto_multimodal_never_calls_triage(monkeypatch, tmp_path):
         raise AssertionError("_triage_simple must never be called for multimodal class")
     monkeypatch.setattr(cli, "_triage_simple", fail_if_called)
     captured = []
-    monkeypatch.setattr(cli, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: captured.append(name) or "ans")
     r = CliRunner().invoke(cli.app, ["ask", "q", "--auto"])
     assert r.exit_code == 0
     assert captured == ["gemini-3-5-flash"]
@@ -6737,7 +6737,7 @@ def test_ask_cloud_substitutes_pii_before_dispatch(monkeypatch, tmp_path):
     def fake_cloud(_provider, _system, user_msg, _cfg):
         captured["user_msg"] = user_msg
         return "replied"
-    monkeypatch.setattr(cli, "_call_cloud", fake_cloud)
+    monkeypatch.setattr(cloud, "_call_cloud", fake_cloud)
     r = CliRunner().invoke(cli.app, ["ask", "--cloud", "--provider", "claude", "what is my email?"])
     assert r.exit_code == 0
     assert "pii-subtest@secret.org" not in captured.get("user_msg", "")
@@ -6751,7 +6751,7 @@ def test_ask_cloud_restores_pii_in_answer(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, **kw: (rows, [], {}))
     monkeypatch.setattr(notes, "_read_body", lambda path: "My email is pii-subtest@secret.org")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_call_cloud", lambda provider, system, user_msg, cfg: "Your email is [EMAIL_1]")
+    monkeypatch.setattr(cloud, "_call_cloud", lambda provider, system, user_msg, cfg: "Your email is [EMAIL_1]")
     r = CliRunner().invoke(cli.app, ["ask", "--cloud", "--provider", "claude", "what is my email?"])
     assert r.exit_code == 0
     assert "pii-subtest@secret.org" in r.output

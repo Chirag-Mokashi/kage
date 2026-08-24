@@ -66,11 +66,17 @@ def _mp_home(monkeypatch, tmp_path):
 # internals, engine.py, mcp_server.py, and scout.py's import-time binding,
 # now `from kage.retrieval import _search`) calls retrieval._search()
 # directly. 21 -> 20.
+# _CHAT_SYSTEM_PROMPT/_answer/_ollama_chat_payload retired from cli.py entirely
+# by Cycle 38 Phase 1 Step 7 -- _answer/_ollama_chat_payload/_LOCAL_SYSTEM_PROMPT/
+# _CHAT_SYSTEM_PROMPT moved to a new kage.answer module; _call_cloud/
+# _call_cloud_chat moved to kage.cloud (which already held CloudClient). Every
+# caller (cli.py's own internals, engine.py, mcp_server.py) now reads these
+# from answer.py/cloud.py directly. 20 -> 16.
 CLI_X_SYMBOLS = [
     "CloudError", "DEFAULT_PROVIDERS", "KAGE_HOME", "OllamaUnavailable",
-    "_CHAT_SYSTEM_PROMPT", "_answer", "_call_arm", "_call_cloud",
+    "_call_arm",
     "_condense_query", "_detect_arms",
-    "_disclosure_gate", "_gate_conversation", "_ollama_chat_payload",
+    "_disclosure_gate", "_gate_conversation",
     "_resolve_chat_destination",
     "_resolve_context", "_save", "_session_append",
     "_session_load", "_session_turns", "_write_audit",
@@ -94,7 +100,7 @@ WEBAPI_IMPORTS = [
 
 
 def test_cli_x_symbol_union_present():
-    assert len(CLI_X_SYMBOLS) == 20
+    assert len(CLI_X_SYMBOLS) == 16
     missing = [s for s in CLI_X_SYMBOLS if not hasattr(cli, s)]
     assert missing == [], f"B6 union symbols missing from cli: {missing}"
 

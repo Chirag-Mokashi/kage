@@ -6,11 +6,11 @@ guaranteed SIGKILL, after an in-process call hung 58+ minutes past its stated
 a DNS-layer hang that a socket-level timeout doesn't reliably bound)."""
 import sys, json, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "src"))
-from kage import cli as _cli
+from kage import cloud as _cloud
 
 req = json.loads(sys.stdin.read())
 try:
-    text = _cli._call_cloud(
+    text = _cloud._call_cloud(
         req["provider"], req["system"], req["user_msg"], req["cfg"],
         response_format=req.get("response_format"),
     )

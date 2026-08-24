@@ -3,9 +3,10 @@
 THE single cloud egress sink: every cloud-bound request funnels through
 `CloudClient.complete()`. Both kage's cloud paths reach it — single-shot
 (`_call_cloud` → `_call_cloud_chat`) and multi-turn (`chat`/session → `_call_cloud_chat`).
-The provider dispatch (claude / openai-compat / gemini) is moved verbatim from
-`cli._call_cloud_chat`. cli re-exports `CloudError` + `DEFAULT_PROVIDERS` and forwards
-`_call_cloud_chat`/`_call_cloud` to `runtime.cloud.complete()`.
+The provider dispatch (claude / openai-compat / gemini) was originally moved
+verbatim from `cli._call_cloud_chat`; `_call_cloud`/`_call_cloud_chat` themselves
+moved here too (Cycle 38 Phase 1 Step 7) -- cli.py imports this module directly
+rather than re-exporting them. cli re-exports only `CloudError` + `DEFAULT_PROVIDERS`.
 """
 
 from __future__ import annotations
@@ -155,3 +156,20 @@ class CloudClient:
             return dispatch_fn(pcfg, key, system, messages)
         except (urllib.error.URLError, KeyError, IndexError, TimeoutError) as exc:
             raise CloudError(f"Provider '{provider_name}' request failed: {exc}") from exc
+
+
+def _call_cloud_chat(provider_name: str, system: str, messages: list[dict], cfg: dict, *, response_format: dict | None = None) -> str:
+    """Multi-turn chat dispatch → the cloud egress sink (runtime.cloud.complete).
+
+    Lazy import: runtime.py imports CloudClient from this module at its own
+    module level, so a module-level import back here would be circular.
+    """
+    from kage import runtime
+    if response_format is not None:
+        return runtime.cloud.complete(provider_name, system, messages, cfg, response_format=response_format)
+    return runtime.cloud.complete(provider_name, system, messages, cfg)
+
+
+def _call_cloud(provider_name: str, system: str, user_msg: str, cfg: dict, *, response_format: dict | None = None) -> str:
+    """Single-message dispatch — thin wrapper over _call_cloud_chat."""
+    return _call_cloud_chat(provider_name, system, [{"role": "user", "content": user_msg}], cfg, response_format=response_format)

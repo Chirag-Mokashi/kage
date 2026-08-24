@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from kage import cli, engine, notes, retrieval, runtime
+from kage import answer, cli, engine, notes, retrieval, runtime
 from fakes import RecordingCloud
 
 
@@ -32,7 +32,7 @@ def test_answer_once_local_no_gate(monkeypatch):
     def fake_answer(question, history, context, destination, cfg, system_prompt=None):
         assert "9876543210@ybl" in context, "local path must see unmasked context"
         yield "LOCAL ANSWER"
-    monkeypatch.setattr(cli, "_answer", fake_answer)
+    monkeypatch.setattr(answer, "_answer", fake_answer)
 
     result = asyncio.run(engine.answer_once("what's the contact?", [], "personal", None, {}, "ollama"))
     assert result["answer"] == "LOCAL ANSWER"
@@ -78,7 +78,7 @@ def test_answer_once_arms_injection_guard(monkeypatch):
     def fake_answer(question, history, context, destination, cfg, system_prompt=None):
         captured["context"] = context
         yield "ANSWER"
-    monkeypatch.setattr(cli, "_answer", fake_answer)
+    monkeypatch.setattr(answer, "_answer", fake_answer)
 
     audits = []
     monkeypatch.setattr(cli, "_write_audit", lambda record: audits.append(record))
@@ -94,7 +94,7 @@ def test_answer_once_local_provenance_fields(monkeypatch):
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
 
     result = asyncio.run(engine.answer_once("what's the contact?", [], "personal", None, {}, "ollama"))
 
@@ -114,7 +114,7 @@ def test_answer_once_egressing_arms_includes_detected_arm_even_if_call_fails(mon
         return None
     monkeypatch.setattr(cli, "_call_arm", fake_call_arm)
     monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda arm_name, identity: True)
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
     result = asyncio.run(engine.answer_once("test question", [], "personal", None, {}, "ollama"))
     assert result["egressing_arms"] == ["browser"]
 
@@ -125,7 +125,7 @@ def test_answer_once_egressing_arms_empty_for_non_egressing_arm(monkeypatch):
         return "some result"
     monkeypatch.setattr(cli, "_call_arm", fake_call_arm)
     monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda arm_name, identity: False)
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
     result = asyncio.run(engine.answer_once("test question", [], "personal", None, {}, "ollama"))
     assert result["egressing_arms"] == []
 
@@ -172,7 +172,7 @@ def test_answer_once_local_no_dispatch_audit(monkeypatch):
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
     monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "no sensitive info here")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
     audits = []
     monkeypatch.setattr(cli, "_write_audit", lambda record: audits.append(record))
 
@@ -194,7 +194,7 @@ def test_answer_once_local_masked_count_reflects_arm_masking(monkeypatch):
         return "fetched page content"
     monkeypatch.setattr(cli, "_call_arm", fake_call_arm)
     monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda arm_name, identity: True)
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
 
     result = asyncio.run(engine.answer_once("fetch this page", [], "personal", None, {}, "ollama"))
     assert result["masked_count"] == 1
@@ -240,7 +240,7 @@ def test_answer_once_screen_context_folds_into_context(monkeypatch):
     def fake_answer(question, history, context, destination, cfg, system_prompt=None):
         captured["context"] = context
         yield "ANSWER"
-    monkeypatch.setattr(cli, "_answer", fake_answer)
+    monkeypatch.setattr(answer, "_answer", fake_answer)
 
     asyncio.run(engine.answer_once("what's on my screen?", [], "personal", None, {}, "ollama", "[screen] a very specific marker string"))
     assert "SCREEN CONTEXT:" in captured["context"]
@@ -257,7 +257,7 @@ def test_answer_once_no_screen_context_omits_screen_context_block(monkeypatch):
     def fake_answer(question, history, context, destination, cfg, system_prompt=None):
         captured["context"] = context
         yield "ANSWER"
-    monkeypatch.setattr(cli, "_answer", fake_answer)
+    monkeypatch.setattr(answer, "_answer", fake_answer)
 
     asyncio.run(engine.answer_once("no screen context here", [], "personal", None, {}, "ollama"))
     assert "SCREEN CONTEXT:" not in captured["context"]
@@ -266,7 +266,7 @@ def test_answer_once_no_screen_context_omits_screen_context_block(monkeypatch):
 def test_answer_once_screen_context_used_true_when_provided(monkeypatch):
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["ANSWER"])
 
     result = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama", "[screen] something"))
     assert result["screen_context_used"] is True
@@ -275,7 +275,7 @@ def test_answer_once_screen_context_used_true_when_provided(monkeypatch):
 def test_answer_once_screen_context_used_false_by_default(monkeypatch):
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["ANSWER"])
 
     result = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama"))
     assert result["screen_context_used"] is False
@@ -288,7 +288,7 @@ def test_answer_once_screen_context_used_false_on_capture_failure_marker(monkeyp
     with the marker (e.g. AX failed but the self-report leg had real content)."""
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["ANSWER"])
 
     bare_marker = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama", "[screen content unavailable]"))
     assert bare_marker["screen_context_used"] is False
@@ -328,7 +328,7 @@ def test_answer_once_local_non_network_arm_still_zero_masked(monkeypatch):
         return "some result"
     monkeypatch.setattr(cli, "_call_arm", fake_call_arm)
     monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda arm_name, identity: False)
-    monkeypatch.setattr(cli, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["LOCAL ANSWER"])
 
     result = asyncio.run(engine.answer_once("test question", [], "personal", None, {}, "ollama"))
     assert result["masked_count"] == 0

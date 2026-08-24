@@ -27,6 +27,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "src"))
 from kage import cli as _cli
+from kage import cloud as _cloud
 from kage import engine
 
 REPO = pathlib.Path(__file__).resolve().parent.parent.parent
@@ -155,7 +156,7 @@ Prefer zero-LLM-cost checks (grep/subprocess/file reads) per section 8's convent
 print a structured JSON report at the end. Output only the Python source code."""
     t = time.time()
     try:
-        generated = _cli._call_cloud(provider, _GEN_SYSTEM, user_msg, cfg)
+        generated = _cloud._call_cloud(provider, _GEN_SYSTEM, user_msg, cfg)
     except Exception as e:
         log["generate"] = {"stage": "cloud", "elapsed_s": round(time.time() - t, 1), "error": f"{type(e).__name__}: {e}"}
         return None

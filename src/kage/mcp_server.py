@@ -8,7 +8,9 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
+from kage import answer as _answer_mod
 from kage import cli as _cli
+from kage import cloud as _cloud
 from kage import http as _http
 from kage import notes as _notes
 from kage import retrieval as _retrieval
@@ -172,7 +174,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
             history_for_answer = _masked_hist
             context, _mcp_sess_map = gate.two_pass_gate(context, source="mcp", existing_mapping=_mcp_sess_map)
         try:
-            answer = next(iter(_cli._answer(condensed, history_for_answer, context, s_destination, cfg)))
+            answer = next(iter(_answer_mod._answer(condensed, history_for_answer, context, s_destination, cfg)))
         except (_cli.OllamaUnavailable, _cli.CloudError) as exc:
             return {"error": str(exc), "answer": None, "session_id": session_id}
         if s_destination != "ollama" and _mcp_sess_map and answer:
@@ -306,7 +308,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
     if provider:
         user_msg = question if arm_context else f"CONTEXT:\n{effective_context}\n\nQUESTION: {question}"
         try:
-            answer = _cli._call_cloud(
+            answer = _cloud._call_cloud(
                 provider,
                 system,
                 user_msg,

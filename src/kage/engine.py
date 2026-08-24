@@ -16,6 +16,7 @@ import re as _re
 import subprocess as _subprocess
 import urllib.request as _urllib_req
 
+from kage import answer as _answer_mod
 from kage import arms as _arms
 from kage import cli as _cli
 from kage import notes as _notes
@@ -102,7 +103,7 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
         hist = _masked
         context, _req_map = gate.two_pass_gate(context, source="chat", existing_mapping=_req_map)
 
-    answer = next(iter(_cli._answer(q_for_answer, hist, context, destination, cfg, _cli._CHAT_SYSTEM_PROMPT)))
+    answer = next(iter(_answer_mod._answer(q_for_answer, hist, context, destination, cfg, _answer_mod._CHAT_SYSTEM_PROMPT)))
 
     if prep["masked"] and _req_map and answer:
         from kage.redact import restore as _restore
@@ -139,7 +140,7 @@ def _stream_local(prep: dict, history: list[dict], cfg: dict):
     question = prep["q_for_answer"]
     user_content = f"Context:\n{context}\n\nQuestion: {question}" if context else question
     messages = [{"role": t["role"], "content": t["content"]} for t in history] + [{"role": "user", "content": user_content}]
-    payload = _cli._ollama_chat_payload(messages, cfg, True, _cli._CHAT_SYSTEM_PROMPT)
+    payload = _answer_mod._ollama_chat_payload(messages, cfg, True, _answer_mod._CHAT_SYSTEM_PROMPT)
     url = cfg.get("ollama_url", "http://localhost:11434") + "/api/chat"
     req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "User-Agent": "kage/0.42"})
     try:

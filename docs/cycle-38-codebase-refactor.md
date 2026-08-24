@@ -151,6 +151,22 @@ _session_append, _session_load, _session_turns, _write_audit`. **Re-confirmed un
 
 **Net answer to the concern:** nothing in 35/36 is a landmine — but the refactor sequence must be *substrate-first, commands-second, re-exports as the safety net*, driven by the enumerated surface above (cold review re-runs the grep). The full step-by-step B1c plan (the cli.py deep-dive) builds on exactly this map.
 
+> **Post-Step-2 correction (2026-08-24) — this section is now a historical snapshot,
+> not current reality, for two specific facts.** Step 1 executed differently than this
+> section anticipated (it did NOT keep `_connect` as a re-export shim during path
+> constants' migration — that was a separate symbol, untouched by Step 1). Step 2 then
+> retired `_connect` from `cli.py` entirely (no shim at all, not even a back-compat
+> one, since a function shim was judged unnecessary once its only two real callers —
+> `webapi.py`'s 5 internal call sites and `mcp_server.py`'s 1 external
+> `_cli._connect()` call, the latter never enumerated in this section's original
+> `engine.py, mcp_server.py, serve.py → 26 _cli.X symbols` collective claim — were
+> both migrated to call `runtime.store.connect()` / `_runtime.store.connect()`
+> directly in the same commit). Current reality: **the `_cli.X` union is 25 symbols,
+> not 26**; `webapi.py`'s direct import is now `_reindex_run, KAGE_HOME, MEMORY_DIR,
+> INDEX_DIR, DB_PATH, CONFIG_PATH` (6 symbols, not 7). See §B7.4's Step 2 execution
+> report below for the full account, including a gap an independent cold review found
+> in `mcp_server.py`'s actual usage that this section's original enumeration missed.
+
 ## B7. The `cli.py` incremental split — full plan (deep-dive 2026-07-19)
 
 *Chirag's brief: "incrementally split it so we don't make any mistakes. It's okay if you take longer, but everything should be built correctly and tested." This plan is built to that bar: substrate-first, one movement per commit, full suite green after every step, revertable.*
@@ -299,7 +315,7 @@ Leaf-first, lowest-risk-first. **One group per commit; full suite after each.** 
 | Step | Move | → Home | Risk (v2, re-ranked) |
 |---|---|---|---|
 | 1 | path constants — **use existing `runtime.config.home` seam; do NOT create `paths.py`** (ponytail: 6th path authority + re-exported constants create two independent bindings, so `cli.KAGE_HOME` patches wouldn't reach it) | `runtime.config` (exists) | ~~low~~ **DONE, 2026-08-24 — turned out to be the biggest single step so far, see below** |
-| 2 | `_connect` — **already a 2-line shim to `runtime.store.connect()` (v4, 2026-08-24)** | `store.py` | low — delete wrapper + repoint `webapi.py`'s import + test patches; no logic to move |
+| 2 | `_connect` — **already a 2-line shim to `runtime.store.connect()` (v4, 2026-08-24)** | `store.py` | **DONE, 2026-08-24 — see execution report below** |
 | 3 | `_config` — **already a 2-line shim to `runtime.config.data` (v4, 2026-08-24)** | `config.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
 | 4 | `_post_json` — **already a 2-line shim to `kage.http._post_json` (v4, 2026-08-24) — its own comment says "during transition"** | `http.py` (exists) | low — delete wrapper + repoint test patches; no logic to move |
 | 5 | `_read_body`, `_read_section`, `_new_id` — **all three already 2-line shims to `kage.notes` (v4, 2026-08-24)** | `notes.py` (exists) | low — delete wrappers + repoint test patches; no logic to move |
@@ -410,6 +426,64 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > **Net:** `1480 → 1486` tests (the safety-net + this step's own regression test), full
 > suite green, real `kage doctor`/`status` verified live against the actual `~/.kage`
 > after the migration. Doc-currency floor (`tests/test_docs_current.py`) re-satisfied.
+
+> **Step 2 execution report (2026-08-24) — small, clean, as advertised, with one real
+> gap the pitch itself never enumerated.** `_connect`'s ENTIRE body was already
+> `return runtime.store.connect()` (confirmed via `git show` before touching anything),
+> and `store.Store.connect()` already existed — so, unlike Step 1's path constants,
+> nothing needed to be ADDED to the substrate module; every caller just needed
+> repointing straight at the existing seam.
+>
+> **Scope actually executed:** `cli.py`'s `_connect` function definition deleted
+> outright (no back-compat shim kept, function or otherwise — see the design note
+> below for why); all 18 internal call sites in `cli.py` rewritten from `_connect()`
+> to `runtime.store.connect()` (a safe blanket `_connect()` → `runtime.store.connect()`
+> substring replace, applied only after the definition itself — which also contains
+> the literal substring `_connect()` — was removed first, to avoid mangling it into a
+> syntax error). `webapi.py` dropped `_connect` from its `from kage.cli import (...)`
+> block and its 5 internal call sites migrated to its own already-imported
+> `_runtime.store.connect()`. **`mcp_server.py`'s single external `_cli._connect()`
+> call (line 356) — a real external reader this pitch's own B6 enumeration never
+> listed per-symbol for `engine`/`mcp_server`/`serve`, exactly the same class of gap
+> Step 1's cold review caught for `KAGE_HOME`** — migrated to a newly-added
+> `from kage import runtime as _runtime` plus `_runtime.store.connect()` (mcp_server.py
+> previously imported nothing from `kage.runtime` at all). 2 `test_cli.py` sites that
+> `monkeypatch.setattr(cli, "_connect", mock_connect)` to inject a fake connection
+> wrapper (testing `forget`'s execute/commit failure paths) migrated to
+> `monkeypatch.setattr(runtime.store, "connect", mock_connect)` — patching the seam
+> object's bound method directly, the correct migration target per §B7.2's own
+> "prefer an existing `runtime.*` seam" precedence rule.
+>
+> **A live-caught gap the first pass of this step missed: 3 direct `cli._connect()`
+> calls in `test_cli.py`** (`test_save_local_only_writes_frontmatter_and_db`,
+> `test_save_auto_flags_local_only_from_project_config`,
+> `test_save_non_local_project_not_flagged`) that call `cli._connect()` directly to
+> inspect DB state after a `_save()`, not via `monkeypatch.setattr`. The original grep
+> plan only searched for `monkeypatch.setattr(cli, "_connect"` sites and missed these —
+> caught immediately by running the full suite after the first round of edits (3
+> failures, `AttributeError: module 'kage.cli' has no attribute '_connect'`), fixed
+> with the same blanket substring replace used elsewhere in this step.
+>
+> **Design note — why no back-compat shim at all, unlike Step 1's path constants.**
+> `_connect` is a plain function, not a "constant whose value drifts" — there is no
+> live-tracking problem a shim would solve, and (per B7.2's own corrected rule) the
+> whole point of "prefer the seam over relocating the coupling" is to make the
+> `cli.X` indirection disappear where nothing genuinely needs it anymore. Since both
+> of `_connect`'s only two external readers (`webapi.py`, `mcp_server.py`) were
+> migrated in the same commit, keeping a shim would have been pure, immediately-dead
+> weight. This DOES mean `_connect` drops out of the B6-preserved `_cli.X` surface —
+> `tests/test_cli_surface_guard.py`'s `CLI_X_SYMBOLS` (26 → 25) and `WEBAPI_IMPORTS`
+> (7 → 6) frozen lists updated in the same commit, and Phase 0's own existence-check
+> test (`test_cli_x_symbol_union_present`) caught the omission immediately when it was
+> first tried without updating those lists — the safety net built in Phase 0 working
+> exactly as intended, not a surprise.
+>
+> **Net:** 1486/1486 tests passing (no net change in count — this step removes/
+> repoints code, it doesn't add or remove test cases), real `kage doctor`/`recall`
+> verified live against the actual `~/.kage` after the migration. An independent
+> subagent cold review of Step 1 (run before this step started) is what surfaced the
+> `mcp_server.py`-enumeration-gap pattern that made catching this step's own
+> `mcp_server.py` gap straightforward rather than another missed site.
 
 ### B7.5 Phase 2 — move the commands into a package
 

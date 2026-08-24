@@ -3169,7 +3169,7 @@ def test_forget_execute_failure_preserves_markdown_and_rows(monkeypatch, tmp_pat
             def close(self):
                 return self.real.close()
         return Wrapper(real_conn)
-    monkeypatch.setattr(cli, "_connect", mock_connect)
+    monkeypatch.setattr(runtime.store, "connect", mock_connect)
     result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
     assert result.exit_code != 0
     assert result.exception is not None
@@ -3195,7 +3195,7 @@ def test_forget_commit_failure_preserves_markdown(monkeypatch, tmp_path):
             def close(self):
                 return self.real.close()
         return Wrapper(real_conn)
-    monkeypatch.setattr(cli, "_connect", mock_connect)
+    monkeypatch.setattr(runtime.store, "connect", mock_connect)
     result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
     assert result.exit_code != 0
     assert result.exception is not None
@@ -3427,7 +3427,7 @@ def test_save_local_only_writes_frontmatter_and_db(monkeypatch, tmp_path):
     mem_id = cli._save("my Aadhaar details", None, local_only=True)
     md = (h / "memory" / f"{mem_id}.md").read_text()
     assert "local_only: true" in md
-    conn = cli._connect()
+    conn = runtime.store.connect()
     row = conn.execute("SELECT local_only FROM memories WHERE id=?", (mem_id,)).fetchone()
     conn.close()
     assert row[0] == 1
@@ -3454,7 +3454,7 @@ def test_save_auto_flags_local_only_from_project_config(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
 
     mem_id = cli._save("doctor visit notes", "health")
-    conn = cli._connect()
+    conn = runtime.store.connect()
     row = conn.execute("SELECT local_only FROM memories WHERE id=?", (mem_id,)).fetchone()
     conn.close()
     assert row[0] == 1
@@ -3469,7 +3469,7 @@ def test_save_non_local_project_not_flagged(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
 
     mem_id = cli._save("public tech note", "kage")
-    conn = cli._connect()
+    conn = runtime.store.connect()
     row = conn.execute("SELECT local_only FROM memories WHERE id=?", (mem_id,)).fetchone()
     conn.close()
     assert row[0] == 0

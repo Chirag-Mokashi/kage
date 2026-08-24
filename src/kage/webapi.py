@@ -28,7 +28,6 @@ from kage import observe as _observe
 from kage import runtime as _runtime
 from kage import warm as _warm
 from kage.cli import (
-    _connect,
     _reindex_run,
 )
 from kage.privacy import _write_audit
@@ -204,7 +203,7 @@ def get_status(cfg: dict) -> dict:
     conn = None
     session_turns = 0
     try:
-        conn = _connect()
+        conn = _runtime.store.connect()
         cursor = conn.cursor()
         cursor.execute("SELECT COUNT(*) FROM session_turns WHERE deleted=0")
         result = cursor.fetchone()
@@ -315,7 +314,7 @@ def get_doctor() -> dict:
     idx_count = 0
     try:
         if _runtime.config.db_path.exists():
-            conn = _connect()
+            conn = _runtime.store.connect()
             cursor = conn.cursor()
             cursor.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")
             tables = {row[0] for row in cursor.fetchall()}
@@ -340,7 +339,7 @@ def get_doctor() -> dict:
     if db_ok:
         orphans = []
         try:
-            conn = _connect()
+            conn = _runtime.store.connect()
             cursor = conn.cursor()
             cursor.execute("SELECT DISTINCT identity FROM memory_identities")
             tags = [row[0] for row in cursor.fetchall()]
@@ -415,7 +414,7 @@ def get_doctor() -> dict:
     # alerts
     alerts = []
     try:
-        conn = _connect()
+        conn = _runtime.store.connect()
         cursor = conn.cursor()
         cursor.execute("SELECT level, msg, created_at FROM monitor_alerts WHERE resolved=0 ORDER BY created_at DESC LIMIT 5")
         alerts = [{"level": row[0], "msg": row[1], "ts": row[2]} for row in cursor.fetchall()]
@@ -462,7 +461,7 @@ def get_audit(day: str | None = None, kind: str | None = None, fail_only: bool =
 def get_sessions(identity: str = "personal", limit: int = 50) -> dict:
     conn = None
     try:
-        conn = _connect()
+        conn = _runtime.store.connect()
         conn.row_factory = sqlite3.Row
         cursor = conn.execute(
             "SELECT st.content, st.role, st.destination, st.model, st.ts, s.identity, s.project "

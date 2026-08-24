@@ -191,10 +191,6 @@ def _require_init() -> None:
         raise typer.Exit(code=1)
 
 
-def _connect() -> sqlite3.Connection:
-    return runtime.store.connect()
-
-
 _LEADING_PRONOUNS = _session._LEADING_PRONOUNS  # re-export
 
 def _session_create(identity: str, project: str | None, destination: str) -> str:
@@ -276,7 +272,7 @@ def _save(
     chunks = _chunk_note(body)
     chunk_ids = [f"{mem_id}_c{i}" for i in range(len(chunks))]
 
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         conn.execute(
             "INSERT INTO memories (id, content_path, project, created_at, local_only, state)"
@@ -327,7 +323,7 @@ def _save(
                         "char_end": chunk["char_end"],
                     }],
                 )
-                conn2 = _connect()
+                conn2 = runtime.store.connect()
                 try:
                     conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_id,))
                     conn2.commit()
@@ -369,7 +365,7 @@ def _search_fts(query: str, project: str | None, limit: int, any_terms: bool = F
     params: list = [match, *allowed]
     sql += "ORDER BY rank LIMIT ?"
     params.append(limit)
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         return conn.execute(sql, params).fetchall()
     finally:
@@ -799,7 +795,7 @@ def _reindex_force() -> dict:
     except Exception:
         pass
 
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         conn.execute("DELETE FROM chunks")
         conn.commit()
@@ -831,7 +827,7 @@ def _reindex_force() -> dict:
         chunks = _chunk_note(body)
         chunk_ids = [f"{mem_id}_c{i}" for i in range(len(chunks))]
 
-        conn = _connect()
+        conn = runtime.store.connect()
         try:
             for i, chunk in enumerate(chunks):
                 conn.execute(
@@ -866,7 +862,7 @@ def _reindex_force() -> dict:
                     "char_end": chunk["char_end"],
                 }],
             )
-            conn2 = _connect()
+            conn2 = runtime.store.connect()
             try:
                 conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_ids[i],))
                 conn2.commit()
@@ -879,7 +875,7 @@ def _reindex_force() -> dict:
 
 def _reindex_pending() -> dict:
     lines = []
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         pending = conn.execute(
             "SELECT c.id, c.note_id, c.char_start, c.char_end, "
@@ -925,7 +921,7 @@ def _reindex_pending() -> dict:
                 "char_end": char_end,
             }],
         )
-        conn2 = _connect()
+        conn2 = runtime.store.connect()
         try:
             conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_id,))
             conn2.commit()
@@ -972,7 +968,7 @@ def list_(
     sql = f"SELECT id, project, created_at, content_path FROM memories WHERE id IN ({placeholders}) ORDER BY created_at DESC LIMIT ?"
     params: list = [*allowed, limit]
 
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         rows = conn.execute(sql, params).fetchall()
         total = conn.execute(f"SELECT count(*) FROM memories WHERE id IN ({placeholders})", list(allowed)).fetchone()[0]
@@ -1514,7 +1510,7 @@ def forget(
     """Delete a saved note — its markdown file and its index rows. Asks first."""
     _require_init()
 
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         matches = conn.execute(
             "SELECT id, project, content_path FROM memories WHERE id = ? OR id LIKE ?",
@@ -1600,7 +1596,7 @@ def status(
             typer.echo("  ⚠ audit log unreadable")
         return
 
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         total = conn.execute("SELECT count(*) FROM memories").fetchone()[0]
         local_only_total = conn.execute(
@@ -1660,7 +1656,7 @@ def status(
     typer.echo("  ✓ everything local — nothing has left this Mac")
     # Active Monitor alerts (silent when none)
     try:
-        _alert_conn = _connect()
+        _alert_conn = runtime.store.connect()
         _alerts = _alert_conn.execute(
             "SELECT level, msg, created_at FROM monitor_alerts WHERE resolved=0 ORDER BY created_at DESC LIMIT 5"
         ).fetchall()
@@ -1693,7 +1689,7 @@ def doctor() -> None:
     db_ok, idx_count = False, 0
     if runtime.config.db_path.exists():
         try:
-            conn = _connect()
+            conn = runtime.store.connect()
             tables = {r[0] for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type IN ('table','view')"
             )}
@@ -1717,7 +1713,7 @@ def doctor() -> None:
 
     if db_ok:
         try:
-            conn = _connect()
+            conn = runtime.store.connect()
             cursor = conn.cursor()
             cursor.execute("SELECT DISTINCT identity FROM memory_identities")
             tags = [row[0] for row in cursor.fetchall()]
@@ -1762,7 +1758,7 @@ def doctor() -> None:
     # Advisory — unembedded chunks (⚠ warning, not a hard failure).
     if db_ok:
         try:
-            conn = _connect()
+            conn = runtime.store.connect()
             pending = conn.execute("SELECT COUNT(*) FROM chunks WHERE needs_embed=1").fetchone()[0]
             conn.close()
             if pending > 0:
@@ -1896,7 +1892,7 @@ def doctor() -> None:
 
 
 def _migrate_identity_axis(dry_run: bool = False) -> dict:
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         if not dry_run:
             cur1 = conn.execute("INSERT OR IGNORE INTO memory_identities(mem_id, identity) SELECT id, 'personal' FROM memories")
@@ -1966,7 +1962,7 @@ def _repair_identity_tags(dry_run: bool = False) -> dict:
 
     from kage import identity as _id
 
-    conn = _connect()
+    conn = runtime.store.connect()
     try:
         identities = [row[0] for row in conn.execute(
             "SELECT DISTINCT identity FROM memory_identities"
@@ -2371,7 +2367,7 @@ def librarian_approve(approval_id: str) -> None:
     action = None
     conn = None
     try:
-        conn = _connect()
+        conn = runtime.store.connect()
         cursor = conn.cursor()
         cursor.execute("SELECT action FROM approval_queue WHERE id = ? OR id LIKE ?", (approval_id, approval_id + "%"))
         row = cursor.fetchone()

@@ -9,6 +9,7 @@ from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 
 from kage import cli as _cli
+from kage import runtime as _runtime
 
 mcp = FastMCP("kage")
 
@@ -353,7 +354,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
 def kage_status(identity: str | None = None) -> dict:
     """Return a snapshot of the kage store scoped to the given identity: note count, project list, model, disk free."""
     identity, _project, _source = _cli._resolve_context(identity, None)
-    conn = _cli._connect()
+    conn = _runtime.store.connect()
     try:
         total = conn.execute(
             "SELECT count(*) FROM memories m JOIN memory_identities mi ON mi.mem_id = m.id WHERE mi.identity = :identity",

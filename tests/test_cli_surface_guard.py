@@ -114,13 +114,15 @@ SCOUT_IMPORTS = ["_disclosure_gate"]
 # `from kage.retrieval import _search`
 SCOUT_RETRIEVAL_IMPORTS = ["_search"]
 
-# webapi.py's narrower direct import (Cycle 36) -- _connect dropped, Step 2;
-# _reindex_run dropped, Step 10 -- webapi.py now imports it as
-# `from kage.index import _reindex_run` instead (see WEBAPI_INDEX_IMPORTS).
-WEBAPI_IMPORTS = [
-    "KAGE_HOME", "MEMORY_DIR", "INDEX_DIR",
-    "DB_PATH", "CONFIG_PATH",
-]
+# WEBAPI_IMPORTS (KAGE_HOME/MEMORY_DIR/INDEX_DIR/DB_PATH/CONFIG_PATH) retired
+# by Cycle 38 Phase 2a's final commit -- webapi.py imports NOTHING from
+# kage.cli any more (confirmed via `grep -n "from kage.cli import" src/kage/webapi.py`,
+# zero hits). It never did import these five path constants directly either;
+# the list only ever asserted `hasattr(cli, s)` against cli's own PEP 562
+# `__getattr__` shim, which passes regardless of whether webapi.py uses
+# them -- a guard protecting nothing, not a real webapi.py import surface.
+# See WEBAPI_INDEX_IMPORTS below for webapi.py's one real direct import
+# (from kage.index, since Step 10).
 
 # webapi.py's narrower direct import from the new index.py, new as of Step 10:
 # `from kage.index import _reindex_run`
@@ -141,11 +143,6 @@ def test_scout_import_surface_present():
 def test_scout_retrieval_import_surface_present():
     missing = [s for s in SCOUT_RETRIEVAL_IMPORTS if not hasattr(retrieval, s)]
     assert missing == [], f"scout.py's direct retrieval imports missing: {missing}"
-
-
-def test_webapi_import_surface_present():
-    missing = [s for s in WEBAPI_IMPORTS if not hasattr(cli, s)]
-    assert missing == [], f"webapi.py's direct cli imports missing: {missing}"
 
 
 def test_webapi_index_import_surface_present():

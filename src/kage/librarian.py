@@ -676,7 +676,7 @@ def write_note(approval_id: str) -> bool:
     tags_raw = note.get("tags", [])
     tags_str = ",".join(tags_raw) if isinstance(tags_raw, list) else str(tags_raw)
     ts = datetime.now().astimezone().isoformat(timespec="seconds")
-    # state mirrors cli.py _save() convention
+    # state mirrors notes._save() convention
     state = "scoped" if project else "baseline"
     rel_path = f"memory/{mem_id}.md"
     mem_path = runtime.config.home / rel_path

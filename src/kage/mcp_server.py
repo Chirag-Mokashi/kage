@@ -94,7 +94,7 @@ def kage_remember(text: str, project: str | None = None, local: bool = False, id
             "reason": "writes disabled — set mcp_allow_writes in config",
         }
     try:
-        mem_id = _cli._save(text, project, local_only=local, identities=[identity])
+        mem_id = _notes._save(text, project, local_only=local, identities=[identity])
     except ReadOnlyIdentityError:
         return {
             "saved": False,

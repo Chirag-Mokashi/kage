@@ -342,8 +342,8 @@ def block3():
 def mknote(marker: str):
     rc, out, err = sh(
         "uv run python -c \"\n"
-        "from kage import cli, librarian\n"
-        f"nid = cli._save('{marker}', 'delete-live-test', local_only=False, identities=['personal'], state=None)\n"
+        "from kage import librarian, notes\n"
+        f"nid = notes._save('{marker}', 'delete-live-test', local_only=False, identities=['personal'], state=None)\n"
         "aid = librarian.stage_for_deletion(nid, reason='live test')\n"
         "print(nid, aid)\""
     )

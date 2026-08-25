@@ -19,7 +19,7 @@ from typing import NamedTuple
 import pytest
 from typer.testing import CliRunner
 
-from kage import cli, retrieval
+from kage import cli, notes, retrieval
 
 CORPUS_DIR = Path(__file__).parent / "fixtures" / "eval_corpus"
 
@@ -105,7 +105,7 @@ def eval_store(tmp_path, monkeypatch):
         slug = md_path.stem
         project = FIXTURE_PROJECTS[slug]
         text = md_path.read_text()
-        note_id = cli._save(text, project, embed=True)
+        note_id = notes._save(text, project, embed=True)
         slug_to_id[slug] = note_id
 
     return slug_to_id
@@ -228,12 +228,12 @@ def wall_store(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeChroma())
 
-    personal_id = cli._save(
+    personal_id = notes._save(
         "kage is my personal memory broker. okiro triggers the system.",
         "kage",
         identities=["personal"],
     )
-    neu_id = cli._save(
+    neu_id = notes._save(
         "glioblastoma tumor detection using hyperspectral imaging. HybridSN ViT.",
         "hsi",
         identities=["neu"],

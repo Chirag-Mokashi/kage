@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typer.testing import CliRunner
 
-from kage import cli, identity, index, retrieval, runtime
+from kage import cli, identity, index, notes, retrieval, runtime
 from kage.config import Config
 from kage.store import Store
 
@@ -79,13 +79,28 @@ def _mp_home(monkeypatch, tmp_path):
 # was never part of this preserved-external-surface list to begin with (zero
 # external readers: only cli.py's own 2 internal call sites + a probes
 # script). No count change.
+# _save retired from cli.py entirely by Cycle 38 Phase 1 Step 11 (the last
+# real-logic move of Phase 1) -- its one real external reader, mcp_server.py,
+# already imported `notes` directly (`from kage import notes as _notes`) for
+# unrelated reasons, so its `_cli._save(...)` call site was simply repointed
+# to `_notes._save(...)` in the same commit. Deliberately no new tracked list
+# here (unlike SCOUT_RETRIEVAL_IMPORTS/WEBAPI_INDEX_IMPORTS above): those
+# exist because scout.py/webapi.py have narrow, single-purpose import
+# subsets worth isolating; mcp_server.py is one of the three broad importers
+# CLI_X_SYMBOLS already exists to cover and already imports 7 modules
+# broadly, so one relocated symbol doesn't warrant its own list. Coverage
+# for this reach-back is effectiveness-tested anyway by
+# test_mcp_remember_write_gate_on, which calls mcp_server.kage_remember for
+# real and would surface an AttributeError if notes._save broke. cli.py's
+# own 3 internal call sites now read
+# `_notes._save(...)` too. 16 -> 15.
 CLI_X_SYMBOLS = [
     "CloudError", "DEFAULT_PROVIDERS", "KAGE_HOME", "OllamaUnavailable",
     "_call_arm",
     "_condense_query", "_detect_arms",
     "_disclosure_gate", "_gate_conversation",
     "_resolve_chat_destination",
-    "_resolve_context", "_save", "_session_append",
+    "_resolve_context", "_session_append",
     "_session_load", "_session_turns", "_write_audit",
 ]
 
@@ -113,7 +128,7 @@ WEBAPI_INDEX_IMPORTS = ["_reindex_run"]
 
 
 def test_cli_x_symbol_union_present():
-    assert len(CLI_X_SYMBOLS) == 16
+    assert len(CLI_X_SYMBOLS) == 15
     missing = [s for s in CLI_X_SYMBOLS if not hasattr(cli, s)]
     assert missing == [], f"B6 union symbols missing from cli: {missing}"
 
@@ -165,8 +180,8 @@ def test_embed_patch_reaches_search(monkeypatch, tmp_path):
     fake_coll = _FakeChromaCollection()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
 
-    cli._save("a note about the guarded vector path", "guardproj")
-    assert seed_calls, "setup failed: cli._save never called the patched cli._embed"
+    notes._save("a note about the guarded vector path", "guardproj")
+    assert seed_calls, "setup failed: notes._save never called the patched cli._embed"
 
     search_calls: list[str] = []
 
@@ -203,7 +218,7 @@ def test_allowed_note_ids_patch_reaches_search_vec(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda text: [1.0, 0.0])
     fake_coll = _FakeChromaCollection()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    mem_id = cli._save("a note reachable only via the guarded allow-set", "guardproj")
+    mem_id = notes._save("a note reachable only via the guarded allow-set", "guardproj")
 
     monkeypatch.setattr(identity, "allowed_note_ids", lambda identity, project: set())
     blocked = retrieval._search_vec([1.0, 0.0], "guardproj", 5)

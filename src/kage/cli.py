@@ -207,7 +207,9 @@ def _condense_query(history: list[dict], question: str) -> str:
     return _session._condense_query(history, question)
 
 # Chunking lives in kage.chunk (audit WI-4). Re-exported here so cli.* stays the
-# test/patch surface and in-module callers (_save, reindex) remain patchable.
+# test/patch surface -- notes._save and index._reindex_force/_reindex_pending
+# (Cycle 38 Phase 1 Steps 10-11) reach _chunk_note via a lazy call-back into
+# this module specifically so cli._chunk_note stays their live patch point.
 from kage.chunk import (  # noqa: E402,F401  (re-export shim — used via cli.* in tests)
     _CHUNK_MIN,
     _CHUNK_OVERLAP,
@@ -217,105 +219,6 @@ from kage.chunk import (  # noqa: E402,F401  (re-export shim — used via cli.* 
     _split_on_headers,
     _window_by_pieces,
 )
-
-
-def _save(
-    text: str,
-    project: str | None,
-    source: str | None = None,
-    embed: bool = True,
-    local_only: bool = False,
-    identities: list[str] | None = None,
-    state: str | None = None,
-) -> str:
-    """Write a memory (markdown source-of-truth #70) + index it (#71). Returns its id."""
-    from kage import identity as _identity_mod
-    cfg = runtime.config.data
-    if not local_only and project and project in cfg.get("local_only_projects", []):
-        local_only = True
-    if state is None:
-        state = "scoped" if project else "baseline"
-    identities = [_identity_mod.resolve_write_identity(i) for i in (identities or ["personal"])]
-
-    mem_id = _session._new_id()
-    created = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
-    rel_path = f"memory/{mem_id}.md"
-    front = f"---\nid: {mem_id}\nproject: {project or ''}\ncreated_at: {created}\n"
-    if source:
-        front += f"source: {source}\n"
-    if local_only:
-        front += "local_only: true\n"
-    front += "identities:\n"
-    for ident in identities:
-        front += f"  - {ident}\n"
-    front += f"state: {state}\n"
-    (runtime.config.home / rel_path).write_text(front + "---\n\n" + text.rstrip() + "\n")
-
-    body = text.strip()
-    chunks = _chunk_note(body)
-    chunk_ids = [f"{mem_id}_c{i}" for i in range(len(chunks))]
-
-    conn = runtime.store.connect()
-    try:
-        conn.execute(
-            "INSERT INTO memories (id, content_path, project, created_at, local_only, state)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (mem_id, rel_path, project, created, int(local_only), state),
-        )
-        for ident in identities:
-            conn.execute(
-                "INSERT OR IGNORE INTO memory_identities(mem_id, identity) VALUES (?, ?)",
-                (mem_id, ident),
-            )
-        if project:
-            conn.execute(
-                "INSERT OR IGNORE INTO memory_projects(mem_id, project) VALUES (?, ?)",
-                (mem_id, project),
-            )
-        conn.execute("INSERT INTO memory_fts (id, body) VALUES (?, ?)", (mem_id, text))
-        for i, chunk in enumerate(chunks):
-            conn.execute(
-                "INSERT INTO chunks (id, note_id, section_title, char_start, char_end, needs_embed) "
-                "VALUES (?, ?, ?, ?, ?, 1)",
-                (chunk_ids[i], mem_id, chunk["title"], chunk["char_start"], chunk["char_end"]),
-            )
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
-
-    if embed:
-        for i, chunk in enumerate(chunks):
-            chunk_id = chunk_ids[i]
-            chunk_text = body[chunk["char_start"]:chunk["char_end"]]
-            try:
-                vec = _embed(chunk_text)
-                coll = _get_chroma()
-                coll.add(
-                    ids=[chunk_id],
-                    embeddings=[vec],
-                    metadatas=[{
-                        "note_id": mem_id,
-                        "project": project or "",
-                        "created_at": created,
-                        "content_path": rel_path,
-                        "section_title": chunk["title"],
-                        "char_start": chunk["char_start"],
-                        "char_end": chunk["char_end"],
-                    }],
-                )
-                conn2 = runtime.store.connect()
-                try:
-                    conn2.execute("UPDATE chunks SET needs_embed=0 WHERE id=?", (chunk_id,))
-                    conn2.commit()
-                finally:
-                    conn2.close()
-            except OllamaUnavailable:
-                pass  # needs_embed=1 stays — kage reindex will pick it up
-
-    return mem_id
 
 
 from kage import http as _http  # noqa: E402
@@ -410,7 +313,7 @@ def use_(
     active = _read_active()
     if active.pop("_project_inferred_pending", False):
         active["_project_inference_misses"] = active.get("_project_inference_misses", 0) + 1
-        _save(
+        _notes._save(
             f"3a miss: kage use overrode an inferred project resolution "
             f"(new identity={identity}, new project={project or '(none)'})",
             "kage-corrections",
@@ -476,7 +379,7 @@ def remember(
         typer.echo("Discarded — nothing saved.")
         raise typer.Exit()
 
-    mem_id = _save(text, project, local_only=local, identities=[_id.active_group(identity)], state=state)
+    mem_id = _notes._save(text, project, local_only=local, identities=[_id.active_group(identity)], state=state)
     suffix = "  [local-only]" if local else ""
     typer.echo(f"  ✓ saved   {_disp(runtime.config.home / f'memory/{mem_id}.md')}   [{mem_id}]   (local){suffix}")
 
@@ -523,7 +426,7 @@ def import_(
         body = p.read_text(errors="replace").strip()
         if not body:
             continue
-        _save(body, proj, source=str(p), embed=False, identities=[group])
+        _notes._save(body, proj, source=str(p), embed=False, identities=[group])
         imported += 1
 
     typer.echo(f"  ✓ imported {imported} note(s) into project '{proj}'   (local)")

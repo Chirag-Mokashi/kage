@@ -159,8 +159,8 @@ def test_doctor_warns_on_pending_embeddings(monkeypatch, tmp_path):
     r.invoke(cli.app, ["init"])
 
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("pending note one", "proj")
-    cli._save("pending note two", "proj")
+    notes._save("pending note one", "proj")
+    notes._save("pending note two", "proj")
 
     fake_coll = type("C", (), {
         "count": lambda self: 0,
@@ -771,7 +771,7 @@ def test_save_writes_personal_identity_by_default(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
     fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    mem_id = cli._save("hello world", "myproject")
+    mem_id = notes._save("hello world", "myproject")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     identities = {r[0] for r in conn.execute("SELECT identity FROM memory_identities WHERE mem_id=?", (mem_id,))}
     conn.close()
@@ -782,7 +782,7 @@ def test_save_writes_state_scoped_when_project_given(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
     fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    mem_id = cli._save("some note", "myproject")
+    mem_id = notes._save("some note", "myproject")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     state = conn.execute("SELECT state FROM memories WHERE id=?", (mem_id,)).fetchone()[0]
     conn.close()
@@ -793,7 +793,7 @@ def test_save_writes_state_baseline_when_no_project(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
     fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    mem_id = cli._save("some note", None)
+    mem_id = notes._save("some note", None)
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     state = conn.execute("SELECT state FROM memories WHERE id=?", (mem_id,)).fetchone()[0]
     conn.close()
@@ -804,7 +804,7 @@ def test_save_writes_explicit_identity(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
     fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    mem_id = cli._save("neu note", "hsi", identities=["neu"])
+    mem_id = notes._save("neu note", "hsi", identities=["neu"])
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     identities = {r[0] for r in conn.execute("SELECT identity FROM memory_identities WHERE mem_id=?", (mem_id,))}
     conn.close()
@@ -815,7 +815,7 @@ def test_save_round_trips_through_allowed_note_ids(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
     fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    mem_id = cli._save("kage context note", "kage", identities=["personal"])
+    mem_id = notes._save("kage context note", "kage", identities=["personal"])
     result = kage_identity.allowed_note_ids("personal", "kage")
     assert mem_id in result
     result_neu = kage_identity.allowed_note_ids("neu", "kage")
@@ -1071,7 +1071,7 @@ def test_save_sets_needs_embed_to_0_when_ollama_up(monkeypatch, tmp_path):
         "delete": lambda self, **kw: None,
     })()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    mem_id = cli._save("some note", "test")
+    mem_id = notes._save("some note", "test")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     # v0.4: embed status lives in chunks.needs_embed, not memories.needs_embed
     vals = [r[0] for r in conn.execute("SELECT needs_embed FROM chunks WHERE note_id=?", (mem_id,)).fetchall()]
@@ -1085,7 +1085,7 @@ def test_save_sets_needs_embed_to_1_when_ollama_down(monkeypatch, tmp_path):
     CliRunner().invoke(cli.app, ["init"])
     def embed_down(*a, **kw): raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_embed", embed_down)
-    mem_id = cli._save("some note", "test")
+    mem_id = notes._save("some note", "test")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     result = conn.execute("SELECT needs_embed FROM chunks WHERE note_id=?", (mem_id,)).fetchone()
     conn.close()
@@ -1124,7 +1124,7 @@ def _save_home(monkeypatch, tmp_path):
 def test_save_inserts_chunks_into_db(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    mem_id = cli._save("## Intro\n" + "x" * 110, "proj")
+    mem_id = notes._save("## Intro\n" + "x" * 110, "proj")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     rows = conn.execute("SELECT * FROM chunks WHERE note_id=?", (mem_id,)).fetchall()
     conn.close()
@@ -1134,7 +1134,7 @@ def test_save_inserts_chunks_into_db(monkeypatch, tmp_path):
 def test_save_chunk_ids_follow_scheme(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    mem_id = cli._save("## Intro\n" + "x" * 110, "proj")
+    mem_id = notes._save("## Intro\n" + "x" * 110, "proj")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     ids = [r[0] for r in conn.execute("SELECT id FROM chunks WHERE note_id=?", (mem_id,)).fetchall()]
     conn.close()
@@ -1148,7 +1148,7 @@ def test_save_sets_chunk_needs_embed_0_when_ollama_up(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
     fake_coll = type("C", (), {"add": lambda self, **kw: None})()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    mem_id = cli._save("## Intro\n" + "x" * 110, "proj")
+    mem_id = notes._save("## Intro\n" + "x" * 110, "proj")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     vals = [r[0] for r in conn.execute("SELECT needs_embed FROM chunks WHERE note_id=?", (mem_id,)).fetchall()]
     conn.close()
@@ -1159,7 +1159,7 @@ def test_save_sets_chunk_needs_embed_1_when_ollama_down(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     def embed_down(*a, **kw): raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_embed", embed_down)
-    mem_id = cli._save("## Intro\n" + "x" * 110, "proj")
+    mem_id = notes._save("## Intro\n" + "x" * 110, "proj")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     vals = [r[0] for r in conn.execute("SELECT needs_embed FROM chunks WHERE note_id=?", (mem_id,)).fetchall()]
     conn.close()
@@ -1171,7 +1171,7 @@ def test_save_chunk_transaction_rolls_back_on_failure(monkeypatch, tmp_path):
     # Return a chunk with char_start=None — violates NOT NULL, causes INSERT to fail mid-transaction
     monkeypatch.setattr(cli, "_chunk_note", lambda body: [{"title": "", "char_start": None, "char_end": None}])
     with pytest.raises(Exception):
-        cli._save("some text", "proj")
+        notes._save("some text", "proj")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     chunk_rows = conn.execute("SELECT * FROM chunks").fetchall()
     mem_rows = conn.execute("SELECT * FROM memories").fetchall()
@@ -1186,7 +1186,7 @@ def test_forget_deletes_chunks_from_sqlite(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     def embed_down(*a, **kw): raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_embed", embed_down)
-    mem_id = cli._save("## Intro\n" + "x" * 110, "proj")
+    mem_id = notes._save("## Intro\n" + "x" * 110, "proj")
 
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     assert conn.execute("SELECT COUNT(*) FROM chunks WHERE note_id=?", (mem_id,)).fetchone()[0] >= 1
@@ -1204,7 +1204,7 @@ def test_forget_deletes_chunks_from_chromadb(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     def embed_down(*a, **kw): raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_embed", embed_down)
-    mem_id = cli._save("## Intro\n" + "x" * 110, "proj")
+    mem_id = notes._save("## Intro\n" + "x" * 110, "proj")
 
     # Collect expected chunk IDs from DB before forget
     conn = sqlite3.connect(h / "indexes" / "kage.db")
@@ -1225,7 +1225,7 @@ def test_forget_does_not_pass_note_id_to_chromadb(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     def embed_down(*a, **kw): raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_embed", embed_down)
-    mem_id = cli._save("## Intro\n" + "x" * 110, "proj")
+    mem_id = notes._save("## Intro\n" + "x" * 110, "proj")
 
     deleted = []
     fake_coll = type("C", (), {"delete": lambda self, ids=None: deleted.extend(ids or [])})()
@@ -1352,8 +1352,8 @@ def test_reindex_embeds_pending_notes(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
 
-    cli._save("note one", "proj", embed=False)
-    cli._save("note two", "proj", embed=False)
+    notes._save("note one", "proj", embed=False)
+    notes._save("note two", "proj", embed=False)
 
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     assert conn.execute("SELECT COUNT(*) FROM chunks WHERE needs_embed=1").fetchone()[0] == 2
@@ -1383,7 +1383,7 @@ def test_reindex_idempotent(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
 
-    cli._save("note", "proj", embed=False)
+    notes._save("note", "proj", embed=False)
 
     assert r.invoke(cli.app, ["reindex"]).exit_code == 0
     result = r.invoke(cli.app, ["reindex"])
@@ -1407,7 +1407,7 @@ def test_reindex_force_clears_and_rechunks(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1, 0.2])
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
 
-    cli._save("already embedded note", "proj")
+    notes._save("already embedded note", "proj")
 
     # force wipes chunks table then rechunks
     result = r.invoke(cli.app, ["reindex", "--force"])
@@ -1447,7 +1447,7 @@ def test_reindex_exits_on_ollama_down(monkeypatch, tmp_path):
     def embed_down(*a, **kw): raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_embed", embed_down)
 
-    cli._save("pending note", "proj", embed=False)
+    notes._save("pending note", "proj", embed=False)
 
     result = r.invoke(cli.app, ["reindex"])
     assert result.exit_code == 1
@@ -1522,7 +1522,7 @@ def test_forget_deletes_vector_index(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeColl())
 
-    mem_id = cli._save("a note to delete", "proj")
+    mem_id = notes._save("a note to delete", "proj")
 
     deleted_ids.clear()  # reset — only care about delete from forget, not save
     result = r.invoke(cli.app, ["forget", mem_id, "--yes"])
@@ -1536,7 +1536,7 @@ def test_forget_warns_if_ollama_down(monkeypatch, tmp_path):
     h, r = _step12_home(monkeypatch, tmp_path)
 
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    mem_id = cli._save("note to forget", "proj")
+    mem_id = notes._save("note to forget", "proj")
 
     def chroma_down(): raise cli.OllamaUnavailable("down")
     monkeypatch.setattr(cli, "_get_chroma", chroma_down)
@@ -1651,7 +1651,7 @@ def test_reindex_skips_missing_markdown_file(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeColl())
 
-    mem_id = cli._save("will be orphaned", "proj", embed=False)
+    mem_id = notes._save("will be orphaned", "proj", embed=False)
     # Delete the markdown file behind kage's back
     (h / "memory" / f"{mem_id}.md").unlink()
 
@@ -1679,7 +1679,7 @@ def test_reindex_force_uses_add_on_fresh_collection(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeColl())
 
-    cli._save("already embedded note", "proj")
+    notes._save("already embedded note", "proj")
 
     calls["add"] = calls["upsert"] = 0  # reset after save
     result = r.invoke(cli.app, ["reindex", "--force"])
@@ -1707,7 +1707,7 @@ def test_ask_returns_model_answer_when_no_notes_match(monkeypatch, tmp_path):
     h, r = _step12_home(monkeypatch, tmp_path)
 
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("note about cats", "proj")  # unrelated note — won't match query
+    notes._save("note about cats", "proj")  # unrelated note — won't match query
 
     def fake_post(url, payload, headers=None, timeout=120):
         return {"response": "I have no idea about quantum physics"}
@@ -1801,7 +1801,7 @@ def test_ask_sources_block_appears(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
     monkeypatch.setattr(cli, "_get_chroma", lambda: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("## Intro\n" + "x" * 110, "proj")
+    notes._save("## Intro\n" + "x" * 110, "proj")
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "mock answer"})
     r = CliRunner()
     result = r.invoke(cli.app, ["ask", "Intro", "-p", "proj"])
@@ -1812,7 +1812,7 @@ def test_ask_no_sources_suppresses_block(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
     monkeypatch.setattr(cli, "_get_chroma", lambda: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("## Intro\n" + "x" * 110, "proj")
+    notes._save("## Intro\n" + "x" * 110, "proj")
     monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: {"response": "mock answer"})
     r = CliRunner()
     result = r.invoke(cli.app, ["ask", "Intro", "-p", "proj", "--no-sources"])
@@ -1858,8 +1858,8 @@ def test_ask_uses_read_body_when_no_char_offsets(monkeypatch, tmp_path):
 def test_doctor_chunks_not_notes_in_pending_message(monkeypatch, tmp_path):
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("note one", "proj")
-    cli._save("note two", "proj")
+    notes._save("note one", "proj")
+    notes._save("note two", "proj")
     monkeypatch.setattr(cli, "_get_chroma", lambda: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
     result = CliRunner().invoke(cli.app, ["doctor"])
     assert "chunk(s) not yet embedded" in result.output
@@ -2315,7 +2315,7 @@ def _mcp_home(monkeypatch, tmp_path):
 
 def test_mcp_recall_returns_list(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("the eiffel tower is in paris", "test", embed=False)
+    notes._save("the eiffel tower is in paris", "test", embed=False)
     results = mcp_server.kage_recall("eiffel")
     assert isinstance(results, list)
     assert len(results) >= 1
@@ -2325,8 +2325,8 @@ def test_mcp_recall_returns_list(monkeypatch, tmp_path):
 
 def test_mcp_recall_partition_filter(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("alpha shared word", "projA", embed=False)
-    cli._save("beta shared word", "projB", embed=False)
+    notes._save("alpha shared word", "projA", embed=False)
+    notes._save("beta shared word", "projB", embed=False)
 
     a = mcp_server.kage_recall("shared", project="projA")
     assert len(a) >= 1
@@ -2341,8 +2341,8 @@ def test_mcp_recall_partition_filter(monkeypatch, tmp_path):
 
 def test_mcp_recall_no_project_returns_all(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("alpha shared word", "projA", embed=False)
-    cli._save("beta shared word", "projB", embed=False)
+    notes._save("alpha shared word", "projA", embed=False)
+    notes._save("beta shared word", "projB", embed=False)
     results = mcp_server.kage_recall("shared", project=None)
     projects = {r["project"] for r in results}
     assert "projA" in projects
@@ -2355,7 +2355,7 @@ def test_mcp_recall_no_project_returns_all(monkeypatch, tmp_path):
 
 def test_mcp_recall_gate_masks_pii_in_excerpt(monkeypatch, tmp_path):
     h = _mcp_home(monkeypatch, tmp_path)
-    mem_id = cli._save("just a placeholder body", "test", embed=False)
+    mem_id = notes._save("just a placeholder body", "test", embed=False)
     row = (mem_id, "test", "2026-01-01T00:00:00", "memory/test/x.md", "contact me at leak-test@example.com please", None, None, None)
     masked_rows, withheld, mask_map = mcp_server.mcp_recall_gate([row], {}, "personal", "test")
     assert withheld == []
@@ -2364,15 +2364,15 @@ def test_mcp_recall_gate_masks_pii_in_excerpt(monkeypatch, tmp_path):
 
 def test_mcp_recall_withholds_local_only_notes(monkeypatch, tmp_path):
     h = _mcp_home(monkeypatch, tmp_path)
-    cli._save("shared secret alpha", "test", embed=False, local_only=True)
-    cli._save("shared secret beta", "test", embed=False)
+    notes._save("shared secret alpha", "test", embed=False, local_only=True)
+    notes._save("shared secret beta", "test", embed=False)
     results = mcp_server.kage_recall("secret")
     assert len(results) == 1
     assert "beta" in results[0]["excerpt"]
 
 def test_mcp_recall_writes_audit_event(monkeypatch, tmp_path):
     h = _mcp_home(monkeypatch, tmp_path)
-    cli._save("audit test note content", "test", embed=False)
+    notes._save("audit test note content", "test", embed=False)
     mcp_server.kage_recall("audit")
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
     recall_records = [r for r in records if r.get("outcome") == "recall_mcp"]
@@ -2383,7 +2383,7 @@ def test_mcp_recall_audit_identity_source_server_bound(monkeypatch, tmp_path):
     h = _mcp_home(monkeypatch, tmp_path)
     from kage import context
     context._set_server_bind("school", None)
-    cli._save("bound audit test note", "test", embed=False, identities=["school"])
+    notes._save("bound audit test note", "test", embed=False, identities=["school"])
     mcp_server.kage_recall("bound")
     records = [_json.loads(l) for l in (h / "audit.jsonl").read_text().strip().splitlines()]
     recall_records = [r for r in records if r.get("outcome") == "recall_mcp"]
@@ -2393,7 +2393,7 @@ def test_mcp_recall_audit_identity_source_server_bound(monkeypatch, tmp_path):
 
 def test_mcp_recall_end_to_end_masks_pii_through_real_search(monkeypatch, tmp_path):
     h = _mcp_home(monkeypatch, tmp_path)
-    cli._save("my email is leak-e2e-test@example.com", "test", embed=False)
+    notes._save("my email is leak-e2e-test@example.com", "test", embed=False)
     results = mcp_server.kage_recall("email")
     assert len(results) == 1
     assert "leak-e2e-test@example.com" not in results[0]["excerpt"]
@@ -2422,7 +2422,7 @@ def test_mcp_remember_write_gate_on(monkeypatch, tmp_path):
 
 def test_mcp_ask_local_returns_answer(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("the eiffel tower is in paris", "test", embed=False)
+    notes._save("the eiffel tower is in paris", "test", embed=False)
 
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: {"response": "Paris."})
 
@@ -2434,7 +2434,7 @@ def test_mcp_ask_local_returns_answer(monkeypatch, tmp_path):
 
 def test_mcp_ask_local_payload_includes_num_ctx(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("the eiffel tower is in paris", "test", embed=False)
+    notes._save("the eiffel tower is in paris", "test", embed=False)
     calls = []
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: calls.append(payload) or {"response": "Paris."})
     result = asyncio.run(mcp_server.kage_ask("where is the eiffel tower"))
@@ -2443,7 +2443,7 @@ def test_mcp_ask_local_payload_includes_num_ctx(monkeypatch, tmp_path):
 
 def test_mcp_ask_tripwire_writes_audit_on_window_filled(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("the eiffel tower is in paris", "test", embed=False)
+    notes._save("the eiffel tower is in paris", "test", embed=False)
     audit_calls = []
     monkeypatch.setattr(cli, "_write_audit", lambda record: audit_calls.append(record))
     monkeypatch.setattr(cli._http, "_post_json", lambda url, payload, **kw: {"response": "Paris.", "prompt_eval_count": 16380})
@@ -2454,7 +2454,7 @@ def test_mcp_ask_tripwire_writes_audit_on_window_filled(monkeypatch, tmp_path):
 
 def test_mcp_ask_with_provider(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("dogs are mammals", "test", embed=False)
+    notes._save("dogs are mammals", "test", embed=False)
 
     monkeypatch.setattr(cloud, "_call_cloud", lambda name, sys, msg, cfg: "Yes, dogs are mammals.")
 
@@ -2516,9 +2516,9 @@ def test_mcp_ask_clean_arm_context_empty_warnings(monkeypatch, tmp_path):
 
 def test_mcp_status_correct_count_and_projects(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("note one", "projA", embed=False)
-    cli._save("note two", "projA", embed=False)
-    cli._save("note three", "projB", embed=False)
+    notes._save("note one", "projA", embed=False)
+    notes._save("note two", "projA", embed=False)
+    notes._save("note three", "projB", embed=False)
 
     result = mcp_server.kage_status()
     assert result["memory_count"] == 3
@@ -2825,7 +2825,7 @@ def test_reindex_force_empty_db_reports_nothing(monkeypatch, tmp_path):
 def test_reindex_force_ollama_down_exits_1(monkeypatch, tmp_path):
     """Lines 650-652: reindex --force must exit 1 when _get_chroma raises OllamaUnavailable."""
     h, r = _reindex_home(monkeypatch, tmp_path)
-    cli._save("a note", "proj", embed=False)
+    notes._save("a note", "proj", embed=False)
     monkeypatch.setattr(cli, "_get_chroma", lambda: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
     result = r.invoke(cli.app, ["reindex", "--force"])
     assert result.exit_code == 1
@@ -2845,7 +2845,7 @@ def test_reindex_force_skips_missing_markdown(monkeypatch, tmp_path):
     })()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
-    mem_id = cli._save("orphaned note", "proj", embed=False)
+    mem_id = notes._save("orphaned note", "proj", embed=False)
     (h / "memory" / f"{mem_id}.md").unlink()   # delete the markdown behind kage's back
     result = r.invoke(cli.app, ["reindex", "--force"])
     assert result.exit_code == 0
@@ -2860,7 +2860,7 @@ def test_reindex_force_chunk_insert_failure_propagates(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1])
     # Save the note FIRST (with valid _chunk_note), then patch to return NULL char_start.
     # NULL char_start violates NOT NULL → INSERT raises sqlite3.IntegrityError during reindex.
-    cli._save("a note", "proj", embed=False)
+    notes._save("a note", "proj", embed=False)
     monkeypatch.setattr(cli, "_chunk_note", lambda body: [{"title": "", "char_start": None, "char_end": None}])
     result = r.invoke(cli.app, ["reindex", "--force"])
     # The exception propagates out of the command — CliRunner captures it
@@ -2872,7 +2872,7 @@ def test_reindex_force_embed_raises_exits_1(monkeypatch, tmp_path):
     h, r = _reindex_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_get_chroma", lambda: _fake_force_coll())
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("a note", "proj", embed=False)
+    notes._save("a note", "proj", embed=False)
     result = r.invoke(cli.app, ["reindex", "--force"])
     assert result.exit_code == 1
     assert "ollama serve" in result.output
@@ -2883,7 +2883,7 @@ def test_reindex_force_embed_raises_exits_1(monkeypatch, tmp_path):
 def test_reindex_non_force_ollama_down_exits_1(monkeypatch, tmp_path):
     """Lines 728-730: reindex must exit 1 when _get_chroma raises OllamaUnavailable."""
     h, r = _reindex_home(monkeypatch, tmp_path)
-    cli._save("a pending note", "proj", embed=False)
+    notes._save("a pending note", "proj", embed=False)
     monkeypatch.setattr(cli, "_get_chroma", lambda: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
     result = r.invoke(cli.app, ["reindex"])
     assert result.exit_code == 1
@@ -2904,7 +2904,7 @@ def test_list_shows_notes_with_preview(monkeypatch, tmp_path):
     """Lines 795-801: list_ must show each note's preview, project, and ID."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("the quick brown fox", "myproj", embed=False)
+    notes._save("the quick brown fox", "myproj", embed=False)
     r = CliRunner().invoke(cli.app, ["list"])
     assert r.exit_code == 0
     assert "quick brown fox" in r.output
@@ -2915,7 +2915,7 @@ def test_list_truncates_long_preview(monkeypatch, tmp_path):
     """Lines 798-799: list_ must truncate previews longer than 70 chars with '…'."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("x" * 100, "proj", embed=False)
+    notes._save("x" * 100, "proj", embed=False)
     r = CliRunner().invoke(cli.app, ["list"])
     assert "…" in r.output
 
@@ -2924,8 +2924,8 @@ def test_list_with_project_filter(monkeypatch, tmp_path):
     """list_ -p must only show notes from that project."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("alpha content", "projA", embed=False)
-    cli._save("beta content", "projB", embed=False)
+    notes._save("alpha content", "projA", embed=False)
+    notes._save("beta content", "projB", embed=False)
     r = CliRunner().invoke(cli.app, ["list", "-p", "projA"])
     assert r.exit_code == 0
     assert "alpha" in r.output
@@ -2936,7 +2936,7 @@ def test_list_project_filter_no_results(monkeypatch, tmp_path):
     """list_ -p with no matching notes shows 'Nothing saved yet' with identity context."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("something", "other", embed=False)
+    notes._save("something", "other", embed=False)
     r = CliRunner().invoke(cli.app, ["list", "-p", "missing-proj"])
     assert r.exit_code == 0
     assert "Nothing saved yet" in r.output
@@ -2978,7 +2978,7 @@ def test_recall_pipe_sends_to_clipboard(monkeypatch, tmp_path):
     """Lines 823-834: recall --pipe must format notes and call pbcopy."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("clipboard test content", "proj", embed=False)
+    notes._save("clipboard test content", "proj", embed=False)
 
     pbcopy_input = []
 
@@ -2996,7 +2996,7 @@ def test_recall_pipe_fallback_when_pbcopy_absent(monkeypatch, tmp_path):
     """Lines 835-836: recall --pipe must print payload to stdout if pbcopy is not found."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("fallback pipe content", "proj", embed=False)
+    notes._save("fallback pipe content", "proj", embed=False)
 
     def fake_run(cmd, input=None, check=False):
         raise FileNotFoundError("pbcopy not found")
@@ -3060,8 +3060,8 @@ def test_forget_multiple_matches_exits_1(monkeypatch, tmp_path):
     """Lines 945-948: forget with a prefix matching multiple notes must exit 1."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("note one", "proj", embed=False)
-    cli._save("note two", "proj", embed=False)
+    notes._save("note one", "proj", embed=False)
+    notes._save("note two", "proj", embed=False)
     # All IDs start with "202" (year 20xx) — matches both
     r = CliRunner().invoke(cli.app, ["forget", "202"])
     assert r.exit_code == 1
@@ -3072,7 +3072,7 @@ def test_forget_decline_confirm_keeps_note(monkeypatch, tmp_path):
     """Lines 956-957: declining the forget confirm must keep the note intact."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    mem_id = cli._save("keep me safe", "proj", embed=False)
+    mem_id = notes._save("keep me safe", "proj", embed=False)
     r = CliRunner().invoke(cli.app, ["forget", mem_id], input="n\n")
     assert r.exit_code == 0
     assert "Kept" in r.output
@@ -3088,7 +3088,7 @@ def test_forget_decline_confirm_keeps_note(monkeypatch, tmp_path):
 def test_forget_missing_markdown_file_does_not_crash(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     text = "## Intro\n" + "x" * 110
-    mem_id = cli._save(text, "proj")
+    mem_id = notes._save(text, "proj")
     (h / "memory" / f"{mem_id}.md").unlink()
     result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
     assert result.exit_code == 0
@@ -3101,7 +3101,7 @@ def test_forget_missing_markdown_file_does_not_crash(monkeypatch, tmp_path):
 def test_forget_cleans_memory_projects_and_identities(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     text = "## Intro\n" + "x" * 110
-    mem_id = cli._save(text, "proj", identities=["personal"])
+    mem_id = notes._save(text, "proj", identities=["personal"])
     result = CliRunner().invoke(cli.app, ["forget", mem_id, "--yes"])
     assert result.exit_code == 0
     conn = sqlite3.connect(h / "indexes" / "kage.db")
@@ -3115,7 +3115,7 @@ def test_forget_cleans_memory_projects_and_identities(monkeypatch, tmp_path):
 def test_forget_deletes_undecided_approval_queue_but_preserves_decided(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     text = "## Intro\n" + "x" * 110
-    mem_id = cli._save(text, "proj")
+    mem_id = notes._save(text, "proj")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     conn.execute("INSERT INTO approval_queue (id, staging_id, note_id, action, reason, sanitized_preview, note_json, created_at, decided_at, decision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                  ('aq-undecided', None, mem_id, 'promote', 'r', 'p', '{}', '2026-08-02T00:00:00', None, None))
@@ -3136,7 +3136,7 @@ def test_forget_deletes_undecided_approval_queue_but_preserves_decided(monkeypat
 def test_forget_does_not_touch_session_turns_note_ids(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     text = "## Intro\n" + "x" * 110
-    mem_id = cli._save(text, "proj")
+    mem_id = notes._save(text, "proj")
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     conn.execute("INSERT INTO sessions (session_id, created_at, identity, project, destination, deleted) VALUES (?, ?, ?, ?, ?, ?)",
                  ('sess-1', '2026-08-02T00:00:00', 'personal', 'proj', 'ollama', 0))
@@ -3155,7 +3155,7 @@ def test_forget_does_not_touch_session_turns_note_ids(monkeypatch, tmp_path):
 def test_forget_execute_failure_preserves_markdown_and_rows(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     text = "## Intro\n" + "x" * 110
-    mem_id = cli._save(text, "proj")
+    mem_id = notes._save(text, "proj")
     def mock_connect(*args, **kwargs):
         real_conn = sqlite3.connect(h / "indexes" / "kage.db")
         class Wrapper:
@@ -3183,7 +3183,7 @@ def test_forget_execute_failure_preserves_markdown_and_rows(monkeypatch, tmp_pat
 def test_forget_commit_failure_preserves_markdown(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     text = "## Intro\n" + "x" * 110
-    mem_id = cli._save(text, "proj")
+    mem_id = notes._save(text, "proj")
     def mock_connect(*args, **kwargs):
         real_conn = sqlite3.connect(h / "indexes" / "kage.db")
         class Wrapper:
@@ -3209,8 +3209,8 @@ def test_status_shows_per_project_breakdown(monkeypatch, tmp_path):
     """Line 1004: status must print per-project rows when notes exist."""
     _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    cli._save("note in alpha", "alpha", embed=False)
-    cli._save("note in beta", "beta", embed=False)
+    notes._save("note in alpha", "alpha", embed=False)
+    notes._save("note in beta", "beta", embed=False)
     r = CliRunner().invoke(cli.app, ["status"])
     assert r.exit_code == 0
     assert "alpha" in r.output
@@ -3425,7 +3425,7 @@ def test_pii_scan_extra_patterns_respected():
 def test_save_local_only_writes_frontmatter_and_db(monkeypatch, tmp_path):
     """--local flag must set local_only:true in markdown frontmatter and local_only=1 in DB."""
     h = _save_home(monkeypatch, tmp_path)
-    mem_id = cli._save("my Aadhaar details", None, local_only=True)
+    mem_id = notes._save("my Aadhaar details", None, local_only=True)
     md = (h / "memory" / f"{mem_id}.md").read_text()
     assert "local_only: true" in md
     conn = runtime.store.connect()
@@ -3454,7 +3454,7 @@ def test_save_auto_flags_local_only_from_project_config(monkeypatch, tmp_path):
     (h / "config.json").write_text(_json.dumps(cfg))
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
 
-    mem_id = cli._save("doctor visit notes", "health")
+    mem_id = notes._save("doctor visit notes", "health")
     conn = runtime.store.connect()
     row = conn.execute("SELECT local_only FROM memories WHERE id=?", (mem_id,)).fetchone()
     conn.close()
@@ -3469,7 +3469,7 @@ def test_save_non_local_project_not_flagged(monkeypatch, tmp_path):
     (h / "config.json").write_text(_json.dumps(cfg))
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
 
-    mem_id = cli._save("public tech note", "kage")
+    mem_id = notes._save("public tech note", "kage")
     conn = runtime.store.connect()
     row = conn.execute("SELECT local_only FROM memories WHERE id=?", (mem_id,)).fetchone()
     conn.close()
@@ -3487,7 +3487,7 @@ def test_disclosure_gate_withholds_local_only_flag(monkeypatch, tmp_path):
     """Gate must block a note whose local_only DB flag is 1."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("secret", None, local_only=True)
+    mem_id = notes._save("secret", None, local_only=True)
     cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id)], cfg)
     assert allowed == []
@@ -3500,7 +3500,7 @@ def test_disclosure_gate_withholds_local_only_project(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     # Save before adding finance to local_only_projects → local_only=0 in DB
-    mem_id = cli._save("bank statement", "finance")
+    mem_id = notes._save("bank statement", "finance")
     # Now retroactively add the project rule
     cfg_data = _json.loads((h / "config.json").read_text())
     cfg_data["local_only_projects"] = ["finance"]
@@ -3515,7 +3515,7 @@ def test_disclosure_gate_pii_allowed_with_map(monkeypatch, tmp_path):
     """Cycle 21: PII notes are allowed through (substituted at dispatch); recorded in pii_map."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("my key is sk-abcdefghijklmnopqrstuv1234567890xxxxx", None)
+    mem_id = notes._save("my key is sk-abcdefghijklmnopqrstuv1234567890xxxxx", None)
     cfg = runtime.config.data
     allowed, withheld, pii_map = cli._disclosure_gate([_fake_row(mem_id)], cfg)
     assert len(allowed) == 1
@@ -3528,7 +3528,7 @@ def test_disclosure_gate_allows_clean_note(monkeypatch, tmp_path):
     """Gate must allow a clean note with no local_only flag and no PII."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("Python is a dynamically typed language", None)
+    mem_id = notes._save("Python is a dynamically typed language", None)
     cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id)], cfg)
     assert len(allowed) == 1
@@ -3539,7 +3539,7 @@ def test_disclosure_gate_withholds_always_local(monkeypatch, tmp_path):
     """Gate must block a note in kage-corrections regardless of local_only flag or config."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("dev correction note", "kage-corrections")
+    mem_id = notes._save("dev correction note", "kage-corrections")
     cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "kage-corrections")], cfg)
     assert allowed == []
@@ -3551,7 +3551,7 @@ def test_disclosure_gate_withholds_librarian_corrections(monkeypatch, tmp_path):
     """Gate must block a note in kage-corrections-librarian regardless of local_only flag or config."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("dev correction note", "kage-corrections-librarian")
+    mem_id = notes._save("dev correction note", "kage-corrections-librarian")
     cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "kage-corrections-librarian")], cfg)
     assert allowed == []
@@ -3563,7 +3563,7 @@ def test_disclosure_gate_allows_ordinary_project_not_blocked(monkeypatch, tmp_pa
     """Ordinary project notes must NOT be blocked by the always-local set."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("regular work note", "my-project")
+    mem_id = notes._save("regular work note", "my-project")
     cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "my-project")], cfg)
     assert len(allowed) == 1
@@ -3583,7 +3583,7 @@ def test_ask_cloud_all_withheld_falls_back_to_ollama(monkeypatch, tmp_path):
     """Case 2: when all notes are local-only the gate must skip cloud and call Ollama."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("my passport number", None, local_only=True)
+    mem_id = notes._save("my passport number", None, local_only=True)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     cloud_calls: list[str] = []
     monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: cloud_calls.append(name) or "ans")
@@ -3600,8 +3600,8 @@ def test_ask_cloud_some_withheld_prompts_user(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
     # local_only=True, clean text — withheld by flag, not PII
-    secret_id = cli._save("launch presentation notes", None, local_only=True)
-    clean_id = cli._save("recursion is a useful concept", None)
+    secret_id = notes._save("launch presentation notes", None, local_only=True)
+    clean_id = notes._save("recursion is a useful concept", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
@@ -3617,8 +3617,8 @@ def test_ask_cloud_user_denies_falls_back_to_ollama(monkeypatch, tmp_path):
     """When user answers N at the gate prompt the cloud must not be called."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    secret_id = cli._save("confidential notes", None, local_only=True)
-    clean_id = cli._save("clean note", None)
+    secret_id = notes._save("confidential notes", None, local_only=True)
+    clean_id = notes._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list[str] = []
@@ -3635,8 +3635,8 @@ def test_ask_cloud_session_approval_suppresses_reprompt(monkeypatch, tmp_path):
     """Second cloud call to same provider in a session must skip the prompt."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    secret_id = cli._save("confidential notes", None, local_only=True)
-    clean_id = cli._save("clean note", None)
+    secret_id = notes._save("confidential notes", None, local_only=True)
+    clean_id = notes._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
@@ -3653,8 +3653,8 @@ def test_ask_cloud_always_ask_overrides_session_memory(monkeypatch, tmp_path):
     """--always-ask must re-prompt even after a session approval."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    secret_id = cli._save("confidential notes", None, local_only=True)
-    clean_id = cli._save("clean note", None)
+    secret_id = notes._save("confidential notes", None, local_only=True)
+    clean_id = notes._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
@@ -3683,7 +3683,7 @@ def test_audit_log_written_on_block(monkeypatch, tmp_path):
     """Gate must write an audit record with outcome blocked_all_local when all notes are withheld."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("secret", None, local_only=True)
+    mem_id = notes._save("secret", None, local_only=True)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local"})
     CliRunner().invoke(cli.app, ["ask", "q", "--cloud"])
@@ -3696,8 +3696,8 @@ def test_audit_log_written_on_denial(monkeypatch, tmp_path):
     """Gate must write an audit record with outcome denied_by_user when user answers N."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    secret_id = cli._save("confidential notes", None, local_only=True)
-    clean_id = cli._save("public note", None)
+    secret_id = notes._save("confidential notes", None, local_only=True)
+    clean_id = notes._save("public note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cli._http, "_post_json", lambda url, p, **kw: {"response": "local"})
@@ -3714,8 +3714,8 @@ def test_status_shows_local_only_count(monkeypatch, tmp_path):
     """kage status must display the count of local-only notes when non-zero."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    cli._save("public note", None)
-    cli._save("private note", None, local_only=True)
+    notes._save("public note", None)
+    notes._save("private note", None, local_only=True)
     r = CliRunner().invoke(cli.app, ["status"])
     assert "local-only" in r.output
 
@@ -3774,7 +3774,7 @@ def test_mcp_kage_ask_gate_withholds_local_only(monkeypatch, tmp_path):
     from kage import mcp_server
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("secret passport", None, local_only=True)
+    mem_id = notes._save("secret passport", None, local_only=True)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     cloud_calls: list[str] = []
     monkeypatch.setattr(cloud, "_call_cloud", lambda name, *a, **kw: cloud_calls.append(name) or "ans")
@@ -3789,7 +3789,7 @@ def test_mcp_kage_ask_gate_allows_clean_note(monkeypatch, tmp_path):
     from kage import mcp_server
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("Python uses indentation", None)
+    mem_id = notes._save("Python uses indentation", None)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_fake_row(mem_id)])
     monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
     result = asyncio.run(mcp_server.kage_ask("what about Python?", provider="groq"))
@@ -3894,7 +3894,7 @@ def test_disclosure_gate_uses_section_offsets(monkeypatch, tmp_path):
     """Line 569: gate must call _read_section when a row has char_start/char_end set."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("safe content about coding", None)
+    mem_id = notes._save("safe content about coding", None)
     cfg = runtime.config.data
     row_with_offsets = (mem_id, None, "2026", f"memory/{mem_id}.md", "snip", "Intro", 0, 24)
     allowed, withheld, _ = cli._disclosure_gate([row_with_offsets], cfg)
@@ -3906,7 +3906,7 @@ def test_disclosure_gate_missing_file_treated_as_clean(monkeypatch, tmp_path):
     """Lines 573-574: gate must allow a note whose markdown file is missing (empty text = no PII)."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("something", None)
+    mem_id = notes._save("something", None)
     (h / "memory" / f"{mem_id}.md").unlink()
     cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id)], cfg)
@@ -3972,8 +3972,8 @@ def test_ask_cloud_require_approval_false_skips_prompt_filters_and_audits_none(m
     cfg_data = _json.loads((h / "config.json").read_text())
     cfg_data["require_approval"] = False
     (h / "config.json").write_text(_json.dumps(cfg_data))
-    secret_id = cli._save("confidential notes", None, local_only=True)
-    clean_id = cli._save("clean public note", None)
+    secret_id = notes._save("confidential notes", None, local_only=True)
+    clean_id = notes._save("clean public note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list = []
@@ -3991,8 +3991,8 @@ def test_ask_cloud_session_approval_actually_calls_cloud(monkeypatch, tmp_path):
     """After session approval, cloud must actually be called — not silently fall back to Ollama."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    secret_id = cli._save("my Aadhaar 1234 5678 9012", None)
-    clean_id = cli._save("clean note", None)
+    secret_id = notes._save("my Aadhaar 1234 5678 9012", None)
+    clean_id = notes._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     cloud_calls: list = []
@@ -4012,8 +4012,8 @@ def test_ask_cloud_session_remember_false_always_prompts(monkeypatch, tmp_path):
     cfg_data = _json.loads((h / "config.json").read_text())
     cfg_data["session_remember_approval"] = False
     (h / "config.json").write_text(_json.dumps(cfg_data))
-    secret_id = cli._save("confidential notes", None, local_only=True)
-    clean_id = cli._save("clean note", None)
+    secret_id = notes._save("confidential notes", None, local_only=True)
+    clean_id = notes._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(secret_id), _fake_row(clean_id)])
     monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
@@ -4027,8 +4027,8 @@ def test_ask_cloud_case3_pii_substituted_before_dispatch(monkeypatch, tmp_path):
     """Cycle 21: PII notes pass through; substitution message shown before cloud dispatch."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    pii_id = cli._save("my Aadhaar is 1234 5678 9012", None)
-    clean_id = cli._save("clean note", None)
+    pii_id = notes._save("my Aadhaar is 1234 5678 9012", None)
+    clean_id = notes._save("clean note", None)
     monkeypatch.setattr(retrieval, "_search",
         lambda *a, **kw: [_fake_row(pii_id), _fake_row(clean_id)])
     monkeypatch.setattr(cloud, "_call_cloud", lambda *a, **kw: "cloud answer")
@@ -4243,8 +4243,8 @@ def test_list_flag_respects_identity_wall(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
     fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
     monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
-    cli._save("personal note", "kage", identities=["personal"])
-    cli._save("neu note", "hsi", identities=["neu"])
+    notes._save("personal note", "kage", identities=["personal"])
+    notes._save("neu note", "hsi", identities=["neu"])
     result = CliRunner().invoke(cli.app, ["list", "--identity", "personal"])
     assert result.exit_code == 0
     assert "personal note" in result.output
@@ -5410,8 +5410,8 @@ class TestActiveContext:
     def test_wall_holds_under_active_context(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
         cli._write_active({"identity": "neu", "project": "kaggle-capstone"})
-        neu_id = cli._save("kaggle capstone note", "kaggle-capstone", identities=["neu"])
-        personal_id = cli._save("personal diary entry", None, identities=["personal"])
+        neu_id = notes._save("kaggle capstone note", "kaggle-capstone", identities=["neu"])
+        personal_id = notes._save("personal diary entry", None, identities=["personal"])
         personal_allowed = kage_identity.allowed_note_ids("personal", None)
         neu_allowed = kage_identity.allowed_note_ids("neu", "kaggle-capstone")
         assert personal_id in personal_allowed
@@ -5892,7 +5892,7 @@ async def _async_true():
 def test_egress_golden_clean_note_reaches_cloud(monkeypatch, tmp_path):
     """Positive control: clean note content reaches the cloud seam."""
     _save_home(monkeypatch, tmp_path)
-    note_id = cli._save("safe content about databases", "proj", embed=False)
+    note_id = notes._save("safe content about databases", "proj", embed=False)
     row = (note_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{note_id}.md", "snip", None, None, None)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [row])
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
@@ -5907,8 +5907,8 @@ def test_egress_golden_clean_note_reaches_cloud(monkeypatch, tmp_path):
 def test_egress_golden_local_only_withheld(monkeypatch, tmp_path):
     """local_only=True note must never reach the cloud sink."""
     _save_home(monkeypatch, tmp_path)
-    clean_id = cli._save("safe content about databases", "proj", embed=False)
-    secret_id = cli._save("SECRET local banking PIN 9999", "proj", embed=False, local_only=True)
+    clean_id = notes._save("safe content about databases", "proj", embed=False)
+    secret_id = notes._save("SECRET local banking PIN 9999", "proj", embed=False, local_only=True)
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     secret_row = (secret_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [clean_row, secret_row])
@@ -5925,8 +5925,8 @@ def test_egress_golden_local_only_withheld(monkeypatch, tmp_path):
 def test_egress_golden_pii_withheld(monkeypatch, tmp_path):
     """Note containing PII (UPI ID) must never reach the cloud sink."""
     _save_home(monkeypatch, tmp_path)
-    clean_id = cli._save("safe content about databases", "proj", embed=False)
-    pii_id = cli._save("transfer to 9876543210@ybl for payment", "proj", embed=False)
+    clean_id = notes._save("safe content about databases", "proj", embed=False)
+    pii_id = notes._save("transfer to 9876543210@ybl for payment", "proj", embed=False)
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     pii_row = (pii_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{pii_id}.md", "snip", None, None, None)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [clean_row, pii_row])
@@ -5943,7 +5943,7 @@ def test_egress_golden_pii_withheld(monkeypatch, tmp_path):
 def test_egress_golden_all_withheld_no_cloud_call(monkeypatch, tmp_path):
     """When ALL notes are withheld, runtime.cloud.complete must never be called."""
     _save_home(monkeypatch, tmp_path)
-    secret_id = cli._save("SECRET local banking PIN 9999", "proj", embed=False, local_only=True)
+    secret_id = notes._save("SECRET local banking PIN 9999", "proj", embed=False, local_only=True)
     secret_row = (secret_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [secret_row])
     monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {"require_approval": False, "cloud_provider": "claude"}))
@@ -5958,8 +5958,8 @@ def test_egress_golden_all_withheld_no_cloud_call(monkeypatch, tmp_path):
 def test_egress_golden_identity_wall_withheld(monkeypatch, tmp_path):
     """Note owned by 'work' identity must not reach cloud when querying as 'personal'."""
     _save_home(monkeypatch, tmp_path)
-    clean_id = cli._save("safe content about databases", "proj", embed=False)
-    work_id = cli._save("WORK SECRET confidential memo", "proj", embed=False, identities=["work"])
+    clean_id = notes._save("safe content about databases", "proj", embed=False)
+    work_id = notes._save("WORK SECRET confidential memo", "proj", embed=False, identities=["work"])
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     work_row = (work_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{work_id}.md", "snip", None, None, None)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [clean_row, work_row])
@@ -5977,8 +5977,8 @@ def test_egress_golden_identity_wall_withheld(monkeypatch, tmp_path):
 def test_egress_golden_local_only_project_withheld(monkeypatch, tmp_path):
     """Note in a local_only_projects project must not reach cloud."""
     _save_home(monkeypatch, tmp_path)
-    clean_id = cli._save("safe content about databases", "proj", embed=False)
-    secret_id = cli._save("classified project notes", "secret-proj", embed=False)
+    clean_id = notes._save("safe content about databases", "proj", embed=False)
+    secret_id = notes._save("classified project notes", "secret-proj", embed=False)
     clean_row = (clean_id, "proj", "2026-01-01T00:00:00+00:00", f"memory/{clean_id}.md", "snip", None, None, None)
     secret_row = (secret_id, "secret-proj", "2026-01-01T00:00:00+00:00", f"memory/{secret_id}.md", "snip", None, None, None)
     monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [clean_row, secret_row])
@@ -7007,7 +7007,7 @@ def test_disclosure_gate_withholds_ctm_librarian(monkeypatch, tmp_path):
     """Gate must block a note in kage-ctm-librarian (always-local set)."""
     h = _save_home(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("x")))
-    mem_id = cli._save("ctm precedent note", "kage-ctm-librarian")
+    mem_id = notes._save("ctm precedent note", "kage-ctm-librarian")
     cfg = runtime.config.data
     allowed, withheld, _ = cli._disclosure_gate([_fake_row(mem_id, "kage-ctm-librarian")], cfg)
     assert allowed == []
@@ -7527,7 +7527,7 @@ def test_save_applies_chokepoint_to_frontmatter_and_db(monkeypatch, tmp_path):
         "identities": [{"label": "personal-us", "class": "normal", "group": "personal", "accounts": [], "arm_overrides": {}}]
     }))
     monkeypatch.setattr(cli, "_embed", lambda *a, **kw: (_ for _ in ()).throw(cli.OllamaUnavailable("down")))
-    mem_id = cli._save("some note body", "proj", identities=["personal-us"])
+    mem_id = notes._save("some note body", "proj", identities=["personal-us"])
     md_path = h / "memory" / f"{mem_id}.md"
     assert "  - personal" in md_path.read_text()
     assert "  - personal-us" not in md_path.read_text()
@@ -7543,7 +7543,7 @@ def test_save_raises_on_read_only_identity(monkeypatch, tmp_path):
         "identities": [{"label": "family", "class": "read-only", "accounts": [], "arm_overrides": {}}]
     }))
     with pytest.raises(kage_identity.ReadOnlyIdentityError):
-        cli._save("note", "proj", identities=["family"])
+        notes._save("note", "proj", identities=["family"])
 
 
 def test_mcp_remember_blocks_read_only_identity(monkeypatch, tmp_path):
@@ -7591,7 +7591,7 @@ def test_mcp_remember_resolves_identity_group(monkeypatch, tmp_path):
 
 def test_identity_repair_dry_run_no_changes(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
-    mem_id = cli._save("a note", "proj", embed=False, identities=["personal"])
+    mem_id = notes._save("a note", "proj", embed=False, identities=["personal"])
     result = CliRunner().invoke(cli.app, ["identity", "repair", "--dry-run"])
     assert result.exit_code == 0
     assert "No orphaned identity tags found" in result.output
@@ -7599,14 +7599,14 @@ def test_identity_repair_dry_run_no_changes(monkeypatch, tmp_path):
 
 def test_doctor_identity_check_passes_with_no_orphans(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
-    cli._save("a note", "proj", embed=False, identities=["personal"])
+    notes._save("a note", "proj", embed=False, identities=["personal"])
     result = CliRunner().invoke(cli.app, ["doctor"])
     assert "✓ identity tags canonical" in result.output
 
 
 def test_doctor_identity_check_fails_loudly_on_corrupt_registry(monkeypatch, tmp_path):
     h = _save_home(monkeypatch, tmp_path)
-    cli._save("a note", "proj", embed=False, identities=["personal"])
+    notes._save("a note", "proj", embed=False, identities=["personal"])
     (h / "identities.json").write_text("{not valid json at all")
     result = CliRunner().invoke(cli.app, ["doctor"])
     assert result.exit_code == 1
@@ -7962,9 +7962,9 @@ def test_code_runtime_error_exits_1(monkeypatch, tmp_path):
 
 def test_kage_status_excludes_other_identity_notes(monkeypatch, tmp_path):
     _mcp_home(monkeypatch, tmp_path)
-    cli._save("personal note one", "projA", embed=False, identities=["personal"])
-    cli._save("personal note two", "projA", embed=False, identities=["personal"])
-    cli._save("school secret note", "projSchool", embed=False, identities=["school"])
+    notes._save("personal note one", "projA", embed=False, identities=["personal"])
+    notes._save("personal note two", "projA", embed=False, identities=["personal"])
+    notes._save("school secret note", "projSchool", embed=False, identities=["school"])
     result = mcp_server.kage_status(identity="personal")
     assert result["memory_count"] == 2
     assert "projA" in result["projects"]
@@ -7989,7 +7989,7 @@ def test_concurrent_writes_no_database_locked_error(monkeypatch, tmp_path):
     def _writer(i):
         for j in range(5):
             try:
-                cli._save(f"stress note {i}-{j}", "stress", embed=False, identities=["personal"])
+                notes._save(f"stress note {i}-{j}", "stress", embed=False, identities=["personal"])
             except Exception as e:
                 errors.append(e)
     threads = [threading.Thread(target=_writer, args=(i,)) for i in range(4)]

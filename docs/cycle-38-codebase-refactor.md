@@ -328,7 +328,7 @@ destination was wrong: no such symbol exists there; real home is a new
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low — **DONE, 2026-08-25, see execution report below** |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low — **DONE, 2026-08-25, see execution report below** |
 | 10 | `_reindex_force` (85 real lines, was stated 87), `_reindex_pending` (57 real lines, individually named for the first time in v4 — previously only referenced collectively), `_reindex_run` (**already a 2-line shim, v4 — extracted by Cycle 35 before this pitch was even drafted**) | **new `index.py`** | med (**webapi imports `_reindex_run`** — repoint in same commit) — real work is `_reindex_force`/`_reindex_pending` only — **DONE, 2026-08-25, see execution report below** |
-| 11 | `_save` (97 lines, was stated 99) | `notes.py` | high (119 patches) — but **not** the worst; it's a leaf-ish writer. Still: alone, own commit. |
+| 11 | `_save` (97 lines, was stated 99) | `notes.py` | high (119 patches, re-derived to **138** — see execution report) — but **not** the worst; it's a leaf-ish writer. Still: alone, own commit. — **DONE, 2026-08-25, see execution report below; Phase 1 (Steps 1-11) is now COMPLETE** |
 
 Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provider`, `_write_audit` self-stamping `ts`) since these are the same files being touched.
 
@@ -1361,6 +1361,116 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > `coll.add(...)`, confirmed both `webapi._reindex_run is index._reindex_run`
 > and `cli._reindex_run is index._reindex_run` are `True` (same singleton
 > function object reachable from both external readers).
+
+> **Step 11 execution report (2026-08-25) — the last symbol move of Phase 1;
+> "97 real lines" confirmed exact. Re-derived patch count: 138 total
+> references (132 `test_cli.py`, 3 `test_cli_surface_guard.py`, 3
+> `eval_retrieval.py`), all direct calls — ZERO monkeypatch sites for `_save`
+> itself** (unlike Step 6's cluster, nothing ever mocks `_save` — every test
+> calls it directly to seed real data, so this step had no patch-effectiveness
+> risk of its own, only sheer call-site volume). The pitch's "119 patches"
+> figure was stale/from an earlier drift snapshot; re-run via
+> `cli_patch_inventory.py _save` per this cycle's own invariant-enumeration
+> rule rather than trusted from the doc.
+>
+> `_save` moved verbatim to `notes.py`, keeping its underscore prefix
+> (matching `notes.py`'s own existing `_read_body`/`_read_section`
+> convention — the same "home module's convention wins" rule as Steps 6/9).
+> `_get_chroma`/`_embed`/`_chunk_note` stay `cli.py` residents as established;
+> `_save` reaches them via the same lazy `from kage import cli as _cli`
+> call-back pattern now used a third time in this refactor (after
+> `retrieval.py` and `index.py`) — confirmed necessary, not just consistent
+> style: 149 combined `monkeypatch.setattr(cli, "_get_chroma"/"_embed"/
+> "_chunk_note", ...)` sites across the test suite rely on `_save` observing
+> those patches.
+>
+> **A genuine circular-import constraint surfaced here that hadn't come up in
+> any earlier step**: `_save`'s original body did `mem_id = _session._new_id()`
+> as a plain call against cli.py's own module-level `from kage import session
+> as _session` import. `notes.py` cannot import `session` at module level,
+> because `session.py` imports `privacy` at ITS module level, and `privacy.py`
+> already imports `notes` at ITS module level — a module-level `notes → session`
+> import would close a real cycle (`notes → session → privacy → notes`).
+> Fixed with a lazy `from kage import session as _session` placed inside
+> `_save`'s own body, alongside the (already-lazy in the original)
+> `from kage import identity as _identity_mod` — both were local imports in
+> the pre-move code already, so only `session` needed the *reason* for
+> staying lazy to be identified and stated, not a change in mechanism. Found
+> and fixed before writing any code (by mapping the actual import graph
+> module-by-module), not by a circular-import crash during testing.
+>
+> **`_save` is the first Phase-1 symbol with a real external reader outside
+> the `engine.py`/`mcp_server.py`/`serve.py` trio's already-covered union**:
+> `mcp_server.py`'s `kage_remember` MCP tool called `_cli._save(...)`
+> directly. Unlike Step 10's `_reindex_run` (where `webapi.py` needed a
+> brand-new `from kage.index import _reindex_run` import line),
+> `mcp_server.py` already imported `notes` directly for unrelated reasons —
+> so this needed only a one-line call-site repoint
+> (`_cli._save(...)` → `_notes._save(...)`), no new import. Deliberately did
+> **not** add a new tracked list (mirroring `WEBAPI_INDEX_IMPORTS`/
+> `SCOUT_RETRIEVAL_IMPORTS`) for this: those exist specifically because
+> scout.py/webapi.py have narrow, single-purpose import subsets worth
+> tracking in isolation; `mcp_server.py` is one of the three broad importers
+> `CLI_X_SYMBOLS` already exists to cover, and it imports 7 modules broadly
+> already — adding a dedicated list for one relocated symbol inside an
+> already-broad importer doesn't match why those two narrow lists exist.
+> `_save` itself dropped from `CLI_X_SYMBOLS` (16 → 15, comment added
+> documenting why, following every prior step's precedent).
+>
+> Two stale-comment fixes found and corrected in the same pass (not by cold
+> review — found via a full-repo grep sweep before committing, per this
+> cycle's own discipline): `librarian.py`'s "`state mirrors cli.py _save()
+> convention`" comment → `notes._save()`; `cli.py`'s own `kage.chunk`
+> re-export comment, which claimed `_save`/`reindex` as "in-module callers"
+> of `_chunk_note" — both are gone from cli.py now, so the comment was
+> rewritten to name the real reach-back callers (`notes._save`,
+> `index._reindex_force`/`_reindex_pending`) instead.
+>
+> **A real, executable break found outside `src/`/`tests/`, by grepping the
+> whole repo rather than stopping at those two directories** (the same
+> lesson Step 7's cold review taught with `scripts/probes/*.py`, generalized
+> here to a location that isn't `scripts/probes/` at all):
+> `scripts/cockpit_live_test.py`'s `mknote()` helper and
+> `docs/cockpit-live-test-runbook.md`'s matching manual runbook snippet both
+> shell out to `uv run python -c "from kage import cli, librarian; nid =
+> cli._save(...)"` — a real, executable command that would have started
+> failing with `AttributeError: module 'kage.cli' has no attribute '_save'`
+> the next time either was actually run, silently (the runbook is manual
+> copy-paste; the script's own error handling would have surfaced it, but
+> only on next use, long after this commit). Both fixed directly (neither
+> file is `scripts/probes/`, but both are dev-tooling/manual-runbook
+> material, not gated production code — the same reasoning Step 7 applied).
+>
+> Full suite: 1488/1488 green (one frozen-count assertion,
+> `len(CLI_X_SYMBOLS) == 16`, needed updating to `15` in the same commit —
+> caught immediately by the first full-suite run, not missed). `ruff check`
+> across all eight touched files: 169 pre-existing errors, confirmed via
+> `git stash`/`git stash pop` diff to be the exact unchanged baseline (same
+> count before and after). Live end-to-end smoke tests against a real temp
+> `~/.kage` home: `kage remember` round-tripped through
+> `cli.remember` → `notes._save` → back into `cli._chunk_note`/`cli._embed`/
+> `cli._get_chroma`; confirmed `hasattr(cli, "_save")` is now `False` and
+> `hasattr(notes, "_save")` is `True`; and `mcp_server`'s real
+> `kage_remember` MCP tool function invoked directly (with
+> `mcp_allow_writes` set), confirmed it reaches `notes._save` and returns
+> `{"saved": True, ...}` with a real written note id.
+>
+> **Phase 1 (B7.4, Steps 1-11) is now fully COMPLETE.** All eleven planned
+> symbol/cluster moves off `cli.py` have landed, each independently
+> cold-reviewed and committed. Phase 2 (B7.5 — splitting `cli.py`'s commands
+> into a package) is next, not yet started.
+>
+> Independent cold review found one real issue: the `CLI_X_SYMBOLS` comment
+> block's first draft referenced a `MCP_SERVER_NOTES_IMPORTS` tracked list "below"
+> that was never actually added (a leftover from an earlier draft of the
+> reasoning, before the decision not to add one was finalized) — fixed by
+> rewriting the comment to state the real reasoning (why no new list is
+> warranted here, unlike Step 6e/10's narrow-importer lists) and name the
+> real effectiveness coverage instead (`test_mcp_remember_write_gate_on`,
+> confirmed by name to exist in `test_cli.py`). The review independently
+> verified that test really does exercise `mcp_server.kage_remember` for
+> real and would surface an `AttributeError` if the `notes._save` binding
+> broke — no coverage gap, just a dangling forward-reference in the comment.
 
 ### B7.5 Phase 2 — move the commands into a package
 

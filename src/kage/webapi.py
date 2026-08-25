@@ -27,9 +27,7 @@ from kage import monitor as _monitor
 from kage import observe as _observe
 from kage import runtime as _runtime
 from kage import warm as _warm
-from kage.cli import (
-    _reindex_run,
-)
+from kage.index import _reindex_run
 from kage.privacy import _write_audit
 
 _FREE_TIER_REQ_CAP_PER_DAY = 50  # ponytail: OpenRouter free-tier req cap; not in API; upgrade: poll /api/v1/keys when exposed

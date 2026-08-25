@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typer.testing import CliRunner
 
-from kage import cli, identity, retrieval, runtime
+from kage import cli, identity, index, retrieval, runtime
 from kage.config import Config
 from kage.store import Store
 
@@ -99,11 +99,17 @@ SCOUT_IMPORTS = ["_disclosure_gate"]
 # `from kage.retrieval import _search`
 SCOUT_RETRIEVAL_IMPORTS = ["_search"]
 
-# webapi.py's narrower direct import (Cycle 36) -- _connect dropped, Step 2
+# webapi.py's narrower direct import (Cycle 36) -- _connect dropped, Step 2;
+# _reindex_run dropped, Step 10 -- webapi.py now imports it as
+# `from kage.index import _reindex_run` instead (see WEBAPI_INDEX_IMPORTS).
 WEBAPI_IMPORTS = [
-    "_reindex_run", "KAGE_HOME", "MEMORY_DIR", "INDEX_DIR",
+    "KAGE_HOME", "MEMORY_DIR", "INDEX_DIR",
     "DB_PATH", "CONFIG_PATH",
 ]
+
+# webapi.py's narrower direct import from the new index.py, new as of Step 10:
+# `from kage.index import _reindex_run`
+WEBAPI_INDEX_IMPORTS = ["_reindex_run"]
 
 
 def test_cli_x_symbol_union_present():
@@ -125,6 +131,11 @@ def test_scout_retrieval_import_surface_present():
 def test_webapi_import_surface_present():
     missing = [s for s in WEBAPI_IMPORTS if not hasattr(cli, s)]
     assert missing == [], f"webapi.py's direct cli imports missing: {missing}"
+
+
+def test_webapi_index_import_surface_present():
+    missing = [s for s in WEBAPI_INDEX_IMPORTS if not hasattr(index, s)]
+    assert missing == [], f"webapi.py's direct index imports missing: {missing}"
 
 
 def test_embed_patch_reaches_search(monkeypatch, tmp_path):

@@ -327,7 +327,7 @@ destination was wrong: no such symbol exists there; real home is a new
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work — **DONE, 2026-08-25, see execution report below** |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low — **DONE, 2026-08-25, see execution report below** |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low — **DONE, 2026-08-25, see execution report below** |
-| 10 | `_reindex_force` (85 real lines, was stated 87), `_reindex_pending` (57 real lines, individually named for the first time in v4 — previously only referenced collectively), `_reindex_run` (**already a 2-line shim, v4 — extracted by Cycle 35 before this pitch was even drafted**) | **new `index.py`** | med (**webapi imports `_reindex_run`** — repoint in same commit) — real work is `_reindex_force`/`_reindex_pending` only |
+| 10 | `_reindex_force` (85 real lines, was stated 87), `_reindex_pending` (57 real lines, individually named for the first time in v4 — previously only referenced collectively), `_reindex_run` (**already a 2-line shim, v4 — extracted by Cycle 35 before this pitch was even drafted**) | **new `index.py`** | med (**webapi imports `_reindex_run`** — repoint in same commit) — real work is `_reindex_force`/`_reindex_pending` only — **DONE, 2026-08-25, see execution report below** |
 | 11 | `_save` (97 lines, was stated 99) | `notes.py` | high (119 patches) — but **not** the worst; it's a leaf-ish writer. Still: alone, own commit. |
 
 Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provider`, `_write_audit` self-stamping `ts`) since these are the same files being touched.
@@ -1290,6 +1290,77 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > module docstring still said only "Registry CRUD for ~/.kage/identities.json"
 > after gaining two data-migration functions that aren't registry CRUD —
 > fixed in the same commit.
+
+> **Step 10 execution report (2026-08-25) — the first Step to create a
+> brand-new module (`index.py`) since Step 7's `answer.py`; both line counts
+> confirmed exact (85 and 57), the 2-line `_reindex_run` shim claim also
+> confirmed exact.** All three of `_reindex_force`/`_reindex_pending`/
+> `_reindex_run` moved verbatim to the new `src/kage/index.py`, keeping their
+> underscore prefix — unlike Step 9's `identity.py` (which had an existing
+> no-underscore public convention to match), a brand-new module has no
+> established convention of its own, so this follows the majority precedent
+> from Steps 6-7 (`retrieval.py`, `answer.py`) instead: keep the underscore,
+> since these remain internal implementation helpers, not a stable public API.
+>
+> **`_get_chroma`/`_embed`/`_chunk_note` all stay in `cli.py`** (never part of
+> this move — `_get_chroma`/`_embed` were already established as permanent
+> `cli.py` residents by Step 6d's reasoning; `_chunk_note` itself actually
+> lives in `chunk.py` but is re-exported into `cli.py`'s own namespace by
+> bare-name import, "used via cli.* in tests" per that import block's own
+> comment). `index.py`'s two real functions reach all three via a single lazy
+> `from kage import cli as _cli` import at the top of each function body —
+> the same established call-back pattern `retrieval.py` already uses for
+> `_get_chroma`/`_embed`. This wasn't optional for `_chunk_note`: a real test
+> (`test_reindex_force_chunk_insert_failure_propagates`) monkeypatches
+> `cli._chunk_note` and expects `reindex --force`'s effective behavior to
+> change — had `index.py` instead done a direct module-level `from kage.chunk
+> import _chunk_note`, that binding would never see the patch (module
+> singletons mean `cli._chunk_note` and a fresh direct import are the same
+> function object only until something monkeypatches the `cli` attribute
+> specifically), silently breaking that test's real intent even though the
+> test would likely still nominally "pass or fail" for an unrelated reason.
+> Caught before writing any code, by checking test-patch shapes before
+> migrating (per this cycle's own established discipline), not by a
+> follow-up fix.
+>
+> **`_reindex_run` is the one symbol here with a real external reader**:
+> `webapi.py` imported it directly from `cli.py` (`from kage.cli import
+> (_reindex_run,)`) — repointed to `from kage.index import _reindex_run` in
+> the same commit, per the pitch's own explicit note. `cli.py`'s own
+> `reindex` command (the only other caller) now imports `_reindex_run` by
+> bare name from `kage.index`, added to its existing `from kage.router
+> import ...` style import block — `_reindex_force`/`_reindex_pending`
+> themselves needed NO import into `cli.py` at all, since nothing outside
+> `index.py`'s own `_reindex_run` ever called them directly (confirmed via
+> grep: their only two callers were each other, both now co-resident in the
+> same new module).
+>
+> `tests/test_cli_surface_guard.py` updated to match: `_reindex_run` dropped
+> from `WEBAPI_IMPORTS` (which now documents only `cli.py`'s own surface) and
+> a new `WEBAPI_INDEX_IMPORTS = ["_reindex_run"]` + `test_webapi_index_import_surface_present`
+> added, mirroring Step 6e's `SCOUT_RETRIEVAL_IMPORTS` precedent exactly for
+> the same reason: a symbol whose real external reader moved to importing
+> from a different module needs its own tracked list, not silent removal.
+> This is a genuinely new test function (1487 → 1488), so README.md/CLAUDE.md's
+> AST-enforced test-count lines were updated in the same commit (1484 → 1485
+> tests; `test_cli_surface_guard.py`'s own tree-entry count bumped 7 → 8 and
+> repositioned in the count-descending list, right after `test_sensitive.py`).
+>
+> No missed reference shape this time (0 direct calls, 0 monkeypatch sites for
+> `_reindex_force`/`_reindex_pending` themselves in any test file — every
+> existing test exercises them exclusively through the real `reindex --force`
+> CLI command via `CliRunner`, never a direct function call). Full suite:
+> 1488/1488 green. `ruff check` on all four touched source files: 2
+> pre-existing errors, confirmed via `git stash`/`git stash pop` diff to be
+> byte-identical to the baseline (only line-number shifts from the new import
+> line, no new finding). Live end-to-end smoke test against a real temp
+> `~/.kage` home, with `cli._get_chroma`/`cli._embed` patched to a fake
+> in-memory collection: `remember` → `reindex --force` round-tripped
+> correctly through `cli.reindex` → `index._reindex_run` →
+> `index._reindex_force` → back into `cli._chunk_note`/`cli._embed` →
+> `coll.add(...)`, confirmed both `webapi._reindex_run is index._reindex_run`
+> and `cli._reindex_run is index._reindex_run` are `True` (same singleton
+> function object reachable from both external readers).
 
 ### B7.5 Phase 2 — move the commands into a package
 

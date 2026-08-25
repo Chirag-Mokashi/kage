@@ -30,6 +30,7 @@ from kage import session as _session
 
 # CloudError + DEFAULT_PROVIDERS now live in kage.cloud (Cycle 12 Slice 1); re-export so
 # cli.CloudError / cli.DEFAULT_PROVIDERS stay the public/test surface.
+from kage.cli.commands import mcp as _mcp_cmds
 from kage.cli.commands import privacy as _privacy_cmds
 from kage.cloud import DEFAULT_PROVIDERS, CloudError
 from kage.context import _read_active, _resolve_context, _write_active
@@ -43,8 +44,7 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
-_mcp_app = typer.Typer(help="MCP server commands.")
-app.add_typer(_mcp_app, name="mcp")
+app.add_typer(_mcp_cmds._mcp_app, name="mcp")
 
 _arm_app = typer.Typer(help="Arm (MCP client) commands.")
 app.add_typer(_arm_app, name="arm")
@@ -1563,25 +1563,6 @@ def serve() -> None:
     _require_init()
     from kage import serve as _serve
     _serve.run(runtime.config.data)
-
-
-@_mcp_app.command("serve")
-def mcp_serve(identity: str = typer.Option(None, "--identity", help="Bind this MCP server process to a single identity -- never inferred, only ever this exact value for the process lifetime."), project: str = typer.Option(None, "--project", help="Bind this MCP server process to a single project scope (optional; requires --identity).")) -> None:
-    """Start the kage MCP server (stdio transport — for Claude Code, Antigravity 2.0, etc.)."""
-    _require_init()
-    if project is not None and identity is None:
-        typer.echo("--project requires --identity — a project-only bind is ambiguous.", err=True)
-        raise typer.Exit(code=1)
-    if identity is not None:
-        from kage import context as _context
-        _context._set_server_bind(identity, project)
-        _write_audit({"ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"), "type": "mcp_serve_launched", "identity": identity, "project": project})
-    try:
-        from kage.mcp_server import mcp as _mcp
-    except ImportError:
-        typer.echo("MCP not installed — run: pip install 'mcp[cli]'", err=True)
-        raise typer.Exit(code=1)
-    _mcp.run(transport="stdio")
 
 
 @app.command("code")

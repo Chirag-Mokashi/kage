@@ -1482,6 +1482,74 @@ Only after Phase 1 (commands no longer drag substrate with them). `cli.py` → p
 
 > **Non-negotiable:** `cli.app` is used **297 times** in tests as of the 2026-08-24 re-audit (was 283 in July — see the v3.1 correction in §B7.2; `CliRunner().invoke(cli.app, …)`). The package `__init__.py` MUST expose the fully-assembled `app`. This is the single highest-blast-radius symbol in the split.
 
+### B7.5a Phase 2a (2026-08-25) — refined scope: sub-apps only, root commands deferred
+
+Planned in a dedicated plan-mode session (two independent subagent cold-review passes on
+the plan itself before any code moved — the first two attempts crashed on an account
+session-usage limit mid-review; re-verified directly by the planning session instead, then
+a third subagent pass succeeded and found 4 more real issues, all fixed before execution).
+Re-derived `cli.py`'s real size at execution time: **2502 lines** (was 3048/3136 at various
+earlier audit points in this doc — Phase 1's 11 steps already pulled substantial substrate
+out before Phase 2 was ever reached).
+
+**Scope, deliberately narrower than B7.5's original sketch above:** only the 11 Typer
+sub-apps move (`privacy`, `mcp`, `allow`, `sensitive`, `scout`, `arm`, `websearch`,
+`calendar`, `identity`, `librarian`, `monitor`) — root commands (`ask`/`chat`/`doctor`/
+`status`/`learn`/etc.) are explicitly deferred. Primary reason: measured, not assumed —
+`_session_approvals` (a module-level mutable dict, 9 monkeypatch sites, the single nastiest
+re-export trap in this whole split) is confined entirely to `ask` (lines 618-964) and
+touches zero sub-apps. B1a (converging `cli.ask`/`mcp_server.kage_ask` onto
+`engine.answer_once`) is a secondary, non-blocking reason to sequence root commands later,
+not the load-bearing one — B7.6 already establishes B7 as a pure zero-behavior-change move,
+so root commands could in principle move verbatim before B1a lands; this plan just doesn't
+choose to bundle that risk in here.
+
+**Order (ascending line count, two named bootstrap exceptions):** `privacy`(38) →
+`mcp`(17, pulled ahead of its actual size rank specifically to prove the harder `_cli.`
+reach-back pattern early, on the smallest possible body) → `allow`(38) → `sensitive`(40) →
+`scout`(46) → `arm`(55) → `websearch`(65) → `calendar`(72) → `identity`(140) →
+`librarian`(142) → `monitor`(154). A 12th, final commit syncs README.md/CLAUDE.md and
+retires `WEBAPI_IMPORTS`/`test_webapi_import_surface_present` (confirmed stale: `webapi.py`
+imports nothing from `kage.cli` since Phase 1 Step 10 repointed its last symbol to
+`kage.index`).
+
+**Re-verified independently, live, before any step executed** (not just reasoned about):
+10 of 11 sub-apps reference zero monkeypatched `cli` helpers (grepped the real line ranges
+for `_embed`/`_get_chroma`/`_chunk_note`/`_write_audit`/`_disclosure_gate`/`_detect_arms`/
+`_call_arm`/`_require_init`/`_disp`/`_resolve_context` and 16 more names) — only `mcp`
+touches any (`_require_init` ×1, `_write_audit` ×1); `python -m kage.cli` genuinely requires
+a `cli/__main__.py` once `cli.py` becomes a package (live-tested: fails with `'pkg' is a
+package and cannot be directly executed` without one); a package-level PEP 562
+`__getattr__` behaves identically to a module's (live-tested with a minimal repro); the
+`mcp` reach-back's specific asymmetry — a submodule lazily importing back into its own
+still-initializing parent package's `__init__.py`, not a flat sibling module like Phase 1's
+cases — is safe because the lazy import only executes at call time, after the package's own
+module-level code has already finished (live-tested). 7 of the 11 new command-module
+basenames (`privacy`, `sensitive`, `scout`, `websearch`, `identity`, `librarian`, `monitor`)
+intentionally shadow an existing unrelated top-level domain module of the same name; safe
+by Python's full-dotted-path import resolution, and every existing command body already
+reaches its same-named domain module via the safe aliased-absolute form, which travels with
+the verbatim move unchanged.
+
+> **Step 0 execution report (2026-08-25) — package conversion, zero command moves.**
+> `git mv src/kage/cli.py src/kage/cli/__init__.py`; added empty
+> `src/kage/cli/commands/__init__.py`; added `src/kage/cli/__main__.py`
+> (`from kage.cli import app` + `if __name__ == "__main__": app()`); removed the now-dead
+> `if __name__ == "__main__": app()` guard from the tail of `__init__.py` (redundant once
+> `__main__.py` owns that responsibility — kept it would have silently misled a reader into
+> thinking `-m kage.cli` runs it, when only `__main__.py` does). Zero other content changes
+> — this step is a pure structural move. Full suite: **1488/1488 green on the first run**, no
+> missed reference. `ruff check` before/after: 1 pre-existing error, byte-identical (`git
+> stash`/`git stash pop` comparison). Live verification beyond the suite: `python -m
+> kage.cli doctor` exits 0 against the real `~/.kage`; `kage --help` lists all 11 sub-apps;
+> `from kage.cli import app, DB_PATH` resolves both the assembled Typer app and the PEP 562
+> path-constant shim correctly through the new package boundary.
+>
+> Independent cold review found one real (minor) issue outside the diff's own scope:
+> `CHEATSHEET.md:110`'s "Where things live" quick-reference still pointed at the now-gone
+> literal path `~/Projects/kage/src/kage/cli.py` — fixed to `~/Projects/kage/src/kage/cli/`
+> in this commit, since it's a human-facing doc nobody else was slated to sync.
+
 ### B7.6 Test discipline (the "correctly and tested" bar)
 
 - **Full suite green after EVERY step** — never batch two moves into one commit.

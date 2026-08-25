@@ -2496,7 +2496,3 @@ def identity_repair(dry_run: bool = typer.Option(False, "--dry-run", "-n", help=
         else f"\n{result['notes_repaired']} note(s) repaired."
     )
     typer.echo(summary)
-
-
-if __name__ == "__main__":  # pragma: no cover
-    app()

@@ -107,5 +107,5 @@ git switch -c cycle-N    # start a new cycle branch
 ## Where things live
 - **Your notes** — `~/.kage/memory/*.md`  (plain markdown — yours, 100% local)
 - **Index** — `~/.kage/indexes/kage.db`  (derived; rebuildable from the markdown)
-- **The code** — `~/Projects/kage/src/kage/cli.py`
+- **The code** — `~/Projects/kage/src/kage/cli/` (CLI entry point + sub-app commands)
 - **Config** — `~/.kage/config.json`  (set `model`, `ollama_url`, `cloud_provider`, `providers`)

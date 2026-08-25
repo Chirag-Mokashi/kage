@@ -326,7 +326,7 @@ destination was wrong: no such symbol exists there; real home is a new
 — DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines — **DONE, 2026-08-25, see execution report below**) · 6d `_search_vec` (40 real lines — **DONE, 2026-08-25, see execution report below**) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here — **DONE, 2026-08-25, see execution report below; ALL of Step 6 is now COMPLETE**) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work — **DONE, 2026-08-25, see execution report below** |
 | 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low — **DONE, 2026-08-25, see execution report below** |
-| 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
+| 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low — **DONE, 2026-08-25, see execution report below** |
 | 10 | `_reindex_force` (85 real lines, was stated 87), `_reindex_pending` (57 real lines, individually named for the first time in v4 — previously only referenced collectively), `_reindex_run` (**already a 2-line shim, v4 — extracted by Cycle 35 before this pitch was even drafted**) | **new `index.py`** | med (**webapi imports `_reindex_run`** — repoint in same commit) — real work is `_reindex_force`/`_reindex_pending` only |
 | 11 | `_save` (97 lines, was stated 99) | `notes.py` | high (119 patches) — but **not** the worst; it's a leaf-ish writer. Still: alone, own commit. |
 
@@ -1232,6 +1232,64 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > this was a pure rebind, not a behavior change. Full suite re-ran green
 > (1487/1487); `ruff check` confirmed the pre-existing 141-error baseline is
 > unchanged (`git stash` comparison, same count before and after).
+
+> **Step 9 execution report (2026-08-25) — genuinely low-risk, both stated
+> line counts confirmed exact (43 and 83).** `_migrate_identity_axis` and
+> `_repair_identity_tags` moved verbatim from `cli.py` to `identity.py`,
+> renamed to `migrate_identity_axis`/`repair_identity_tags` (dropping the
+> leading underscore) to match `identity.py`'s own existing public-function
+> convention (`load_identities`, `get_identity`, `active_class`, `allowed_note_ids`
+> etc. all carry no underscore; only its one internal helper `_stores_dir`
+> does) — the same "home module's convention wins" rule Step 6b already
+> established for `allowed_note_ids`.
+>
+> Both functions already used `runtime.store.connect()`/`runtime.config.X`
+> and (in `_repair_identity_tags`'s case) a lazy `from kage import identity as
+> _id` to call `_id.get_identity(...)` on itself from outside its own module —
+> once moved, that becomes a plain same-module `get_identity(identity)` call,
+> a real simplification, not just a relocation. `identity.py` already imports
+> `runtime` lazily per-function (never at module level, to avoid a circular
+> import back from `runtime.py`), so both new functions follow that exact
+> existing pattern rather than introducing a new one. Added one new
+> module-level import identity.py needed for the first time: `import re`
+> (used by `repair_identity_tags`'s frontmatter regex).
+>
+> cli.py's two callers were repointed: the `migrate` command (previously
+> called the bare local name `_migrate_identity_axis(...)`) now does `from
+> kage import identity as _id` + `_id.migrate_identity_axis(...)`; the
+> `identity repair` command already had `_id` imported (it needed
+> `_id.RegistryCorruptError` for its except-clause) and its
+> `_repair_identity_tags(...)` call became `_id.repair_identity_tags(...)`
+> in place — a rename, not a new import.
+>
+> Inventory re-run independently (`cli_patch_inventory.py
+> _migrate_identity_axis _repair_identity_tags`): 4 direct calls, 0
+> monkeypatch sites for `_migrate_identity_axis`, all in `test_cli.py`,
+> repointed to `kage_identity.migrate_identity_axis(...)` (that alias already
+> existed in `test_cli.py`'s import line — no new import needed there).
+> **`_repair_identity_tags` had zero references anywhere in `tests/` — a
+> pre-existing test-coverage gap, not something this step introduced or is
+> in scope to fix** (`identity_repair`'s CLI command has never had a direct
+> test; noting it here rather than silently leaving it undiscovered, per the
+> project's skeptical/fail-loud discipline, but not fixing it under this
+> step's mechanical-migration scope). A broader grep across `src/`, `tests/`,
+> `scripts/`, and `docs/` found only two other hits, both historical/dated
+> snapshot docs (`docs/cycle-12-modularity.md`, `docs/cycle-28.1-hotfix.md`)
+> that are deliberately not retroactively updated per this repo's own
+> doc-naming convention — left untouched.
+>
+> Full suite: 1487/1487 green on the first run (no missed reference shape
+> this time — likely because neither symbol had any monkeypatch sites to
+> miss). `ruff check` on the three touched files: 141 errors, confirmed via
+> the same pre-existing baseline as every prior step (no new regression).
+> Live end-to-end smoke test against a real temp `~/.kage` home: `kage
+> migrate --dry-run` and `kage identity repair --dry-run` both exit 0 and
+> produce correct output through the new `identity.py` location.
+>
+> Independent cold review found one real (cosmetic) issue: `identity.py`'s
+> module docstring still said only "Registry CRUD for ~/.kage/identities.json"
+> after gaining two data-migration functions that aren't registry CRUD —
+> fixed in the same commit.
 
 ### B7.5 Phase 2 — move the commands into a package
 

@@ -697,7 +697,7 @@ def test_search_embeddings_off_uses_wall(monkeypatch, tmp_path):
     assert "m3" not in ids
 
 
-# ── _migrate_identity_axis (Cycle 9, Step 3) ───────────────────────────────
+# ── identity.migrate_identity_axis (Cycle 9, Step 3; moved off cli.py Cycle 38 Phase 1 Step 9) ──
 
 def _mp_home(monkeypatch, tmp_path):
     h = tmp_path / ".kage"
@@ -714,7 +714,7 @@ def test_migrate_backfills_identity(monkeypatch, tmp_path):
     conn.execute("INSERT INTO memories(id, content_path, project, created_at) VALUES (?,?,?,?)", ("test-note", "memory/test-note.md", "proj1", "2026-01-01"))
     conn.commit()
     conn.close()
-    cli._migrate_identity_axis(dry_run=False)
+    kage_identity.migrate_identity_axis(dry_run=False)
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     assert "personal" in {row[0] for row in conn.execute("SELECT identity FROM memory_identities WHERE mem_id='test-note'")}
     assert "proj1" in {row[0] for row in conn.execute("SELECT project FROM memory_projects WHERE mem_id='test-note'")}
@@ -729,7 +729,7 @@ def test_migrate_dry_run_writes_nothing(monkeypatch, tmp_path):
     conn.execute("INSERT INTO memories(id, content_path, project, created_at) VALUES (?,?,?,?)", ("test-note", "memory/test-note.md", "proj1", "2026-01-01"))
     conn.commit()
     conn.close()
-    cli._migrate_identity_axis(dry_run=True)
+    kage_identity.migrate_identity_axis(dry_run=True)
     conn = sqlite3.connect(h / "indexes" / "kage.db")
     assert conn.execute("SELECT COUNT(*) FROM memory_identities").fetchone()[0] == 0
     conn.close()
@@ -744,11 +744,11 @@ def test_migrate_is_idempotent(monkeypatch, tmp_path):
     conn.execute("INSERT INTO memories(id, content_path, project, created_at) VALUES (?,?,?,?)", ("test-note", "memory/test-note.md", "proj1", "2026-01-01"))
     conn.commit()
     conn.close()
-    stats1 = cli._migrate_identity_axis(dry_run=False)
+    stats1 = kage_identity.migrate_identity_axis(dry_run=False)
     assert stats1["identities_added"] == 1
     assert stats1["projects_added"] == 1
     assert stats1["frontmatter_updated"] == 1
-    stats2 = cli._migrate_identity_axis(dry_run=False)
+    stats2 = kage_identity.migrate_identity_axis(dry_run=False)
     assert stats2["identities_added"] == 0
     assert stats2["projects_added"] == 0
     assert stats2["frontmatter_updated"] == 0

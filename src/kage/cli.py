@@ -1597,152 +1597,24 @@ def doctor() -> None:
         raise typer.Exit(code=1)
 
 
-def _migrate_identity_axis(dry_run: bool = False) -> dict:
-    conn = runtime.store.connect()
-    try:
-        if not dry_run:
-            cur1 = conn.execute("INSERT OR IGNORE INTO memory_identities(mem_id, identity) SELECT id, 'personal' FROM memories")
-            identities_added = cur1.rowcount
-            cur2 = conn.execute("INSERT OR IGNORE INTO memory_projects(mem_id, project) SELECT id, project FROM memories WHERE project IS NOT NULL AND project != ''")
-            projects_added = cur2.rowcount
-            conn.execute("UPDATE memories SET state = 'baseline' WHERE (project IS NULL OR project = '') AND state = 'scoped'")
-            conn.commit()
-        else:
-            identities_added = conn.execute("SELECT COUNT(*) FROM memories m WHERE NOT EXISTS (SELECT 1 FROM memory_identities mi WHERE mi.mem_id = m.id AND mi.identity = 'personal')").fetchone()[0]
-            projects_added = conn.execute("SELECT COUNT(*) FROM memories m WHERE m.project IS NOT NULL AND m.project != '' AND NOT EXISTS (SELECT 1 FROM memory_projects mp WHERE mp.mem_id = m.id AND mp.project = m.project)").fetchone()[0]
-    finally:
-        conn.close()
-
-    frontmatter_updated = 0
-    md_files = sorted(runtime.config.memory_dir.glob("*.md"))
-    for md_path in md_files:
-        text = md_path.read_text()
-        parts = text.split("---\n", 2)
-        if len(parts) < 3:
-            continue
-        front = parts[1]
-        if "identities:" in front:
-            continue
-        project_val = ""
-        for line in front.splitlines():
-            if line.startswith("project:"):
-                project_val = line[len("project:"):].strip()
-                break
-        state_val = "scoped" if project_val else "baseline"
-        new_front = front.rstrip("\n") + f"\nidentities:\n  - personal\nstate: {state_val}\n"
-        if not dry_run:
-            md_path.write_text("---\n" + new_front + "---\n" + parts[2])
-        frontmatter_updated += 1
-
-    return {
-        "notes": len(md_files),
-        "identities_added": identities_added,
-        "projects_added": projects_added,
-        "frontmatter_updated": frontmatter_updated,
-    }
-
-
 @app.command()
 def migrate(
     dry_run: bool = typer.Option(False, "--dry-run", "-n", help="Show what would change without writing."),
 ) -> None:
+    from kage import identity as _id
+
     if not dry_run:
         typer.echo("This will update frontmatter for all notes in ~/.kage/memory and populate the identity axis join tables.")
         typer.echo("Back up ~/.kage before proceeding.")
         if not typer.confirm("Continue?", default=False):
             raise typer.Exit()
-    stats = _migrate_identity_axis(dry_run=dry_run)
+    stats = _id.migrate_identity_axis(dry_run=dry_run)
     prefix = "[DRY RUN] " if dry_run else ""
     typer.echo(f"{prefix}Migration complete:")
     typer.echo(f"  notes found:          {stats['notes']}")
     typer.echo(f"  identities added:     {stats['identities_added']}")
     typer.echo(f"  projects added:       {stats['projects_added']}")
     typer.echo(f"  frontmatter updated:  {stats['frontmatter_updated']}")
-
-
-def _repair_identity_tags(dry_run: bool = False) -> dict:
-    """Migrate orphaned identity tags (a label used instead of its canonical
-    group — e.g. 'personal-us' instead of 'personal') to the canonical group,
-    in both memory_identities and note frontmatter. See Cycle 28.1."""
-    import re
-
-    from kage import identity as _id
-
-    conn = runtime.store.connect()
-    try:
-        identities = [row[0] for row in conn.execute(
-            "SELECT DISTINCT identity FROM memory_identities"
-        ).fetchall()]
-
-        orphans = {}
-        for identity in identities:
-            entry = _id.get_identity(identity)
-            canonical = entry.get("group", identity) if entry else identity
-            if canonical != identity:
-                orphans[identity] = canonical
-
-        orphan_tags = {}
-        mem_id_paths = {}  # mem_id -> content_path, deduped across all orphan tags
-        for identity in orphans:
-            rows = conn.execute(
-                "SELECT mi.mem_id, m.content_path FROM memory_identities mi "
-                "JOIN memories m ON m.id = mi.mem_id WHERE mi.identity = ?",
-                (identity,),
-            ).fetchall()
-            orphan_tags[identity] = len(rows)
-            for mem_id, content_path in rows:
-                mem_id_paths[mem_id] = content_path
-
-        if not dry_run:
-            for identity, canonical in orphans.items():
-                conn.execute(
-                    "INSERT OR IGNORE INTO memory_identities(mem_id, identity) "
-                    "SELECT mem_id, ? FROM memory_identities WHERE identity = ?",
-                    (canonical, identity),
-                )
-                conn.execute("DELETE FROM memory_identities WHERE identity = ?", (identity,))
-            conn.commit()
-    finally:
-        conn.close()
-
-    notes_repaired = 0
-    notes_to_repair = 0
-    ident_block_re = re.compile(r"identities:\n((?:  - .+\n)+)")
-
-    for mem_id, content_path in mem_id_paths.items():
-        file_path = runtime.config.home / content_path
-        try:
-            text = file_path.read_text()
-        except OSError:
-            continue
-
-        m = ident_block_re.search(text)
-        if not m:
-            continue
-
-        labels = [line[4:].strip() for line in m.group(1).splitlines()]
-        canonical_labels = []
-        for label in labels:
-            resolved = orphans.get(label, label)
-            if resolved not in canonical_labels:
-                canonical_labels.append(resolved)
-        new_block = "identities:\n" + "".join(f"  - {c}\n" for c in canonical_labels)
-
-        if new_block == m.group(0):
-            continue  # already canonical/deduped, nothing to change
-
-        if dry_run:
-            notes_to_repair += 1
-        else:
-            new_text = text[:m.start()] + new_block + text[m.end():]
-            file_path.write_text(new_text)
-            notes_repaired += 1
-
-    return {
-        "orphan_tags": orphan_tags,
-        "notes_repaired": notes_repaired,
-        "notes_to_repair": notes_to_repair,
-    }
 
 
 @app.command()
@@ -2854,7 +2726,7 @@ def identity_repair(dry_run: bool = typer.Option(False, "--dry-run", "-n", help=
     """Migrate orphaned identity tags (label used instead of canonical group) to their canonical group, in both DB and note frontmatter."""
     from kage import identity as _id
     try:
-        result = _repair_identity_tags(dry_run=dry_run)
+        result = _id.repair_identity_tags(dry_run=dry_run)
     except _id.RegistryCorruptError as e:
         typer.echo(f"[kage] identities.json is corrupt: {e}", err=True)
         raise typer.Exit(1)

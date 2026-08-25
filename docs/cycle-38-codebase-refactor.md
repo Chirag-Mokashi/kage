@@ -1550,6 +1550,50 @@ the verbatim move unchanged.
 > literal path `~/Projects/kage/src/kage/cli.py` — fixed to `~/Projects/kage/src/kage/cli/`
 > in this commit, since it's a human-facing doc nobody else was slated to sync.
 
+> **Steps 1-11 + final commit execution report (2026-08-25) — Phase 2a COMPLETE.**
+> All 11 sub-apps moved verbatim, in the planned order, one commit each, every step's own
+> independent subagent cold review passing clean on the first attempt (no fix-then-recommit
+> cycle needed at any step — a first for this refactor): `privacy`(`5b0e3c8`) → `mcp`
+> (`f8b4495`, the one `_cli.` reach-back case, `_require_init`/`_write_audit` via a lazy
+> `from kage import cli as _cli`) → `allow`(`2dfe570`) → `sensitive`(`2b6ee6e`) →
+> `scout`(`648175c`) → `arm`(`0f937f7`, plus a real dead-import cleanup this move
+> surfaced — `urllib.parse`/`urllib.request` became genuinely unused in `cli/__init__.py`
+> but `ruff`'s submodule-import tracking couldn't see it, since the still-used
+> `urllib.error` kept the base name `urllib` looking "used") → `websearch`(`ed25155`, first
+> re-export case: 8 test sites do `from kage.cli import websearch_install/uninstall/status`
+> as plain functions, satisfied by a direct function-object re-export since every monkeypatch
+> those tests apply targets a shared module/class, never `cli.websearch_*` itself) →
+> `calendar`(`b209602`) → `identity`(`fab478b`, 140 lines, dominated by
+> `identity_bootstrap`'s `DEFAULT_LABELS`/`vault_map` seeding logic) →
+> `librarian`(`5e15c40`, 142 lines; `librarian_approve`'s raw-SQL-before-`_lib.approve()`
+> ordering — reading the `action` column before the row can be mutated — verified to survive
+> unchanged) → `monitor`(`7420f8b`, 154 lines, the largest sub-app; second re-export case,
+> `monitor_run`/`monitor_install`, including a string-path monkeypatch on
+> `kage.arms._resolve_repo_root` confirmed safe because the reach-back stayed a lazy,
+> function-body-local import) → final doc-sync commit (`3767c7e`): retires
+> `WEBAPI_IMPORTS`/`test_webapi_import_surface_present` (confirmed `webapi.py` imports
+> nothing from `kage.cli`, zero grep hits), fixes 3 stale `src/kage/cli.py` flat-file
+> references in CLAUDE.md plus README's per-file tree entry, syncs both docs' test-count
+> lines to the real AST-based total.
+>
+> `cli/__init__.py`: **2502 → 1679 lines** across Steps 1-11 (~823 lines moved out, close to
+> the plan's ~807-line estimate). Final suite: **1487/1487** (1488 minus the one test
+> function retired alongside `WEBAPI_IMPORTS` — both docs' test-total lines now read 1484,
+> matching `test_docs_current.py`'s AST-based count, a stable pre-existing gap of 3 against
+> pytest's own collected total of 1487, unrelated to this phase). `ruff check src/kage/cli/`:
+> 1 pre-existing, unrelated I001 finding, unchanged at every single step. Every step also got
+> a live smoke test beyond the suite (`kage <name> --help`, and for `arm` specifically a real
+> `kage arm auth` invocation exercising the moved function body, not just its help text).
+> Basename-collision safety (7 of 11 new command modules deliberately shadow an existing
+> top-level domain module) and the `mcp` reach-back's parent-package asymmetry were both
+> re-confirmed live rather than re-argued at each relevant step.
+>
+> **Deferred, unchanged from the plan:** root commands (`ask`/`chat`/`doctor`/`status`/
+> `learn`/etc.) — carries the `_session_approvals` double-binding trap, sequenced after B1a.
+> The `cli._embed` → `runtime.embed` call-back debt (B7.2's "unacceptable" verdict, never
+> addressed across either phase) remains real, unresolved debt — an explicit decision still
+> owed before any root-command phase, not a default.
+
 ### B7.6 Test discipline (the "correctly and tested" bar)
 
 - **Full suite green after EVERY step** — never batch two moves into one commit.

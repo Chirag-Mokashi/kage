@@ -30,6 +30,7 @@ from kage import session as _session
 
 # CloudError + DEFAULT_PROVIDERS now live in kage.cloud (Cycle 12 Slice 1); re-export so
 # cli.CloudError / cli.DEFAULT_PROVIDERS stay the public/test surface.
+from kage.cli.commands import privacy as _privacy_cmds
 from kage.cloud import DEFAULT_PROVIDERS, CloudError
 from kage.context import _read_active, _resolve_context, _write_active
 from kage.embed import OllamaUnavailable  # re-export; tests use cli.OllamaUnavailable
@@ -59,8 +60,7 @@ _calendar_app = typer.Typer(help="Calendar write commands.")
 app.add_typer(_calendar_app, name="calendar")
 _allow_app = typer.Typer(help="Allowlist commands.")
 app.add_typer(_allow_app, name="allow")
-_privacy_app = typer.Typer(help="Privacy gate commands.")
-app.add_typer(_privacy_app, name="privacy")
+app.add_typer(_privacy_cmds._privacy_app, name="privacy")
 _identity_app = typer.Typer(help="Identity registry commands.")
 app.add_typer(_identity_app, name="identity")
 _websearch_app = typer.Typer(help="Websearch arm (SearXNG) commands.")
@@ -2104,46 +2104,6 @@ def allow_remove(
     else:
         typer.echo(f"No entry with ID {entry_id} found.", err=True)
         raise typer.Exit(code=1)
-
-
-@_privacy_app.command("review")
-def privacy_review() -> None:
-    """Review pending privacy queue items: [v]ault / [a]llow / [s]kip."""
-    import re as _re
-
-    from kage import gate
-    from kage.sensitive import add_pattern
-    entries = gate.load_queue()
-    pending = [e for e in entries if e.get("status") == "pending"]
-    if not pending:
-        typer.echo("No pending items in the privacy queue.")
-        return
-    typer.echo(f"{len(pending)} item(s) pending review.\n")
-    changed = False
-    for entry in entries:
-        if entry.get("status") != "pending":
-            continue
-        typer.echo(f"  Value  : {entry['value']}")
-        typer.echo(f"  Type   : {entry['type']}")
-        typer.echo(f"  Source : {entry.get('source', '?')}")
-        typer.echo(f"  Seen   : {entry.get('ts', '?')}")
-        choice = typer.prompt("[v]ault / [a]llow / [s]kip", default="s").strip().lower()
-        if choice == "v":
-            lbl = f"review-{entry['type'].lower()}"
-            add_pattern(lbl, _re.escape(entry["value"]))
-            entry["status"] = "vaulted"
-            changed = True
-            typer.echo(f"  → Added to vault as '{lbl}'\n")
-        elif choice == "a":
-            gate.add_allow(f"review-{entry['type'].lower()}", entry["value"])
-            entry["status"] = "allowed"
-            changed = True
-            typer.echo("  → Added to allowlist\n")
-        else:
-            typer.echo("  → Skipped\n")
-    if changed:
-        gate.save_queue(entries)
-        typer.echo("Queue updated.")
 
 
 @_calendar_app.command("propose")

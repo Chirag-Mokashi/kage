@@ -33,6 +33,7 @@ from kage import session as _session
 from kage.cli.commands import allow as _allow_cmds
 from kage.cli.commands import mcp as _mcp_cmds
 from kage.cli.commands import privacy as _privacy_cmds
+from kage.cli.commands import scout as _scout_cmds
 from kage.cli.commands import sensitive as _sensitive_cmds
 from kage.cloud import DEFAULT_PROVIDERS, CloudError
 from kage.context import _read_active, _resolve_context, _write_active
@@ -50,8 +51,7 @@ app.add_typer(_mcp_cmds._mcp_app, name="mcp")
 
 _arm_app = typer.Typer(help="Arm (MCP client) commands.")
 app.add_typer(_arm_app, name="arm")
-_scout_app = typer.Typer(help="Scout agent commands.")
-app.add_typer(_scout_app, name="scout")
+app.add_typer(_scout_cmds._scout_app, name="scout")
 _librarian_app = typer.Typer(help="Librarian agent commands.")
 app.add_typer(_librarian_app, name="librarian")
 _monitor_app = typer.Typer(help="Monitor agent commands.")
@@ -1586,54 +1586,6 @@ def code(
     except RuntimeError as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(code=1)
-
-
-@_scout_app.command("run")
-def scout_run(yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt")) -> None:
-    """Fetch all sources, run both ADK stages, write morning report, update cache."""
-    from kage import scout as _scout
-    if not yes:
-        typer.echo("Scout will run now. This uses cloud tokens (~5 min, OpenRouter).")
-        answer = typer.prompt("Proceed? [y/N]", default="N")
-        if answer.strip().lower() not in ("y", "yes"):
-            typer.echo("Aborted.")
-            raise typer.Exit(code=0)
-    try:
-        _scout.run("run")
-    except RuntimeError as e:
-        typer.echo(str(e), err=True)
-        raise typer.Exit(code=1)
-
-
-@_scout_app.command("dry-run")
-def scout_dry_run() -> None:
-    """Fetch + broad stage only; print output, write no report or cache."""
-    from kage import scout as _scout
-    result = _scout.run("dry-run")
-    typer.echo(result or "(no output)")
-
-
-@_scout_app.command("bootstrap")
-def scout_bootstrap() -> None:
-    """One-time setup: fetch + broad stage, write bootstrap.md, seed seen-cache."""
-    from kage import scout as _scout
-    _scout.run("bootstrap")
-
-
-@_scout_app.command("status")
-def scout_status() -> None:
-    """Show last run date, cache size, and enabled state."""
-    from kage import scout as _scout
-    cfg = runtime.config.data
-    scout_cfg = cfg.get("scout", {})
-    enabled = scout_cfg.get("enabled", False)
-    cache = _scout._load_seen_cache()
-    home = runtime.config.home
-    reports = sorted((home / "scout").glob("????-??-??.md")) if (home / "scout").exists() else []
-    last = reports[-1].stem if reports else "never"
-    typer.echo(f"enabled: {enabled}")
-    typer.echo(f"last run: {last}")
-    typer.echo(f"cache size: {len(cache)} items")
 
 
 @_librarian_app.command("run")

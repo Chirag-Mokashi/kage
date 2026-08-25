@@ -30,6 +30,7 @@ from kage import session as _session
 
 # CloudError + DEFAULT_PROVIDERS now live in kage.cloud (Cycle 12 Slice 1); re-export so
 # cli.CloudError / cli.DEFAULT_PROVIDERS stay the public/test surface.
+from kage.cli.commands import allow as _allow_cmds
 from kage.cli.commands import mcp as _mcp_cmds
 from kage.cli.commands import privacy as _privacy_cmds
 from kage.cloud import DEFAULT_PROVIDERS, CloudError
@@ -58,8 +59,7 @@ _sensitive_app = typer.Typer(help="Sensitive vault commands.")
 app.add_typer(_sensitive_app, name="sensitive")
 _calendar_app = typer.Typer(help="Calendar write commands.")
 app.add_typer(_calendar_app, name="calendar")
-_allow_app = typer.Typer(help="Allowlist commands.")
-app.add_typer(_allow_app, name="allow")
+app.add_typer(_allow_cmds._allow_app, name="allow")
 app.add_typer(_privacy_cmds._privacy_app, name="privacy")
 _identity_app = typer.Typer(help="Identity registry commands.")
 app.add_typer(_identity_app, name="identity")
@@ -2043,48 +2043,6 @@ def sensitive_scan() -> None:
             typer.echo(f"{item['path']}")
             for h in item["hits"]:
                 typer.echo(f"  · {h}")
-
-
-# ── Cycle 27 — allowlist + privacy review commands ─────────────────────────
-
-@_allow_app.command("list")
-def allow_list() -> None:
-    """List allowlisted values (never redacted by the privacy gate)."""
-    from kage import gate
-    entries = gate.load_allowlist().get("values", [])
-    if not entries:
-        typer.echo("Allowlist is empty. Use: kage allow add <label> <value>")
-    else:
-        for e in entries:
-            typer.echo(f"[{e['id']}]  {e['label']}  →  {e['value']}  (added {e['added_at']})")
-
-
-@_allow_app.command("add")
-def allow_add(
-    label: str = typer.Argument(..., help="Short label for this value"),
-    value: str = typer.Argument(..., help="Exact value to allowlist (never redacted)"),
-) -> None:
-    """Add a value to the allowlist (never redacted by the gate)."""
-    from kage import gate
-    try:
-        gate.add_allow(label, value)
-    except ValueError as e:
-        typer.echo(f"[kage] error: {e}", err=True)
-        raise typer.Exit(1)
-    typer.echo(f"Allowlisted: {label}  →  {value}")
-
-
-@_allow_app.command("remove")
-def allow_remove(
-    entry_id: str = typer.Argument(..., help="ID shown by 'kage allow list'"),
-) -> None:
-    """Remove an entry from the allowlist by ID."""
-    from kage import gate
-    if gate.remove_allow(entry_id):
-        typer.echo(f"Removed entry {entry_id}.")
-    else:
-        typer.echo(f"No entry with ID {entry_id} found.", err=True)
-        raise typer.Exit(code=1)
 
 
 @_calendar_app.command("propose")

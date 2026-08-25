@@ -1,3 +1,6 @@
+from kage import fm as _fm
+from kage import http as _http
+
 _CLASSIFY_RULES: list[tuple[str, list[str]]] = [
     ("code", [
         "compile", "debug", "refactor", "implement",
@@ -54,3 +57,41 @@ def _local_eligible(task_class: str) -> bool:
     local Qwen3 has neither capability, so they are never eligible for local
     down-routing regardless of how simple the query looks."""
     return task_class in ("code", "reasoning")
+
+
+def _triage_simple(question: str, cfg: dict) -> bool:
+    """Local model rates query difficulty 1-5; True = simple enough to answer locally
+    instead of cloud (Cycle 30.1). Fail-closed: any error, timeout, or unparseable
+    reply routes to cloud (today's behavior) rather than risk a bad local answer or
+    a hang -- Ollama can hang past a configured timeout with no exception ever
+    raised (see kage-corrections memory, 2026-07-07), so a short timeout here is a
+    mitigation, not a guarantee; the except clause is the real safety net.
+    Backend is config-selectable (Cycle 34): "qwen3" (default, unchanged) or
+    "foundation_models" (opt-in, macOS 27+ only, see fm.py)."""
+    max_simple = cfg.get("auto_triage_max_simple", 2)
+    timeout = cfg.get("auto_triage_timeout", 15)
+    prompt = (
+        "Rate this question's difficulty from 1 to 5 "
+        "(1=trivial/factual, 5=deep multi-step reasoning). "
+        "Reply with only the digit, nothing else.\n\n"
+        f"Q: {question}"
+    )
+    backend = cfg.get("auto_triage_backend", "qwen3")
+    try:
+        if backend == "foundation_models":
+            response = _fm._call_fm(prompt, timeout)
+        else:
+            model = cfg.get("model", "qwen3:14b")
+            url = cfg.get("ollama_url", "http://localhost:11434") + "/api/generate"
+            out = _http._post_json(
+                url,
+                {"model": model, "prompt": prompt, "stream": False, "think": False},
+                timeout=timeout,
+            )
+            response = out.get("response", "").strip()
+        for ch in response:
+            if ch.isdigit():
+                return int(ch) <= max_simple
+        return False
+    except Exception:
+        return False

@@ -325,7 +325,7 @@ destination was wrong: no such symbol exists there; real home is a new
 `identity.active_group` with `runtime.store.allowed_note_ids`, not retrieval logic
 — DONE, 2026-08-24, see execution report below**) · 6c `_search_fts` (30 real lines — **DONE, 2026-08-25, see execution report below**) · 6d `_search_vec` (40 real lines — **DONE, 2026-08-25, see execution report below**) · 6e `_search` (40 real lines, last; update `scout`'s import-time binding here — **DONE, 2026-08-25, see execution report below; ALL of Step 6 is now COMPLETE**) | `retrieval.py` (exists) | **HIGHEST** — real risk is unchanged by the v4 shim findings: patch volume drives the risk, not logic complexity. ~34 intra-cluster patches + **82 `cli._embed`** patches (migrate to `runtime.embed`, re-confirmed unchanged 2026-08-24), + import-time-bound `scout` consumer. Only 3 of the 5 symbols (`_search`/`_search_fts`/`_search_vec`) have real logic to actually move |
 | 7 | `_call_cloud_chat` (**already a 5-line shim to `runtime.cloud.complete`, v4 — was wrongly stated as 29 real lines**), `_ollama_chat_payload` (not re-verified 2026-08-24), `_answer` (36 real lines, was stated 45) | `cloud.py` / new `answer.py` | med — lower than stated; only `_answer` (and possibly `_ollama_chat_payload`) is real work — **DONE, 2026-08-25, see execution report below** |
-| 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low |
+| 8 | `_triage_simple` (36 real lines, was stated 38) | `router.py` (or `triage.py`) | low — **DONE, 2026-08-25, see execution report below** |
 | 9 | `_migrate_identity_axis` (43 real lines, was stated 63 — the one over-count found in the v4 pass), `_repair_identity_tags` (83 real lines, was stated 85) | `identity.py` (exists) | low |
 | 10 | `_reindex_force` (85 real lines, was stated 87), `_reindex_pending` (57 real lines, individually named for the first time in v4 — previously only referenced collectively), `_reindex_run` (**already a 2-line shim, v4 — extracted by Cycle 35 before this pitch was even drafted**) | **new `index.py`** | med (**webapi imports `_reindex_run`** — repoint in same commit) — real work is `_reindex_force`/`_reindex_pending` only |
 | 11 | `_save` (97 lines, was stated 99) | `notes.py` | high (119 patches) — but **not** the worst; it's a leaf-ish writer. Still: alone, own commit. |
@@ -1176,6 +1176,62 @@ Fold the §B2 DRY helpers in here opportunistically (e.g. `cloud.resolve_provide
 > fixes; `scripts/probes/*`'s own pre-existing, unrelated lint debt (import
 > ordering, an `re.S` vs `re.DOTALL` nit) was left untouched — confirmed via a
 > targeted `ruff check` that none of it is new or caused by this fix.
+
+> **Step 8 execution report (2026-08-25) — genuinely low-risk, as labeled; the
+> smallest step so far.** `_triage_simple` (36 real lines) moved verbatim from
+> `cli.py` to `router.py`, which already held its three closely-coupled
+> siblings `_classify`/`_candidates`/`_local_eligible` (Cycle 18/30.1, predating
+> this refactor entirely) — a real, natural home already existed, unlike Step
+> 6b's `_allowed_note_ids` where the pitch's claimed destination didn't exist.
+>
+> **Design choice, stated explicitly rather than silently picked:** cli.py's
+> own 2 internal call sites (`_resolve_chat_destination`, `ask`) keep calling
+> the bare name `_triage_simple(...)`, unchanged, because `_triage_simple` was
+> added to the *existing* `from kage.router import _candidates, _classify,
+> _local_eligible` line rather than being prefixed as `_router._triage_simple`
+> the way Steps 6-7 prefixed their moved symbols (`_retrieval.X`, `_cloud.X`,
+> `_answer_mod.X`). This deliberately matches the sibling convention already
+> in place for `_classify`/`_candidates`/`_local_eligible` (which cli.py has
+> imported by bare name, unprefixed, since before this cycle) rather than
+> the module-prefix convention Steps 6-7 introduced for their *newly*-touched
+> destination modules — the four always get called together at the same 2
+> call sites, so mixing prefix styles among them would read as arbitrary.
+> This is a plain `from module import name` binding, not a re-export shim:
+> `cli._triage_simple` is a real, direct reference to the same function
+> object as `router._triage_simple` (confirmed live: `_cli._triage_simple is
+> router._triage_simple` → `True`), so it carries none of Step 1-7's
+> "shim vs. real move" ambiguity.
+>
+> Zero external readers besides cli.py's own 2 call sites, `test_cli.py`
+> (12 direct calls + 8 monkeypatch sites, re-confirmed via
+> `cli_patch_inventory.py` and a targeted sweep for the string-path and
+> bare-reference-passing shapes — neither present), and one external-script
+> reference in `scripts/probes/run_test_pipeline.py` (`_cli._triage_simple(task,
+> cfg)`, flagged by Step 7's cold review as a fifth reference shape to always
+> check going forward) — that last one needed **no fix at all**, confirmed
+> live, precisely because of the bare-import design choice above: `cli`
+> still exposes `_triage_simple` as a real attribute.
+>
+> **One real gap found by the full-suite run** (not by the initial static
+> sweep): `_triage_simple`'s FoundationModels backend branch calls
+> `_fm._call_fm(...)`, and cli.py's own `from kage import fm as _fm` import
+> became dead once the function moved (confirmed via grep: zero remaining
+> `_fm.` uses in cli.py) — deleted. Four tests
+> (`test_triage_simple_foundation_models_backend_used`,
+> `..._default_backend_never_calls_fm`, `..._empty_response_fails_closed`,
+> `..._exception_fails_closed`) monkeypatched `cli._fm` directly
+> (`monkeypatch.setattr(cli._fm, "_call_fm", ...)`) — a sixth reference shape,
+> patching an attribute *of* an already-patched-symbol's own dependency
+> module, never seen in Steps 1-7 since no earlier moved symbol had an
+> internal sub-dependency tests reached through the owning module this way.
+> All 4 failed with `AttributeError: module 'kage.cli' has no attribute
+> '_fm'` the instant the import was removed — fixed by repointing to
+> `router._fm` (added `router` to `test_cli.py`'s existing `from kage import
+> answer, cli, cloud, notes, retrieval, runtime` line). Since `cli._fm` and
+> `router._fm` were always the same module object (Python module singleton),
+> this was a pure rebind, not a behavior change. Full suite re-ran green
+> (1487/1487); `ruff check` confirmed the pre-existing 141-error baseline is
+> unchanged (`git stash` comparison, same count before and after).
 
 ### B7.5 Phase 2 — move the commands into a package
 

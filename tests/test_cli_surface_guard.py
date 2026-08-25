@@ -72,6 +72,13 @@ def _mp_home(monkeypatch, tmp_path):
 # _call_cloud_chat moved to kage.cloud (which already held CloudClient). Every
 # caller (cli.py's own internals, engine.py, mcp_server.py) now reads these
 # from answer.py/cloud.py directly. 20 -> 16.
+# _triage_simple moved to kage.router by Cycle 38 Phase 1 Step 8, joining its
+# already-router-resident siblings _classify/_candidates/_local_eligible --
+# cli.py still binds all four via `from kage.router import ...` (unchanged
+# since Cycle 18/30.1), so cli._triage_simple stays a real, live attribute and
+# was never part of this preserved-external-surface list to begin with (zero
+# external readers: only cli.py's own 2 internal call sites + a probes
+# script). No count change.
 CLI_X_SYMBOLS = [
     "CloudError", "DEFAULT_PROVIDERS", "KAGE_HOME", "OllamaUnavailable",
     "_call_arm",

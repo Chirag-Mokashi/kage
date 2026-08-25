@@ -22,7 +22,6 @@ from pathlib import Path
 import typer
 
 from kage import arms as _arms
-from kage import fm as _fm
 from kage import notes as _notes
 from kage import privacy as _privacy
 from kage import retrieval as _retrieval
@@ -34,7 +33,7 @@ from kage import session as _session
 from kage.cloud import DEFAULT_PROVIDERS, CloudError
 from kage.context import _read_active, _resolve_context, _write_active
 from kage.embed import OllamaUnavailable  # re-export; tests use cli.OllamaUnavailable
-from kage.router import _candidates, _classify, _local_eligible
+from kage.router import _candidates, _classify, _local_eligible, _triage_simple
 
 app = typer.Typer(
     help="kage — your local context broker. Your notes, surfaced into your AI, on your machine.",
@@ -834,44 +833,6 @@ def arm_auth() -> None:
     cfg["google_oauth"]["refresh_token"] = refresh_token
     runtime.config.config_path.write_text(json.dumps(cfg, indent=2) + "\n")
     typer.echo("✓ Refresh token saved to config.json — Google arms are ready.")
-
-
-def _triage_simple(question: str, cfg: dict) -> bool:
-    """Local model rates query difficulty 1-5; True = simple enough to answer locally
-    instead of cloud (Cycle 30.1). Fail-closed: any error, timeout, or unparseable
-    reply routes to cloud (today's behavior) rather than risk a bad local answer or
-    a hang -- Ollama can hang past a configured timeout with no exception ever
-    raised (see kage-corrections memory, 2026-07-07), so a short timeout here is a
-    mitigation, not a guarantee; the except clause is the real safety net.
-    Backend is config-selectable (Cycle 34): "qwen3" (default, unchanged) or
-    "foundation_models" (opt-in, macOS 27+ only, see fm.py)."""
-    max_simple = cfg.get("auto_triage_max_simple", 2)
-    timeout = cfg.get("auto_triage_timeout", 15)
-    prompt = (
-        "Rate this question's difficulty from 1 to 5 "
-        "(1=trivial/factual, 5=deep multi-step reasoning). "
-        "Reply with only the digit, nothing else.\n\n"
-        f"Q: {question}"
-    )
-    backend = cfg.get("auto_triage_backend", "qwen3")
-    try:
-        if backend == "foundation_models":
-            response = _fm._call_fm(prompt, timeout)
-        else:
-            model = cfg.get("model", "qwen3:14b")
-            url = cfg.get("ollama_url", "http://localhost:11434") + "/api/generate"
-            out = _http._post_json(
-                url,
-                {"model": model, "prompt": prompt, "stream": False, "think": False},
-                timeout=timeout,
-            )
-            response = out.get("response", "").strip()
-        for ch in response:
-            if ch.isdigit():
-                return int(ch) <= max_simple
-        return False
-    except Exception:
-        return False
 
 
 def _resolve_chat_destination(model: str, question: str, cfg: dict, default_destination: str) -> str:

@@ -5,13 +5,58 @@ All notable changes to kage are documented here. Format loosely follows
 [Semantic Versioning](https://semver.org/) once kage reaches 1.0 (pre-1.0
 minor bumps below are per-cycle, not strictly semver-load-bearing).
 
-Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is still
-`[proposed, not started]`), `0.41.0` (Cycles 41 and 42 shipped in a single
+Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is a multi-phase
+codebase refactor spanning several releases rather than one — its Phase 1 and Phase 2a
+ship under `0.60.0` below; there is no single `0.38.0` that could represent the whole
+cycle), `0.41.0` (Cycles 41 and 42 shipped in a single
 commit and are recorded together under `0.42.0`), `0.47.0` (Cycle 47 was
 a diagnosis-only cycle with no code changes), `0.50.0` (Cycle 50 and the
 Cycle 51.1 hotfix shipped in immediate succession and are recorded together
 under `0.51.0`), and `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
 recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`).
+
+## [0.60.0] — 2026-08-26
+
+Covers Cycle 38 **Phase 1 and Phase 2a only** — the `cli.py` god-module split. Phase 2b
+(the 17 root commands) and B1a (converging `ask`/`chat`/`kage_ask` onto
+`engine.answer_once`) remain deferred; this release does not claim the whole cycle is
+done, and CLAUDE.md/README.md say so explicitly.
+
+Phase 1 (11 steps, `8e79d32`..`9d7d84c`) pulled the last of `cli.py`'s substrate out to
+sibling modules with zero behavior change per step: path constants onto
+`runtime.config` (Step 1); `_connect`/`_config`/`_post_json`/`_read_body`/`_read_section`/
+`_new_id` retired entirely in favor of the modules that already existed to hold them
+(Steps 2–5); the reranking/FTS/vector search cluster consolidated into `retrieval.py`
+across five sub-steps after the first attempt undercounted its own call sites (Step 6,
+6a–6e); cloud dispatch and answer generation split into `cloud.py`/`answer.py` (Step 7);
+`_triage_simple` joined its already-router-resident siblings in `router.py` (Step 8);
+identity-axis migrations moved to `identity.py` (Step 9); the reindex pipeline became a
+new `index.py` module (Step 10); and `_save` — the last real-logic function left in
+`cli.py` — moved to `notes.py` (Step 11, closing Phase 1).
+
+Phase 2a (13 steps, `129bd29`..`3767c7e`) converted `cli.py` into a package
+(`cli/__init__.py` + `__main__.py` + `commands/`) and moved all 11 Typer sub-apps
+(`privacy`, `mcp`, `allow`, `sensitive`, `scout`, `arm`, `websearch`, `calendar`,
+`identity`, `librarian`, `monitor`) into `cli/commands/<name>.py`, one file per sub-app,
+one commit per step, smallest and lowest-risk first. Two deliberate exceptions to
+ascending-size ordering: `mcp` (the smallest sub-app) was pulled forward to prove the
+one `_cli.`-reach-back pattern this split needs on the smallest possible body before
+scaling to ten more moves; `websearch` and `monitor` needed function-object re-exports
+(`from kage.cli import websearch_install`, `monitor_run`, etc.) since a handful of tests
+call those functions directly rather than through `CliRunner`. `arm`'s move surfaced a
+real, if minor, dead-import bug ruff's own submodule-import tracking couldn't see:
+`urllib.parse`/`urllib.request` became genuinely unused in `cli/__init__.py` once
+`arm_auth` moved out, but the still-used `urllib.error` kept the base name `urllib`
+looking used to `ruff check` — cleaned up in the same commit. `cli/__init__.py` shrank
+2502 → 1679 lines across the two phases.
+
+Every one of the 24 steps got its own independent subagent cold review before commit —
+every single one passed clean on the first attempt, no fix-then-recommit cycle needed at
+any step, a first for this refactor. The plan itself (not just the code) went through two
+rounds of independent cold review before execution began, per Chirag's explicit request;
+the second round's only finding was a stale line-number reference in a doc the plan was
+already touching for an unrelated line. 1487/1487 tests pass; `ruff check src/kage/cli/`
+carries exactly one pre-existing, unrelated finding, unchanged at every step.
 
 ## [0.59.0] — 2026-08-24
 

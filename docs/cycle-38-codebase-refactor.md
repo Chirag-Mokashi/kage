@@ -1,8 +1,11 @@
 # Cycle 38 — Codebase refactor (Part B: simplification/dedup/cli.py split)
 
-*Status: **EXECUTION IN PROGRESS, started 2026-08-24.** Phase 0 (§B7.3, the safety-net
-tests) is DONE — see the status block inside §B7.3 for what shipped. Phase 1 (§B7.4,
-the actual substrate-extraction moves) has NOT started; no code has moved yet. v3
+*Status: **PARTIAL RELEASE, v0.60.0, 2026-08-26.** Phase 0 (§B7.3, the safety-net tests),
+Phase 1 (§B7.4, substrate extraction, 11 steps), and Phase 2a (§B7.5a, `cli.py` →
+package + 11 sub-app moves, 13 steps) are all DONE and shipped in v0.60.0 — see each
+section's own execution-report blockquote for what landed. **Phase 2b (§B7.5, the 17
+root commands) and B1a (§B7.7, converging `ask`/`chat`/`kage_ask` onto
+`engine.answer_once`) are NOT done** — do not treat this cycle as complete. v3
 (2026-08-24) re-audited every count against current source after 24 cycles of drift;
 B3 and B4 below are now resolved/superseded by later cycles and should not be
 re-executed. v4 (2026-08-24, same day, a 3rd fully independent review round) found
@@ -97,7 +100,7 @@ B2a and B2b are the highest-leverage: ~11 and ~39 sites of pure boilerplate. Not
 
 - ~~**`librarian._bootstrap_catalog`** (librarian.py:88) — defined, **never called** anywhere in src or tests. Delete.~~ **RESOLVED**: confirmed gone from `src/` and `tests/` entirely as of the 2026-08-24 re-audit (deleted in some intervening cycle).
 - ~~**`observe._get_browser_url`** (observe.py:113) — dead stub returning `None`, **never called**. Delete, or wire it if the browser-URL-in-observe feature is actually wanted.~~ **RESOLVED**: Cycle 43 wired it up as real JXA-based browser-URL capture (Safari/Chrome/Brave/Canary) — the "wire it" branch, confirmed live-called as of the 2026-08-24 re-audit.
-- **DORMANT Google OAuth + SSE arm transport** — `arms._get_google_token` + the SSE path (arms.py:33-64) + `cli.arm_auth` command (cli.py:998-~1040), ~50+ lines kept "importable but inert." It flips live only if `google_oauth.refresh_token` exists. **DECIDED 2026-07-19 (Chirag): KEEP dormant — do not delete.** Out of scope; the SSE transport is the seam a future real Google/remote-MCP arm would use. *(Not re-verified in the 2026-08-24 re-audit; this is a "keep as-is" decision, not a pending action, so it wasn't re-checked.)*
+- **DORMANT Google OAuth + SSE arm transport** — `arms._get_google_token` + the SSE path (arms.py:33-64) + `arm_auth` command (now `src/kage/cli/commands/arm.py`, moved verbatim there by Phase 2a Step 6), ~50+ lines kept "importable but inert." It flips live only if `google_oauth.refresh_token` exists. **DECIDED 2026-07-19 (Chirag): KEEP dormant — do not delete.** Out of scope; the SSE transport is the seam a future real Google/remote-MCP arm would use. *(Not re-verified in the 2026-08-24 re-audit; this is a "keep as-is" decision, not a pending action, so it wasn't re-checked.)*
 
 ## B4. Lint hygiene (ruff — cheap, mostly auto-fixable) — **SUPERSEDED, do not re-execute**
 
@@ -118,7 +121,7 @@ B2a and B2b are the highest-leverage: ~11 and ~39 sites of pure boilerplate. Not
 
 Chirag's concern, checked directly: does 35/36's new code depend on the base (cli internals, ask-pipeline) in ways Part B's refactors would break? **Answer: real coupling exists, but it is finite, now fully enumerated, and 35/36 did NOT make it worse.**
 
-**The cli.py public surface (what a split/unify MUST preserve).** cli.py is a *de-facto shared library*, not just a CLI entrypoint — **5 modules import its internals:**
+**The cli.py public surface (what a split/unify MUST preserve).** cli.py is a *de-facto shared library*, not just a CLI entrypoint — **5 modules import its internals** *(as of this 2026-07-19 snapshot; `webapi.py` was retired from this list by Phase 2a's final commit, `3767c7e` — it imports nothing from `kage.cli` any more, so the current count is 4: `engine`, `mcp_server`, `serve`, `scout`)*:
 ```
 engine.py, mcp_server.py, serve.py   → import cli as _cli   (use 26 _cli.X symbols)
 scout.py                             → from kage.cli import _search, _disclosure_gate
@@ -172,6 +175,11 @@ _session_append, _session_load, _session_turns, _write_audit`. **Re-confirmed un
 *Chirag's brief: "incrementally split it so we don't make any mistakes. It's okay if you take longer, but everything should be built correctly and tested." This plan is built to that bar: substrate-first, one movement per commit, full suite green after every step, revertable.*
 
 ### B7.1 What's actually in cli.py (measured, not assumed)
+
+*Figures below are a pre-Phase-1 snapshot (2026-08-24 re-audit, before any code moved).
+Current reality after Phase 1 + Phase 2a: `src/kage/cli/__init__.py` is 1679 lines (down
+from the 2502 measured at Phase 2a's start), now a package with all 11 sub-apps split
+into `cli/commands/`; the 17 root commands measured below are unmoved, awaiting Phase 2b.*
 
 - **3136 LOC** (2026-08-24 re-audit; was 3048) = **60 Typer commands** (was stated 59 — the
   original per-sub-app breakdown below always summed to more than its own stated total, an

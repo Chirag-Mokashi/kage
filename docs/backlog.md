@@ -29,7 +29,8 @@ forced Cycles 48/49 to be re-cut. These are real, named, and ready to draft when
   Cycle 48's "unchecked returncode" theory is unconfirmed — `claude -p` printing a rate-limit
   notice plausibly still exits 0.
 - [ ] **A3 — knowledge capped at an old cycle.** Root cause: `kage import` has no dedup on
-  `source` (`cli.py:744` as of 2026-08-04, re-verify). Stats need re-snapshotting — the
+  `source` (`import_` in `cli/__init__.py` as of 2026-08-26 — was `cli.py:744` as of
+  2026-08-04, moved by Cycle 38 Phase 1, re-verify). Stats need re-snapshotting — the
   triage doc's own numbers (90/8 docs) were already stale when written.
   **Re-confirmed live 2026-08-18** via `scripts/probes/TEST_TARGETS.md` item #53
   (claude-opus-generated probe): importing the identical real `.md` file twice via
@@ -76,6 +77,61 @@ locked, not backlog.)*
 - [ ] **Cycle 45.4 — agent provider policy.** Undrafted. Direct prerequisite for cockpit bugs
   #6/#7: Scout/Librarian/Monitor/arms aren't callable from the cockpit at all until this
   exists (quota-pool cloud allowlist for Scout/Librarian/router).
+
+## Idea-derived, not defects — added 2026-08-25
+
+*From the competitive sweep in `docs/local-jarvis-clone-sweep-2026-08-24.md`. These are
+**opportunities, not bugs** — nothing is broken today. Kept here rather than only in the sweep
+doc because Chirag asked for them to be tracked and grouped into a cycle. Both come from
+`github.com/TheCidSama/notchpilot`, found via the Umi trail.*
+
+- [ ] **Claude Code `PreToolUse` hooks — kage's mediator thesis at a point kage doesn't
+  occupy.** Verified 2026-08-24: no Claude Code hook is referenced anywhere in kage's docs,
+  `CLAUDE.md`, or `src/kage/`, and `~/.claude/settings.json` currently has **zero hooks
+  configured**. Today kage integrates with Claude Code only as an MCP *server* — a capability
+  offered **downstream**. A hook is the opposite direction: kage **upstream** of Claude Code's
+  own tool calls, able to observe, gate, or veto them before they run. `notchpilot` proves the
+  mechanism works in practice (it installs hooks into `~/.claude/settings.json`, runs a
+  loopback-only 127.0.0.1 server for lifecycle events, and answers `PreToolUse` with
+  Deny / Allow once / Allow for session). This is a strictly larger claim on kage's own
+  "MEDIATOR — a second layer between intent and the world" definition than anything kage
+  currently does, on the tool Chirag uses most.
+  **Not a quick win, and must not be scoped as one:** it puts kage in the execution path of
+  another agent's tools — a security-critical trust boundary kage has never built, requiring
+  the full mandatory cold-review treatment (design + implementation + consolidated). Also a
+  real availability risk: a hook that hangs or crashes degrades Claude Code itself, so
+  fail-open-vs-fail-closed is a genuine design decision here, not a detail. **Very likely its
+  own cycle, not a slice inside another one.**
+- [ ] **A third HITL surface — ambient, neither desk-bound nor voice.** kage's
+  propose→approve→execute HITL is a real differentiator but requires the CLI or the cockpit,
+  which conflicts with Seamless/Invisible and will block hands-free use the moment a voice
+  surface ships. `notchpilot` demonstrates a third option for a Mac: a Dynamic-Island-style
+  **notch** companion — always visible, zero context switch, degrades to a glance, no speech
+  required. Against kage's own 10 characteristics this arguably scores *higher* than a spoken
+  permission prompt (Silent + Invisible + Aware simultaneously). Worth evaluating **against**
+  voice-answerable approval, not after it.
+  Design discipline to copy if this is built: `notchpilot` *"only surfaces decisions the
+  terminal would require anyway"* — it respects the CLI's existing permission mode and
+  `permissions.allow` rules rather than inventing a parallel permission model. That is kage's
+  own additive-layer principle applied to an approval UI, and it is what keeps a second
+  surface from becoming a second, diverging source of truth about what is allowed.
+
+**Suggested cycle grouping (not drafted, not numbered).** The ambient-HITL item above has a
+real, already-documented **prerequisite** that would make a coherent small cycle on its own —
+and fixing it unblocks three separate things at once:
+1. **A6** (this file, above): `get_queue` takes no identity; `/kage/audit` has no identity
+   dimension while the live log carries `family`/`school`/`personal` records.
+2. **Cycle 61's deferred `_VIEW_HANDLERS` scope** (this file, ~line 434): `queue` and
+   `wall_integrity` were cut from the shipped screen-context dispatch and are explicitly
+   deferred *"until identity-scoped variants exist"* — a `ponytail:` comment in
+   `webapi.py:1075` names the upgrade path.
+3. **Any new HITL surface**, ambient or voice, must render the approval queue — and would leak
+   across identities in exactly the way Cycle 61's cold review already caught once.
+So: **identity-scope `get_queue()` / `get_wall_integrity()` / `/kage/audit` first** (closes A6,
+un-defers Cycle 61's dispatch, and is the safety precondition for a second surface), and only
+then build the surface. `PreToolUse` should stay out of that grouping — bundling a
+security-critical trust boundary into a queue-scoping cycle is the exact over-scoping that
+forced Cycles 48/49 to be re-cut.
 
 ## Known bugs — confirmed live 2026-08-24, full analysis of all 5 harness runs' results
 
@@ -140,7 +196,8 @@ free-tier-model unreliability. Two real, confirmed bugs surfaced (one already tr
 - [ ] **`#53`'s finding is `A3` (above), re-re-confirmed, not a new bug — see `A3`'s entry at
   the top of this file** for the 2026-08-24 database-level re-confirmation. Not re-logged twice.
 - [ ] **`--always-ask`'s "session approval memory" is a no-op for `kage ask` (`TEST_TARGETS.md`
-  `#4`).** Root cause confirmed by reading source: `cli.py:505`'s `_session_approvals: dict[str,
+  `#4`).** Root cause confirmed by reading source: `cli/__init__.py:238`'s (was `cli.py:505`
+  before Cycle 38 Phase 2a's package conversion, 2026-08-26) `_session_approvals: dict[str,
   bool] = {}` is a plain in-process module-level dict. Every `kage ask` invocation from a shell is
   a fresh Python process, so this dict is always empty at start — approval can never actually
   persist across separate `ask` calls regardless of the `--always-ask` flag or the
@@ -751,6 +808,32 @@ re-verified.
   cockpit session that can compare how well different cloud providers write tests. Not
   drafted — needs a design decision on how a provider gets selected per Agent-mode turn
   (composer dropdown? per-task flag in the task string?) before it's a pitch.
+  **External evidence + a design precedent for that open question (added 2026-08-24, from
+  `docs/local-jarvis-clone-sweep-2026-08-24.md`):** 3 of 5 comparable local-assistant projects
+  surveyed support pluggable reasoning backends, so the gap is real and not a kage-specific
+  scruple. More useful, `katipally/openlive` (263★, MIT, actively maintained) answers the
+  selection question on an axis kage hasn't considered — it treats **coding agents themselves**
+  as interchangeable backends (Claude Code, Codex, Cursor, OpenCode) over the **Agent Client
+  Protocol (JSON-RPC over stdio)**, i.e. not "which model answers this turn" but "which agent,
+  including one that runs its own tool loop." Worth weighing against the composer-dropdown
+  option when this is finally drafted.
+- [ ] **kage can see the screen but cannot act on it — the "action leg" named in CLAUDE.md was
+  never built.** Found 2026-08-24 during a competitive sweep
+  (`docs/local-jarvis-clone-sweep-2026-08-24.md`), confirmed by reading kage's own source.
+  `src/kage/screen.py` (Cycle 61) exposes only `_frontmost_app_info`, `capture`,
+  `_check_identity_provenance`, `to_prompt_block` — **all read**. A grep across `src/kage/*.py`
+  for any actuation primitive (`pyautogui`, CGEvent post, `keystroke`, click, mouse) returns
+  only `observe.py:96-101`'s `CGEventSourceSecondsSinceLastEventType`, which reads *idle time* —
+  sensing, not acting. **No code path in kage moves a cursor, sends a keystroke, or clicks
+  anything.** Meanwhile `CLAUDE.md:178` states the GUI-arm principle as "AX daemon + local
+  vision + Qwen3 → **osascript (the action leg)**" — the action leg is named as intended design
+  and has never existed. Cycle 61 shipped the seeing half only. This is kage's most visible
+  capability gap vs the whole local-assistant genre (comparable projects ship `pyautogui` or
+  Android ADB tap/swipe). **Not an automatic adopt** — unrestricted GUI actuation sits adjacent
+  to the "free code execution as primary tool" pattern the personal-AI-landscape survey
+  explicitly lists as *actively avoid*. But kage already has the containment pattern it would
+  need: a named, HITL-gated write arm on the Cycle 26 calendar-write model
+  (`propose → approve → execute`). Not scoped, not pitched — a strong cycle candidate.
 - [ ] **Composer has no arrow-key history recall.** Confirmed: zero `ArrowUp`/`ArrowDown`
   listeners anywhere in `cockpit.html` — the textarea only handles `Enter` (`cockpit.html`
   lines ~2678, ~2716, Chat and Agent send respectively). Terminal/Claude-Code-style behavior
@@ -838,8 +921,14 @@ re-verified.
   unconfirmed. If it does, PCC is a genuine third privacy tier between local Qwen3/FM and
   third-party cloud, worth a Layer 4 routing-table entry. See
   `reference_golden_gate_surface.md` memory. Not scoped, not pitched.
-- [ ] **Cycle 38 — codebase refactor Part B.** `cli.py` split, dead-code removal.
-  `[proposed, not started]`.
+- [ ] **Cycle 38 — codebase refactor Part B.** **PARTIAL, v0.60.0, 2026-08-26.** Phase 1
+  (substrate extraction) and Phase 2a (`cli.py` → package, 11 sub-app moves) shipped —
+  `src/kage/cli/__init__.py` is 1679 lines, down from 2502. **Still open:** Phase 2b (the
+  17 root commands — `ask`/`chat`/`doctor`/`status`/`learn`/etc., still in
+  `cli/__init__.py`) and B1a (converging `ask`/`chat`/`kage_ask` onto
+  `engine.answer_once`). Dead-code removal (B3) and lint hygiene (B4) were already
+  resolved by earlier cycles (56) and are not part of what's left. See
+  `docs/cycle-38-codebase-refactor.md`.
 - [ ] **Layer 6 procedural pattern mining.** Extend `learn.py` to catch docs-lagging-code
   gaps. No pitch, no enforcement mechanism chosen.
 - [ ] Capability bootstrap, mobile arm, device layer, personal customization layer — all
@@ -864,6 +953,20 @@ re-verified.
   campaign's believed 101/106. Full suite: 1480 passed. **Does not include** the kage
   product bugs the campaign found (calendar-queue HITL gap, `import` dedup) — those still
   need their own cycle.
+
+- [x] ~~**Cycle 38 Phase 1 + Phase 2a — `cli.py` split.**~~ **PARTIAL RELEASE, SHIPPED
+  2026-08-26, v0.60.0**, see [cycle-38](cycle-38-codebase-refactor.md). 24 steps total (11
+  Phase 1 substrate moves + 13 Phase 2a package/sub-app moves), one commit each, every
+  step independently cold-reviewed and passing clean on the first attempt — no
+  fix-then-recommit cycle needed anywhere, a first for this refactor. The plan itself
+  went through two rounds of independent cold review before any code moved, at Chirag's
+  explicit request. `cli/__init__.py` shrank 2502 → 1679 lines. This release also fixed
+  five stale `[proposed, not started]` claims (`CLAUDE.md` ×2, `README.md` ×2,
+  `docs/backlog.md`) and two stale `cli.py:NNN` line-number citations this same
+  release-ritual pass surfaced (lines 32 and 198, above) that had drifted since the code
+  moved. **Does not include** Phase 2b (the 17 root commands) or B1a (converging
+  `ask`/`chat`/`kage_ask` onto `engine.answer_once`) — both explicitly deferred, tracked
+  in the entry above.
 
 ---
 

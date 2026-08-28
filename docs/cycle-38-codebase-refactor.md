@@ -1,11 +1,15 @@
 # Cycle 38 — Codebase refactor (Part B: simplification/dedup/cli.py split)
 
-*Status: **PARTIAL RELEASE, v0.60.0, 2026-08-26.** Phase 0 (§B7.3, the safety-net tests),
-Phase 1 (§B7.4, substrate extraction, 11 steps), and Phase 2a (§B7.5a, `cli.py` →
-package + 11 sub-app moves, 13 steps) are all DONE and shipped in v0.60.0 — see each
-section's own execution-report blockquote for what landed. **Phase 2b (§B7.5, the 17
-root commands) and B1a (§B7.7, converging `ask`/`chat`/`kage_ask` onto
-`engine.answer_once`) are NOT done** — do not treat this cycle as complete. v3
+*Status: **Phase 2b COMPLETE, 2026-08-28 (not yet released — still v0.60.0 on disk).**
+Phase 0 (§B7.3, the safety-net tests), Phase 1 (§B7.4, substrate extraction, 11 steps),
+Phase 2a (§B7.5a, `cli.py` → package + 11 sub-app moves, 13 steps), and now Phase 2b
+(§B7.5, the 17 root commands, 2026-08-28) are all DONE — see each section's own
+execution-report blockquote for what landed. **B1a (§B7.7, converging `ask`/`chat`/
+`kage_ask` onto `engine.answer_once`) is the only piece of this doc still NOT done** —
+Phase 2b's own execution report explicitly did not touch `ask`/`chat`'s bodies beyond the
+reach-back mechanics, so B1a remains exactly as blocked as §B7.7 describes. Whether Phase
+2b gets its own release (bumping past v0.60.0) is a decision for the next session, not
+made here. v3
 (2026-08-24) re-audited every count against current source after 24 cycles of drift;
 B3 and B4 below are now resolved/superseded by later cycles and should not be
 re-executed. v4 (2026-08-24, same day, a 3rd fully independent review round) found
@@ -177,9 +181,12 @@ _session_append, _session_load, _session_turns, _write_audit`. **Re-confirmed un
 ### B7.1 What's actually in cli.py (measured, not assumed)
 
 *Figures below are a pre-Phase-1 snapshot (2026-08-24 re-audit, before any code moved).
-Current reality after Phase 1 + Phase 2a: `src/kage/cli/__init__.py` is 1679 lines (down
-from the 2502 measured at Phase 2a's start), now a package with all 11 sub-apps split
-into `cli/commands/`; the 17 root commands measured below are unmoved, awaiting Phase 2b.*
+Current reality after Phase 1 + Phase 2a + Phase 2b: `src/kage/cli/__init__.py` is 330
+lines (down from 2502 at Phase 2a's start, 1679 at Phase 2b's start), a package with all
+11 sub-apps AND all 17 root commands split into `cli/commands/`. Only app assembly + the
+re-export/shim surface remain in `__init__.py` — the 17 root commands measured below are
+no longer accurate as a description of what's in that file; see the Phase 2b execution
+report in §B7.5a below for what actually moved.*
 
 - **3136 LOC** (2026-08-24 re-audit; was 3048) = **60 Typer commands** (was stated 59 — the
   original per-sub-app breakdown below always summed to more than its own stated total, an
@@ -1601,6 +1608,103 @@ the verbatim move unchanged.
 > The `cli._embed` → `runtime.embed` call-back debt (B7.2's "unacceptable" verdict, never
 > addressed across either phase) remains real, unresolved debt — an explicit decision still
 > owed before any root-command phase, not a default.
+
+### B7.5b Phase 2b (2026-08-28) — the 17 root commands, one file per command
+
+Planned in a dedicated plan-mode session with two independent subagent cold-review passes
+on the plan itself before any code moved (the second explicitly requested by Chirag after
+the first came back clean — "is another cold review required?" — which found one minor
+gap, fixed before approval). Layout decided after Chirag asked for deliberation on 17
+per-command files vs. ~5 domain-grouped ones: per-command won because `cli/commands/`
+already has a total, exception-free convention from Phase 2a (filename = CLI command
+name) that a taxonomy layer would break, and the 14B local model that writes kage's code
+benefits most from a mechanical mapping with nothing to infer.
+
+Bundled the v0.60.0 release (Phase 1 + Phase 2a, partial-status) as Part 1 of the same
+plan before Part 2 (this phase) began — see the release commit `5d29274` and this doc's
+own top-of-file status line for that history.
+
+**Order (ascending line count, `ask` last by construction):** `serve`(6, bootstrap — proves
+the `_cli.` reach-back on the smallest possible body) → `where`(10) → `reindex`(11) →
+`migrate`(18) → `code`(21, explicit `name="code"`) → `remember`(40) → `list`(40, explicit
+`name="list"`) → `recall`(41) → `import`(47, file `import_.py` — `import.py` is a
+`SyntaxError`) → `init`(48) → `use`(56, explicit `name="use"`) → `forget`(60, first
+`_get_chroma()` reach-back) → `status`(105) → `learn`(132, basename collides with
+`kage/learn.py`, safe by full-dotted-path resolution) → `chat`(184) → `doctor`(218) →
+`ask`(345, largest command in the codebase; `_session_approvals` — see below).
+
+**The `_session_approvals` trap, resolved as planned.** `ask` carries a module-level
+mutable dict at `cli/__init__.py`, read/written from all 3 call sites inside `ask`'s body,
+protected by 9 tests doing `monkeypatch.setattr(cli, "_session_approvals", {})`. A
+re-export alias would silently defeat every one of those tests (a rebound attribute vs. a
+stale captured dict object) — the plan's own live pre-proof showed exactly this failure
+mode. Fixed the way every other reach-back in this refactor is fixed: `ask.py` does `from
+kage import cli as _cli` inside the function body and reaches the dict as
+`_cli._session_approvals[...]` at call time, never a bound name. Step 17 got a **second,
+dedicated** cold review on just this property (beyond the standard per-step review),
+which independently re-derived the mechanism from first principles, wrote its own live
+reproduction of the monkeypatch-vs-lazy-lookup distinction, and ran all 9 protecting
+tests — all passed, no defect found.
+
+**Two real bugs found and fixed during Step 17 (`ask`), both self-caught before either
+cold review ran:**
+1. `_classify`/`_candidates`/`_local_eligible`/`_triage_simple` were initially imported
+   directly from `kage.router` — by analogy to `_resolve_context`, which correctly *does*
+   stay a direct import. Wrong for these four specifically: 18+ test sites do
+   `monkeypatch.setattr(cli, "_classify"/"_candidates"/"_local_eligible"/"_triage_simple",
+   ...)`, which only a call-time `_cli.X(...)` reach-back can see — a direct import creates
+   a second, independent binding a `cli.X` patch cannot reach. Caused 9 real test failures
+   before being caught and fixed. The distinguishing rule this surfaced, now the correct
+   general test for *any* future move in this codebase: it is not "is this symbol also
+   imported directly elsewhere in `cli/__init__.py`" — it is "does any test patch `cli.X`
+   specifically," independent of how many other places call it.
+2. `ask` itself needed a function-object re-export (`ask = _ask_cmds.ask` in
+   `cli/__init__.py`) that this plan's own earlier site survey had explicitly ruled
+   unnecessary ("Zero root commands are imported or called directly"). One test does
+   `inspect.getsource(cli.ask)` — direct source introspection, not a `CliRunner` call —
+   which requires `cli.ask` to resolve as a real attribute. A genuine gap in the plan's own
+   verification, not anticipated by either cold-review round on the plan itself; caught by
+   a failing test during execution and fixed the same way Phase 2a's `websearch`/`monitor`
+   re-exports were fixed.
+
+Every one of the 17 steps got its own independent subagent cold review before commit
+(Step 13's crashed mid-run on a host-machine-sleep API error and was not resumable;
+completed that step's remaining verification directly instead, disclosed in its commit
+message — the same fallback Phase 2a already established for this failure class). Step 17
+additionally got the dedicated `_session_approvals` review described above, run in
+parallel with its standard comprehensive review. Zero fix-then-recommit cycles were needed
+at the commit level — every real bug found (Steps 8's `subprocess` regression, Step 11's
+`_write_active` re-export, Step 17's two bugs above, and a handful of near-miss orphaned
+lines self-caught before any test run) was found and fixed *before* that step's commit,
+never requiring a follow-up commit to undo a mistake.
+
+Commits, in order: `serve`(`df50240`) → `where`(`e8ca1e6`) → `reindex`(`8b880ce`,
+removed dead `_reindex_run` import) → `migrate`(`4725dcd`) → `code`(`712dbe8`) →
+`remember`(`fe2279e`) → `list`(`b48a8c9`) → `recall`(`6b47af1`, restored `subprocess` as
+a shared-module-object patch handle after a real regression) → `import`(`a6484d6`) →
+`init`(`0a64fb7`) → `use`(`d4b7dfa`, `_write_active` re-export) → `forget`(`4ca99b2`) →
+`status`(`ca1d31a`) → `learn`(`3fcc93d`) → `chat`(`d1eeee6`, removed dead `_answer_mod`
+import) → `doctor`(`c4afc54`, removed 4 dead imports, fixed an import-ordering finding) →
+`ask`(`a3b4e99`, the two bugs above).
+
+`cli/__init__.py`: **1679 → 330 lines** across the 17 steps (~1349 lines moved out — more
+than the plan's own ~1382-line estimate of what the 17 commands held, since several
+now-dead module-level imports were also removed along the way). Final suite: **1487/1487**,
+unchanged throughout every step. `ruff check src/kage/cli/`: the same single pre-existing,
+unrelated I001 finding, unchanged at every step. `kage --help` stayed byte-identical to the
+pre-Phase-2b baseline across all 17 moves — no registration-order or command-name
+regression. Every step also got a live invocation of the moved command's real body, not
+just `--help` (Step 5's live-invocation choice had a real side effect — it launched an
+actual Antigravity IDE window and wrote a real `~/.kage/launcher.json` entry; disclosed to
+Chirag immediately, who had already closed the window; later steps deliberately chose
+invocations that could not mutate real state or launch a GUI).
+
+**Not done here, unchanged from the plan:** B1a (converging `ask`/`chat`/`kage_ask` onto
+`engine.answer_once`) — Phase 2b was an explicitly pure move, zero behavior change, so none
+of B1a's four (now five, per the v3 re-audit above) named semantic blockers were touched.
+The `cli._embed`/`cli._get_chroma` call-back debt also remains exactly as it was —
+deliberately deferred to its own future cycle, per the same reasoning Phase 2a already
+recorded (157 combined patch sites is a cycle, not a slice inside a move cycle).
 
 ### B7.6 Test discipline (the "correctly and tested" bar)
 

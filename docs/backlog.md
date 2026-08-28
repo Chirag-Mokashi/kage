@@ -196,12 +196,15 @@ free-tier-model unreliability. Two real, confirmed bugs surfaced (one already tr
 - [ ] **`#53`'s finding is `A3` (above), re-re-confirmed, not a new bug — see `A3`'s entry at
   the top of this file** for the 2026-08-24 database-level re-confirmation. Not re-logged twice.
 - [ ] **`--always-ask`'s "session approval memory" is a no-op for `kage ask` (`TEST_TARGETS.md`
-  `#4`).** Root cause confirmed by reading source: `cli/__init__.py:238`'s (was `cli.py:505`
+  `#4`).** Root cause confirmed by reading source: `cli/__init__.py:203`'s (was `:238` before
+  Cycle 38 Phase 2b moved `ask`'s body out to `cli/commands/ask.py`, 2026-08-28; was `cli.py:505`
   before Cycle 38 Phase 2a's package conversion, 2026-08-26) `_session_approvals: dict[str,
-  bool] = {}` is a plain in-process module-level dict. Every `kage ask` invocation from a shell is
-  a fresh Python process, so this dict is always empty at start — approval can never actually
-  persist across separate `ask` calls regardless of the `--always-ask` flag or the
-  `session_remember_approval` config default. Live-reproduced: with a genuinely mixed
+  bool] = {}` is a plain in-process module-level dict, still read/written by `ask.py` only via a
+  `_cli._session_approvals` reach-back (unchanged behavior — Phase 2b was a pure move, this bug
+  was deliberately not fixed as part of it, per that phase's own plan). Every `kage ask`
+  invocation from a shell is a fresh Python process, so this dict is always empty at start —
+  approval can never actually persist across separate `ask` calls regardless of the
+  `--always-ask` flag or the `session_remember_approval` config default. Live-reproduced: with a genuinely mixed
   local/cloud-eligible note set (needed to trigger the confirm prompt at all — an all-local or
   all-cloud-eligible set never reaches it), a **second** `kage ask` call re-prompted and aborted
   on EOF identically whether or not `--always-ask` was passed. The flag's help text ("overrides
@@ -921,14 +924,15 @@ re-verified.
   unconfirmed. If it does, PCC is a genuine third privacy tier between local Qwen3/FM and
   third-party cloud, worth a Layer 4 routing-table entry. See
   `reference_golden_gate_surface.md` memory. Not scoped, not pitched.
-- [ ] **Cycle 38 — codebase refactor Part B.** **PARTIAL, v0.60.0, 2026-08-26.** Phase 1
-  (substrate extraction) and Phase 2a (`cli.py` → package, 11 sub-app moves) shipped —
-  `src/kage/cli/__init__.py` is 1679 lines, down from 2502. **Still open:** Phase 2b (the
-  17 root commands — `ask`/`chat`/`doctor`/`status`/`learn`/etc., still in
-  `cli/__init__.py`) and B1a (converging `ask`/`chat`/`kage_ask` onto
-  `engine.answer_once`). Dead-code removal (B3) and lint hygiene (B4) were already
-  resolved by earlier cycles (56) and are not part of what's left. See
-  `docs/cycle-38-codebase-refactor.md`.
+- [ ] **Cycle 38 — codebase refactor Part B.** **Phase 1, Phase 2a, and Phase 2b are all
+  DONE in code as of 2026-08-28 — see the closed entry below — but the code is still at
+  v0.60.0 on disk; whether Phase 2b earns its own release is a separate, not-yet-made
+  decision.** `src/kage/cli/__init__.py` is now 330 lines, down from 2502 — app assembly
+  plus the shared re-export/shim surface only; all 11 sub-apps and all 17 root commands
+  live in `cli/commands/`. **Still open:** only B1a (converging `ask`/`chat`/`kage_ask`
+  onto `engine.answer_once`) — unaffected by Phase 2b, which was a pure move. Dead-code
+  removal (B3) and lint hygiene (B4) were already resolved by earlier cycles (56) and are
+  not part of what's left. See `docs/cycle-38-codebase-refactor.md`.
 - [ ] **Layer 6 procedural pattern mining.** Extend `learn.py` to catch docs-lagging-code
   gaps. No pitch, no enforcement mechanism chosen.
 - [ ] Capability bootstrap, mobile arm, device layer, personal customization layer — all
@@ -953,6 +957,20 @@ re-verified.
   campaign's believed 101/106. Full suite: 1480 passed. **Does not include** the kage
   product bugs the campaign found (calendar-queue HITL gap, `import` dedup) — those still
   need their own cycle.
+
+- [x] ~~**Cycle 38 Phase 2b — the 17 root commands.**~~ **DONE IN CODE 2026-08-28, still
+  v0.60.0 on disk (not released)**, see [cycle-38](cycle-38-codebase-refactor.md). 17
+  steps, one commit each, every step independently cold-reviewed; `ask` (Step 17, the
+  largest single command at 345 lines) additionally got a second, dedicated cold review
+  on the `_session_approvals` double-binding trap the phase plan flagged as its highest
+  risk — empirically proved live rather than trusted from reasoning alone. Two real bugs
+  caught and fixed during `ask`'s move, both self-caught before either review ran: four
+  router-module symbols needed the same `_cli.` reach-back as every other helper despite
+  looking safe as a direct import (18+ tests patch them via `cli.X` specifically), and
+  `ask` itself needed a function-object re-export the plan's own site survey had
+  incorrectly ruled unnecessary. `cli/__init__.py`: 1679 → 330 lines. 1487/1487 tests
+  throughout; `ruff` and `kage --help` stayed byte-identical at every step. Only B1a
+  remains open from this cycle now.
 
 - [x] ~~**Cycle 38 Phase 1 + Phase 2a — `cli.py` split.**~~ **PARTIAL RELEASE, SHIPPED
   2026-08-26, v0.60.0**, see [cycle-38](cycle-38-codebase-refactor.md). 24 steps total (11

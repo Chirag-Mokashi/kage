@@ -34,6 +34,7 @@ from kage.cli.commands import calendar as _calendar_cmds
 from kage.cli.commands import code as _code_cmds
 from kage.cli.commands import identity as _identity_cmds
 from kage.cli.commands import import_ as _import_cmds
+from kage.cli.commands import init as _init_cmds
 from kage.cli.commands import librarian as _librarian_cmds
 from kage.cli.commands import list as _list_cmds
 from kage.cli.commands import mcp as _mcp_cmds
@@ -138,54 +139,7 @@ def main() -> None:
     """kage — your local context broker. Run a subcommand (e.g. `kage init`)."""
 
 
-@app.command()
-def init() -> None:
-    """Set up ~/.kage/ (config, memory store, index). Safe to re-run."""
-    typer.echo("kage init — setting up your local context store\n")
-
-    created: list[Path] = []
-    existed: list[Path] = []
-
-    for d in (runtime.config.home, runtime.config.memory_dir, runtime.config.index_dir, runtime.config.chroma_dir):
-        if d.exists():
-            existed.append(d)
-        else:
-            d.mkdir(parents=True, exist_ok=True)
-            created.append(d)
-
-    if runtime.config.config_path.exists():
-        existed.append(runtime.config.config_path)
-    else:
-        runtime.config.config_path.write_text(
-            json.dumps(
-                {
-                    "version": "0.1.0",
-                    "created_at": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-                    "memory_dir": "memory",
-                    "db_path": "indexes/kage.db",
-                    "embeddings": True,
-                    "embed_model": "nomic-embed-text",
-                },
-                indent=2,
-            )
-            + "\n"
-        )
-        created.append(runtime.config.config_path)
-
-    db_is_new = not runtime.config.db_path.exists()
-    runtime.store.init_schema()
-    (created if db_is_new else existed).append(runtime.config.db_path)
-
-    for p in created:
-        typer.echo(f"  ✓ created   {_disp(p)}   (local)")
-    for p in existed:
-        typer.echo(f"  • exists    {_disp(p)}")
-
-    typer.echo(
-        f"\n✓ kage is ready. Everything lives in {_disp(runtime.config.home)} — "
-        "100% on your Mac, nothing has left it."
-    )
-    typer.echo('  next:  kage remember "..."   ·   kage recall "..."   ·   kage status')
+app.command()(_init_cmds.init)
 
 
 def _require_init() -> None:

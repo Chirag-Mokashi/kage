@@ -36,6 +36,7 @@ from kage.cli.commands import librarian as _librarian_cmds
 from kage.cli.commands import mcp as _mcp_cmds
 from kage.cli.commands import monitor as _monitor_cmds
 from kage.cli.commands import privacy as _privacy_cmds
+from kage.cli.commands import reindex as _reindex_cmds
 from kage.cli.commands import scout as _scout_cmds
 from kage.cli.commands import sensitive as _sensitive_cmds
 from kage.cli.commands import serve as _serve_cmds
@@ -44,7 +45,6 @@ from kage.cli.commands import where as _where_cmds
 from kage.cloud import DEFAULT_PROVIDERS, CloudError
 from kage.context import _read_active, _resolve_context, _write_active
 from kage.embed import OllamaUnavailable  # re-export; tests use cli.OllamaUnavailable
-from kage.index import _reindex_run
 from kage.router import _candidates, _classify, _local_eligible, _triage_simple
 
 app = typer.Typer(
@@ -424,17 +424,7 @@ def import_(
     typer.echo("  → run: kage reindex to enable semantic search")
 
 
-@app.command()
-def reindex(
-    force: bool = typer.Option(False, "--force", help="Rechunk and re-embed all notes from scratch."),
-) -> None:
-    """Embed pending chunks (or rechunk + re-embed everything with --force)."""
-    _require_init()
-    result = _reindex_run(force=force)
-    for line in result["lines"]:
-        typer.echo(line)
-    if not result["ok"] and result["reason"] == "ollama_down":
-        raise typer.Exit(code=1)
+app.command()(_reindex_cmds.reindex)
 
 
 @app.command(name="list")

@@ -40,6 +40,7 @@ from kage.cli.commands import scout as _scout_cmds
 from kage.cli.commands import sensitive as _sensitive_cmds
 from kage.cli.commands import serve as _serve_cmds
 from kage.cli.commands import websearch as _websearch_cmds
+from kage.cli.commands import where as _where_cmds
 from kage.cloud import DEFAULT_PROVIDERS, CloudError
 from kage.context import _read_active, _resolve_context, _write_active
 from kage.embed import OllamaUnavailable  # re-export; tests use cli.OllamaUnavailable
@@ -329,16 +330,7 @@ def use_(
     typer.echo(f"  ✓ active context → {identity}{proj_display}")
 
 
-@app.command()
-def where() -> None:
-    """Show the resolved active context and where it came from."""
-    _require_init()
-    identity, project, source = _resolve_context(None, None)
-    proj_display = f"/{project}" if project else "  (no project)"
-    typer.echo(f"\n  identity : {identity}")
-    typer.echo(f"  project  : {project or '(none)'}")
-    typer.echo(f"  source   : {source}")
-    typer.echo(f"\n  resolved → {identity}{proj_display}  [{source}]\n")
+app.command()(_where_cmds.where)
 
 
 @app.command()

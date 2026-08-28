@@ -38,6 +38,7 @@ from kage.cli.commands import monitor as _monitor_cmds
 from kage.cli.commands import privacy as _privacy_cmds
 from kage.cli.commands import scout as _scout_cmds
 from kage.cli.commands import sensitive as _sensitive_cmds
+from kage.cli.commands import serve as _serve_cmds
 from kage.cli.commands import websearch as _websearch_cmds
 from kage.cloud import DEFAULT_PROVIDERS, CloudError
 from kage.context import _read_active, _resolve_context, _write_active
@@ -1497,12 +1498,7 @@ def chat(
         typer.echo(f"\n[{model_name} · {destination} · ~{est_tokens}tok]")
 
 
-@app.command()
-def serve() -> None:
-    """Start the local OpenAI-compatible chat endpoint (kage's face). Localhost-only, token-gated."""
-    _require_init()
-    from kage import serve as _serve
-    _serve.run(runtime.config.data)
+app.command()(_serve_cmds.serve)
 
 
 @app.command("code")

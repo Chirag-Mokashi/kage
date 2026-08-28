@@ -31,6 +31,7 @@ from kage import session as _session
 from kage.cli.commands import allow as _allow_cmds
 from kage.cli.commands import arm as _arm_cmds
 from kage.cli.commands import calendar as _calendar_cmds
+from kage.cli.commands import code as _code_cmds
 from kage.cli.commands import identity as _identity_cmds
 from kage.cli.commands import librarian as _librarian_cmds
 from kage.cli.commands import mcp as _mcp_cmds
@@ -1467,27 +1468,7 @@ def chat(
 app.command()(_serve_cmds.serve)
 
 
-@app.command("code")
-def code(
-    folder: str = typer.Argument(..., help="Workspace folder to open in Antigravity."),
-    identity: str = typer.Option(None, "--identity", help="Bind this workspace to a kage identity (skips the interactive prompt)."),
-    project: str = typer.Option(None, "--project", help="Bind this workspace to a kage project (skips the interactive prompt)."),
-) -> None:
-    """Launch Antigravity on <folder>, bound to a kage identity+project via the launcher registry."""
-    _require_init()
-    folder_path = Path(folder).expanduser().resolve()
-    from kage import launcher as _launcher
-    try:
-        _launcher.run(folder_path, identity, project)
-    except subprocess.CalledProcessError as e:
-        typer.echo(f"Antigravity launch failed: {e}", err=True)
-        raise typer.Exit(code=1)
-    except FileNotFoundError as e:
-        typer.echo(f"antigravity-ide not found on PATH -- is Antigravity installed? ({e})", err=True)
-        raise typer.Exit(code=1)
-    except RuntimeError as e:
-        typer.echo(str(e), err=True)
-        raise typer.Exit(code=1)
+app.command("code")(_code_cmds.code)
 
 
 # Re-exported so `from kage.cli import monitor_run/monitor_install` (test surface)

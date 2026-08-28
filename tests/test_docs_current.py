@@ -7,10 +7,16 @@ Written because Cycles 56, 57 and 58 each shipped with the version header and te
 counts left stale, which is invisible until someone reads the docs and is misled.
 
 ponytail: test totals are counted by AST (`def test_*`), which equals pytest's own
-collected count only while the suite has zero `@pytest.mark.parametrize` -- true
-today (verified: 1430 == 1430, no parametrize anywhere in tests/). Upgrade path if
-that changes: shell out to `pytest --collect-only -q` and parse its count instead,
-at the cost of a subprocess per run.
+collected count only while the suite has zero `@pytest.mark.parametrize` -- NOT
+true today (found during Cycle 63: `tests/test_screen.py` has a 4-case
+parametrize on one `def`, so AST counts 1498 while pytest collects 1501 -- a
+stable +3 gap, unrelated to Cycle 63 itself). The docs deliberately track the
+AST count, not pytest's, so this gap is expected and does not need closing on
+its own; it is recorded here only because the stale "no parametrize anywhere"
+claim was itself confusing during that cycle's planning. Upgrade path if the
+AST count ever needs to match pytest's collected count exactly: shell out to
+`pytest --collect-only -q` and parse its count instead, at the cost of a
+subprocess per run.
 """
 import ast
 import re

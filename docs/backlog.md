@@ -932,6 +932,46 @@ re-verified.
   `engine.answer_once`) — unaffected by Phase 2b, which was a pure move. Dead-code
   removal (B3) and lint hygiene (B4) were already resolved by earlier cycles (56) and are
   not part of what's left. See `docs/cycle-38-codebase-refactor.md`.
+- [ ] **D1 (Cycle 63) — Cycle 58's `mask_map` out-param never reached `ask` or `kage_ask`.**
+  `ask.py:207`/`mcp_server.py:257` call `_call_arm` with no `mask_map=`; only `engine.py:55`
+  does. Not an egress leak (`arms._call_arm` still masks the outbound question
+  unconditionally) — the real risk is a cross-value placeholder collision on the cloud
+  path: `redact.substitute` restarts its per-label counters for a fresh map, so the arm's
+  gate and the caller's gate can independently mint `[EMAIL_1]` for two different real
+  values, live-verified during planning. Executable record: `tests/test_ask_pipeline_drift.py::test_ask_threads_mask_map_into_call_arm` /
+  `::test_mcp_ask_threads_mask_map_into_call_arm` (both `xfail(strict=True)`). See
+  `docs/cycle-63-ask-pipeline-divergence-map.md`.
+- [ ] **D2 (Cycle 63) — `kage_ask`'s stateless path skips the `budget` module entirely.**
+  `mcp_server.py:325-332` sets no `num_predict` (unbounded Ollama output) and no
+  `trim_notes_to_budget` (unbounded input). Not a Cycle 29.1 regression — that cycle made
+  no `num_predict` changes; `num_predict` protection is Cycle 31, and this path never had
+  it. Executable record: `tests/test_ask_pipeline_drift.py::test_mcp_ask_stateless_local_dispatch_reserves_num_predict`
+  (`xfail(strict=True)`). See `docs/cycle-63-ask-pipeline-divergence-map.md`.
+- [ ] **D3 (Cycle 63) — the local model has two config keys, and every display surface
+  reads the undocumented one.** `cfg["model"]` (6 sites, README-documented) vs.
+  `cfg["ollama_model"]` (8 sites — the one real dispatch plus 7 provenance/display reads:
+  the cockpit's receipt, the `/v1/chat/completions` response, `kage chat`'s turn label,
+  `kage_ask`'s turn label). Latent — both unset in the real config today. Executable
+  record: `tests/test_ask_pipeline_drift.py::test_ask_dispatches_with_ollama_model_config_key`
+  / `::test_mcp_ask_stateless_dispatches_with_ollama_model_config_key` (both
+  `xfail(strict=True)`). See `docs/cycle-63-ask-pipeline-divergence-map.md`.
+- [ ] **Cycle 63 UNDECIDED items — need Chirag's call before any fix cycle.** (1)
+  `engine`/`chat` emit zero disclosure-gate audit events, unlike `ask`/`kage_ask` — gap or
+  intentional (both surfaces already show it inline)? (2) `ask`/`mcp_server`'s two
+  "duplicated" system prompts are byte-identical (SHA-256-verified) — dedupe into a
+  shared constant, or keep as independent copies? Blocked today either way by
+  `tests/test_cli.py:6475`'s `inspect.getsource(cli.ask)` string pin. (3) `chat.py:174`
+  and `mcp_server.py:177` both call `_answer(...)` with no `system_prompt`, silently
+  inheriting the weakest of the four prompt variants (`_LOCAL_SYSTEM_PROMPT`, no
+  anti-fabrication clause) while `engine` explicitly opts into `_CHAT_SYSTEM_PROMPT` —
+  oversight or intentional? See `docs/cycle-63-ask-pipeline-divergence-map.md`.
+- [x] ~~**`tests/test_docs_current.py`'s own ponytail docstring was stale (found during
+  Cycle 63).**~~ **FIXED 2026-08-28.** It claimed "no parametrize anywhere in tests/,
+  verified 1430 == 1430" — false since Cycle 61 landed `tests/test_screen.py`'s 4-case
+  `@pytest.mark.parametrize`, which is the actual source of the AST-vs-collected gap
+  (1498 AST vs. 1501 collected as of this cycle). Docstring corrected to name the real
+  gap and its cause; the gap itself is expected/by-design (docs track the AST count) and
+  needs no further fix.
 - [ ] **Layer 6 procedural pattern mining.** Extend `learn.py` to catch docs-lagging-code
   gaps. No pitch, no enforcement mechanism chosen.
 - [ ] Capability bootstrap, mobile arm, device layer, personal customization layer — all

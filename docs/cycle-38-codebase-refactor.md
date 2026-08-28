@@ -1,15 +1,14 @@
 # Cycle 38 — Codebase refactor (Part B: simplification/dedup/cli.py split)
 
-*Status: **Phase 2b COMPLETE, 2026-08-28 (not yet released — still v0.60.0 on disk).**
+*Status: **SHIPPED 2026-08-28, v0.61.0 (Phase 2b; Phase 1+2a shipped 2026-08-26, v0.60.0).**
 Phase 0 (§B7.3, the safety-net tests), Phase 1 (§B7.4, substrate extraction, 11 steps),
 Phase 2a (§B7.5a, `cli.py` → package + 11 sub-app moves, 13 steps), and now Phase 2b
-(§B7.5, the 17 root commands, 2026-08-28) are all DONE — see each section's own
-execution-report blockquote for what landed. **B1a (§B7.7, converging `ask`/`chat`/
+(§B7.5b, the 17 root commands, 2026-08-28) are all DONE and shipped — see each section's
+own execution-report blockquote for what landed. **B1a (§B7.7, converging `ask`/`chat`/
 `kage_ask` onto `engine.answer_once`) is the only piece of this doc still NOT done** —
 Phase 2b's own execution report explicitly did not touch `ask`/`chat`'s bodies beyond the
-reach-back mechanics, so B1a remains exactly as blocked as §B7.7 describes. Whether Phase
-2b gets its own release (bumping past v0.60.0) is a decision for the next session, not
-made here. v3
+reach-back mechanics, so B1a remains exactly as blocked as §B7.7 describes, and is left
+unticked below rather than falsely marked done. v3
 (2026-08-24) re-audited every count against current source after 24 cycles of drift;
 B3 and B4 below are now resolved/superseded by later cycles and should not be
 re-executed. v4 (2026-08-24, same day, a 3rd fully independent review round) found

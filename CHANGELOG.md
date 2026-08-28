@@ -15,6 +15,47 @@ Cycle 51.1 hotfix shipped in immediate succession and are recorded together
 under `0.51.0`), and `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
 recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`).
 
+## [0.61.0] — 2026-08-28
+
+Covers Cycle 38 **Phase 2b** — the 17 remaining root commands. Combined with `0.60.0`
+below, this closes out the entire `cli.py` package split: only B1a (converging
+`ask`/`chat`/`kage_ask` onto `engine.answer_once`) remains open from Cycle 38 Part B, and
+it is real, unfinished semantic work, not a mechanical leftover — CLAUDE.md/README.md say
+so explicitly.
+
+Phase 2b (17 steps, `df50240`..`a3b4e99`, plus a final doc-sync commit) moved every
+remaining root command — `serve`, `where`, `reindex`, `migrate`, `code`, `remember`,
+`list`, `recall`, `import`, `init`, `use`, `forget`, `status`, `learn`, `chat`, `doctor`,
+and finally `ask` — into its own `cli/commands/<name>.py`, ascending by size, `ask`
+deliberately last. Planned in a dedicated plan-mode session with two rounds of
+independent cold review on the plan itself (the second explicitly requested even after
+the first came back clean); the per-command-file layout was chosen over a
+domain-grouped alternative after real deliberation on which serves the 14B local model
+that writes this code better — per-command wins because it is a total, exception-free
+mapping with nothing to infer, matching the convention Phase 2a already set.
+
+`ask` (Step 17, 345 lines — the largest single command in the codebase) carried the
+phase's flagged highest risk: `_session_approvals`, a module-level mutable dict nine
+tests monkeypatch, where a re-export alias would have silently defeated test isolation
+instead of failing loudly. It got a second, dedicated cold review beyond the standard
+per-step one, which independently re-derived the reach-back mechanism from first
+principles and proved it live with its own reproduction rather than trusting the
+reasoning — all nine protecting tests pass. Two real bugs were caught and fixed during
+`ask`'s move, both self-caught before either review ran: four router-module symbols
+(`_classify`/`_candidates`/`_local_eligible`/`_triage_simple`) looked safe as direct
+imports by analogy to `_resolve_context`, but 18+ tests patch them via
+`monkeypatch.setattr(cli, ...)` specifically, which only a call-time `_cli.X(...)`
+reach-back can see; and `ask` itself needed a function-object re-export the plan's own
+site survey had incorrectly ruled unnecessary, caught by a test doing
+`inspect.getsource(cli.ask)`.
+
+`cli/__init__.py` shrank 1679 → 330 lines across the 17 steps — only app assembly and
+the shared re-export/shim surface remain. 1487/1487 tests pass throughout every step;
+`ruff check src/kage/cli/` carries the same single pre-existing, unrelated finding,
+unchanged at every step; `kage --help` stayed byte-identical to the pre-Phase-2b
+baseline across the entire sequence. A consolidated cold review over the whole phase's
+diff (`5d29274..HEAD`) found no additional defects.
+
 ## [0.60.0] — 2026-08-26
 
 Covers Cycle 38 **Phase 1 and Phase 2a only** — the `cli.py` god-module split. Phase 2b

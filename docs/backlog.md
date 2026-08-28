@@ -924,13 +924,12 @@ re-verified.
   unconfirmed. If it does, PCC is a genuine third privacy tier between local Qwen3/FM and
   third-party cloud, worth a Layer 4 routing-table entry. See
   `reference_golden_gate_surface.md` memory. Not scoped, not pitched.
-- [ ] **Cycle 38 — codebase refactor Part B.** **Phase 1, Phase 2a, and Phase 2b are all
-  DONE in code as of 2026-08-28 — see the closed entry below — but the code is still at
-  v0.60.0 on disk; whether Phase 2b earns its own release is a separate, not-yet-made
-  decision.** `src/kage/cli/__init__.py` is now 330 lines, down from 2502 — app assembly
-  plus the shared re-export/shim surface only; all 11 sub-apps and all 17 root commands
-  live in `cli/commands/`. **Still open:** only B1a (converging `ask`/`chat`/`kage_ask`
-  onto `engine.answer_once`) — unaffected by Phase 2b, which was a pure move. Dead-code
+- [ ] **Cycle 38 — codebase refactor Part B.** **Phase 1 (v0.60.0), Phase 2a (v0.60.0),
+  and Phase 2b (v0.61.0) are all SHIPPED — see the closed entry below.**
+  `src/kage/cli/__init__.py` is now 330 lines, down from 2502 — app assembly plus the
+  shared re-export/shim surface only; all 11 sub-apps and all 17 root commands live in
+  `cli/commands/`. **Still open:** only B1a (converging `ask`/`chat`/`kage_ask` onto
+  `engine.answer_once`) — unaffected by Phase 2b, which was a pure move. Dead-code
   removal (B3) and lint hygiene (B4) were already resolved by earlier cycles (56) and are
   not part of what's left. See `docs/cycle-38-codebase-refactor.md`.
 - [ ] **Layer 6 procedural pattern mining.** Extend `learn.py` to catch docs-lagging-code
@@ -958,8 +957,8 @@ re-verified.
   product bugs the campaign found (calendar-queue HITL gap, `import` dedup) — those still
   need their own cycle.
 
-- [x] ~~**Cycle 38 Phase 2b — the 17 root commands.**~~ **DONE IN CODE 2026-08-28, still
-  v0.60.0 on disk (not released)**, see [cycle-38](cycle-38-codebase-refactor.md). 17
+- [x] ~~**Cycle 38 Phase 2b — the 17 root commands.**~~ **SHIPPED 2026-08-28, v0.61.0**,
+  see [cycle-38](cycle-38-codebase-refactor.md). 17
   steps, one commit each, every step independently cold-reviewed; `ask` (Step 17, the
   largest single command at 345 lines) additionally got a second, dedicated cold review
   on the `_session_approvals` double-binding trap the phase plan flagged as its highest

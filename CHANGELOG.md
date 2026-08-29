@@ -12,8 +12,13 @@ cycle), `0.41.0` (Cycles 41 and 42 shipped in a single
 commit and are recorded together under `0.42.0`), `0.47.0` (Cycle 47 was
 a diagnosis-only cycle with no code changes), `0.50.0` (Cycle 50 and the
 Cycle 51.1 hotfix shipped in immediate succession and are recorded together
-under `0.51.0`), and `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
-recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`).
+under `0.51.0`), `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
+recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`), and
+`0.63.0` (Cycle 63 was diagnosis-only — it re-derived the ask-pipeline
+divergence map for B1a and added an executable drift-guard test file, but
+touched zero production code; see `docs/cycle-63-ask-pipeline-divergence-map.md`
+and this file's own commit history for the record, the same treatment
+Cycle 47 got).
 
 ## [0.61.0] — 2026-08-28
 

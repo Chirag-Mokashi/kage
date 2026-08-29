@@ -20,6 +20,55 @@ touched zero production code; see `docs/cycle-63-ask-pipeline-divergence-map.md`
 and this file's own commit history for the record, the same treatment
 Cycle 47 got).
 
+## [0.62.0] — 2026-08-29
+
+Cycle 64 — `kage serve`'s error diagnostics — plus three small, independently-found
+bug fixes from the same day's backlog triage.
+
+Cycle 64 set out to fix backlog item B4 (Chroma staleness → `kage serve`'s 502s,
+diagnosed in Cycle 51) and instead found the recorded root cause does not reproduce:
+7 live probes against a copy of the real index (`add`, `delete`, `delete_collection`,
+a full `reindex --force` + repopulate, 8-thread concurrency) all read back correctly.
+The real blind spot was `serve.py`'s own exception handlers — every `except Exception`
+swallowed the failure with no traceback and no audit record (`traceback` wasn't even
+imported), so the original 502s were real but their trigger was never captured. New
+`_Handler._log_serve_failure()` writes a `serve_request_failed` audit record (endpoint,
+identity where in scope, exception type/string, full traceback) at all 4 relevant sites,
+before returning the existing, unchanged client-facing error — a pure diagnostics
+addition, zero behavior change. B4 is reopened in `docs/backlog.md` with the full
+reproduction table rather than left silently believed-fixed. Two independent subagent
+cold reviews on the pitch (round 2 requested even after round 1 came back clean); one
+cold-reviewed defect in the review's own proposed test (a real client/server race,
+live-reproduced with debug prints before being fixed with a deterministic poll loop).
+5 new tests in `test_serve.py`. See `docs/cycle-64-serve-error-diagnostics.md`.
+
+Also this session: the dev workflow's step 1 was corrected, at Chirag's explicit
+direction, from "cloud writes the code, local transcribes it" to "cloud writes a
+natural-language task description, local implements it" — transcription produces no
+signal `kage learn`'s correction log can act on; a real specification does. Codified
+into `.claude/skills/dev-workflow/SKILL.md`. The three fixes below are the first slices
+run through the corrected workflow, each with a genuine local-authored defect caught,
+logged to `kage-corrections`, and fixed by re-dispatch rather than by cloud editing the
+file directly:
+
+- **`identity.py`'s `migrate_identity_axis`** guarded its `INSERT`/count SQL against
+  `identity='personal'` specifically instead of "any identity already exists" —  a plain
+  `kage migrate` could add a spurious `personal` row to a note already scoped to a
+  different identity. Fixed at both sites (`identity.py:131`, `:138`); the regression
+  test needed one re-dispatch after local invented nonexistent `memories` columns on its
+  first attempt, caught against `store.py`'s real `CREATE TABLE` per this repo's
+  REAL-SCHEMA TEST RULE. Found live while running `kage migrate` to close a real index
+  gap (29 notes missing from `memory_projects`, 36 from `memory_identities`).
+- **`arms.py`'s gmail arm** listed the bare word `"reply"` as a trigger keyword, false-
+  firing on ordinary sentences that happened to contain it. Removed; the other
+  email-specific keywords are untouched.
+- **`retrieval.py`'s `_search_vec`** passed `limit<=0` straight through to ChromaDB's
+  `query(n_results=...)`, which raises an unhandled `TypeError` (e.g. `kage ask --limit
+  0`). Now returns `[]` gracefully, matching the existing empty-collection guard's style.
+
+1504 tests pass (+ 5 xfailed, Cycle 63's diagnosis-only markers, untouched by this
+release).
+
 ## [0.61.0] — 2026-08-28
 
 Covers Cycle 38 **Phase 2b** — the 17 remaining root commands. Combined with `0.60.0`

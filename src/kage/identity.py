@@ -128,14 +128,14 @@ def migrate_identity_axis(dry_run: bool = False) -> dict:
     conn = runtime.store.connect()
     try:
         if not dry_run:
-            cur1 = conn.execute("INSERT OR IGNORE INTO memory_identities(mem_id, identity) SELECT id, 'personal' FROM memories")
+            cur1 = conn.execute("INSERT OR IGNORE INTO memory_identities(mem_id, identity) SELECT id, 'personal' FROM memories WHERE NOT EXISTS (SELECT 1 FROM memory_identities mi WHERE mi.mem_id = id)")
             identities_added = cur1.rowcount
             cur2 = conn.execute("INSERT OR IGNORE INTO memory_projects(mem_id, project) SELECT id, project FROM memories WHERE project IS NOT NULL AND project != ''")
             projects_added = cur2.rowcount
             conn.execute("UPDATE memories SET state = 'baseline' WHERE (project IS NULL OR project = '') AND state = 'scoped'")
             conn.commit()
         else:
-            identities_added = conn.execute("SELECT COUNT(*) FROM memories m WHERE NOT EXISTS (SELECT 1 FROM memory_identities mi WHERE mi.mem_id = m.id AND mi.identity = 'personal')").fetchone()[0]
+            identities_added = conn.execute("SELECT COUNT(*) FROM memories m WHERE NOT EXISTS (SELECT 1 FROM memory_identities mi WHERE mi.mem_id = m.id)").fetchone()[0]
             projects_added = conn.execute("SELECT COUNT(*) FROM memories m WHERE m.project IS NOT NULL AND m.project != '' AND NOT EXISTS (SELECT 1 FROM memory_projects mp WHERE mp.mem_id = m.id AND mp.project = m.project)").fetchone()[0]
     finally:
         conn.close()

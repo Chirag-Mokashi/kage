@@ -283,7 +283,7 @@ def register_arm(
 
 
 register_arm('calendar', ['calendar', 'schedule', 'meeting', 'event', 'appointment', 'today', 'tomorrow', 'this week'], 'shell', _call_arm_shell)
-register_arm('gmail', ['email', 'mail', 'inbox', 'thread', 'draft', 'unread', 'reply', 'newsletter', 'attachment'], 'shell', _call_arm_shell)
+register_arm('gmail', ['email', 'mail', 'inbox', 'thread', 'draft', 'unread', 'newsletter', 'attachment'], 'shell', _call_arm_shell)
 _TRANSPORT_HANDLERS.setdefault('stdio', _call_arm_mcp)
 _TRANSPORT_HANDLERS.setdefault('sse', _call_arm_mcp)
 

@@ -383,6 +383,17 @@ def test_search_vec_returns_empty_on_empty_collection(monkeypatch):
     assert retrieval._search_vec([0.1], "p", 5) == []
 
 
+def test_search_vec_returns_empty_when_limit_is_zero_instead_of_crashing(monkeypatch):
+    monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
+
+    class FakeCollection:
+        def count(self): return 5
+        def get(self, where=None, include=None): return {"ids": ["a", "b", "c", "d", "e"]}
+
+    monkeypatch.setattr(cli, "_get_chroma", lambda: FakeCollection())
+    assert retrieval._search_vec([0.1], "p", 0) == []
+
+
 def test_search_vec_no_where_when_project_is_none(monkeypatch):
     captured = {}
     monkeypatch.setattr(kage_identity, "allowed_note_ids", lambda identity, project: {"n1"})
@@ -762,6 +773,21 @@ def test_migrate_cli_dry_run(tmp_path):
     assert result.returncode == 0
     assert "[DRY RUN]" in result.stdout
     assert "identities added:" in result.stdout
+
+
+def test_migrate_does_not_add_personal_to_a_note_with_a_different_identity(monkeypatch, tmp_path):
+    h = _mp_home(monkeypatch, tmp_path)
+    md = h / "memory" / "test-note-2.md"
+    md.write_text("---\nid: test-note-2\nproject: proj2\ncreated_at: 2026-01-02\n---\n\nhello world\n")
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    conn.execute("INSERT INTO memories(id, content_path, project, created_at) VALUES (?,?,?,?)", ("test-note-2", "memory/test-note-2.md", "proj2", "2026-01-02"))
+    conn.execute("INSERT INTO memory_identities(mem_id, identity) VALUES (?,?)", ("test-note-2", "scratch"))
+    conn.commit()
+    conn.close()
+    kage_identity.migrate_identity_axis(dry_run=False)
+    conn = sqlite3.connect(h / "indexes" / "kage.db")
+    assert {"scratch"} == {row[0] for row in conn.execute("SELECT identity FROM memory_identities WHERE mem_id='test-note-2'")}
+    conn.close()
 
 
 # ── _save identity matrix (Cycle 9, Step 4) ────────────────────────────────
@@ -6141,6 +6167,15 @@ def test_browser_arm_keyword_no_overlap_with_gmail(monkeypatch):
 def test_gmail_arm_keyword_triggers_detect(monkeypatch):
     """Gmail arm fires when question contains 'unread'."""
     _arm_cfg(monkeypatch, {'gmail': {'enabled': True, 'identity': 'personal', 'permission': 'read'}})
+    result = arms._detect_arms('do I have any unread emails', 'personal')
+    assert result == ['gmail']
+
+
+def test_gmail_arm_no_longer_triggers_on_ordinary_use_of_the_word_that_used_to_collide(monkeypatch):
+    """Test that gmail arm no longer triggers on ordinary use of a former keyword, but still triggers on valid keywords."""
+    _arm_cfg(monkeypatch, {'gmail': {'enabled': True, 'identity': 'personal', 'permission': 'read'}})
+    result = arms._detect_arms('please give me your reply with the findings', 'personal')
+    assert 'gmail' not in result
     result = arms._detect_arms('do I have any unread emails', 'personal')
     assert result == ['gmail']
 

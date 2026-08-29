@@ -951,3 +951,148 @@ def test_capture_screen_context_capture_exception_falls_back_to_marker(monkeypat
     fake_self = SimpleNamespace(cfg={"screen_context_enabled": True})
     result = serve._Handler._capture_screen_context(fake_self, "personal", "")
     assert result == "[screen content unavailable]"
+
+
+@pytest.fixture
+def audit_calls(monkeypatch):
+    """Captures every _write_audit record Cycle 64's failure paths write,
+    without touching the real audit.jsonl file."""
+    calls = []
+    monkeypatch.setattr(serve._cli, "_write_audit", lambda record: calls.append(record))
+    return calls
+
+
+def test_serve_chat_completions_failure_writes_audit_record(live_server, monkeypatch, audit_calls):
+    base_url, _ = live_server
+
+    async def fake_broken_answer_once(question, history, identity, project, cfg, destination, screen_context=""):
+        raise RuntimeError("simulated provider failure")
+
+    monkeypatch.setattr(serve.engine, "answer_once", fake_broken_answer_once)
+
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "test"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json", "X-Kage-Identity": "family"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 502
+    error_body = json.loads(exc_info.value.read().decode())
+    assert "simulated provider failure" in error_body["error"]
+
+    assert len(audit_calls) == 1
+    record = audit_calls[0]
+    assert record["type"] == "serve_request_failed"
+    assert record["endpoint"] == "/v1/chat/completions"
+    assert record["identity"] == "family"
+    assert record["exc_type"] == "RuntimeError"
+    assert "simulated provider failure" in record["exc_str"]
+    assert "RuntimeError" in record["traceback"]
+
+
+def test_serve_agent_failure_writes_audit_record_without_identity(live_server, monkeypatch, audit_calls):
+    base_url, _ = live_server
+
+    def fake_broken_run_agent(task, cfg):
+        raise RuntimeError("simulated agent failure")
+
+    monkeypatch.setattr(serve.engine, "run_agent", fake_broken_run_agent)
+
+    body = json.dumps({"task": "do something"}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/agent", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 502
+    error_body = json.loads(exc_info.value.read().decode())
+    assert "simulated agent failure" in error_body["error"]
+
+    assert len(audit_calls) == 1
+    record = audit_calls[0]
+    assert record["endpoint"] == "/v1/agent"
+    assert record["exc_type"] == "RuntimeError"
+    assert "identity" not in record
+
+def test_serve_stream_failure_writes_audit_record(live_server, monkeypatch, audit_calls):
+    base_url, _ = live_server
+
+    async def fake_broken_answer_stream(question, history, identity, project, cfg, destination, screen_context=""):
+        raise RuntimeError("simulated stream failure")
+        yield  # pragma: no cover -- unreachable, only makes this an async generator
+
+    monkeypatch.setattr(serve.engine, "answer_stream", fake_broken_answer_stream)
+
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "test"}], "stream": True}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json", "X-Kage-Identity": "school"},
+    )
+    resp = urllib.request.urlopen(req, timeout=5)
+    raw = resp.read().decode()
+    assert "kage: stream interrupted -- simulated stream failure" in raw
+
+    assert len(audit_calls) == 1
+    record = audit_calls[0]
+    assert record["endpoint"] == "/v1/chat/completions (stream)"
+    assert record["identity"] == "school"
+    assert record["exc_type"] == "RuntimeError"
+
+
+def test_serve_record_failure_writes_audit_record_but_client_unaffected(live_server, monkeypatch, audit_calls):
+    base_url, _ = live_server
+
+    def fake_broken_record(chat_id, identity, project, destination, question, answer, sources, model):
+        raise RuntimeError("simulated session-write failure")
+
+    monkeypatch.setattr("kage.session._record_owui_turn", fake_broken_record)
+
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "hello"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json",
+                 "X-OpenWebUI-Chat-Id": "chat123", "X-Kage-Identity": "personal"},
+    )
+    response = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert response["choices"][0]["message"]["content"].startswith("FAKE ANSWER")
+
+    # _record() runs AFTER the response is written, in the same server-thread
+    # call -- the client's urlopen().read() can return before it executes, so
+    # poll instead of asserting immediately (caught live: an unpolled assert
+    # here flaked as a genuine 0-vs-1 race, not a fixture or logic error).
+    deadline = time.monotonic() + 2.0
+    while not audit_calls and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+    assert len(audit_calls) == 1
+    record = audit_calls[0]
+    assert record["endpoint"] == "/v1/chat/completions (_record)"
+    assert record["identity"] == "personal"
+    assert record["exc_type"] == "RuntimeError"
+
+
+def test_serve_failure_logging_guard_does_not_break_client_response(live_server, monkeypatch):
+    base_url, _ = live_server
+
+    async def fake_broken_answer_once(question, history, identity, project, cfg, destination, screen_context=""):
+        raise RuntimeError("simulated provider failure")
+
+    monkeypatch.setattr(serve.engine, "answer_once", fake_broken_answer_once)
+
+    def broken_write_audit(record):
+        raise TypeError("simulated non-serializable audit failure")
+
+    monkeypatch.setattr(serve._cli, "_write_audit", broken_write_audit)
+
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "test"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 502
+    error_body = json.loads(exc_info.value.read().decode())
+    assert "simulated provider failure" in error_body["error"]

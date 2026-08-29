@@ -57,6 +57,8 @@ def _search_vec(query_vec: list[float], project: str | None, limit: int, identit
     count = len(collection.get(where=where, include=[])["ids"])
     if count == 0:
         return []
+    if limit <= 0:
+        return []
     n_results = min(limit, count)
     results = collection.query(
         query_embeddings=[query_vec],

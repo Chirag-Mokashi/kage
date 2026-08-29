@@ -5,9 +5,12 @@ Threaded (Cycle 36), localhost-only, Host-checked, token-gated. Serves the cockp
 from __future__ import annotations
 
 import asyncio
+import datetime as _dt
 import json
 import secrets
+import sys
 import time
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
@@ -24,6 +27,27 @@ class _Handler(BaseHTTPRequestHandler):
     destination: str = "ollama"
     allowed_hosts: ClassVar[set[str]] = set()
     start_time: float = 0.0
+
+    def _log_serve_failure(self, endpoint: str, exc: Exception, identity: str | None = None) -> None:
+        """Cycle 64 -- durable record for a failure that would otherwise vanish
+        with zero trace (see docs/cycle-64-serve-error-diagnostics.md). Never
+        raises: a broken audit write must not suppress the caller's own error
+        response -- the outer bare except is load-bearing, not decorative."""
+        try:
+            record = {
+                "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                "type": "serve_request_failed",
+                "endpoint": endpoint,
+                "exc_type": type(exc).__name__,
+                "exc_str": str(exc),
+                "traceback": traceback.format_exc(),
+            }
+            if identity is not None:
+                record["identity"] = identity
+            _cli._write_audit(record)
+            print(traceback.format_exc(), file=sys.stderr)
+        except Exception:
+            pass
 
     def _send_json(self, code: int, obj: dict | list) -> None:
         body = json.dumps(obj).encode()
@@ -232,6 +256,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             result = asyncio.run(engine.answer_once(question, history, identity, None, self.cfg, destination, screen_context))
         except Exception as exc:
+            self._log_serve_failure("/v1/chat/completions", exc, identity)
             self._send_json(502, {"error": f"kage: request failed -- {exc}"})
             return
         latency_ms = int((time.monotonic() - t0) * 1000)
@@ -382,6 +407,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             result = engine.run_agent(task, self.cfg)
         except Exception as exc:
+            self._log_serve_failure("/v1/agent", exc)
             self._send_json(502, {"error": f"agent: {exc}"})
             return
         self._send_json(200, result)
@@ -416,6 +442,7 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 asyncio.run(_run())
             except Exception as exc:
+                self._log_serve_failure("/v1/chat/completions (stream)", exc, identity)
                 _emit({"content": f"\n\n[kage: stream interrupted -- {exc}]"})
             latency_ms = int((time.monotonic() - t0) * 1000)
             if not include_provenance:
@@ -443,8 +470,8 @@ class _Handler(BaseHTTPRequestHandler):
             from kage import session as _session
             model = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if destination == "ollama" else destination
             _session._record_owui_turn(f"owui-{chat_id}", identity, None, destination, question, answer, sources, model)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._log_serve_failure("/v1/chat/completions (_record)", exc, identity)
 
     def log_message(self, *args) -> None:
         pass

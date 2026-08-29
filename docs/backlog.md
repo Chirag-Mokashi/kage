@@ -18,13 +18,22 @@ From `docs/cycle-51-cockpit-triage-part-two.md`'s Phase 3/4. Renumbering into in
 pitches was deliberately deferred (Chirag's call, 2026-08-05) to avoid the over-scoping that
 forced Cycles 48/49 to be re-cut. These are real, named, and ready to draft whenever picked up.
 
-- [ ] **B4 (Chroma staleness) — `kage serve`'s 502s.** Confirmed 2026-08-05. The long-lived
-  process caches ChromaDB's `System` per-directory at process level and never re-reads disk;
-  an out-of-process write (`remember`/`forget`/`reindex`/a Librarian approve) desyncs it, and
-  every subsequent `/v1/chat/completions` call throws ChromaDB's own `Error finding id`. Live
-  workaround only: restart `kage serve`. No durable fix written (periodic refresh /
-  `SharedSystemClient`-aware invalidation / moving off a long-lived in-process client — all
-  unscoped). **User-visible and probably the highest-value item on this list.**
+- [ ] **B4 (Chroma staleness) — `kage serve`'s 502s. Root cause REOPENED 2026-08-29,
+  Cycle 64.** The mechanism recorded here since 2026-08-05 — a long-lived process's cached
+  ChromaDB `System` desyncing from cross-process writes — does **not** reproduce: live
+  probes against a copy of the real index (`add`, `delete`, `delete_collection`, a full
+  `reindex --force` + repopulate, 8-thread concurrency) were all read back correctly. See
+  `docs/cycle-64-serve-error-diagnostics.md` for the full reproduction table. The original
+  502s were real; the trigger was never identified because `serve.py`'s exception handlers
+  swallowed every failure with no traceback and no audit record (`traceback` wasn't even
+  imported) — Cycle 64 closes that blind spot: all 4 relevant `except Exception` sites now
+  write a `serve_request_failed` audit record (`endpoint`, `identity` where in scope,
+  `exc_type`, `exc_str`, `traceback`) before returning their existing, unchanged
+  client-facing error. **Still open**, now with a mechanism to actually diagnose the next
+  occurrence instead of losing it. Closing the chroma client per call (the fix this entry
+  used to imply) was deliberately deferred — collection objects die after `client.close()`,
+  so it would need a 10-call-site seam change on top of nothing currently demonstrating
+  it's broken.
 - [ ] **B2 — Scout produces 0 cards sometimes.** Still a genuinely open probe, not diagnosed.
   Cycle 48's "unchecked returncode" theory is unconfirmed — `claude -p` printing a rate-limit
   notice plausibly still exits 0.
@@ -132,6 +141,36 @@ un-defers Cycle 61's dispatch, and is the safety precondition for a second surfa
 then build the surface. `PreToolUse` should stay out of that grouping — bundling a
 security-critical trust boundary into a queue-scoping cycle is the exact over-scoping that
 forced Cycles 48/49 to be re-cut.
+
+## `kage migrate` bug — FIXED 2026-08-29 (same session it was found)
+
+- [x] ~~**`migrate_identity_axis`'s SQL has no guard for notes that already declare a
+  non-`personal` identity, so a plain `kage migrate` corrupts them.**~~ **FIXED
+  2026-08-29.** Both SQL statements (`identity.py:131`, `:138`) now exclude any note that
+  already has a row in `memory_identities`, of any identity, not just `'personal'`. First
+  slice run through the corrected dev-workflow (task description in natural language to
+  local, not a pre-written diff) — local's first attempt at the fix was correct on the
+  first try; the regression test (`test_migrate_does_not_add_personal_to_a_note_with_a_
+  different_identity`, `test_cli.py`) needed one re-dispatch after local invented
+  nonexistent `memories` columns (`updated_at`, `body`) on its first attempt, caught by
+  checking the generated SQL against `store.py`'s real `CREATE TABLE`, per this project's
+  own REAL-SCHEMA TEST RULE — logged to `kage-corrections`. Test verified to fail against
+  the pre-fix code via a live flip-test, then restored clean. 1502 passed + 5 xfailed;
+  `git diff --stat src/` shows only the 2 corrected lines in `identity.py`.
+
+  **Original finding, for the record:** found while running `kage migrate` to fix a real
+  index gap (29 notes missing from `memory_projects`, 36 from `memory_identities` —
+  themselves confirmed live via `kage migrate --dry-run`). The function's two halves
+  disagreed: the **frontmatter loop** (`identity.py:151`) correctly skipped any note whose
+  frontmatter already had an `identities:` block; the **SQL** did an unguarded `INSERT OR
+  IGNORE INTO memory_identities SELECT id, 'personal' FROM memories` across every row, with
+  no matching skip. On this machine that added a spurious `personal` row to the 7
+  scratch/probe notes deliberately scoped to `scratch`/`scratch4`/`scratch5` — putting the
+  DB in direct disagreement with their own frontmatter. Manually reverted in-session before
+  the code fix landed (`DELETE FROM memory_identities WHERE identity='personal' AND mem_id
+  IN (...)`, the 7 ids recorded before running the migration). Same class of bug as Cycle
+  28.1's write-wall hotfix (a bulk/shared operation missing a per-note identity check),
+  just in the *migration* path rather than a live writer.
 
 ## Known bugs — confirmed live 2026-08-24, full analysis of all 5 harness runs' results
 

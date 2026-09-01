@@ -10,9 +10,9 @@ Ship a finished cycle without leaving docs behind. **Eight artifacts, not four**
 historical failure mode here is not forgetting *how*, it is doing the obvious four
 (version, CHANGELOG, tag, cycle doc) and believing the ritual is complete while
 `README.md`, `CLAUDE.md`, and the branch's own open PR silently rot. Cycles 56, 57, and
-58 all shipped that way; the PR check was added 2026-08-31 after PR #40 sat three
-releases stale (`v0.56.0–v0.61.0` in its title while `v0.62.0` had already shipped and
-tagged underneath it).
+58 all shipped that way; the PR check was added 2026-08-31 after PR #40 went stale by
+two cycles and one release — its title read `Cycles 52–62 (v0.56.0–v0.61.0)` while
+Cycle 63, Cycle 64, and a tagged `v0.62.0` had all landed underneath it.
 
 Every count in this ritual is **computed, never recalled**. A test count typed from
 memory is how `1413 tests` survived 17 tests past its own truth.
@@ -171,6 +171,18 @@ title,body` to read the current text, then `gh pr edit <N> --title "..." --body 
 to fold in what this cycle shipped (the new version, the cycle name, one clause on why
 it matters) — same voice as a README prose paragraph, not a changelog dump.
 
+**Compute what the PR is missing; do not recall it.** The same rule as every other count
+here, and it bites just as hard — the first draft of this very step asserted "six release
+rituals" and "three releases stale" from memory, and both numbers were wrong (the truth
+was four and one, caught only by reading tag dates). What the PR body claims is a *doc*,
+subject to exactly the drift this ritual exists to catch:
+
+```bash
+git log --oneline "$(gh pr view <N> --json baseRefName --jq .baseRefName)..HEAD"
+git tag --sort=creatordate --format='%(creatordate:short) %(refname:short)' | tail -8
+gh pr view <N> --json createdAt --jq .createdAt   # tags older than this predate the PR
+```
+
 **This step only touches the PR's own text. It never merges, and never should without
 being asked separately** — see "Deliberately not in this ritual" below for why that is
 a hard boundary, not laziness.
@@ -220,17 +232,25 @@ other, one was typed from memory.
 ## Deliberately not in this ritual
 
 - **Merging the PR into `main`.** Decided explicitly 2026-08-31, when Chirag asked
-  whether PR-sync-and-merge should both join this ritual. The evidence against baking
-  merge in is the repo's own history: PR #40 stayed open and un-merged across **six**
-  separate release rituals (`v0.56.0` through `v0.62.0`), each tagging its own version
-  on the same long-lived branch. If merge were an automatic step of this ritual, that
-  batching pattern — ship several cycles, then decide once whether the branch is ready
-  for `main` — could not have happened; every release would force a trunk-merge
-  decision whether or not that was actually the right moment. Merging is also the kind
-  of outward-facing, hard-to-reverse action that needs confirming *each time it comes
-  up*, not something that should become a checklist item that fires because a cycle
-  happened to finish. Step 8 (PR SYNC) keeps the PR's text honest; whether and when to
-  merge stays a separate question, asked separately, every time.
+  whether PR-sync-and-merge should both join this ritual. **The load-bearing reason is
+  CLAUDE.md's own standing rule, not anything about this repo's branch history:**
+  "Suggest, don't execute. Chirag approves and runs everything," plus "All write actions
+  require explicit user confirmation." A merge to `main` is outward-facing and hard to
+  reverse; that class of action gets confirmed at the moment it comes up, and must never
+  become a checklist item that fires because a cycle happened to finish. Step 8 (PR SYNC)
+  keeps the PR's *text* honest — a cheap, reversible edit; whether and when to **merge**
+  stays a separate question, asked separately, every time.
+
+  *Secondary observation, deliberately not load-bearing:* PR #40 did stay open across
+  four consecutive release rituals (`v0.59.0`–`v0.62.0`; `v0.56.0`/`v0.57.0` were tagged
+  eleven days before it was opened and `v0.58.0` about two minutes before — verified by
+  tag date, after a first draft of this section asserted "six" from memory). Whether that
+  batching is a *deliberate* ship-several-then-merge-once practice or simply an
+  un-merged branch drifting is **not established** — no one has said which, and in the
+  same session this rule was written, the recommendation on the table was to merge #40
+  precisely *because* the 83-commit gap had become a cost. So the history is recorded
+  here as context, not as justification. If it later turns out the batching was never
+  intentional, this exclusion still stands on the CLAUDE.md rule above, unchanged.
 - **`docs/blueprint.md`** — carries a version in its banner but is an explicitly
   historical/strategic doc that points at README for implementation truth. Do not
   maintain its version number; if it is misleading, delete the number rather than

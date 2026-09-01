@@ -18,6 +18,25 @@ Trigger when:
 - Checking a library, model, API, or licensing claim ("does X still exist," "is Y discontinued," "does Z support this")
 - Two sources disagree and it matters which one is right
 - About to write a pitch/cycle doc whose design depends on an external fact
+- **Stating a fact about kage's own repo or history** — how many releases a branch spans,
+  when a tag was cut, how long a PR has been open, how many call sites a seam has, when a
+  file last changed. These are **rank-1 SCRIPT-tier**: one `git`/`gh` command, free,
+  deterministic, no ambiguity. They are also the easiest claims in the whole taxonomy to
+  state from memory *without noticing you are making a claim at all*, because they feel
+  like recall rather than research — see the failure below.
+
+**A self-claim is a claim.** Step 6g already says a fact kage recorded about itself is
+"just one kage made about itself — treat it exactly like an external one." Applied at
+*trigger* time, that means: a number about this repo, written into a durable doc, gets
+computed before it is written. Proven case, 2026-08-31: a `release-ritual` skill edit
+asserted a PR "stayed open across **six** separate release rituals (v0.56.0–v0.62.0)" and
+that its title sat "**three** releases stale." Both were fabricated — the truth was four
+and one — and both were checkable by a single loop over `git log -1 --format=%ci <tag>`
+compared against `gh pr view <N> --json createdAt`. The claims were typed into a file
+whose own second paragraph reads *"Every count in this ritual is computed, never
+recalled."* The rule was on screen, in bold, and did not fire, because the number was
+never recognized as a **claim** in the first place — it was mistaken for a memory. That
+recognition step is what this trigger exists to supply.
 
 ## Three executors
 

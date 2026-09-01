@@ -23,12 +23,31 @@ memory is how `1413 tests` survived 17 tests past its own truth.
 
 ```bash
 uv run pytest -q 2>&1 | tail -3     # must be all-pass; note the number, you need it below
+uvx ruff@0.16.2 check src/kage      # CI's exact lint command — local pytest does NOT cover this
+gh run list --branch "$(git branch --show-current)" --limit 3 \
+  --jq '.[] | "\(.conclusion // "running")  \(.headSha[0:7])"' \
+  --json conclusion,headSha          # remote CI — green, or know exactly why not
 git status --short                  # know what is staged vs incidental
 git log --oneline -3
 ```
 
 If the suite is not green, the ritual does not start. If untracked files exist that
 belong to *other* work, do not stage them — release commits stay scoped to the cycle.
+
+**A green local suite is NOT a green build, and this ritual got that wrong twice.**
+Added 2026-09-01, after discovering CI had been failing for **nine consecutive runs**
+since 2026-08-28 — through both the `v0.61.0` and `v0.62.0` releases, the latter run by
+this very skill the day before. Every precondition passed, because every precondition
+was local. The failure was a single `ruff` I001 in `src/kage/cli/__init__.py` that
+`pytest` cannot see and that CI gates on (`uvx ruff@0.16.2 check src/kage`, added
+Cycle 56). Worse, Cycle 38 Phase 2b had *recorded* that finding as "exactly one
+pre-existing, unrelated finding, unchanged at every step" — true, and it was also a hard
+build failure; the docs captured the first half only. **Run CI's own command, and look at
+the remote result, before believing a release is shippable.**
+
+The same check belongs *after* step 7's push, not only before: a release commit is new
+code, and CI's verdict on it arrives minutes later. A ritual that ends at `git push` has
+not seen the thing it is claiming to have shipped.
 
 ---
 

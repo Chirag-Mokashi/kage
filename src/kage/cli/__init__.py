@@ -170,6 +170,9 @@ def _session_turns(session_id: str, token_budget: int = 4000) -> list[dict]:
 def _condense_query(history: list[dict], question: str) -> str:
     return _session._condense_query(history, question)
 
+# _http: re-export -- tests reach cli._http as a shared-module patch handle.
+from kage import http as _http  # noqa: E402,F401
+
 # Chunking lives in kage.chunk (audit WI-4). Re-exported here so cli.* stays the
 # test/patch surface -- notes._save and index._reindex_force/_reindex_pending
 # (Cycle 38 Phase 1 Steps 10-11) reach _chunk_note via a lazy call-back into
@@ -184,13 +187,7 @@ from kage.chunk import (  # noqa: E402,F401  (re-export shim — used via cli.* 
     _window_by_pieces,
 )
 
-
-# _http: re-export -- tests reach cli._http as a shared-module patch handle.
-from kage import http as _http  # noqa: E402,F401
-
-
 # ── Privacy gate (Layer 3e) ────────────────────────────────────────────────
-
 # PII detection table + scanner live in kage.pii (audit WI-4). Re-exported so
 # cli._PII_PATTERNS / cli._pii_scan stay the test surface (unit tests call them directly).
 from kage.pii import _PII_PATTERNS, _pii_scan  # noqa: F401

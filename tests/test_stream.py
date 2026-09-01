@@ -8,7 +8,7 @@ from http.server import HTTPServer
 
 import pytest
 
-from kage import cli, engine, runtime, serve
+from kage import cli, engine, notes, retrieval, runtime, serve
 from fakes import RecordingCloud
 
 _PLACEHOLDER_RE = re.compile(r"\[[A-Z0-9_]+_\d+\]")
@@ -28,7 +28,7 @@ async def _collect(agen):
 def test_answer_stream_local_streams_and_never_gates(monkeypatch):
     """destination='ollama' -> masked is False -> the gate must NEVER run, and the
     local streaming reader's deltas pass straight through."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
 
     def boom(*a, **kw):
@@ -51,12 +51,36 @@ def test_answer_stream_local_streams_and_never_gates(monkeypatch):
     assert deltas[-1]["value"]["egress_diff"] == []
 
 
+def test_answer_stream_local_provenance_reflects_arm_masking(monkeypatch):
+    """Cycle 58 A5: the LIVE cockpit path (answer_stream's local branch, since
+    Cycle 52 made streaming unconditional) must derive masked_count/egress_diff
+    from the arm's own masking event, not hardcode 0/[]."""
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: ["browser"])
+
+    async def fake_call_arm(arm_name, question, identity, mask_map=None):
+        if mask_map is not None:
+            mask_map["[EMAIL_1]"] = "leakme@synthetic.test"
+        return "fetched page content"
+    monkeypatch.setattr(cli, "_call_arm", fake_call_arm)
+    monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda arm_name, identity: True)
+
+    def fake_stream_local(prep, history, cfg):
+        yield {"type": "content", "delta": "hello there"}
+    monkeypatch.setattr(engine, "_stream_local", fake_stream_local)
+
+    deltas = asyncio.run(_collect(engine.answer_stream("fetch this page", [], "personal", None, {}, "ollama")))
+    assert deltas[-1]["type"] == "provenance"
+    assert deltas[-1]["value"]["masked_count"] == 1
+    assert deltas[-1]["value"]["egress_diff"] == [{"placeholder": "[EMAIL_1]", "value": "leakme@synthetic.test"}]
+
+
 def test_answer_stream_cloud_yields_exactly_one_content_delta_restored(monkeypatch):
     """LOAD-BEARING: the cloud path must buffer + restore whole, then yield ONE
     content delta. If someone makes cloud stream token-live, delta_count != 1 and
     this fails. Also proves restore happened and raw PII never reached the sink."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "call 9876543210@ybl for details")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
     rec = _EchoCloud()
@@ -75,8 +99,8 @@ def test_answer_stream_cloud_yields_exactly_one_content_delta_restored(monkeypat
 def test_answer_stream_never_emits_a_placeholder(monkeypatch):
     """Golden invariant: concatenate every delta across the (masking) cloud path;
     no placeholder-shaped substring may ever appear in the streamed output."""
-    monkeypatch.setattr(cli, "_search", lambda *a, **kw: [_ROW])
-    monkeypatch.setattr(cli, "_read_body", lambda *a, **kw: "email me at 9876543210@ybl or call 9998887777")
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [_ROW])
+    monkeypatch.setattr(notes, "_read_body", lambda *a, **kw: "email me at 9876543210@ybl or call 9998887777")
     monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
     monkeypatch.setattr(cli, "_disclosure_gate", lambda rows, cfg, identity=None, project=None: (rows, [], {}))
     rec = _EchoCloud()
@@ -89,7 +113,7 @@ def test_answer_stream_never_emits_a_placeholder(monkeypatch):
 
 @pytest.fixture
 def stream_server(monkeypatch):
-    async def fake_answer_stream(question, history, identity, project, cfg, destination):
+    async def fake_answer_stream(question, history, identity, project, cfg, destination, screen_context=""):
         yield {"type": "reasoning", "delta": "let me think"}
         yield {"type": "content", "delta": "final answer"}
         yield {"type": "provenance", "value": {
@@ -101,11 +125,12 @@ def stream_server(monkeypatch):
             "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "real@example.test"}],
             "provider": "claude",
             "sources": ["note-abc123"],
+            "screen_context_used": False,
         }}
     monkeypatch.setattr(serve.engine, "answer_stream", fake_answer_stream)
 
-    async def fake_answer_once(question, history, identity, project, cfg, destination):
-        return {"answer": "buffered answer", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": []}
+    async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context=""):
+        return {"answer": "buffered answer", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False}
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 
     serve._Handler.cfg = {}

@@ -16,14 +16,17 @@ import re as _re
 import subprocess as _subprocess
 import urllib.request as _urllib_req
 
+from kage import answer as _answer_mod
 from kage import arms as _arms
 from kage import cli as _cli
+from kage import notes as _notes
+from kage import retrieval as _retrieval
 from kage import runtime
 
 
-async def _prepare(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str) -> dict:
+async def _prepare(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = "") -> dict:
     masked = destination != "ollama"
-    rows = _cli._search(question, project, 5, any_terms=True, identity=identity)
+    rows = _retrieval._search(question, project, 5, any_terms=True, identity=identity)
     withheld_count = 0
     if masked:
         rows, _withheld, _pii = _cli._disclosure_gate(rows, cfg, identity=identity, project=project)
@@ -33,10 +36,10 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
     sources = []
     for note_id, _proj, _created, path, _snip, section_title, char_start, char_end in rows:
         if char_start is not None and char_end is not None:
-            text = _cli._read_section(path, char_start, char_end)
+            text = _notes._read_section(path, char_start, char_end)
         else:
             try:
-                text = _cli._read_body(path)
+                text = _notes._read_body(path)
             except OSError:
                 text = ""
         if text:
@@ -47,8 +50,9 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
     arm_names = _cli._detect_arms(question, identity)
     egressing_arms = [a for a in arm_names if _arms.arm_reaches_network(a, identity)]
     arm_results = []
+    arm_mask_map: dict[str, str] = {}
     for arm_name in arm_names:
-        result = await _cli._call_arm(arm_name, question, identity)
+        result = await _cli._call_arm(arm_name, question, identity, mask_map=arm_mask_map)
         if result:
             arm_results.append(f"[{arm_name}]\n{result}")
     arm_context = "\n\n".join(arm_results)
@@ -60,6 +64,9 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
 
     if arm_context:
         context = (context + "\n\nARM DATA:\n" + arm_context) if context else ("ARM DATA:\n" + arm_context)
+
+    if screen_context:
+        context = (context + "\n\nSCREEN CONTEXT:\n" + screen_context) if context else ("SCREEN CONTEXT:\n" + screen_context)
 
     context_bar = ""
     warm_facts_count = 0
@@ -74,13 +81,17 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
         context_bar = warm_producers.render_s(identity, project, False, _facts)
 
     q_for_answer = f"[{context_bar}]\n{question}" if context_bar else question
-    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "egressing_arms": egressing_arms, "warm_facts_count": warm_facts_count}
+    # a bare capture-failure marker (screen.py's own guaranteed non-empty output,
+    # per Cycle 61 S3.1.1) is not "used" in any meaningful sense -- distinguishing
+    # attempted from succeeded matters for receipt honesty (Cycle 58's principle).
+    screen_context_used = bool(screen_context) and screen_context != "[screen content unavailable]"
+    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "egressing_arms": egressing_arms, "warm_facts_count": warm_facts_count, "arm_mask_map": arm_mask_map, "screen_context_used": screen_context_used}
 
 
 def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dict) -> dict:
     q_for_answer = prep["q_for_answer"]
     context = prep["context"]
-    _req_map: dict[str, str] = {}
+    _req_map: dict[str, str] = dict(prep.get("arm_mask_map") or {})
     hist = history
     if prep["masked"]:
         from kage import gate
@@ -92,7 +103,7 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
         hist = _masked
         context, _req_map = gate.two_pass_gate(context, source="chat", existing_mapping=_req_map)
 
-    answer = next(iter(_cli._answer(q_for_answer, hist, context, destination, cfg, _cli._CHAT_SYSTEM_PROMPT)))
+    answer = next(iter(_answer_mod._answer(q_for_answer, hist, context, destination, cfg, _answer_mod._CHAT_SYSTEM_PROMPT)))
 
     if prep["masked"] and _req_map and answer:
         from kage.redact import restore as _restore
@@ -100,7 +111,7 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
         pii_type_counts = {t: sum(1 for k in _req_map if k.lstrip("[").rsplit("_", 1)[0] == t) for t in sorted({k.lstrip("[").rsplit("_", 1)[0] for k in _req_map})}
         _cli._write_audit({"ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"), "type": "chat_dispatch", "destination": destination, "substitution_count": len(_req_map), "pii_type_counts": pii_type_counts})
 
-    egress_diff = [{"placeholder": k, "value": v} for k, v in _req_map.items()] if prep["masked"] else []
+    egress_diff = [{"placeholder": k, "value": v} for k, v in _req_map.items()]
 
     if destination == "ollama":
         used_provider = f"local:{cfg.get('ollama_model', 'qwen3:14b')}"
@@ -116,7 +127,8 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
         "egressing_arms": prep["egressing_arms"],
         "warm_facts_count": prep["warm_facts_count"],
         "masked_count": len(_req_map),
-        "egress_diff": egress_diff
+        "egress_diff": egress_diff,
+        "screen_context_used": prep["screen_context_used"]
     }
 
 
@@ -128,7 +140,7 @@ def _stream_local(prep: dict, history: list[dict], cfg: dict):
     question = prep["q_for_answer"]
     user_content = f"Context:\n{context}\n\nQuestion: {question}" if context else question
     messages = [{"role": t["role"], "content": t["content"]} for t in history] + [{"role": "user", "content": user_content}]
-    payload = _cli._ollama_chat_payload(messages, cfg, True, _cli._CHAT_SYSTEM_PROMPT)
+    payload = _answer_mod._ollama_chat_payload(messages, cfg, True, _answer_mod._CHAT_SYSTEM_PROMPT)
     url = cfg.get("ollama_url", "http://localhost:11434") + "/api/chat"
     req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "User-Agent": "kage/0.42"})
     try:
@@ -157,13 +169,13 @@ def _stream_local(prep: dict, history: list[dict], cfg: dict):
         yield {"type": "content", "delta": f"\n\n[kage: stream interrupted -- {exc}]"}
 
 
-async def answer_once(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str) -> dict:
-    prep = await _prepare(question, history, identity, project, cfg, destination)
+async def answer_once(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = "") -> dict:
+    prep = await _prepare(question, history, identity, project, cfg, destination, screen_context)
     return _finish_buffered(prep, history, destination, cfg)
 
 
-async def answer_stream(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str):
-    prep = await _prepare(question, history, identity, project, cfg, destination)
+async def answer_stream(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = ""):
+    prep = await _prepare(question, history, identity, project, cfg, destination, screen_context)
     if not prep["masked"]:
         for delta in _stream_local(prep, history, cfg):
             yield delta
@@ -172,10 +184,11 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
             "arm_names": prep["arm_names"],
             "egressing_arms": prep["egressing_arms"],
             "warm_facts_count": prep["warm_facts_count"],
-            "masked_count": 0,
-            "egress_diff": [],
+            "masked_count": len(prep["arm_mask_map"]),
+            "egress_diff": [{"placeholder": k, "value": v} for k, v in prep["arm_mask_map"].items()],
             "provider": f"local:{cfg.get('ollama_model', 'qwen3:14b')}",
             "sources": prep["sources"],
+            "screen_context_used": prep["screen_context_used"],
         }
         yield {"type": "provenance", "value": provenance}
     else:
@@ -190,6 +203,7 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
             "egress_diff": result["egress_diff"],
             "provider": result["provider"],
             "sources": result["sources"],
+            "screen_context_used": result["screen_context_used"],
         }
         yield {"type": "provenance", "value": provenance}
 

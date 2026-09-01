@@ -760,7 +760,7 @@ def test_monitor_run_calls_both(monkeypatch):
     observe_calls, digest_calls = [], []
     monkeypatch.setattr(_kmon, "_observe_impl", lambda cfg: observe_calls.append(cfg))
     monkeypatch.setattr(_kmon, "_digest_impl", lambda cfg: digest_calls.append(cfg))
-    monkeypatch.setattr("kage.cli._config", lambda: {})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {}))
     monitor_run()
     assert len(observe_calls) == 1
     assert len(digest_calls) == 1
@@ -777,7 +777,7 @@ def test_monitor_install_creates_both_plists(monkeypatch, tmp_path):
     monkeypatch.setattr(_sp, "run", lambda cmd, **kw: sp_calls.append(cmd))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setattr("kage.arms._resolve_repo_root", lambda: str(tmp_path))
-    monkeypatch.setattr("kage.cli._config", lambda: {})
+    monkeypatch.setattr(type(runtime.config), "data", property(lambda self: {}))
 
     monitor_install()
 

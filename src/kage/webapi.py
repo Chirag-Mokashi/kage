@@ -11,6 +11,7 @@ import shutil
 import sqlite3
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
@@ -26,15 +27,7 @@ from kage import monitor as _monitor
 from kage import observe as _observe
 from kage import runtime as _runtime
 from kage import warm as _warm
-from kage.cli import (
-    CONFIG_PATH,
-    DB_PATH,
-    INDEX_DIR,
-    KAGE_HOME,
-    MEMORY_DIR,
-    _connect,
-    _reindex_run,
-)
+from kage.index import _reindex_run
 from kage.privacy import _write_audit
 
 _FREE_TIER_REQ_CAP_PER_DAY = 50  # ponytail: OpenRouter free-tier req cap; not in API; upgrade: poll /api/v1/keys when exposed
@@ -208,7 +201,7 @@ def get_status(cfg: dict) -> dict:
     conn = None
     session_turns = 0
     try:
-        conn = _connect()
+        conn = _runtime.store.connect()
         cursor = conn.cursor()
         cursor.execute("SELECT COUNT(*) FROM session_turns WHERE deleted=0")
         result = cursor.fetchone()
@@ -303,12 +296,12 @@ def get_claude_usage_summary() -> dict:
 def get_doctor() -> dict:
     checks = []
     # a. store layout
-    store_layout_ok = KAGE_HOME.exists() and MEMORY_DIR.exists() and INDEX_DIR.exists()
+    store_layout_ok = _runtime.config.home.exists() and _runtime.config.memory_dir.exists() and _runtime.config.index_dir.exists()
     checks.append({"ok": store_layout_ok, "label": "store layout (~/.kage)", "detail": "run: kage init" if not store_layout_ok else ""})
 
     # b. config readable
     try:
-        json.loads(CONFIG_PATH.read_text())
+        json.loads(_runtime.config.config_path.read_text())
         config_readable_ok = True
     except (OSError, ValueError):
         config_readable_ok = False
@@ -318,8 +311,8 @@ def get_doctor() -> dict:
     db_ok = False
     idx_count = 0
     try:
-        if DB_PATH.exists():
-            conn = _connect()
+        if _runtime.config.db_path.exists():
+            conn = _runtime.store.connect()
             cursor = conn.cursor()
             cursor.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")
             tables = {row[0] for row in cursor.fetchall()}
@@ -333,8 +326,8 @@ def get_doctor() -> dict:
     checks.append({"ok": db_ok, "label": "database + schema", "detail": "run: kage init" if not db_ok else ""})
 
     # d. markdown<->index consistency
-    if MEMORY_DIR.exists():
-        md_count = sum(1 for _ in MEMORY_DIR.glob("*.md"))
+    if _runtime.config.memory_dir.exists():
+        md_count = sum(1 for _ in _runtime.config.memory_dir.glob("*.md"))
     else:
         md_count = 0
     consistent = db_ok and md_count == idx_count
@@ -344,7 +337,7 @@ def get_doctor() -> dict:
     if db_ok:
         orphans = []
         try:
-            conn = _connect()
+            conn = _runtime.store.connect()
             cursor = conn.cursor()
             cursor.execute("SELECT DISTINCT identity FROM memory_identities")
             tags = [row[0] for row in cursor.fetchall()]
@@ -366,8 +359,8 @@ def get_doctor() -> dict:
         checks.append({"ok": True, "label": "identity tags canonical", "detail": ""})
 
     # f. disk space
-    if KAGE_HOME.exists():
-        free_gb = shutil.disk_usage(KAGE_HOME).free / 1e9
+    if _runtime.config.home.exists():
+        free_gb = shutil.disk_usage(_runtime.config.home).free / 1e9
     else:
         free_gb = shutil.disk_usage(Path.home()).free / 1e9
     disk_space_ok = free_gb >= 1.0
@@ -419,7 +412,7 @@ def get_doctor() -> dict:
     # alerts
     alerts = []
     try:
-        conn = _connect()
+        conn = _runtime.store.connect()
         cursor = conn.cursor()
         cursor.execute("SELECT level, msg, created_at FROM monitor_alerts WHERE resolved=0 ORDER BY created_at DESC LIMIT 5")
         alerts = [{"level": row[0], "msg": row[1], "ts": row[2]} for row in cursor.fetchall()]
@@ -431,7 +424,7 @@ def get_doctor() -> dict:
 
 
 def get_audit(day: str | None = None, kind: str | None = None, fail_only: bool = False, limit: int = 200) -> dict:
-    path = KAGE_HOME / "audit.jsonl"
+    path = _runtime.config.home / "audit.jsonl"
     if not path.exists():
         return {"rows": [], "total": 0}
     rows = []
@@ -466,7 +459,7 @@ def get_audit(day: str | None = None, kind: str | None = None, fail_only: bool =
 def get_sessions(identity: str = "personal", limit: int = 50) -> dict:
     conn = None
     try:
-        conn = _connect()
+        conn = _runtime.store.connect()
         conn.row_factory = sqlite3.Row
         cursor = conn.execute(
             "SELECT st.content, st.role, st.destination, st.model, st.ts, s.identity, s.project "
@@ -494,7 +487,7 @@ def get_queue() -> dict:
     except Exception:
         privacy_items = []
     learn_items = []
-    pending_path = KAGE_HOME / "pending_learned.json"
+    pending_path = _runtime.config.home / "pending_learned.json"
     if pending_path.exists():
         try:
             pending = json.loads(pending_path.read_text())
@@ -569,7 +562,7 @@ def post_monitor_resume() -> dict:
 
 
 def get_monitor_digest(days_back: int = 0, identity: str = "personal") -> dict:
-    monitor_dir = KAGE_HOME / "monitor"
+    monitor_dir = _runtime.config.home / "monitor"
     date_str = (_dt.date.today() - _dt.timedelta(days=days_back)).isoformat()
     path = monitor_dir / f"{date_str}.md"
     try:
@@ -607,7 +600,7 @@ def get_scout_digest(days_back: int = 0) -> dict:
     # ponytail: no identity filter — Scout writes one file per day, project is stamped in
     # the report header. Upgrade: if a second identity ever runs its own Scout, tag the
     # path with identity in scout.py._write_report and thread it here.
-    scout_dir = KAGE_HOME / "scout"
+    scout_dir = _runtime.config.home / "scout"
     target_date = _dt.date.today() - _dt.timedelta(days=days_back)
     date_str = target_date.isoformat()
     path = scout_dir / f"{date_str}.md"
@@ -767,9 +760,9 @@ def get_monitor_observations(hours: float = 1, limit: int = 50, identity: str = 
 
 
 def get_learn() -> dict:
-    learned_path = KAGE_HOME / "learned_prompts.json"
-    state_path = KAGE_HOME / "learn_state.json"
-    pending_path = KAGE_HOME / "pending_learned.json"
+    learned_path = _runtime.config.home / "learned_prompts.json"
+    state_path = _runtime.config.home / "learn_state.json"
+    pending_path = _runtime.config.home / "pending_learned.json"
 
     learned = {}
     if learned_path.exists():
@@ -802,7 +795,7 @@ def get_learn() -> dict:
 
 def post_learn_accept(task_class: str | None = None) -> dict:
     try:
-        result = _learn.accept_pending(task_class, home=KAGE_HOME)
+        result = _learn.accept_pending(task_class, home=_runtime.config.home)
         return result
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -810,7 +803,7 @@ def post_learn_accept(task_class: str | None = None) -> dict:
 
 def post_learn_rollback(task_class: str) -> dict:
     try:
-        result = _learn.rollback(task_class, home=KAGE_HOME)
+        result = _learn.rollback(task_class, home=_runtime.config.home)
         return result
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -913,7 +906,7 @@ _PROCESS_START_ISO = _dt.datetime.now().astimezone().isoformat(timespec="seconds
 
 
 def _read_audit_lines() -> list[dict]:
-    path = KAGE_HOME / "audit.jsonl"
+    path = _runtime.config.home / "audit.jsonl"
     if not path.exists():
         return []
     records = []
@@ -966,7 +959,7 @@ def get_limits() -> list[dict]:
     """
     cfg_providers = {}
     try:
-        cfg_providers = json.loads(CONFIG_PATH.read_text()).get("providers", {})
+        cfg_providers = json.loads(_runtime.config.config_path.read_text()).get("providers", {})
     except (OSError, ValueError):
         cfg_providers = {}
 
@@ -1075,3 +1068,27 @@ def get_wall_integrity() -> list[dict]:
         counts.setdefault(identity, 0)
 
     return [{"identity": identity, "blocked_n": n} for identity, n in sorted(counts.items())]
+
+
+_VIEW_HANDLERS: dict[str, Callable[[], object]] = {
+    "limits": get_limits,
+}
+# ponytail: "queue" and "wall_integrity" were dropped from v1 scope after a cold
+# review found get_queue()/get_wall_integrity() return data across ALL identities
+# with no filter, and this dispatch has no identity parameter to scope them --
+# the active thread's screen context could fold in a DIFFERENT identity's pending
+# item. Upgrade path: thread identity through get_screen_view and filter both
+# functions before re-adding them here.
+
+
+def get_screen_view(view_id: str) -> str:
+    """Cockpit self-report leg (Cycle 61 S3.2) -- view_id is looked up in a CLOSED
+    dict; an unknown id returns ''. No client-supplied data crosses this boundary,
+    only an id naming which panel to re-derive server-side."""
+    handler = _VIEW_HANDLERS.get(view_id)
+    if handler is None:
+        return ""
+    try:
+        return json.dumps(handler(), indent=2, default=str)
+    except Exception:
+        return ""

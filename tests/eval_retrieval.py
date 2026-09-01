@@ -19,7 +19,7 @@ from typing import NamedTuple
 import pytest
 from typer.testing import CliRunner
 
-from kage import cli
+from kage import cli, notes, retrieval
 
 CORPUS_DIR = Path(__file__).parent / "fixtures" / "eval_corpus"
 
@@ -105,7 +105,7 @@ def eval_store(tmp_path, monkeypatch):
         slug = md_path.stem
         project = FIXTURE_PROJECTS[slug]
         text = md_path.read_text()
-        note_id = cli._save(text, project, embed=True)
+        note_id = notes._save(text, project, embed=True)
         slug_to_id[slug] = note_id
 
     return slug_to_id
@@ -122,7 +122,7 @@ def _rank_of(note_id: str, rows: list) -> int | None:
 def _run_cases(slug_to_id: dict[str, str]) -> list[dict]:
     results = []
     for case in EVAL_CASES:
-        rows = cli._search(case.query, case.project, LIMIT, any_terms=True)
+        rows = retrieval._search(case.query, case.project, LIMIT, any_terms=True)
         result_ids = [row[0] for row in rows]
 
         expected_ids = [slug_to_id[s] for s in case.expected if s in slug_to_id]
@@ -228,12 +228,12 @@ def wall_store(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cli, "_get_chroma", lambda: FakeChroma())
 
-    personal_id = cli._save(
+    personal_id = notes._save(
         "kage is my personal memory broker. okiro triggers the system.",
         "kage",
         identities=["personal"],
     )
-    neu_id = cli._save(
+    neu_id = notes._save(
         "glioblastoma tumor detection using hyperspectral imaging. HybridSN ViT.",
         "hsi",
         identities=["neu"],
@@ -250,16 +250,16 @@ def test_eval_identity_wall(wall_store, capsys):
     personal_id = wall_store["personal"]
     neu_id = wall_store["neu"]
 
-    rows = cli._search("glioblastoma tumor detection", None, 10, any_terms=True, identity="personal")
+    rows = retrieval._search("glioblastoma tumor detection", None, 10, any_terms=True, identity="personal")
     p1 = neu_id not in [r[0] for r in rows]
 
-    rows = cli._search("kage memory broker okiro", None, 10, any_terms=True, identity="neu")
+    rows = retrieval._search("kage memory broker okiro", None, 10, any_terms=True, identity="neu")
     p2 = personal_id not in [r[0] for r in rows]
 
-    rows = cli._search("glioblastoma tumor detection", None, 10, any_terms=True, identity="neu")
+    rows = retrieval._search("glioblastoma tumor detection", None, 10, any_terms=True, identity="neu")
     p3 = neu_id in [r[0] for r in rows]
 
-    rows = cli._search("kage memory broker okiro", None, 10, any_terms=True, identity="personal")
+    rows = retrieval._search("kage memory broker okiro", None, 10, any_terms=True, identity="personal")
     p4 = personal_id in [r[0] for r in rows]
 
     with capsys.disabled():

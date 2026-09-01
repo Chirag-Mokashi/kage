@@ -5,9 +5,12 @@ Threaded (Cycle 36), localhost-only, Host-checked, token-gated. Serves the cockp
 from __future__ import annotations
 
 import asyncio
+import datetime as _dt
 import json
 import secrets
+import sys
 import time
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
@@ -24,6 +27,27 @@ class _Handler(BaseHTTPRequestHandler):
     destination: str = "ollama"
     allowed_hosts: ClassVar[set[str]] = set()
     start_time: float = 0.0
+
+    def _log_serve_failure(self, endpoint: str, exc: Exception, identity: str | None = None) -> None:
+        """Cycle 64 -- durable record for a failure that would otherwise vanish
+        with zero trace (see docs/cycle-64-serve-error-diagnostics.md). Never
+        raises: a broken audit write must not suppress the caller's own error
+        response -- the outer bare except is load-bearing, not decorative."""
+        try:
+            record = {
+                "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                "type": "serve_request_failed",
+                "endpoint": endpoint,
+                "exc_type": type(exc).__name__,
+                "exc_str": str(exc),
+                "traceback": traceback.format_exc(),
+            }
+            if identity is not None:
+                record["identity"] = identity
+            _cli._write_audit(record)
+            print(traceback.format_exc(), file=sys.stderr)
+        except Exception:
+            pass
 
     def _send_json(self, code: int, obj: dict | list) -> None:
         body = json.dumps(obj).encode()
@@ -221,15 +245,18 @@ class _Handler(BaseHTTPRequestHandler):
         history = [{"role": m["role"], "content": m["content"]} for m in messages[:-1] if m.get("role") in ("user", "assistant") and m.get("content")]
         chat_id = self.headers.get("X-OpenWebUI-Chat-Id", "")
         identity = self.headers.get("X-Kage-Identity", "personal")
+        screen_view = self.headers.get("X-Kage-Screen-View", "")
+        screen_context = self._capture_screen_context(identity, screen_view)
         stream_options = body.get("stream_options")
         include_provenance = bool(stream_options.get("include_provenance")) if isinstance(stream_options, dict) else False
         if body.get("stream"):
-            self._stream_response(question, history, chat_id, identity, destination, include_provenance)
+            self._stream_response(question, history, chat_id, identity, destination, include_provenance, screen_context)
             return
         t0 = time.monotonic()
         try:
-            result = asyncio.run(engine.answer_once(question, history, identity, None, self.cfg, destination))
+            result = asyncio.run(engine.answer_once(question, history, identity, None, self.cfg, destination, screen_context))
         except Exception as exc:
+            self._log_serve_failure("/v1/chat/completions", exc, identity)
             self._send_json(502, {"error": f"kage: request failed -- {exc}"})
             return
         latency_ms = int((time.monotonic() - t0) * 1000)
@@ -241,9 +268,27 @@ class _Handler(BaseHTTPRequestHandler):
             "model": model,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "egressing_arms": result["egressing_arms"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"]},
+            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "egressing_arms": result["egressing_arms"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"], "screen_context_used": result["screen_context_used"]},
         })
         self._record(chat_id, question, result["answer"], result["sources"], identity, result["destination"])
+
+    def _capture_screen_context(self, identity: str, screen_view: str) -> str:
+        """Cycle 61 Slice 4 -- joins the AX/OCR leg (screen.py) and the cockpit
+        self-report leg (webapi.get_screen_view) into one block for engine._prepare.
+        Default off; both legs are best-effort so a capture failure never breaks
+        the chat turn itself."""
+        if not self.cfg.get("screen_context_enabled", False):
+            return ""
+        from kage import screen as _screen
+        from kage import webapi as _webapi
+        try:
+            snapshot = _screen.capture()
+            ax_block = _screen.to_prompt_block(snapshot, identity)
+        except Exception:
+            ax_block = "[screen content unavailable]"
+        self_report = _webapi.get_screen_view(screen_view) if screen_view else ""
+        parts = [p for p in (ax_block, self_report) if p]
+        return "\n\n".join(parts)
 
     def _read_json_body(self) -> dict | None:
         length = int(self.headers.get("Content-Length", 0))
@@ -362,11 +407,12 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             result = engine.run_agent(task, self.cfg)
         except Exception as exc:
+            self._log_serve_failure("/v1/agent", exc)
             self._send_json(502, {"error": f"agent: {exc}"})
             return
         self._send_json(200, result)
 
-    def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str, include_provenance: bool) -> None:
+    def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str, include_provenance: bool, screen_context: str = "") -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -383,7 +429,7 @@ class _Handler(BaseHTTPRequestHandler):
 
         async def _run() -> None:
             nonlocal provenance
-            async for d in engine.answer_stream(question, history, identity, None, self.cfg, destination):
+            async for d in engine.answer_stream(question, history, identity, None, self.cfg, destination, screen_context):
                 if d["type"] == "reasoning":
                     _emit({"reasoning_content": d["delta"]})
                 elif d["type"] == "provenance":
@@ -396,6 +442,7 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 asyncio.run(_run())
             except Exception as exc:
+                self._log_serve_failure("/v1/chat/completions (stream)", exc, identity)
                 _emit({"content": f"\n\n[kage: stream interrupted -- {exc}]"})
             latency_ms = int((time.monotonic() - t0) * 1000)
             if not include_provenance:
@@ -423,8 +470,8 @@ class _Handler(BaseHTTPRequestHandler):
             from kage import session as _session
             model = f"local:{self.cfg.get('ollama_model', 'qwen3:14b')}" if destination == "ollama" else destination
             _session._record_owui_turn(f"owui-{chat_id}", identity, None, destination, question, answer, sources, model)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._log_serve_failure("/v1/chat/completions (_record)", exc, identity)
 
     def log_message(self, *args) -> None:
         pass

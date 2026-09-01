@@ -337,6 +337,7 @@
   .think .steps { margin: 9px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
   .think .steps li { display: flex; gap: 9px; align-items: baseline; color: var(--muted); font-size: 12px; }
   .think .steps .m { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--accent); flex: none; text-transform: uppercase; min-width: 46px; }
+  .think .flow { margin: 9px 0 0; white-space: pre-wrap; color: var(--muted); font-size: 12px; line-height: 1.6; }
   .answer { font-size: 14.5px; line-height: 1.68; letter-spacing: .1px; color: var(--ink); }
   .answer p { margin: 0 0 11px; } .answer ul { margin: 0 0 11px; padding-left: 18px; } .answer li { margin: 4px 0; } .answer strong { color: var(--ink); font-weight: 600; }
   .answer ol { margin: 0 0 11px; padding-left: 18px; } .answer code { font-family: var(--mono); font-size: 12.5px; background: var(--edge-2); padding: 1px 4px; border-radius: 3px; } .answer pre { margin: 0 0 11px; padding: 8px 10px; background: var(--edge-2); border-radius: 6px; overflow-x: auto; } .answer pre code { background: none; padding: 0; } .answer em { font-style: italic; } .answer h3 { font-size: 15px; font-weight: 700; margin: 14px 0 6px; } .answer h4 { font-size: 13.5px; font-weight: 700; margin: 12px 0 5px; }
@@ -1900,24 +1901,32 @@
     let currentSegment = null;
     let currentSegmentText = '';
     let inFence = false;
+    let fenceCloseRe = null;
 
     const lines = escaped.split('\n');
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
 
-      // Check for fence
-      if (line === '```') {
-        if (inFence) {
-          // End of fence
-          segments.push({ type: 'fence', text: currentSegmentText });
+      // Check for fence (state-gated: open and close use different regexes -- Cycle 59 Stage 59)
+      const fenceOpenMatch = !inFence && line.match(/^(`{3,})([A-Za-z0-9_+-]*)\s*$/);
+      const fenceCloseMatch = inFence && fenceCloseRe && fenceCloseRe.test(line);
+      if (fenceCloseMatch) {
+        // End of fence
+        segments.push({ type: 'fence', text: currentSegmentText });
+        currentSegment = null;
+        currentSegmentText = '';
+        inFence = false;
+        fenceCloseRe = null;
+      } else if (fenceOpenMatch) {
+        // Start of fence -- flush any pending segment first, unconditionally (Cycle 59 D9 fix)
+        if (currentSegment) {
+          segments.push(currentSegment);
           currentSegment = null;
-          currentSegmentText = '';
-          inFence = false;
-        } else {
-          // Start of fence
-          inFence = true;
         }
+        const fenceLen = fenceOpenMatch[1].length;
+        fenceCloseRe = new RegExp('^\\s*`{' + fenceLen + ',}\\s*$');
+        inFence = true;
       } else if (inFence) {
         // Inside a fence, add to currentSegmentText
         currentSegmentText += line + '\n';
@@ -2451,6 +2460,52 @@
   document.querySelectorAll('[data-drawer="sessions"]').forEach(function (b) { b.addEventListener('click', renderSessionsLive); });
   document.querySelectorAll('[data-drawer="queue"]').forEach(function (b) { b.addEventListener('click', renderQueueLive); });
 
+  // CYCLE58-RECEIPT-START
+  // top-level (2026-08-12 hotfix): agentReceiptHtml's only caller lives in the separate
+  // Agent IIFE below, not the Chat IIFE receiptHtml is used from -- top-level scope keeps
+  // both reachable everywhere, same as renderMarkdown/escapeHtml.
+  function receiptHtml(prov, providerLabel, ms) {
+    prov = prov || {};
+    var armNames = Array.isArray(prov.arm_names) ? prov.arm_names : [];
+    var egressDiff = Array.isArray(prov.egress_diff) ? prov.egress_diff : [];
+    var maskedCount = prov.masked_count || 0;
+    var loc = prov.destination === 'ollama';
+    var chip = loc ? '<span class="loc">◉ local</span>' : '<span class="cld">☁ cloud</span>';
+    var maskCls = maskedCount > 0 ? 'msk' : 'loc';
+    var armLabel = armNames.length + (armNames.length === 1 ? ' arm' : ' arms');
+    var html = '<div class="receipt" onclick="this.classList.toggle(\'open\')">' + chip +
+      '<span class="rsep">·</span><span>' + escapeHtml(providerLabel) + '</span>' +
+      '<span class="rsep">·</span><span>' + armLabel + '</span>' +
+      '<span class="rsep">·</span><span class="' + maskCls + '">' + maskedCount + ' masked</span>' +
+      '<span class="rcv">›</span></div>';
+    var flow = 'query <span class="ar">→</span> arms: <b>' + escapeHtml(armNames.join(', ') || 'none') + '</b> ' +
+      '<span class="ar">→</span> <span class="' + (loc ? 'loc' : 'cld') + '">' + (loc ? 'stayed local' : 'escalated to cloud') + '</span> ' +
+      '<span class="ar">→</span> gate <b>' + maskedCount + ' masked</b> <span class="ar">→</span> ' + escapeHtml(providerLabel) + ' <span class="ar">→</span> ' + ms + 'ms';
+    html += '<div class="rflow">' + flow + '</div>';
+    if (maskedCount > 0 && egressDiff.length) {
+      var rows = egressDiff.map(function (p) {
+        return '<div class="egrow"><span class="real">' + escapeHtml(p.value) + '</span><span class="arw">→</span><span class="dum">' + escapeHtml(p.placeholder) + '</span></div>';
+      }).join('');
+      var egTitle = loc ? '🛡 what the arm actually sent' : '🛡 what the cloud actually saw';
+      var egHead = loc
+        ? prov.masked_count + ' values substituted before the arm call'
+        : prov.masked_count + ' values substituted before dispatch · restored in your copy';
+      html += '<div class="egdiff"><div class="egtog" onclick="this.parentElement.classList.toggle(\'open\')">' + egTitle + ' <span class="rcv">›</span></div>' +
+        '<div class="egbody"><div class="eghead">' + egHead + '</div>' + rows + '</div></div>';
+    } else if (loc && Array.isArray(prov.egressing_arms) && prov.egressing_arms.length === 0) {
+      html += '<div class="eglocal">🛡 Stayed fully local — nothing left your machine.</div>';
+    }
+    return html;
+  }
+
+  function agentReceiptHtml(data) {
+    var stepCount = data.step_count || 0;
+    return '<div class="receipt"><span class="loc">⚡ local agent</span>'
+      + '<span class="rsep">·</span><span>' + stepCount + ' steps</span>'
+      + '<span class="rsep">·</span><span class="loc">commands not audited for network use</span></div>';
+  }
+  // CYCLE58-RECEIPT-END
+
   // live chat -- wires the composer to real /v1/chat/completions + a real provenance receipt
   (function () {
     var thread = document.getElementById('thread');
@@ -2459,7 +2514,11 @@
     if (!thread || !textarea || !sendBtn) return;
     var chatId = 'cockpit-' + Math.random().toString(36).slice(2);
     var history = [];
-    window.__resetChatContext = function () { thread.innerHTML = ''; chatId = 'cockpit-' + Math.random().toString(36).slice(2); history = []; };
+    var activeAbort = null;
+    window.__resetChatContext = function () {
+      if (activeAbort) { activeAbort.abort(); activeAbort = null; }
+      thread.innerHTML = ''; chatId = 'cockpit-' + Math.random().toString(36).slice(2); history = [];
+    };
 
     function scrollDown() { thread.scrollTop = thread.scrollHeight; }
 
@@ -2476,49 +2535,38 @@
       return t;
     }
 
-    function receiptHtml(prov, providerLabel, ms) {
-      prov = prov || {};
-      var armNames = Array.isArray(prov.arm_names) ? prov.arm_names : [];
-      var egressDiff = Array.isArray(prov.egress_diff) ? prov.egress_diff : [];
-      var maskedCount = prov.masked_count || 0;
-      var loc = prov.destination === 'ollama';
-      var chip = loc ? '<span class="loc">◉ local</span>' : '<span class="cld">☁ cloud</span>';
-      var maskCls = maskedCount > 0 ? 'msk' : 'loc';
-      var armLabel = armNames.length + (armNames.length === 1 ? ' arm' : ' arms');
-      var html = '<div class="receipt" onclick="this.classList.toggle(\'open\')">' + chip +
-        '<span class="rsep">·</span><span>' + escapeHtml(providerLabel) + '</span>' +
-        '<span class="rsep">·</span><span>' + armLabel + '</span>' +
-        '<span class="rsep">·</span><span class="' + maskCls + '">' + maskedCount + ' masked</span>' +
-        '<span class="rcv">›</span></div>';
-      var flow = 'query <span class="ar">→</span> arms: <b>' + escapeHtml(armNames.join(', ') || 'none') + '</b> ' +
-        '<span class="ar">→</span> <span class="' + (loc ? 'loc' : 'cld') + '">' + (loc ? 'stayed local' : 'escalated to cloud') + '</span> ' +
-        '<span class="ar">→</span> gate <b>' + maskedCount + ' masked</b> <span class="ar">→</span> ' + escapeHtml(providerLabel) + ' <span class="ar">→</span> ' + ms + 'ms';
-      html += '<div class="rflow">' + flow + '</div>';
-      if (maskedCount > 0 && egressDiff.length) {
-        var rows = egressDiff.map(function (p) {
-          return '<div class="egrow"><span class="real">' + escapeHtml(p.value) + '</span><span class="arw">→</span><span class="dum">' + escapeHtml(p.placeholder) + '</span></div>';
-        }).join('');
-        html += '<div class="egdiff"><div class="egtog" onclick="this.parentElement.classList.toggle(\'open\')">🛡 what the cloud actually saw <span class="rcv">›</span></div>' +
-          '<div class="egbody"><div class="eghead">' + prov.masked_count + ' values substituted before dispatch · restored in your copy</div>' + rows + '</div></div>';
-      } else if (loc && Array.isArray(prov.egressing_arms) && prov.egressing_arms.length === 0) {
-        html += '<div class="eglocal">🛡 Stayed fully local — nothing left your machine.</div>';
+    function finalizeThink(node) {
+      var think = node.querySelector('.think');
+      if (think) {
+        var label = think.querySelector('.thlabel');
+        var time = think.querySelector('.thtime');
+        if (think._timerId) { clearInterval(think._timerId); think._timerId = null; }
+        if (label) label.textContent = 'THOUGHT FOR';
+        if (time && think._t0) time.textContent = Math.max(0, Math.round((performance.now() - think._t0) / 1000)) + 's';
       }
-      return html;
+      return think;
     }
 
     function replaceThinking(node, answerText, prov, providerLabel, ms) {
+      var think = finalizeThink(node);
       var answer = document.createElement('div'); answer.className = 'answer';
       answer.innerHTML = renderMarkdown(answerText);
       var wrap = document.createElement('div'); wrap.innerHTML = receiptHtml(prov, providerLabel, ms);
       while (wrap.firstChild) answer.appendChild(wrap.firstChild);
       node.innerHTML = '<div class="who">kage</div>';
+      if (think) node.appendChild(think);
       node.appendChild(answer);
       node.removeAttribute('id');
       scrollDown();
     }
 
     function replaceThinkingError(node, message) {
-      node.innerHTML = '<div class="who">kage</div><div class="answer"><p>' + escapeHtml(message) + '</p></div>';
+      var think = finalizeThink(node);
+      node.innerHTML = '<div class="who">kage</div>';
+      if (think) node.appendChild(think);
+      var p = document.createElement('div'); p.className = 'answer';
+      p.innerHTML = '<p>' + escapeHtml(message) + '</p>';
+      node.appendChild(p);
       node.removeAttribute('id');
       scrollDown();
     }
@@ -2532,40 +2580,110 @@
       sendBtn.disabled = true;
       var thinking = addThinkingTurn();
       var t0 = performance.now();
+      var controller = new AbortController();
+      activeAbort = controller;
+      var think = null, thinkFlow = null;
+
+      function ensureThink() {
+        if (think) return;
+        think = document.createElement('div'); think.className = 'think';
+        think._t0 = performance.now();
+        think.innerHTML =
+          '<div class="th-head"><span class="thlabel">THINKING…</span><span class="thtime">0s</span><span class="car">⌄</span></div>' +
+          '<div class="flow" style="display:none"></div>';
+        thinkFlow = think.querySelector('.flow');
+        think.querySelector('.th-head').addEventListener('click', function () {
+          thinkFlow.style.display = thinkFlow.style.display === 'none' ? 'block' : 'none';
+          think.querySelector('.car').textContent = thinkFlow.style.display === 'none' ? '⌄' : '⌃';
+        });
+        var timeEl = think.querySelector('.thtime');
+        think._timerId = setInterval(function () {
+          timeEl.textContent = Math.round((performance.now() - think._t0) / 1000) + 's';
+        }, 1000);
+        var answerEl = thinking.querySelector('.answer');
+        thinking.insertBefore(think, answerEl);
+      }
+
+      // Cycle 61 S3.2: 'limits' is the only wired self-report view id -- 'queue' and
+      // 'wall_integrity' were dropped after a cold review found they return data
+      // across ALL identities with no filter, and this dispatch has no identity
+      // parameter to scope them (see webapi.py's _VIEW_HANDLERS comment).
+      var screenView = 'limits';
+
       try {
         var resp = await fetch('/v1/chat/completions', {
           method: 'POST',
+          signal: controller.signal,
           headers: {
             'Content-Type': 'application/json',
             Authorization: 'Bearer ' + window.KAGE_TOKEN,
             'X-OpenWebUI-Chat-Id': chatId,
             'X-Kage-Identity': window.curId || 'personal',
+            'X-Kage-Screen-View': screenView,
           },
-          body: JSON.stringify({ model: (window.__getEngineModel ? window.__getEngineModel() : 'kage'), messages: history.concat([{ role: 'user', content: text }]) }),
+          body: JSON.stringify({
+            model: (window.__getEngineModel ? window.__getEngineModel() : 'kage'),
+            messages: history.concat([{ role: 'user', content: text }]),
+            stream: true,
+            stream_options: { include_provenance: true },
+          }),
         });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        var data = await resp.json();
+        if (!resp.body) throw new Error('no response body');
+
+        var reader = resp.body.getReader();
+        var decoder = new TextDecoder();
+        var buf = '';
+        var answerText = '';
+        var prov = null;
+
+        for (;;) {
+          var chunk = await reader.read();
+          if (chunk.done) break;
+          if (!thread.contains(thinking)) return;
+          buf += decoder.decode(chunk.value, { stream: true });
+          var frames = buf.split('\n\n');
+          buf = frames.pop();
+          for (var i = 0; i < frames.length; i++) {
+            var line = frames[i];
+            if (line.indexOf('data: ') !== 0) continue;
+            var payload = line.slice(6);
+            if (payload === '[DONE]') continue;
+            var evt;
+            try { evt = JSON.parse(payload); } catch (e) { continue; }
+            if (!thread.contains(thinking)) return;
+            var delta = evt.choices && evt.choices[0] && evt.choices[0].delta;
+            if (delta && delta.reasoning_content) {
+              ensureThink();
+              thinkFlow.textContent += delta.reasoning_content;
+            } else if (delta && delta.content) {
+              answerText += delta.content;
+            }
+            if (evt.kage_provenance) prov = evt.kage_provenance;
+          }
+        }
+
+        if (!thread.contains(thinking)) return;
         var ms = Math.round(performance.now() - t0);
-        var raw = data.choices[0].message.content;
-        var m = raw.match(/\n\n\[(.+) · (\d+)ms\]$/);
-        var answerText = m ? raw.slice(0, m.index) : raw;
-        var providerLabel = m ? m[1].replace(/^local:/, '') : '';
-        var latency = m ? m[2] : ms;
-        var prov = data.kage_provenance;
+        var providerLabel = (prov && prov.provider ? prov.provider : '').replace(/^local:/, '');
         if (window.__reportEngineTurn) window.__reportEngineTurn(prov && prov.destination, providerLabel);
         history.push({ role: 'user', content: text });
         history.push({ role: 'assistant', content: answerText });
-        replaceThinking(thinking, answerText, prov, providerLabel, latency);
+        replaceThinking(thinking, answerText, prov, providerLabel, ms);
       } catch (e) {
-        replaceThinkingError(thinking, 'kage: something went wrong reaching the server — ' + e.message);
+        if (thread.contains(thinking) && e.name !== 'AbortError') {
+          replaceThinkingError(thinking, 'kage: something went wrong reaching the server — ' + e.message);
+        }
       } finally {
+        if (think && think._timerId) { clearInterval(think._timerId); think._timerId = null; }
+        if (activeAbort === controller) activeAbort = null;
         sendBtn.disabled = false;
       }
     }
 
     sendBtn.addEventListener('click', send);
     textarea.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!sendBtn.disabled) send(); }
     });
     textarea.addEventListener('input', function () {
       textarea.style.height = 'auto';
@@ -2652,9 +2770,7 @@
           html += '</div>';
         }
         html += renderMarkdown(data.answer || '(no answer)');
-        html += '<div class="receipt"><span class="loc">⚡ local agent</span>'
-          + '<span class="rsep">·</span><span>' + (data.step_count || 0) + ' steps</span>'
-          + '<span class="rsep">·</span><span class="loc">nothing left your machine</span></div>';
+        html += agentReceiptHtml(data);
         html += '</div>';
         agentDiv.innerHTML = html;
       } catch (e) {

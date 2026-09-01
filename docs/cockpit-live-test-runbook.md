@@ -341,8 +341,8 @@ Setup helper (real home, creates a disposable note and stages it for deletion):
 cd /Users/mokashi/Projects/kage
 mknote() {  # $1 = marker text; echoes "note_id approval_id"
   uv run python -c "
-from kage import cli, librarian
-nid = cli._save('$1', 'delete-live-test', local_only=False, identities=['personal'], state=None)
+from kage import librarian, notes
+nid = notes._save('$1', 'delete-live-test', local_only=False, identities=['personal'], state=None)
 aid = librarian.stage_for_deletion(nid, reason='live test')
 print(nid, aid)"
 }

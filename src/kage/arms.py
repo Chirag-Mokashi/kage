@@ -283,7 +283,7 @@ def register_arm(
 
 
 register_arm('calendar', ['calendar', 'schedule', 'meeting', 'event', 'appointment', 'today', 'tomorrow', 'this week'], 'shell', _call_arm_shell)
-register_arm('gmail', ['email', 'mail', 'inbox', 'thread', 'draft', 'unread', 'reply', 'newsletter', 'attachment'], 'shell', _call_arm_shell)
+register_arm('gmail', ['email', 'mail', 'inbox', 'thread', 'draft', 'unread', 'newsletter', 'attachment'], 'shell', _call_arm_shell)
 _TRANSPORT_HANDLERS.setdefault('stdio', _call_arm_mcp)
 _TRANSPORT_HANDLERS.setdefault('sse', _call_arm_mcp)
 
@@ -327,7 +327,7 @@ def arm_reaches_network(arm_name: str, identity: str) -> bool:
     return (arm.get('transport', 'stdio') in _EGRESSING_TRANSPORTS
             or merged.get('transport', 'stdio') in _EGRESSING_TRANSPORTS)
 
-async def _call_arm(arm_name: str, question: str, identity: str, timeout: float = 30.0) -> str | None:
+async def _call_arm(arm_name: str, question: str, identity: str, timeout: float = 30.0, *, mask_map: dict | None = None) -> str | None:
     arm = runtime.config.data.get('arms', {}).get(arm_name, {})
     # pre-merge: guard reads base arm config so arm_overrides cannot escalate permission
     if _identity.active_class(identity) == 'read-only' and arm.get('permission') != 'read':
@@ -354,7 +354,9 @@ async def _call_arm(arm_name: str, question: str, identity: str, timeout: float 
     egressing_default = arm_reaches_network(arm_name, identity)
     if arm.get('egresses_query', egressing_default):
         from kage import gate
-        question = gate.two_pass_gate(question, source=f'{transport}-arm')[0]
+        question, _mask_result = gate.two_pass_gate(question, source=f'{transport}-arm', existing_mapping=mask_map)
+        if mask_map is not None:
+            mask_map.update(_mask_result)
     effective_timeout = merged.get('timeout', timeout)
     return await handler(arm_name, merged, question, identity, effective_timeout)
 

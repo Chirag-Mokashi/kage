@@ -5,12 +5,347 @@ All notable changes to kage are documented here. Format loosely follows
 [Semantic Versioning](https://semver.org/) once kage reaches 1.0 (pre-1.0
 minor bumps below are per-cycle, not strictly semver-load-bearing).
 
-Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is still
-`[proposed, not started]`), `0.41.0` (Cycles 41 and 42 shipped in a single
+Some version numbers are deliberately skipped: `0.38.0` (Cycle 38 is a multi-phase
+codebase refactor spanning several releases rather than one — its Phase 1 and Phase 2a
+ship under `0.60.0` below; there is no single `0.38.0` that could represent the whole
+cycle), `0.41.0` (Cycles 41 and 42 shipped in a single
 commit and are recorded together under `0.42.0`), `0.47.0` (Cycle 47 was
 a diagnosis-only cycle with no code changes), `0.50.0` (Cycle 50 and the
 Cycle 51.1 hotfix shipped in immediate succession and are recorded together
-under `0.51.0`), and `0.52.0` (Cycle 52 is still `[proposed, not started]`).
+under `0.51.0`), `0.52.0` (Cycle 52 shipped alongside Cycle 57 and is
+recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`), and
+`0.63.0` (Cycle 63 was diagnosis-only — it re-derived the ask-pipeline
+divergence map for B1a and added an executable drift-guard test file, but
+touched zero production code; see `docs/cycle-63-ask-pipeline-divergence-map.md`
+and this file's own commit history for the record, the same treatment
+Cycle 47 got).
+
+## [0.62.0] — 2026-08-29
+
+Cycle 64 — `kage serve`'s error diagnostics — plus three small, independently-found
+bug fixes from the same day's backlog triage.
+
+Cycle 64 set out to fix backlog item B4 (Chroma staleness → `kage serve`'s 502s,
+diagnosed in Cycle 51) and instead found the recorded root cause does not reproduce:
+7 live probes against a copy of the real index (`add`, `delete`, `delete_collection`,
+a full `reindex --force` + repopulate, 8-thread concurrency) all read back correctly.
+The real blind spot was `serve.py`'s own exception handlers — every `except Exception`
+swallowed the failure with no traceback and no audit record (`traceback` wasn't even
+imported), so the original 502s were real but their trigger was never captured. New
+`_Handler._log_serve_failure()` writes a `serve_request_failed` audit record (endpoint,
+identity where in scope, exception type/string, full traceback) at all 4 relevant sites,
+before returning the existing, unchanged client-facing error — a pure diagnostics
+addition, zero behavior change. B4 is reopened in `docs/backlog.md` with the full
+reproduction table rather than left silently believed-fixed. Two independent subagent
+cold reviews on the pitch (round 2 requested even after round 1 came back clean); one
+cold-reviewed defect in the review's own proposed test (a real client/server race,
+live-reproduced with debug prints before being fixed with a deterministic poll loop).
+5 new tests in `test_serve.py`. See `docs/cycle-64-serve-error-diagnostics.md`.
+
+Also this session: the dev workflow's step 1 was corrected, at Chirag's explicit
+direction, from "cloud writes the code, local transcribes it" to "cloud writes a
+natural-language task description, local implements it" — transcription produces no
+signal `kage learn`'s correction log can act on; a real specification does. Codified
+into `.claude/skills/dev-workflow/SKILL.md`. The three fixes below are the first slices
+run through the corrected workflow, each with a genuine local-authored defect caught,
+logged to `kage-corrections`, and fixed by re-dispatch rather than by cloud editing the
+file directly:
+
+- **`identity.py`'s `migrate_identity_axis`** guarded its `INSERT`/count SQL against
+  `identity='personal'` specifically instead of "any identity already exists" —  a plain
+  `kage migrate` could add a spurious `personal` row to a note already scoped to a
+  different identity. Fixed at both sites (`identity.py:131`, `:138`); the regression
+  test needed one re-dispatch after local invented nonexistent `memories` columns on its
+  first attempt, caught against `store.py`'s real `CREATE TABLE` per this repo's
+  REAL-SCHEMA TEST RULE. Found live while running `kage migrate` to close a real index
+  gap (29 notes missing from `memory_projects`, 36 from `memory_identities`).
+- **`arms.py`'s gmail arm** listed the bare word `"reply"` as a trigger keyword, false-
+  firing on ordinary sentences that happened to contain it. Removed; the other
+  email-specific keywords are untouched.
+- **`retrieval.py`'s `_search_vec`** passed `limit<=0` straight through to ChromaDB's
+  `query(n_results=...)`, which raises an unhandled `TypeError` (e.g. `kage ask --limit
+  0`). Now returns `[]` gracefully, matching the existing empty-collection guard's style.
+
+1504 tests pass (+ 5 xfailed, Cycle 63's diagnosis-only markers, untouched by this
+release).
+
+## [0.61.0] — 2026-08-28
+
+Covers Cycle 38 **Phase 2b** — the 17 remaining root commands. Combined with `0.60.0`
+below, this closes out the entire `cli.py` package split: only B1a (converging
+`ask`/`chat`/`kage_ask` onto `engine.answer_once`) remains open from Cycle 38 Part B, and
+it is real, unfinished semantic work, not a mechanical leftover — CLAUDE.md/README.md say
+so explicitly.
+
+Phase 2b (17 steps, `df50240`..`a3b4e99`, plus a final doc-sync commit) moved every
+remaining root command — `serve`, `where`, `reindex`, `migrate`, `code`, `remember`,
+`list`, `recall`, `import`, `init`, `use`, `forget`, `status`, `learn`, `chat`, `doctor`,
+and finally `ask` — into its own `cli/commands/<name>.py`, ascending by size, `ask`
+deliberately last. Planned in a dedicated plan-mode session with two rounds of
+independent cold review on the plan itself (the second explicitly requested even after
+the first came back clean); the per-command-file layout was chosen over a
+domain-grouped alternative after real deliberation on which serves the 14B local model
+that writes this code better — per-command wins because it is a total, exception-free
+mapping with nothing to infer, matching the convention Phase 2a already set.
+
+`ask` (Step 17, 345 lines — the largest single command in the codebase) carried the
+phase's flagged highest risk: `_session_approvals`, a module-level mutable dict nine
+tests monkeypatch, where a re-export alias would have silently defeated test isolation
+instead of failing loudly. It got a second, dedicated cold review beyond the standard
+per-step one, which independently re-derived the reach-back mechanism from first
+principles and proved it live with its own reproduction rather than trusting the
+reasoning — all nine protecting tests pass. Two real bugs were caught and fixed during
+`ask`'s move, both self-caught before either review ran: four router-module symbols
+(`_classify`/`_candidates`/`_local_eligible`/`_triage_simple`) looked safe as direct
+imports by analogy to `_resolve_context`, but 18+ tests patch them via
+`monkeypatch.setattr(cli, ...)` specifically, which only a call-time `_cli.X(...)`
+reach-back can see; and `ask` itself needed a function-object re-export the plan's own
+site survey had incorrectly ruled unnecessary, caught by a test doing
+`inspect.getsource(cli.ask)`.
+
+`cli/__init__.py` shrank 1679 → 330 lines across the 17 steps — only app assembly and
+the shared re-export/shim surface remain. 1487/1487 tests pass throughout every step;
+`ruff check src/kage/cli/` carries the same single pre-existing, unrelated finding,
+unchanged at every step; `kage --help` stayed byte-identical to the pre-Phase-2b
+baseline across the entire sequence. A consolidated cold review over the whole phase's
+diff (`5d29274..HEAD`) found no additional defects.
+
+## [0.60.0] — 2026-08-26
+
+Covers Cycle 38 **Phase 1 and Phase 2a only** — the `cli.py` god-module split. Phase 2b
+(the 17 root commands) and B1a (converging `ask`/`chat`/`kage_ask` onto
+`engine.answer_once`) remain deferred; this release does not claim the whole cycle is
+done, and CLAUDE.md/README.md say so explicitly.
+
+Phase 1 (11 steps, `8e79d32`..`9d7d84c`) pulled the last of `cli.py`'s substrate out to
+sibling modules with zero behavior change per step: path constants onto
+`runtime.config` (Step 1); `_connect`/`_config`/`_post_json`/`_read_body`/`_read_section`/
+`_new_id` retired entirely in favor of the modules that already existed to hold them
+(Steps 2–5); the reranking/FTS/vector search cluster consolidated into `retrieval.py`
+across five sub-steps after the first attempt undercounted its own call sites (Step 6,
+6a–6e); cloud dispatch and answer generation split into `cloud.py`/`answer.py` (Step 7);
+`_triage_simple` joined its already-router-resident siblings in `router.py` (Step 8);
+identity-axis migrations moved to `identity.py` (Step 9); the reindex pipeline became a
+new `index.py` module (Step 10); and `_save` — the last real-logic function left in
+`cli.py` — moved to `notes.py` (Step 11, closing Phase 1).
+
+Phase 2a (13 steps, `129bd29`..`3767c7e`) converted `cli.py` into a package
+(`cli/__init__.py` + `__main__.py` + `commands/`) and moved all 11 Typer sub-apps
+(`privacy`, `mcp`, `allow`, `sensitive`, `scout`, `arm`, `websearch`, `calendar`,
+`identity`, `librarian`, `monitor`) into `cli/commands/<name>.py`, one file per sub-app,
+one commit per step, smallest and lowest-risk first. Two deliberate exceptions to
+ascending-size ordering: `mcp` (the smallest sub-app) was pulled forward to prove the
+one `_cli.`-reach-back pattern this split needs on the smallest possible body before
+scaling to ten more moves; `websearch` and `monitor` needed function-object re-exports
+(`from kage.cli import websearch_install`, `monitor_run`, etc.) since a handful of tests
+call those functions directly rather than through `CliRunner`. `arm`'s move surfaced a
+real, if minor, dead-import bug ruff's own submodule-import tracking couldn't see:
+`urllib.parse`/`urllib.request` became genuinely unused in `cli/__init__.py` once
+`arm_auth` moved out, but the still-used `urllib.error` kept the base name `urllib`
+looking used to `ruff check` — cleaned up in the same commit. `cli/__init__.py` shrank
+2502 → 1679 lines across the two phases.
+
+Every one of the 24 steps got its own independent subagent cold review before commit —
+every single one passed clean on the first attempt, no fix-then-recommit cycle needed at
+any step, a first for this refactor. The plan itself (not just the code) went through two
+rounds of independent cold review before execution began, per Chirag's explicit request;
+the second round's only finding was a stale line-number reference in a doc the plan was
+already touching for an unrelated line. 1487/1487 tests pass; `ruff check src/kage/cli/`
+carries exactly one pre-existing, unrelated finding, unchanged at every step.
+
+## [0.59.0] — 2026-08-24
+
+Covers Cycle 62 — test-harness integrity, closing out the `TEST_TARGETS.md` probe
+campaign's real finding: the harness scoring generated test scripts couldn't tell a real
+test from one that cannot fail. The campaign had reached "101/106 checked," but only 72 of
+those marks had verifiable evidence behind them — 31% of generated probe scripts (32 of
+103) asserted only on a subprocess's exit code, because that was literally what the old
+pass criterion rewarded. Two changes close the gap. First, `cloud.py`'s three dispatch
+functions (`_dispatch_claude`, `_dispatch_openai_compat`, `_dispatch_gemini`) gain an
+optional, keyword-only `response_format` parameter, threaded through the full call chain
+(`cli._call_cloud`/`_call_cloud_chat` → `cloud.CloudClient.complete()`), letting the
+harness request schema-constrained JSON (`{code, behavior_asserted, failure_mode}`)
+instead of parsing free text — live-verified against OpenRouter, Mistral, and Gemini's
+real wire shapes; Claude's dispatch fails loud with `CloudError` rather than guessing an
+unverified shape, since claude isn't in the harness's generation pool and no
+`ANTHROPIC_API_KEY` was available to check one live. Second, a new AST-based junk
+detector (`scripts/probes/self_correcting_pipeline.py`) statically rejects a generated
+script whose only failure-detecting logic checks a returncode, with nothing asserted
+against real content (stdout/stderr/a file/a literal value) — structural rejection before
+a junk script ever reaches execution, not a post-hoc grade.
+
+The detector itself is the story of this cycle: it survived **four** independent
+adversarial review rounds after first "working," each one finding a real bug the prior
+rounds missed, live-reproduced before and after each fix. Round 1 found the naive
+per-line returncode check completely missed the dominant `if x.returncode != 0:
+sys.exit()` idiom (condition and exit on separate lines) — two already-checked items,
+`probe_target_30.py`/`probe_target_33.py`, had passed on nothing at all. The AST rewrite
+that followed missed the ternary idiom (`"PASS" if <check> else "FAIL"`, 22 of that
+rewrite's own 32 flagged files were false positives) and was trivially defeated by the
+near-universal `if __name__ == "__main__":` guard being read as "real content." Round 2
+fixed both, then missed a 2-hop boolean-flag chain (`safe = not leak; leak = "write" in
+out or "write" in err`) in a real generated script. Round 3, the mandatory consolidated
+pre-PR review, found `ast.walk`'s traversal is breadth-first, not source order, so a
+shallower-but-earlier assignment could be silently picked over a deeper-but-textually-
+later one that was the actual final value. Round 4 — run fresh, deliberately not trusted
+as "already reviewed," after the cycle doc had first been marked complete — found the
+name-resolution helper had no function/scope boundary at all: an unrelated, even
+never-called, helper function reusing a flag name like `ok` could hijack resolution of
+the real check in either direction. Fixed with a new `_scope_of` helper (a manual
+parent-scope descent, since `ast` gives no parent pointers) restricting resolution to the
+enclosing function or module of the usage site. Every round's fix was re-verified against
+all prior regression cases plus a full 103-file corpus re-scan before being trusted; the
+final corpus count (16/103 flagged as returncode-only junk) was unchanged across rounds 3
+and 4, confirming neither of the last two bugs had actually corrupted a real
+classification — both were latent risks for future generated code, not silent damage
+already done.
+
+Running the fixed detector as a full static sweep over the campaign's 80 then-checked
+items (not a sample) reopened 14 more genuine false passes on top of the 12 already
+caught live via targeted re-runs, plus 3 items that had been checked on nothing at all
+and 9 more whose generation providers (`openrouter-fast`, `gemini`) turned out to be
+dead (confirmed live via direct `HTTP 404`s). Honest completion number, restated in
+`TEST_TARGETS.md`: **66 of 106 (62%)**, not the campaign's believed 101/106. D8's
+originally-planned fresh 15-item live control-set re-run was replaced, by explicit
+agreement, with a write-up of the already-gathered static-sweep-plus-two-live-runs
+evidence — the control set had been mostly overtaken by the same-day fixes, and the full
+static sweep is stronger evidence than a fresh sample would have been. Full suite: 1480
+passed throughout.
+
+## [0.58.0] — 2026-08-22
+
+Covers Cycle 61 — live screen context, giving kage's chat endpoint an on-demand, live
+screen-read capability so answers can be grounded in what's actually on screen instead
+of the model guessing. New module `screen.py`: `capture()` reads the frontmost app via
+macOS Accessibility, falling back to OCR for Electron apps with empty AX text — a real
+timing spike found the combined AX+OCR cost is ~0.4-0.5s, not the multi-second risk that
+had deferred this decision twice, so both run together by default rather than behind a
+gate. `to_prompt_block()` wraps untrusted AX/OCR text in `guard.neutralize()`, checks
+captured text against the identity registry's stored accounts for a cross-identity
+mismatch, and always renders either real content or an explicit `"[screen content
+unavailable]"` marker — never silent omission, since a feature that silently returns
+nothing on failure reintroduces the exact "kage guesses with zero signal" bug this cycle
+exists to close. A second leg lets the cockpit self-report its own state: it sends a
+view id, never data, and `webapi.get_screen_view()` re-derives that panel server-side
+through a closed dispatch dict. Both legs join into the prompt `context` in `engine.py`
+(`_prepare`/`answer_once`/`answer_stream`, behind a new `screen_context_enabled` config
+flag, default off) and flow through the *same* `two_pass_gate` machinery as every other
+kind of content on cloud dispatch — no bespoke egress mechanism, the explicit, discussed
+choice over giving one input surface a stricter rule than everything else already gets.
+Also fixes Cycle 43's OCR fallback, silently non-functional since it shipped (an import
+of a `CoreImage` package that doesn't exist standalone; the real fix is `Quartz`, already
+installed).
+
+Two mandatory security-critical cold reviews (the cockpit-dispatch and engine-wiring
+slices are explicitly marked trust-boundary in the design doc) each found and fixed a
+real bug before shipping — this is the story worth telling, not a formality that passed
+clean. The first, scoped to the dispatch/wiring slice alone, found `get_queue()` and
+`get_wall_integrity()` are identity-*unfiltered* — every registered identity's data,
+with no parameter to scope them — so the cockpit's self-report leg could have folded a
+different identity's pending Librarian or calendar item into the active identity's own
+cloud-bound context, the same class of leak Cycle 51's B4 fix closed on the chat-history
+surface, reopened here because three earlier design-stage reviews examined only
+client-injection trust for this leg, never cross-identity trust. Fixed by narrowing the
+shipped view-id dispatch to `limits` only (provider call-counts, genuinely
+identity-agnostic); `queue`/`wall_integrity` are deferred in the dict's design, not
+deleted, until they're identity-scoped. A second, consolidated whole-feature review then
+independently re-derived that fix from scratch rather than trusting the write-up —
+confirmed live, via a spy on `two_pass_gate`, that a screen-sourced secret genuinely
+never reaches the cloud sink raw — and caught two smaller gaps of its own: the new
+`screen_context_used` provenance field reported "used" even when capture failed and
+produced nothing but the bare unavailable marker, conflating attempted with succeeded
+in a way that runs against Cycle 58's own receipt-honesty principle; and no test in the
+suite proved screen content is actually gated before reaching a cloud destination — every
+existing screen-context test used the local, ungated path only. Both fixed with
+mutation-tested regression tests (reverting either fix is confirmed to make its test
+fail). Local's Agent-mode endpoint failed pure shell/heredoc delivery mechanics twice
+this cycle — same failure class as Cycle 55 — each a logged, Chirag-approved exception
+letting cloud apply the already-fully-diagnosed fix directly; one dispatch attempt was
+also blocked outright by a mechanism outage (`kage serve`'s per-process auth token isn't
+persisted anywhere readable), resolved by a temporary, logged, reverted token override.
+1472/1472 tests pass. See `docs/cycle-61-live-screen-context.md` and `docs/backlog.md`'s
+2026-08-18/2026-08-22 entries for the full bug log and both review write-ups.
+
+## [0.57.0] — 2026-08-11
+
+Covers Cycle 58 — receipt honesty, closing backlog items A4 and A5 together (one
+principle, two directions: A5's chat receipt understated real masking, A4's agent
+receipt overstated what it knew). `arms._call_arm` gains a keyword-only `mask_map`
+out-param so a network arm's own outbound masking event is captured instead of
+discarded; `engine.py`'s `_prepare`/`_finish_buffered`/`answer_stream` thread it through,
+so a local turn that triggers `browser`/`websearch` now reports the masking that
+genuinely occurred instead of a hardcoded `0`/`[]` — confirmed via a live probe re-run
+flipping from the bug to the fix. The cockpit's `receiptHtml` branches its egress copy
+on `destination` so a local turn says "what the arm actually sent" instead of falsely
+claiming cloud involvement or a restore that never happened. The separate agent-mode
+receipt drops its hardcoded "nothing left your machine" — unverifiable by construction,
+since `run_agent`'s return carries no network signal at all — for an honest "commands
+not audited for network use," and its rendering is extracted into a testable
+`agentReceiptHtml` function alongside `receiptHtml`, both now wrapped in
+`CYCLE58-RECEIPT-START/END` markers matching Cycle 55's extraction-test pattern. Three
+cold reviews: two on the pitch (one independently traced the seeding-collision risk
+through `redact.py`'s placeholder-reuse logic; the other hunted for and ruled out any
+existing test asserting the old buggy behavior), one on the applied code itself, which
+caught a real defect the pitch-level reviews couldn't have — a new regression test
+that passed even against the pre-fix code, because its chosen secret happened to be
+re-maskable by the unrelated chat-layer pass regardless of whether the actual fix
+worked. Rewritten and verified both directions (fails pre-fix, passes post-fix).
+1430/1430 tests pass (1421 baseline + 9 new). See `docs/cycle-58-receipt-honesty.md`.
+
+## [0.56.0] — 2026-08-11
+
+Covers Cycle 57 (a Playwright browser-test harness) and Cycle 52 (the cockpit thinking-panel
+streaming rewrite), which shipped together — Cycle 57 was built first, specifically to prove
+Cycle 52's B4 bug before fixing it, so the fix landed against a guard that already existed and
+already failed.
+
+- **Added (Cycle 57):** `tests/test_cockpit_identity_switch.py` — a real Chromium, driven via
+  bare `playwright` (deliberately not the `pytest-playwright` plugin — see the Fixed entry
+  below), proving B4: switching identity mid-generation let one identity's Q&A leak into
+  another identity's chat history via a closure that resolved the IIFE-scoped `history` array
+  at push time, after a reassignment. Store-and-fulfill-later route interception holds a
+  turn's response open while identity switches underneath it, then releases it — proven
+  correct by direct execution after a `threading.Event` handshake was tried and empirically
+  found to deadlock.
+- **Fixed (Cycle 57, process-level):** `pytest-playwright`'s `page`/`browser` fixtures are
+  session-scoped and leave an asyncio event loop marked `running=True` on the main thread for
+  the rest of the pytest session, breaking every other test that calls `asyncio.run()`
+  directly (`test_stream.py` and others) — a real, reproduced, order-dependent 70-test suite
+  failure, not a hypothetical. Fixed by dropping the `pytest-playwright` dependency entirely
+  in favor of bare `playwright`, managed manually (`with sync_playwright()`) and scoped to a
+  single test function.
+- **Added (CLAUDE.md):** the **FULL-SUITE VERIFICATION RULE** — a new test managing runtime
+  state outside pytest's normal per-test teardown is not verified by an isolated green run;
+  the full suite must be run, and where the state is order-sensitive, the new test run *ahead
+  of* the tests most likely to be affected. Direct lesson from the `pytest-playwright` finding
+  above, which an isolated run would never have caught.
+- **Changed (Cycle 52):** the cockpit's `send()` now streams — `stream: true` +
+  `stream_options: {include_provenance: true}`, consumed via `fetch` + `ReadableStream`
+  (confirmed progressive in a real browser via a live W6 probe: chunk arrivals landed 5-11ms
+  after a synthetic emit schedule, not buffered until close, despite HTTP/1.0 +
+  `Connection: close` + no `Content-Length`). A collapsed-by-default "thinking" panel renders
+  reasoning tokens live, created lazily on the first reasoning delta so a cloud turn (which
+  never produces one) shows no panel and no fake activity, and persists after completion as
+  `▸ THOUGHT FOR Ns`, still expandable. `replaceThinking`/`replaceThinkingError` now preserve
+  and reattach the panel instead of wiping it. An `AbortController` (aborted by
+  `__resetChatContext`) plus a `thread.contains(thinking)` guard, re-checked at every SSE
+  frame boundary, close B4 for real — verified by removing Cycle 57's `xfail` marker in the
+  same change and confirming the test genuinely **passes**, not xfails.
+- **Fixed (Cycle 52, found in code review, not design review):** two bugs a dedicated
+  post-implementation code-review pass live-reproduced that none of three pitch-level design
+  reviews could have caught. (1) The composer's Enter-key handler never checked
+  `sendBtn.disabled`, so pressing Enter twice fired two overlapping `send()` calls — harmless
+  under the old buffered path, but this cycle's new single-slot `activeAbort` variable let the
+  second call's controller silently clobber the first's, leaving an earlier request running
+  unaborted and (live-reproduced) posting `history` in scrambled chronological order. (2) The
+  thinking panel's elapsed-timer `setInterval` was only ever cleared via
+  `replaceThinking`/`replaceThinkingError`, but every early-return guard in the streaming loop
+  and the silent-`AbortError` catch branch bypassed both, leaking the timer forever on any
+  identity switch mid-reasoning (live-reproduced: interval count rose and never dropped).
+  Fixed with a one-line guard and a single cleanup line in `send()`'s `finally` block, which
+  runs on every exit path — both fixes re-verified live afterward, 6/6 checks.
+- Full suite: `1421 passed, 0 xfailed` (up from `1420 passed, 1 xfailed` — Cycle 57's guard
+  test now genuinely passes instead of proving a bug exists).
 
 ## [0.55.0] — 2026-08-09
 

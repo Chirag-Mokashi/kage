@@ -8,7 +8,13 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
+from kage import answer as _answer_mod
 from kage import cli as _cli
+from kage import cloud as _cloud
+from kage import http as _http
+from kage import notes as _notes
+from kage import retrieval as _retrieval
+from kage import runtime as _runtime
 
 mcp = FastMCP("kage")
 
@@ -45,8 +51,8 @@ def kage_recall(query: str, project: str | None = None, limit: int = 5, identity
     Returns ranked notes matching the query, filtered to the declared identity and project partition.
     Always gated at the MCP boundary: local_only notes are withheld, detected PII is masked."""
     identity, project, source = _cli._resolve_context(identity, project)
-    rows = _cli._search(query, project, limit, identity=identity)
-    cfg = _cli._config()
+    rows = _retrieval._search(query, project, limit, identity=identity)
+    cfg = _runtime.config.data
     notes_retrieved_count = len(rows)
     rows, withheld, mask_map = mcp_recall_gate(rows, cfg, identity, project)
     _cli._write_audit({
@@ -79,7 +85,7 @@ def kage_remember(text: str, project: str | None = None, local: bool = False, id
     Read-only identities cannot write. Set local=true to mark the note local-only (never sent to cloud providers).
     """
     from kage.identity import ReadOnlyIdentityError
-    cfg = _cli._config()
+    cfg = _runtime.config.data
     identity, project, _source = _cli._resolve_context(identity, project)
     if not cfg.get("mcp_allow_writes", False):
         return {
@@ -88,7 +94,7 @@ def kage_remember(text: str, project: str | None = None, local: bool = False, id
             "reason": "writes disabled — set mcp_allow_writes in config",
         }
     try:
-        mem_id = _cli._save(text, project, local_only=local, identities=[identity])
+        mem_id = _notes._save(text, project, local_only=local, identities=[identity])
     except ReadOnlyIdentityError:
         return {
             "saved": False,
@@ -126,10 +132,10 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
                 "answer": None,
                 "session_id": session_id,
             }
-        cfg = _cli._config()
+        cfg = _runtime.config.data
         history = _cli._session_turns(session_id)
         condensed = _cli._condense_query(history, question)
-        rows = _cli._search(condensed, s_project, 5, any_terms=True, identity=s_identity)
+        rows = _retrieval._search(condensed, s_project, 5, any_terms=True, identity=s_identity)
         notes_retrieved_count = len(rows)
         withheld_count = 0
         if s_destination != "ollama":
@@ -146,10 +152,10 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
         note_ids_this_turn: list[str] = []
         for note_id, _proj, _created, path, _snip, section_title, char_start, char_end in rows:
             if char_start is not None and char_end is not None:
-                text = _cli._read_section(path, char_start, char_end)
+                text = _notes._read_section(path, char_start, char_end)
             else:
                 try:
-                    text = _cli._read_body(path)
+                    text = _notes._read_body(path)
                 except OSError:
                     text = ""
             if text:
@@ -168,7 +174,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
             history_for_answer = _masked_hist
             context, _mcp_sess_map = gate.two_pass_gate(context, source="mcp", existing_mapping=_mcp_sess_map)
         try:
-            answer = next(iter(_cli._answer(condensed, history_for_answer, context, s_destination, cfg)))
+            answer = next(iter(_answer_mod._answer(condensed, history_for_answer, context, s_destination, cfg)))
         except (_cli.OllamaUnavailable, _cli.CloudError) as exc:
             return {"error": str(exc), "answer": None, "session_id": session_id}
         if s_destination != "ollama" and _mcp_sess_map and answer:
@@ -203,8 +209,8 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
             "session_id": session_id,
         }
 
-    rows = _cli._search(question, project, 5, any_terms=True, identity=identity)
-    cfg = _cli._config()
+    rows = _retrieval._search(question, project, 5, any_terms=True, identity=identity)
+    cfg = _runtime.config.data
 
     # 3e disclosure gate — MCP has no interactive prompt; auto-filter and report
     withheld_count = 0
@@ -233,10 +239,10 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
     sources: list[str] = []
     for note_id, _proj, _created, path, _snip, section_title, char_start, char_end in rows:
         if char_start is not None and char_end is not None:
-            text = _cli._read_section(path, char_start, char_end)
+            text = _notes._read_section(path, char_start, char_end)
         else:
             try:
-                text = _cli._read_body(path)
+                text = _notes._read_body(path)
             except OSError:
                 text = ""
         if text:
@@ -302,7 +308,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
     if provider:
         user_msg = question if arm_context else f"CONTEXT:\n{effective_context}\n\nQUESTION: {question}"
         try:
-            answer = _cli._call_cloud(
+            answer = _cloud._call_cloud(
                 provider,
                 system,
                 user_msg,
@@ -323,7 +329,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
         else:
             prompt = f"{system}\n\nQUESTION: {question}"
         try:
-            out = _cli._post_json(url, {"model": model, "prompt": prompt, "stream": False, "options": {"num_ctx": cfg.get("ollama_num_ctx", 16384)}})
+            out = _http._post_json(url, {"model": model, "prompt": prompt, "stream": False, "options": {"num_ctx": cfg.get("ollama_num_ctx", 16384)}})
             _num_ctx = cfg.get("ollama_num_ctx", 16384)
             _peval = out.get("prompt_eval_count")
             if _peval is not None and _peval >= _num_ctx - 8:
@@ -353,7 +359,7 @@ async def kage_ask(question: str, provider: str | None = None, project: str | No
 def kage_status(identity: str | None = None) -> dict:
     """Return a snapshot of the kage store scoped to the given identity: note count, project list, model, disk free."""
     identity, _project, _source = _cli._resolve_context(identity, None)
-    conn = _cli._connect()
+    conn = _runtime.store.connect()
     try:
         total = conn.execute(
             "SELECT count(*) FROM memories m JOIN memory_identities mi ON mi.mem_id = m.id WHERE mi.identity = :identity",
@@ -368,7 +374,7 @@ def kage_status(identity: str | None = None) -> dict:
         ]
     finally:
         conn.close()
-    cfg = _cli._config()
+    cfg = _runtime.config.data
     model = cfg.get("model", "qwen3:14b")
     disk_target = _cli.KAGE_HOME if _cli.KAGE_HOME.exists() else Path.home()
     free_gb = shutil.disk_usage(disk_target).free / 1e9

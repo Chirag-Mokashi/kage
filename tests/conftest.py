@@ -43,11 +43,7 @@ def webapi_home(tmp_path, monkeypatch):
     store = Store(db_path)
     store.init_schema()
     monkeypatch.setattr(runtime, "store", store)
-    monkeypatch.setattr(webapi, "KAGE_HOME", home)
-    monkeypatch.setattr(webapi, "MEMORY_DIR", memory_dir)
-    monkeypatch.setattr(webapi, "INDEX_DIR", index_dir)
-    monkeypatch.setattr(webapi, "DB_PATH", db_path)
-    monkeypatch.setattr(webapi, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(runtime, "config", Config(home))
     return {
         "home": home,
         "memory_dir": memory_dir,

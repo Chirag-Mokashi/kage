@@ -3,9 +3,10 @@
 THE single cloud egress sink: every cloud-bound request funnels through
 `CloudClient.complete()`. Both kage's cloud paths reach it — single-shot
 (`_call_cloud` → `_call_cloud_chat`) and multi-turn (`chat`/session → `_call_cloud_chat`).
-The provider dispatch (claude / openai-compat / gemini) is moved verbatim from
-`cli._call_cloud_chat`. cli re-exports `CloudError` + `DEFAULT_PROVIDERS` and forwards
-`_call_cloud_chat`/`_call_cloud` to `runtime.cloud.complete()`.
+The provider dispatch (claude / openai-compat / gemini) was originally moved
+verbatim from `cli._call_cloud_chat`; `_call_cloud`/`_call_cloud_chat` themselves
+moved here too (Cycle 38 Phase 1 Step 7) -- cli.py imports this module directly
+rather than re-exporting them. cli re-exports only `CloudError` + `DEFAULT_PROVIDERS`.
 """
 
 from __future__ import annotations
@@ -33,7 +34,15 @@ DEFAULT_PROVIDERS: dict[str, dict] = {
 }
 
 
-def _dispatch_claude(pcfg: dict, key: str, system: str, messages: list[dict]) -> str:
+def _dispatch_claude(pcfg: dict, key: str, system: str, messages: list[dict], *, response_format: dict | None = None) -> str:
+    if response_format is not None:
+        # No verified live call has ever exercised structured output against the real
+        # Anthropic API from this codebase (claude is not in the test-harness's
+        # generation pool, and no ANTHROPIC_API_KEY was available to verify one).
+        # Fail loud instead of guessing a wire shape that might silently produce a
+        # confusing upstream API error. Upgrade path: verify Anthropic's real
+        # structured-output shape live, then implement it here for real.
+        raise CloudError("response_format is not implemented for the 'claude' provider type (unverified wire shape)")
     out = _post_json(
         "https://api.anthropic.com/v1/messages",
         {"model": pcfg.get("model", ""), "max_tokens": 1024, "system": system, "messages": messages},
@@ -42,19 +51,22 @@ def _dispatch_claude(pcfg: dict, key: str, system: str, messages: list[dict]) ->
     return out["content"][0]["text"].strip()
 
 
-def _dispatch_openai_compat(pcfg: dict, key: str, system: str, messages: list[dict]) -> str:
+def _dispatch_openai_compat(pcfg: dict, key: str, system: str, messages: list[dict], *, response_format: dict | None = None) -> str:
     base = pcfg.get("base_url", "https://api.openai.com")
     path = pcfg.get("chat_path", "/v1/chat/completions")
+    payload = {"model": pcfg.get("model", ""), "max_tokens": 1024,
+               "messages": [{"role": "system", "content": system}] + messages}
+    if response_format is not None:
+        payload["response_format"] = response_format
     out = _post_json(
         f"{base}{path}",
-        {"model": pcfg.get("model", ""), "max_tokens": 1024,
-         "messages": [{"role": "system", "content": system}] + messages},
+        payload,
         headers={"Authorization": f"Bearer {key}"},
     )
     return out["choices"][0]["message"]["content"].strip()
 
 
-def _dispatch_gemini(pcfg: dict, key: str, system: str, messages: list[dict]) -> str:
+def _dispatch_gemini(pcfg: dict, key: str, system: str, messages: list[dict], *, response_format: dict | None = None) -> str:
     model = pcfg.get("model", "")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     contents = [
@@ -68,6 +80,8 @@ def _dispatch_gemini(pcfg: dict, key: str, system: str, messages: list[dict]) ->
     }
     if pcfg.get("search_grounding"):
         body["tools"] = [{"google_search": {}}]
+    if response_format is not None:
+        body["generationConfig"] = {"responseMimeType": "application/json", "responseSchema": response_format}
     out = _post_json(url, body, headers={"x-goog-api-key": key})
     candidates = out.get("candidates") or []
     if not candidates or "content" not in candidates[0]:
@@ -75,7 +89,10 @@ def _dispatch_gemini(pcfg: dict, key: str, system: str, messages: list[dict]) ->
     return candidates[0]["content"]["parts"][0]["text"].strip()
 
 
-def _dispatch_shell_llm(pcfg: dict, key: str, system: str, messages: list[dict]) -> str:
+def _dispatch_shell_llm(pcfg: dict, key: str, system: str, messages: list[dict], *, response_format: dict | None = None) -> str:
+    # response_format is accepted for registry-call-signature uniformity and silently
+    # ignored -- a shell-out to an external CLI (e.g. `claude --print`) has no
+    # mechanism to request constrained JSON output from the underlying model.
     cmd = pcfg["command"]
     model = pcfg.get("model", "")
     prompt = system + "\n\n" + messages[-1]["content"]
@@ -88,6 +105,13 @@ def _dispatch_shell_llm(pcfg: dict, key: str, system: str, messages: list[dict])
     return result.stdout.strip()
 
 
+# ponytail: Callable[...] can't express the keyword-only `response_format: dict
+# | None = None` the 4 built-in dispatch functions also accept -- typing's
+# Callable has no syntax for optional keyword-only params. The 4 positional
+# args below are the real, enforced part of the contract. complete() only
+# forwards response_format when it's not None, so a custom type registered via
+# register_provider_type() that never accepts it stays safe as long as nobody
+# ever calls complete() with a real schema for that provider type.
 _PROVIDER_REGISTRY: dict[str, Callable[[dict, str, str, list[dict]], str]] = {}
 
 
@@ -108,7 +132,7 @@ register_provider_type("shell-llm", _dispatch_shell_llm)
 class CloudClient:
     """The cloud egress seam. `complete()` is the single sink all cloud paths funnel through."""
 
-    def complete(self, provider_name: str, system: str, messages: list[dict], cfg: dict) -> str:
+    def complete(self, provider_name: str, system: str, messages: list[dict], cfg: dict, *, response_format: dict | None = None) -> str:
         """Multi-turn chat dispatch. messages = history + current user turn (no system message)."""
         default_pcfg = DEFAULT_PROVIDERS.get(provider_name, {})
         user_pcfg = cfg.get("providers", {}).get(provider_name, {})
@@ -127,6 +151,25 @@ class CloudClient:
         if dispatch_fn is None:
             raise CloudError(f"Unknown provider type '{ptype}'")
         try:
+            if response_format is not None:
+                return dispatch_fn(pcfg, key, system, messages, response_format=response_format)
             return dispatch_fn(pcfg, key, system, messages)
         except (urllib.error.URLError, KeyError, IndexError, TimeoutError) as exc:
             raise CloudError(f"Provider '{provider_name}' request failed: {exc}") from exc
+
+
+def _call_cloud_chat(provider_name: str, system: str, messages: list[dict], cfg: dict, *, response_format: dict | None = None) -> str:
+    """Multi-turn chat dispatch → the cloud egress sink (runtime.cloud.complete).
+
+    Lazy import: runtime.py imports CloudClient from this module at its own
+    module level, so a module-level import back here would be circular.
+    """
+    from kage import runtime
+    if response_format is not None:
+        return runtime.cloud.complete(provider_name, system, messages, cfg, response_format=response_format)
+    return runtime.cloud.complete(provider_name, system, messages, cfg)
+
+
+def _call_cloud(provider_name: str, system: str, user_msg: str, cfg: dict, *, response_format: dict | None = None) -> str:
+    """Single-message dispatch — thin wrapper over _call_cloud_chat."""
+    return _call_cloud_chat(provider_name, system, [{"role": "user", "content": user_msg}], cfg, response_format=response_format)

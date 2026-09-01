@@ -8,8 +8,8 @@ import sys
 
 
 def _ocr(img_path: str) -> None:
-    from CoreImage import CIImage
     from Foundation import NSURL
+    from Quartz import CIImage
     from Vision import VNImageRequestHandler, VNRecognizeTextRequest
 
     results: list[str] = []

@@ -2,8 +2,8 @@
 
 One urllib POST helper used by the cloud, embed, and Ollama paths. Kept as a
 single function so the User-Agent fix lives in exactly one place (not duplicated
-into each seam). cli re-exports `_post_json` as a call-time forwarder so existing
-`cli._post_json` test patches keep working during the transition.
+into each seam). cli.py's own internal callers and mcp_server.py call this
+directly as `_http._post_json` (cli._post_json retired, Cycle 38 Phase 1 Step 4).
 """
 
 from __future__ import annotations

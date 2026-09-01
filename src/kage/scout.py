@@ -20,11 +20,12 @@ from kage import guard, runtime
 from kage import http as _http
 from kage import privacy as _privacy
 from kage import warm as _warm
-from kage.cli import _disclosure_gate, _search
+from kage.cli import _disclosure_gate
 from kage.cloud import DEFAULT_PROVIDERS
 from kage.context import _resolve_context
 from kage.librarian import deposit_to_queue
 from kage.pii import _gate_text
+from kage.retrieval import _search
 
 _CARD_HEADER = re.compile(r"^### \[([^\]]+)\] (.+?)\s*$")
 

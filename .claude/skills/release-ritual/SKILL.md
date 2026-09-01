@@ -1,15 +1,18 @@
 ---
 name: release-ritual
-description: Runs kage's complete end-of-cycle release ritual — version bump, CHANGELOG, README sync, CLAUDE.md header, cycle-doc status, backlog strike-through, commit and tag. Use when a cycle has finished executing and is ready to ship, when the user says "end rituals" / "let's release" / "ship it", or when checking whether an already-shipped cycle left docs behind.
+description: Runs kage's complete end-of-cycle release ritual — version bump, CHANGELOG, README sync, CLAUDE.md header, cycle-doc status, backlog strike-through, commit and tag, and syncing the branch's open PR description if one exists. Use when a cycle has finished executing and is ready to ship, when the user says "end rituals" / "let's release" / "ship it", or when checking whether an already-shipped cycle left docs behind. Does NOT merge to main — that stays a separate, explicit decision each time (see "Deliberately not in this ritual").
 compatibility: Requires git, uv (for `uv lock` and `uv run pytest`), and a repo-root pyproject.toml. kage-specific — the file list and section anchors below are this repo's, not generic.
 ---
 
 # Release Ritual
 
-Ship a finished cycle without leaving docs behind. **Seven artifacts, not four** — the
+Ship a finished cycle without leaving docs behind. **Eight artifacts, not four** — the
 historical failure mode here is not forgetting *how*, it is doing the obvious four
 (version, CHANGELOG, tag, cycle doc) and believing the ritual is complete while
-`README.md` and `CLAUDE.md` silently rot. Cycles 56, 57, and 58 all shipped that way.
+`README.md`, `CLAUDE.md`, and the branch's own open PR silently rot. Cycles 56, 57, and
+58 all shipped that way; the PR check was added 2026-08-31 after PR #40 sat three
+releases stale (`v0.56.0–v0.61.0` in its title while `v0.62.0` had already shipped and
+tagged underneath it).
 
 Every count in this ritual is **computed, never recalled**. A test count typed from
 memory is how `1413 tests` survived 17 tests past its own truth.
@@ -29,9 +32,10 @@ belong to *other* work, do not stage them — release commits stay scoped to the
 
 ---
 
-## The seven artifacts
+## The eight artifacts
 
-Copy this checklist and tick it as you go. Do not reorder — 6 depends on 1–5 being done.
+Copy this checklist and tick it as you go. Do not reorder — 6 depends on 1–5 being done,
+and 8 depends on 7 (the PR description should name the commit/tag that landed).
 
 ```
 Release ritual — Cycle <N>, v<OLD> -> v<NEW>
@@ -42,7 +46,8 @@ Release ritual — Cycle <N>, v<OLD> -> v<NEW>
 - [ ] 5 CYCLE DOC  status line flipped to SHIPPED + DoD checkboxes ticked
 - [ ] 6 BACKLOG    docs/backlog.md — strike through what this cycle actually closed
 - [ ] 7 COMMIT+TAG one commit, then an annotated tag pointing at it
-- [ ] 8 SWEEP      grep the OLD version string; it must not survive anywhere
+- [ ] 8 PR SYNC    if the branch has an open PR, refresh its title/description
+- [ ] 9 SWEEP      grep the OLD version string; it must not survive anywhere
 ```
 
 ### 1 — VERSION
@@ -153,7 +158,24 @@ it cannot detect a tag that was pushed and later force-deleted after something e
 already fetched it. Low risk for a single-dev repo with no other clones, but that is the
 actual scope of what this check proves, not "always safe."
 
-### 8 — SWEEP (the step that catches what the checklist missed)
+### 8 — PR SYNC (if the branch has one)
+
+```bash
+gh pr list --head "$(git branch --show-current)" --json number,title,baseRefName
+```
+
+If that returns nothing, this step is a no-op — most cycles land on a branch with no
+open PR, or the PR was already merged. If it returns a PR, its title/description are a
+doc like any other in this ritual, and go stale the same way: `gh pr view <N> --json
+title,body` to read the current text, then `gh pr edit <N> --title "..." --body "..."`
+to fold in what this cycle shipped (the new version, the cycle name, one clause on why
+it matters) — same voice as a README prose paragraph, not a changelog dump.
+
+**This step only touches the PR's own text. It never merges, and never should without
+being asked separately** — see "Deliberately not in this ritual" below for why that is
+a hard boundary, not laziness.
+
+### 9 — SWEEP (the step that catches what the checklist missed)
 
 The whole ritual's integrity check. Grep for the string you are replacing — if the old
 version survives anywhere outside CHANGELOG history and cycle docs, an artifact was
@@ -197,6 +219,18 @@ other, one was typed from memory.
 
 ## Deliberately not in this ritual
 
+- **Merging the PR into `main`.** Decided explicitly 2026-08-31, when Chirag asked
+  whether PR-sync-and-merge should both join this ritual. The evidence against baking
+  merge in is the repo's own history: PR #40 stayed open and un-merged across **six**
+  separate release rituals (`v0.56.0` through `v0.62.0`), each tagging its own version
+  on the same long-lived branch. If merge were an automatic step of this ritual, that
+  batching pattern — ship several cycles, then decide once whether the branch is ready
+  for `main` — could not have happened; every release would force a trunk-merge
+  decision whether or not that was actually the right moment. Merging is also the kind
+  of outward-facing, hard-to-reverse action that needs confirming *each time it comes
+  up*, not something that should become a checklist item that fires because a cycle
+  happened to finish. Step 8 (PR SYNC) keeps the PR's text honest; whether and when to
+  merge stays a separate question, asked separately, every time.
 - **`docs/blueprint.md`** — carries a version in its banner but is an explicitly
   historical/strategic doc that points at README for implementation truth. Do not
   maintain its version number; if it is misleading, delete the number rather than
@@ -217,9 +251,9 @@ property of the repo rather than a thing someone has to remember. When it fires,
 assertion message names the exact step above to run.
 
 What is still trust, not enforcement: steps 2 (CHANGELOG wording), 3b/3c (cycle table row
-and prose paragraph), 5 (cycle doc status), 6 (backlog), 7 (commit + tag). Those need
-judgment a test cannot supply — which is the division of labour between this skill and
-that test file.
+and prose paragraph), 5 (cycle doc status), 6 (backlog), 7 (commit + tag), 8 (PR sync —
+GitHub state, outside anything a local test can see). Those need judgment a test cannot
+supply — which is the division of labour between this skill and that test file.
 
 ## Ceiling
 

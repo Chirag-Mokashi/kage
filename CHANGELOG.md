@@ -18,7 +18,59 @@ recorded together under `0.56.0`, the same pattern as `0.41.0`/`0.42.0`), and
 divergence map for B1a and added an executable drift-guard test file, but
 touched zero production code; see `docs/cycle-63-ask-pipeline-divergence-map.md`
 and this file's own commit history for the record, the same treatment
-Cycle 47 got).
+Cycle 47 got), and `0.64.0` (Cycle 65 was a local-model fine-tuning evaluation —
+a real 14B QLoRA trained on the full Cycle 60 harvest, measured two ways —
+that touched zero production `src/kage/` code; Gate 4 failed honestly (+28.4pp
+in-distribution, flat on the target category), and a follow-up deterministic
+loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
+`docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
+Cycle 47/63 got).
+
+## [0.65.0] — 2026-09-05
+
+Cycle 66 — hard ceilings on the agent path, plus identity scope closed on three
+read surfaces (A6) — grew out of a full backlog inventory (66 open items) cut
+down to a coherent four-slice theme. Slice 1 wraps the entire `/v1/agent`
+request in a wall-clock deadline (`agent_request_timeout`, default 300s) on
+both ends: server-side in `serve.py`'s `_handle_agent`, client-side via a
+matching `AbortController` in the cockpit's `agentSend()`. Slice 2 adds an
+inner deadline around the Ollama call itself inside `engine.run_agent`
+(`agent_ollama_deadline`, default 150s), closing the gap behind a real
+reproduced 3h11m hang — `urllib`'s own `timeout=` bounds only idle socket
+reads, never total call duration, a mechanism gap `router.py`'s docstring had
+named since 2026-07-07 without anyone acting on it. Both slices share one
+construction, and getting that construction right took a real, self-caught
+correction mid-cycle: the pitch's first version of the fix wrapped
+`ThreadPoolExecutor` in a `with` block, which looked correct and passed a
+naive test, but `Executor.__exit__` calls `shutdown(wait=True)`
+unconditionally — live-reproduced (1s deadline, 3s induced stall) showing the
+`with` form still blocks the caller for the full 3s despite the exception
+firing on time. The fix drops the `with` entirely: a bare executor with an
+explicit `shutdown(wait=False)` on timeout. The first test written to prove
+this was itself wrong for a subtler reason on the server side — a single
+client request's own latency can't observe a still-blocked server thread once
+its response has already been written — caught only by mutation-testing the
+test against a live-reintroduced `with`-block regression, not by review.
+Slice 3 gives `kage websearch status` an honest third line distinguishing "the
+server answers" from "the server returns results," after a dead SearXNG
+backend was found reporting `reachable: yes` on every query. Slice 4 adds an
+optional `identity` parameter to `webapi.get_queue`/`get_audit`/
+`get_wall_integrity` (default unfiltered, zero behavior change for every
+existing caller) and then wires that into Cycle 61's previously-deferred
+`_VIEW_HANDLERS` screen-context dispatch, closing the exact cross-identity
+leak vector that dispatch's own comment had named as its upgrade path. Two
+mandatory security-critical cold reviews ran on this slice (one on the core
+identity parameter, one on the wiring), both independently reproducing the
+fix's mutation tests themselves rather than trusting the write-up; both
+passed clean. A fifth, consolidated whole-feature review across all four
+slices then found two documentation-drift issues — a stale "still open" note
+in `docs/backlog.md` and a stale comment in `cockpit.html` both describing the
+pre-Slice-4 world — no functional defects. Along the way this cycle also
+corrected a false claim in `docs/backlog.md` itself: real `audit.jsonl`
+carries an `identity` field on almost none of its records, the opposite of
+what the doc had asserted, logged as a separate open instrumentation gap
+rather than silently believed. 1531 tests (39 files); see
+`docs/cycle-66-ceilings-and-identity-scope.md`.
 
 ## [0.62.0] — 2026-08-29
 

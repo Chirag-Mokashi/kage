@@ -8033,3 +8033,52 @@ def test_concurrent_writes_no_database_locked_error(monkeypatch, tmp_path):
     for t in threads:
         t.join()
     assert errors == []
+
+def test_websearch_status_reports_functional_when_reachable_and_working(monkeypatch, tmp_path):
+    from kage import arms
+    from kage import websearch as ws
+    _patch_home(monkeypatch, tmp_path / ".kage")
+    CliRunner().invoke(cli.app, ["init"])
+    monkeypatch.setattr(runtime, "config", mock.Mock(data={"arms": {"websearch": {"url": "http://127.0.0.1:8888"}}}))
+    async def check_health(*args, **kwargs):
+        return True
+    monkeypatch.setattr(arms, "_check_arm_health", check_health)
+    monkeypatch.setattr(ws, "check_functional", lambda url, **kw: True)
+    result = CliRunner().invoke(cli.app, ["websearch", "status"])
+    assert result.exit_code == 0
+    assert "reachable:  yes" in result.output
+    assert "functional: yes" in result.output
+
+
+def test_websearch_status_reports_not_functional_when_reachable_but_no_results(monkeypatch, tmp_path):
+    from kage import arms
+    from kage import websearch as ws
+    _patch_home(monkeypatch, tmp_path / ".kage")
+    CliRunner().invoke(cli.app, ["init"])
+    monkeypatch.setattr(runtime, "config", mock.Mock(data={"arms": {"websearch": {"url": "http://127.0.0.1:8888"}}}))
+    async def check_health(*args, **kwargs):
+        return True
+    monkeypatch.setattr(arms, "_check_arm_health", check_health)
+    monkeypatch.setattr(ws, "check_functional", lambda url, **kw: False)
+    result = CliRunner().invoke(cli.app, ["websearch", "status"])
+    assert result.exit_code == 0
+    assert "reachable:  yes" in result.output
+    assert "functional: no" in result.output
+
+
+def test_websearch_status_never_calls_check_functional_when_unreachable(monkeypatch, tmp_path):
+    from kage import arms
+    from kage import websearch as ws
+    _patch_home(monkeypatch, tmp_path / ".kage")
+    CliRunner().invoke(cli.app, ["init"])
+    monkeypatch.setattr(runtime, "config", mock.Mock(data={"arms": {"websearch": {"url": "http://127.0.0.1:8888"}}}))
+    async def check_health(*args, **kwargs):
+        return False
+    monkeypatch.setattr(arms, "_check_arm_health", check_health)
+    fake_check_functional = mock.Mock(return_value=True)
+    monkeypatch.setattr(ws, "check_functional", fake_check_functional)
+    result = CliRunner().invoke(cli.app, ["websearch", "status"])
+    assert result.exit_code == 0
+    assert "reachable:  no" in result.output
+    assert "functional: unknown (unreachable)" in result.output
+    assert not fake_check_functional.called

@@ -2604,10 +2604,11 @@
         thinking.insertBefore(think, answerEl);
       }
 
-      // Cycle 61 S3.2: 'limits' is the only wired self-report view id -- 'queue' and
-      // 'wall_integrity' were dropped after a cold review found they return data
-      // across ALL identities with no filter, and this dispatch has no identity
-      // parameter to scope them (see webapi.py's _VIEW_HANDLERS comment).
+      // Cycle 61 S3.2 / Cycle 66 A6: 'queue' and 'wall_integrity' are now identity-
+      // scoped and safely wired server-side (webapi.py's _VIEW_HANDLERS), but this
+      // client still requests only 'limits' -- expanding what a live chat turn
+      // self-reports is a separate product decision, not something this safety fix
+      // decided on its own.
       var screenView = 'limits';
 
       try {
@@ -2749,9 +2750,13 @@
       thread.appendChild(agentDiv);
       thread.scrollTop = thread.scrollHeight;
 
+      var controller = new AbortController();
+      // 310s -- 10s above the server's own agent_request_timeout default of 300s, so the server's specific 504 wins the race instead of a generic client-side abort.
+      var timeoutId = setTimeout(function () { controller.abort(); }, 310000);
       try {
         var resp = await fetch('/v1/agent', {
           method: 'POST',
+          signal: controller.signal,
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + window.KAGE_TOKEN },
           body: JSON.stringify({ task: text }),
         });
@@ -2774,9 +2779,14 @@
         html += '</div>';
         agentDiv.innerHTML = html;
       } catch (e) {
-        agentDiv.innerHTML = '<div class="who">kage agent</div>'
-          + '<div class="answer"><p>agent error: ' + escapeHtml(e.message) + '</p></div>';
+        if (e.name === 'AbortError') {
+          agentDiv.innerHTML = '<div class="who">kage agent</div><div class="answer"><p>agent request exceeded the configured timeout</p></div>';
+        } else {
+          agentDiv.innerHTML = '<div class="who">kage agent</div>'
+            + '<div class="answer"><p>agent error: ' + escapeHtml(e.message) + '</p></div>';
+        }
       } finally {
+        clearTimeout(timeoutId);
         sendBtn.disabled = false;
         thread.scrollTop = thread.scrollHeight;
       }

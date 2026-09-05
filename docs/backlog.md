@@ -12,6 +12,78 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Found 2026-09-05 — latent ThreadPoolExecutor context-manager bug in Cycle 65's proven timeout construction
+
+- [ ] **`scripts/probes/cycle65/c1_path_check.py`'s `run_arm()` uses
+  `with ThreadPoolExecutor(...) as ex:`
+  around `.result(timeout=...)`, catching `FutTimeout` and returning INSIDE the `with`
+  block.** Live-tested during Cycle 66 (2026-09-05): `Executor.__exit__` calls
+  `shutdown(wait=True)` unconditionally, which blocks until the abandoned worker thread
+  actually finishes — so the `with`-wrapped form does not actually bound the caller's wait
+  to the stated timeout when the underlying call genuinely hangs; it only *looks* bounded
+  because every real call in that corpus completed well under its deadline (0 of 96 calls in
+  `c1_path_check.py` ever hit the timeout branch). Cycle 66's own slice 2 pitch cited this as
+  "exactly that construction, proven" — it wasn't proven against a real timeout, only against
+  fast calls. Not a live bug (the probe scripts are done, one-shot, retired) — recorded so a
+  future reuse of this pattern doesn't inherit it silently. **Checked 2026-09-05 (round-3
+  cold review): `phase_c_harvest.py` and `d4_eval.py` do NOT contain this pattern** — grepped
+  both directly, zero hits for `ThreadPoolExecutor` in either file. The "if copied" hedge is
+  resolved: it wasn't. Correct form: no `with`, explicit
+  `executor.shutdown(wait=False)` before raising/returning on timeout,
+  `executor.shutdown(wait=True)` on the success path. See
+  `docs/cycle-66-ceilings-and-identity-scope.md` §Slice 2 for the corrected version, applied
+  to `engine.run_agent`.
+
+## Found 2026-09-04 — Layer 6 improvement candidates from Cycle 65 (parked, not built)
+
+Cycle 65 ended with three concrete, measured leads that belong to Layer 6's axis
+(behavioural steering) rather than to fine-tuning. All evidence in
+`docs/cycle-65-local-model-finetuning-evaluation.md` §7.1/§7.2. **Nothing here is built.**
+
+- [ ] **Agent-trajectory capture wire — the blocking gap for everything else.**
+  `engine.run_agent` returns `{steps, answer, step_count}` and **records nothing**;
+  `serve.py::_handle_agent` writes no audit event; `session_turns` has **0 rows**. Every
+  real cockpit agent run ever made is unrecoverable. This is a hole in *Transparent* and
+  *Aware* independent of any fine-tuning goal — every agent bug this cycle had to be
+  diagnosed by manual re-runs because no record existed. Small change; blocks the two
+  items below.
+- [ ] **`G1` empty-result loop guard — free and safe, benefit unproven.** At
+  `engine.py:334` the loop accepts a final answer even when the last tool output was
+  `(no output)`. A ~10-line one-shot pushback measured **exactly flat** on the full 70-task
+  Phase A suite (88.9% → 88.9%, pass@5 94.3% → 94.3%, no category regressed) while fixing a
+  real failure class live. Not shipped: the class is too rare in that suite to prove benefit
+  at n=70, so it needs targeted evidence before going through the 7-step gate. Probe:
+  `scripts/probes/cycle65/e1_guard.py` (G0 control verified faithful against base).
+  **Do NOT ship `G2`** (verify-after-single-command) — measured **-15.0pp on A3**, -4.6pp
+  overall.
+- [ ] **Second corrections corpus, separate from `kage-corrections`.** The existing 22-note
+  log is dev-workflow content (cloud correcting Qwen3's *code*) and Layer 6's
+  `load_learned_prompt` has only two call sites (`librarian.py:407`, `ask.py:314`) — neither
+  `engine.run_agent` nor `router._triage_simple` references it, so Layer 6 structurally
+  cannot reach agent behaviour today. A separate agent-trajectory corpus would need its own
+  wire. Open question deliberately left open: whether it feeds Layer 6's ProTeGi prompt
+  rewrite (**which GATE C0 already proved does not close this gap**) or a future retrain.
+
+## Found 2026-09-02 — Ollama silent hang, ~3.5h on a single call, self-recovered
+
+- [ ] **`kage ask`/`run_agent`'s Ollama call can hang for hours with no exception, no
+  timeout, and no error** — an escalated, live reproduction of the single-line note
+  already in `router.py`'s `_triage_simple` docstring (*"Ollama can hang past a configured
+  timeout with no exception ever raised, see kage-corrections memory, 2026-07-07"*), which
+  had never been confirmed at this scale or added here. Confirmed 2026-09-02 during Cycle
+  65's Phase C harvest (`scripts/probes/cycle65/phase_c_harvest.py`, calling the real
+  `engine.run_agent`): a routine trial stalled between log lines `[320/885]` (978s elapsed,
+  real time 16:50 EDT) and `[330/885]` (12464s elapsed, real time 20:04 EDT) — **a ~3h11m
+  hang on what should be a ~2-3s call**, then resumed and continued normally with no error
+  ever surfaced, no traceback, no timeout raised. The process (`ollama` + the harness) was
+  never killed; it recovered on its own. This means whatever client-side timeout `run_agent`
+  or Ollama's own server passes for `/api/chat` is not reliably enforced end-to-end — a
+  real availability risk for `kage serve`/cockpit turns, not just probe harnesses. Not yet
+  root-caused (which layer actually hangs — Ollama's Metal/scheduler queue, the HTTP
+  client's read timeout, or something else) or scoped into a fix. See
+  `docs/cycle-65-local-model-finetuning-evaluation.md` §6.3.1/§8 for the harvest context
+  it was found in.
+
 ## Diagnosed, root-caused, unscoped
 
 From `docs/cycle-51-cockpit-triage-part-two.md`'s Phase 3/4. Renumbering into individual
@@ -67,11 +139,33 @@ forced Cycles 48/49 to be re-cut. These are real, named, and ready to draft when
   placeholder in the answer; and the `chat_dispatch` audit write stays gated on
   `prep["masked"]`, so local-turn arm masking is now visible in the receipt but still
   produces no `audit.jsonl` record.
-- [ ] **A6 — queue + audit have no identity dimension.** `get_queue` takes no identity;
-  `/kage/audit` has no identity dimension while the live log carries `family`/`school`/
-  `personal` records.
+- [x] **A6 — queue + audit have no identity dimension. FIXED Cycle 66 Slice 4 (2026-09-05).**
+  `get_queue`, `get_audit`, and `get_wall_integrity` each now take an optional `identity`
+  parameter (default `None` = unfiltered, preserving every existing caller's behavior
+  unchanged); mutation-tested against both a coarse mutant (parameter removed) and a
+  surgical mutant (parameter kept, fail-closed logic silently dropped) before shipping.
+  **Correction to this item's own original claim:** direct inspection of the real
+  `audit.jsonl` (2026-09-05) found the opposite of what this entry said — real records are
+  almost entirely untagged (1 `arm_call` record out of ~200 sampled carried `identity`; the
+  dominant types `quota_check`/`chat_dispatch`/`calendar_write` carry none). `get_audit`'s
+  fix still filters correctly and fails closed (a record with no identity field is excluded
+  under any identity filter, never included by default) — but this means an identity-scoped
+  audit view is honestly *sparse* today, not merely narrowed. See the new item below for the
+  actual instrumentation gap. Also found, not assumed: two of `get_queue`'s four sub-sources
+  (calendar proposals via `calendar_write.get_queue()`, privacy-queue entries via
+  `gate.load_queue()`) carry no identity field in their current schema at all — both are
+  excluded (fail closed) under an identity filter rather than guessed at; unfiltered calls
+  are unaffected. See `docs/cycle-66-ceilings-and-identity-scope.md` §Slice 4.
 - [ ] **A7 — calendar-write rows carry zero identity references.** Write-arm schema change +
-  backwards-compat needed for existing proposal files.
+  backwards-compat needed for existing proposal files. Confirmed still true 2026-09-05 while
+  fixing A6: `calendar_write.propose_create()`'s signature has no identity parameter at all.
+- [ ] **Found 2026-09-05 — most audit.jsonl record types carry no identity field.** Only
+  `arm_call` records were observed tagged (1 of ~200 sampled); `quota_check` (the dominant
+  type, 172 of ~200), `chat_dispatch`, and `calendar_write` carry none. A6's fix (above) makes
+  `get_audit(identity=...)` fail closed and correct, but an identity-scoped audit view will
+  return very few rows until audit-writing call sites are updated to include `identity` where
+  it's available at write time — a genuinely separate, larger instrumentation project, not a
+  filter bug. Not fixed here; scoping it is future work.
 - [ ] **C1 — decided yes, not drafted.** Give Chat mode a read-only file arm, distinct from
   Agent mode's bash access — needs its own egress/identity story since it's a new arm.
 - [ ] **C2 — decided yes, not drafted.** Route arm-detection (websearch/browser triggering)
@@ -125,22 +219,99 @@ doc because Chirag asked for them to be tracked and grouped into a cycle. Both c
   own additive-layer principle applied to an approval UI, and it is what keeps a second
   surface from becoming a second, diverging source of truth about what is allowed.
 
-**Suggested cycle grouping (not drafted, not numbered).** The ambient-HITL item above has a
-real, already-documented **prerequisite** that would make a coherent small cycle on its own —
-and fixing it unblocks three separate things at once:
-1. **A6** (this file, above): `get_queue` takes no identity; `/kage/audit` has no identity
-   dimension while the live log carries `family`/`school`/`personal` records.
-2. **Cycle 61's deferred `_VIEW_HANDLERS` scope** (this file, ~line 434): `queue` and
-   `wall_integrity` were cut from the shipped screen-context dispatch and are explicitly
-   deferred *"until identity-scoped variants exist"* — a `ponytail:` comment in
-   `webapi.py:1075` names the upgrade path.
+**Suggested cycle grouping (not drafted, not numbered) — DONE IN FULL, Cycle 66 (2026-09-05,
+consolidated review). All three items below closed; nothing left open in this grouping.**
+The ambient-HITL item above had a real, already-documented **prerequisite** that made a
+coherent small cycle on its own, unblocking three things at once:
+1. **A6** (this file, above) — **fixed.** `get_queue`/`get_audit`/`get_wall_integrity` now take
+   an identity parameter. (The original claim here that "the live log carries `family`/
+   `school`/`personal` records" was itself wrong — corrected above where A6 is marked done.)
+2. **Cycle 61's deferred `_VIEW_HANDLERS` scope** (this file, ~line 434) — **fixed.** `queue`
+   and `wall_integrity` are wired into `_VIEW_HANDLERS`; `get_screen_view(view_id, identity)`
+   now takes a required `identity` and threads it to both. The `ponytail:` comment that named
+   this upgrade path has been removed from `webapi.py` — it's done, not deferred. A second
+   mandatory security cold review on this specific wiring passed clean (2026-09-05). See
+   `docs/cycle-66-ceilings-and-identity-scope.md` §Slice 4.
 3. **Any new HITL surface**, ambient or voice, must render the approval queue — and would leak
-   across identities in exactly the way Cycle 61's cold review already caught once.
-So: **identity-scope `get_queue()` / `get_wall_integrity()` / `/kage/audit` first** (closes A6,
-un-defers Cycle 61's dispatch, and is the safety precondition for a second surface), and only
-then build the surface. `PreToolUse` should stay out of that grouping — bundling a
-security-critical trust boundary into a queue-scoping cycle is the exact over-scoping that
-forced Cycles 48/49 to be re-cut.
+   across identities in exactly the way Cycle 61's cold review already caught once. Still
+   applies to any such surface built after this point; A6 being fixed is what makes it safe.
+`PreToolUse` stays out of this grouping — bundling a security-critical trust boundary into a
+queue-scoping cycle is the exact over-scoping that forced Cycles 48/49 to be re-cut.
+
+## Claude quota API — confirmed live 2026-08-29, head-to-head vs Anthropic's own client
+
+*Found by tracing the **official** Anthropic Claude Code extension bundled inside Antigravity
+(`~/.antigravity/extensions/anthropic.claude-code-2.1.145-darwin-arm64`, which ships the real
+208 MB `claude` native binary). Its usage mapper was extracted **verbatim** from `extension.js`
+and run head-to-head against kage's own `build_quota_map`, on one identical live response from
+`GET https://api.anthropic.com/api/oauth/usage`. Rank-1 evidence throughout — real API, both
+real mappers, no prose in the loop. The CLI has no non-interactive usage subcommand (`/usage`
+is TUI-only), which is why the mapper was exercised directly.*
+
+**✅ VALIDATION FIRST — not a defect, and it should stop anyone from rewriting the core.**
+kage's numbers are **identical** to Anthropic's own client on the same input: session **27%**,
+weekly **3%**, both mappers. kage's endpoint (`webapi.py:105`), its `anthropic-beta:
+oauth-2025-04-20` header, and its keychain OAuth read are exactly what the official extension
+does (`rD = "oauth-2025-04-20"`, confirmed verbatim). Cycle 42's approach is **correct and
+reference-validated**, not a workaround that might break. kage is in fact *better* at one
+thing: it renders human reset countdowns (`4h36m`, `7d`) via `_fmt_reset`, where the extension
+passes raw ISO timestamps further downstream. Everything below is additive — none of it says
+the existing implementation is wrong.
+
+- [ ] **DEFECT — `get_claude_quota()` never refreshes an expiring OAuth token, so the quota
+  widget silently dies until something else refreshes it.** The official extension's
+  `getAuthHeaders()` checks `isExpiringSoon(expiresAt)` *before every call*, refreshes via
+  `refreshOAuthToken()`, and only falls back to the stale token with a logged warning if the
+  refresh itself fails. kage's `get_claude_quota()` reads the keychain and calls — no expiry
+  check, no refresh. When the token lapses, kage returns `{"available": False, "reason": "HTTP
+  401"}` and the cockpit's Claude bars go dark until Claude Code itself happens to refresh the
+  keychain entry out of band. **This is the only real *bug* in this section** — the rest are
+  enhancements. The keychain payload kage already parses (`claudeAiOauth`) carries
+  `refreshToken` and `expiresAt`, so the inputs are on hand; what's missing is the refresh call
+  and a decision on whether kage should write a refreshed token back to the shared keychain
+  entry (it is Claude Code's, not kage's — a real trust/ownership question, not a detail).
+- [ ] **The server publishes a normalized `limits[]` array that NEITHER kage nor Anthropic's
+  own extension reads.** Live response:
+  ```json
+  "limits": [
+    {"kind":"session",   "group":"session","percent":27,"severity":"normal",
+     "resets_at":"2026-08-29T18:09:59Z","scope":null,"is_active":true},
+    {"kind":"weekly_all","group":"weekly", "percent":3, "severity":"normal",
+     "resets_at":"2026-09-05T07:59:59Z","scope":null,"is_active":false}
+  ]
+  ```
+  Both clients instead hardcode key lookups (`five_hour`, `seven_day`, …). Reading `limits[]`
+  is strictly better on four counts: **(a)** new limit kinds appear with no code change;
+  **(b)** `severity` is *server-computed*, so kage stops inventing its own colour thresholds;
+  **(c)** `is_active` says which limit is actually **binding right now** — live, `session` is
+  `true` and `weekly_all` is `false`, yet both clients render two bars of equal visual weight,
+  losing that signal entirely; **(d)** it is immune to the codename churn below.
+- [ ] **Hardcoding window keys is actively fragile — the response is full of unreleased
+  codenames.** Live top-level keys (18 total): `five_hour`, `seven_day`, `seven_day_opus`,
+  `seven_day_sonnet`, `seven_day_cowork`, `seven_day_omelette`, `seven_day_oauth_apps`,
+  `extra_usage`, `limits`, `spend`, `member_dashboard_available`, plus `amber_ladder`,
+  `cinder_cove`, `iguana_necktie`, `juniper_tide`, `nimbus_quill`, `omelette_promotional`,
+  `tangelo`. Most are null; **`nimbus_quill` actually carries data** (`utilization: 0.0`).
+  These will churn without notice. Each window also carries `limit_dollars` / `used_dollars` /
+  `remaining_dollars` / `locked_reason` (all null on this plan) — the schema supports
+  dollar-denominated limits kage has never seen.
+- [ ] **`extra_usage` and `spend` are unmapped by kage.** The official extension maps
+  `extra_usage`; kage drops it. Live shape is richer than the extension surfaces:
+  `{is_enabled:false, monthly_limit, used_credits, utilization, currency, decimal_places,
+  disabled_reason, user_disabled:true, spend_limit_reached:false, credits_ever_enabled:true,
+  daily, weekly}`. Currently inert on this account — but `credits_ever_enabled: true` means
+  enabling credits later would make kage blind to that spend while the extension shows it.
+  `spend` (`{used:{amount_minor,currency,exponent}, limit, percent, severity, enabled,
+  can_purchase_credits, …}`) is mapped by **neither** client.
+- [ ] **Dead fetch — `seven_day_opus` and `seven_day_sonnet` come back `null`.**
+  `webapi.py:116-119` requests four windows; `build_quota_map` (`cockpit.html:1340`) renders
+  two. **This is NOT data loss** — an earlier pass in this session wrongly claimed the Opus
+  weekly window was decision-relevant data being discarded; a live call disproved it. Both
+  model-specific windows are null on this plan, and the official extension maps
+  `seven_day_sonnet` but has **no** `seven_day_opus` at all. Harmless, but it is dead code that
+  reads as meaningful — remove it, or better, subsume it by switching to `limits[]`.
+  *(Recorded as a correction because assuming a gap from a field name, without a live check, is
+  exactly the failure this file's own header warns about.)*
 
 ## `kage migrate` bug — FIXED 2026-08-29 (same session it was found)
 
@@ -313,10 +484,13 @@ re-verified.
 - [ ] `kage websearch status` reports `reachable: yes` even when SearXNG returns 0 results on
   every query.
 - [ ] Browser arm: URLs containing `&` silently truncate.
-- [ ] `arms.py` — `'reply'` is still a registered gmail arm-trigger keyword, collides with any
-  prompt using the ordinary English word "reply."
-- [ ] `kage ask --limit 0` — unhandled ChromaDB `TypeError`, raw traceback surfaces to the
-  user instead of a clean error.
+- [x] ~~`arms.py` — `'reply'` is still a registered gmail arm-trigger keyword, collides with
+  any prompt using the ordinary English word "reply."~~ **FIXED, verified 2026-09-05**
+  (already landed Cycle 64 per CLAUDE.md's header; confirmed by direct grep — no `'reply'`
+  string remains in `arms.py`'s trigger list).
+- [x] ~~`kage ask --limit 0` — unhandled ChromaDB `TypeError`, raw traceback surfaces to the
+  user instead of a clean error.~~ **FIXED, verified 2026-09-05** (already landed Cycle 64;
+  confirmed `retrieval.py`'s `_search_vec` has an explicit `if limit <= 0: return []` guard).
 
 ## Found 2026-08-12, unfixed and unnumbered
 

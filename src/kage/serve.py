@@ -11,6 +11,8 @@ import secrets
 import sys
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as _FutTimeout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
@@ -286,7 +288,7 @@ class _Handler(BaseHTTPRequestHandler):
             ax_block = _screen.to_prompt_block(snapshot, identity)
         except Exception:
             ax_block = "[screen content unavailable]"
-        self_report = _webapi.get_screen_view(screen_view) if screen_view else ""
+        self_report = _webapi.get_screen_view(screen_view, identity) if screen_view else ""
         parts = [p for p in (ax_block, self_report) if p]
         return "\n\n".join(parts)
 
@@ -404,12 +406,26 @@ class _Handler(BaseHTTPRequestHandler):
         if not task:
             self._send_json(400, {"error": "task required"})
             return
+        timeout = self.cfg.get("agent_request_timeout", 300)
+        _executor = ThreadPoolExecutor(max_workers=1)
         try:
-            result = engine.run_agent(task, self.cfg)
+            result = _executor.submit(engine.run_agent, task, self.cfg).result(timeout=timeout)
+        except _FutTimeout as exc:
+            _executor.shutdown(wait=False)
+            self._log_serve_failure("/v1/agent", exc)
+            self._send_json(504, {"error": "agent request exceeded agent_request_timeout"})
+            return
+        except engine.OllamaDeadlineExceeded as exc:
+            _executor.shutdown(wait=True)
+            self._log_serve_failure("/v1/agent", exc)
+            self._send_json(504, {"error": f"agent: {exc}"})
+            return
         except Exception as exc:
+            _executor.shutdown(wait=True)
             self._log_serve_failure("/v1/agent", exc)
             self._send_json(502, {"error": f"agent: {exc}"})
             return
+        _executor.shutdown(wait=True)
         self._send_json(200, result)
 
     def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str, include_provenance: bool, screen_context: str = "") -> None:

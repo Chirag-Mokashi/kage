@@ -9,8 +9,12 @@ over HTTP, same arm's-length boundary as Odysseus.
 
 from __future__ import annotations
 
+import json
 import re
+import urllib.parse
 from pathlib import Path
+
+from kage import http as _http
 
 DEFAULT_URL = "http://127.0.0.1:8888"
 SETTINGS_PATH = Path.home() / ".config" / "simplexng" / "simplexng_settings.yml"
@@ -71,3 +75,15 @@ def generate_websearch_plist(simplexng_path: str, home: str) -> str:
   <key>StandardOutPath</key><string>{home}/.kage/logs/websearch.log</string>
   <key>StandardErrorPath</key><string>{home}/.kage/logs/websearch.err</string>
 </dict></plist>"""
+
+def check_functional(base_url: str, timeout: float = 10.0) -> bool:
+    url = f"{base_url}/search?q={urllib.parse.quote_plus('test')}&format=json"
+    try:
+        response = _http._get(url, timeout=int(timeout))
+        data = json.loads(response)
+        results = data.get('results') or []
+        answers = data.get('answers') or []
+        infoboxes = data.get('infoboxes') or []
+        return bool(results or answers or infoboxes)
+    except Exception:
+        return False

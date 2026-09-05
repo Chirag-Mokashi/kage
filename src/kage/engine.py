@@ -15,6 +15,8 @@ import json as _json
 import re as _re
 import subprocess as _subprocess
 import urllib.request as _urllib_req
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as _FutTimeout
 
 from kage import answer as _answer_mod
 from kage import arms as _arms
@@ -289,6 +291,12 @@ def _run_bash(cmd: str, timeout: int = 15) -> str:
         return f"[error: {exc}]"
 
 
+class OllamaDeadlineExceeded(Exception):
+    """Raised when a single Ollama /api/chat call in run_agent's loop exceeds
+    agent_ollama_deadline -- a wall-clock bound, since urlopen's own `timeout`
+    only bounds idle socket reads and does not bound total call duration."""
+
+
 def run_agent(task: str, cfg: dict, max_steps: int = 10) -> dict:
     from pathlib import Path
 
@@ -305,6 +313,7 @@ def run_agent(task: str, cfg: dict, max_steps: int = 10) -> dict:
     model = cfg.get("ollama_model", "qwen3:14b")
     num_ctx = cfg.get("ollama_num_ctx", 16384)
     bash_timeout = cfg.get("agent_bash_timeout", 120)
+    ollama_deadline = cfg.get("agent_ollama_deadline", 150)
 
     messages: list[dict] = [
         {"role": "system", "content": system_prompt},
@@ -312,6 +321,15 @@ def run_agent(task: str, cfg: dict, max_steps: int = 10) -> dict:
     ]
     steps: list[dict] = []
     answer = ""
+
+    def _ollama_call(payload: dict) -> dict:
+        req = _urllib_req.Request(
+            url,
+            data=_json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", "User-Agent": "kage/0.46"},
+        )
+        with _urllib_req.urlopen(req, timeout=120) as resp:
+            return _json.loads(resp.read())
 
     for _ in range(max_steps):
         payload = {
@@ -322,13 +340,15 @@ def run_agent(task: str, cfg: dict, max_steps: int = 10) -> dict:
             "think": False,
             "options": {"num_ctx": num_ctx},
         }
-        req = _urllib_req.Request(
-            url,
-            data=_json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json", "User-Agent": "kage/0.46"},
-        )
-        with _urllib_req.urlopen(req, timeout=120) as resp:
-            data = _json.loads(resp.read())
+        _executor = ThreadPoolExecutor(max_workers=1)
+        try:
+            data = _executor.submit(_ollama_call, payload).result(timeout=ollama_deadline)
+        except _FutTimeout:
+            _executor.shutdown(wait=False)
+            raise OllamaDeadlineExceeded(
+                f"Ollama call exceeded agent_ollama_deadline ({ollama_deadline}s)"
+            ) from None
+        _executor.shutdown(wait=True)
 
         msg = data.get("message", {})
         tool_calls = msg.get("tool_calls") or []

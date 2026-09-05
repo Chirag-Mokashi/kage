@@ -423,7 +423,7 @@ def get_doctor() -> dict:
     return {"checks": checks, "alerts": alerts}
 
 
-def get_audit(day: str | None = None, kind: str | None = None, fail_only: bool = False, limit: int = 200) -> dict:
+def get_audit(day: str | None = None, kind: str | None = None, fail_only: bool = False, limit: int = 200, identity: str | None = None) -> dict:
     path = _runtime.config.home / "audit.jsonl"
     if not path.exists():
         return {"rows": [], "total": 0}
@@ -448,6 +448,8 @@ def get_audit(day: str | None = None, kind: str | None = None, fail_only: bool =
                     is_failure = (record.get("ok") is False) or ("fail" in rec_type) or ("block" in rec_type) or ("dropped" in rec_type)
                     if not is_failure:
                         continue
+                if identity is not None and record.get("identity") != identity:
+                    continue
                 rows.append(record)
                 if len(rows) >= limit:
                     break
@@ -477,14 +479,20 @@ def get_sessions(identity: str = "personal", limit: int = 50) -> dict:
             conn.close()
 
 
-def get_queue() -> dict:
+def get_queue(identity: str | None = None) -> dict:
     try:
         librarian_items = _lib.list_pending_approvals()
     except Exception:
         librarian_items = []
+    if identity is not None:
+        librarian_items = [item for item in librarian_items if item.get("write_identity") == identity]
     try:
         privacy_items = [p for p in _gate.load_queue() if p.get("status") == "pending"]
     except Exception:
+        privacy_items = []
+    if identity is not None:
+        # privacy queue entries carry no identity field today -- fail closed
+        # (exclude) rather than guess which identity a masked value belongs to
         privacy_items = []
     learn_items = []
     pending_path = _runtime.config.home / "pending_learned.json"
@@ -500,6 +508,10 @@ def get_queue() -> dict:
     try:
         calendar_items = _calendar_write.get_queue()
     except Exception:
+        calendar_items = []
+    if identity is not None:
+        # calendar proposals carry no identity field today (A7, deferred) --
+        # fail closed (exclude) rather than guess or leak
         calendar_items = []
     return {
         "librarian": librarian_items,
@@ -1048,47 +1060,48 @@ def get_cloud_sparkline(hours: int = 24, buckets: int = 8) -> list[int]:
     return counts
 
 
-def get_wall_integrity() -> list[dict]:
+def get_wall_integrity(identity: str | None = None) -> list[dict]:
     """arm_blocked events per identity from audit.jsonl, zero-filled for every
     registered identity so a clean wall shows 0, not an absent row."""
     counts: dict[str, int] = {}
     for rec in _read_audit_lines():
         if rec.get("type") != "arm_blocked":
             continue
-        identity = rec.get("identity", "")
-        if not identity:
+        rec_identity = rec.get("identity", "")
+        if not rec_identity:
             continue
-        counts[identity] = counts.get(identity, 0) + 1
+        counts[rec_identity] = counts.get(rec_identity, 0) + 1
 
     try:
         registry_identities = [e["label"] for e in _id.load_identities().get("identities", [])]
     except Exception:
         registry_identities = []
-    for identity in registry_identities:
-        counts.setdefault(identity, 0)
+    for registry_identity in registry_identities:
+        counts.setdefault(registry_identity, 0)
 
-    return [{"identity": identity, "blocked_n": n} for identity, n in sorted(counts.items())]
+    rows = [{"identity": ident_label, "blocked_n": n} for ident_label, n in sorted(counts.items())]
+    if identity is not None:
+        rows = [row for row in rows if row["identity"] == identity]
+    return rows
 
 
-_VIEW_HANDLERS: dict[str, Callable[[], object]] = {
-    "limits": get_limits,
+_VIEW_HANDLERS: dict[str, Callable[[str], object]] = {
+    "limits": lambda identity: get_limits(),
+    "queue": get_queue,
+    "wall_integrity": get_wall_integrity,
 }
-# ponytail: "queue" and "wall_integrity" were dropped from v1 scope after a cold
-# review found get_queue()/get_wall_integrity() return data across ALL identities
-# with no filter, and this dispatch has no identity parameter to scope them --
-# the active thread's screen context could fold in a DIFFERENT identity's pending
-# item. Upgrade path: thread identity through get_screen_view and filter both
-# functions before re-adding them here.
 
 
-def get_screen_view(view_id: str) -> str:
+def get_screen_view(view_id: str, identity: str) -> str:
     """Cockpit self-report leg (Cycle 61 S3.2) -- view_id is looked up in a CLOSED
     dict; an unknown id returns ''. No client-supplied data crosses this boundary,
-    only an id naming which panel to re-derive server-side."""
+    only an id naming which panel to re-derive server-side. identity scopes the
+    handler's own data (Cycle 66 A6) so a self-report can never fold a different
+    identity's queue/audit/wall-integrity rows into the active identity's context."""
     handler = _VIEW_HANDLERS.get(view_id)
     if handler is None:
         return ""
     try:
-        return json.dumps(handler(), indent=2, default=str)
+        return json.dumps(handler(identity), indent=2, default=str)
     except Exception:
         return ""

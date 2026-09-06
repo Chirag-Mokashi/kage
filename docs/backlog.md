@@ -12,6 +12,26 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Found 2026-09-05 — Cycle 63's D1 undercounted its own `_call_arm` enumeration (3 of 6)
+
+- [ ] **`docs/cycle-63-ask-pipeline-divergence-map.md`'s D1 names three `_call_arm` call
+  sites; there are six, and five of them do not pass `mask_map`.** Re-derived 2026-09-05 by
+  re-running the grep the INVARIANT ENUMERATION RULE requires a reviewer to re-run
+  independently. Full list: `engine.py:57` ✅ (only site that passes it), `ask.py:207` ❌,
+  `mcp_server.py:257` ❌, **`warm_producers.py:76` (calendar) ❌**, **`warm_producers.py:84`
+  (gmail) ❌**, **`webapi.py:910` (calendar) ❌** — the last three appear nowhere in the
+  Cycle 63 doc or its backlog entries. (The existing `warm_producers` items further down this
+  file are a *different* bug — a wrong-field read — not this one.) Severity is unchanged from
+  D1's original calibration: **not an egress leak**, since `arms.py:357` still masks the
+  outbound arm question when `mask_map is None`; the exposure is the same cross-value
+  placeholder-collision hazard, now known to span three more surfaces including the warm-context
+  bar, which feeds prompts on `ask`/`chat`/`engine` alike. Note the shape of this: a cycle whose
+  entire stated purpose was that prose call-site maps get miscounted, shipped with a miscounted
+  call-site map. The executable guard (`tests/test_ask_pipeline_drift.py`) did not catch it
+  because its X1 scope was deliberately limited to `ask` + `kage_ask`. **Whoever fixes D1 should
+  widen that test's scope to all six sites at the same time.** Guard re-run 2026-09-05: 9 passed,
+  5 xfailed, no xpassed — still green, so nothing else in the map has drifted.
+
 ## Found 2026-09-05 — latent ThreadPoolExecutor context-manager bug in Cycle 65's proven timeout construction
 
 - [ ] **`scripts/probes/cycle65/c1_path_check.py`'s `run_arm()` uses

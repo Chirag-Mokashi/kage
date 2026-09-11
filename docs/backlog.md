@@ -12,6 +12,19 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Found 2026-09-09 — `get_claude_usage()`'s `by_model` includes `<synthetic>` as a fake model
+
+- [ ] **`get_claude_usage()` never filters harness-injected `<synthetic>` records out of its
+  `by_model` aggregation, unlike `get_active_model()` (Cycle 67), which does.** Confirmed
+  live: `<synthetic>` appears in `by_model` with a real `requests` count of 351 on this
+  machine. `get_claude_usage_summary()` (`webapi.py:291`) forwards this unfiltered to
+  `serve.py`'s `/kage/claude-usage` endpoint, so the cockpit's usage widget has been showing
+  a bogus 8th "model" row since that endpoint shipped, unrelated to Cycle 67. Not fixed here
+  — Cycle 67's `get_correction_rates()` filters `<synthetic>` at its own boundary (new code,
+  safe to touch), but `get_claude_usage()` itself is a shared, heavily-consumed function with
+  its own test coverage; filtering it there needs its own small cycle checking every
+  consumer, not a drive-by fix bundled into an unrelated slice.
+
 ## Found 2026-09-05 — Cycle 63's D1 undercounted its own `_call_arm` enumeration (3 of 6)
 
 - [ ] **`docs/cycle-63-ask-pipeline-divergence-map.md`'s D1 names three `_call_arm` call

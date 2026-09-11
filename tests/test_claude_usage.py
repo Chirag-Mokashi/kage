@@ -1,9 +1,10 @@
 import json
+import os
 from datetime import datetime, timezone, timedelta
 
 import pytest
 
-from kage import claude_usage
+from kage import claude_usage, runtime
 
 
 def make_jsonl_record(ts: datetime, model: str, input_tok: int, output_tok: int,
@@ -229,3 +230,182 @@ def test_get_claude_usage_pre_90d_rollover(usage_env):
     file_entry = list(cursor["files"].values())[0]
     assert "pre_90d" in file_entry
     assert any(v.get("requests", 0) > 0 for v in file_entry["pre_90d"].values())
+
+
+def test_get_active_model_returns_most_recent_model(usage_env):
+    """Prove the most recent model is returned."""
+    proj_dir = usage_env["proj_dir"]
+    file_path = proj_dir / "test1.jsonl"
+    with open(file_path, "w") as f:
+        f.write(json.dumps({"message": {"model": "filler-ignored"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:20:00", "message": {"model": "claude-sonnet-5"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:21:00", "message": {"model": "claude-opus-5"}}) + "\n")
+    result = claude_usage.get_active_model()
+    assert result["model"] == "claude-opus-5"
+    assert result["family"] == "opus"
+
+def test_get_active_model_skips_synthetic_records(usage_env):
+    """Prove synthetic records are skipped."""
+    proj_dir = usage_env["proj_dir"]
+    file_path = proj_dir / "test2.jsonl"
+    with open(file_path, "w") as f:
+        f.write(json.dumps({"message": {"model": "filler-ignored"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:20:00", "message": {"model": "claude-opus-5"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:21:00", "message": {"model": "<synthetic>"}}) + "\n")
+    result = claude_usage.get_active_model()
+    assert result["model"] == "claude-opus-5"
+
+def test_get_active_model_picks_most_recently_modified_file(usage_env):
+    """Prove the most recently modified file is used."""
+    proj_dir = usage_env["proj_dir"]
+    file1_path = proj_dir / "test3.jsonl"
+    file2_path = proj_dir / "test4.jsonl"
+    with open(file1_path, "w") as f:
+        f.write(json.dumps({"message": {"model": "filler-ignored"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:20:00", "message": {"model": "claude-sonnet-5"}}) + "\n")
+    with open(file2_path, "w") as f:
+        f.write(json.dumps({"message": {"model": "filler-ignored"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:21:00", "message": {"model": "claude-opus-5"}}) + "\n")
+    import os
+    st_mtime = os.stat(file1_path).st_mtime
+    os.utime(file2_path, (st_mtime + 10000, st_mtime + 10000))
+    result = claude_usage.get_active_model()
+    assert result["model"] == "claude-opus-5"
+
+def test_get_active_model_unknown_when_dir_missing(tmp_path, monkeypatch):
+    """Prove unknown is returned when the directory is missing."""
+    monkeypatch.setattr(claude_usage, "_claude_dir", lambda: tmp_path / "nonexistent")
+    result = claude_usage.get_active_model()
+    assert result["model"] == "unknown"
+    assert result["family"] == "unknown"
+    assert result["ts"] is None
+    assert result["age_seconds"] is None
+
+def test_get_active_model_ts_is_float_not_datetime(usage_env):
+    """Prove ts is a float, not a datetime."""
+    proj_dir = usage_env["proj_dir"]
+    file_path = proj_dir / "test5.jsonl"
+    with open(file_path, "w") as f:
+        f.write(json.dumps({"message": {"model": "filler-ignored"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:20:00", "message": {"model": "claude-opus-5"}}) + "\n")
+    result = claude_usage.get_active_model()
+    assert isinstance(result["ts"], float)
+    json.dumps(result)
+
+def test_get_active_model_tolerates_malformed_records(usage_env):
+    """Prove malformed records are skipped without raising."""
+    proj_dir = usage_env["proj_dir"]
+    file_path = proj_dir / "test6.jsonl"
+    with open(file_path, "w") as f:
+        f.write(json.dumps({"message": {"model": "filler-ignored"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:22:00", "message": {"model": "claude-opus-5"}}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:23:00", "message": None}) + "\n")
+        f.write(json.dumps({"timestamp": "2026-08-24T17:24:00"}) + "\n")
+        f.write("not json\n")
+    result = claude_usage.get_active_model()
+    assert result["model"] == "claude-opus-5"
+
+
+def test_get_active_model_keeps_only_line_in_small_file(usage_env):
+    """Prove that a small file with one genuine line is not discarded."""
+    path = usage_env["proj_dir"] / "test1.jsonl"
+    data = json.dumps({"timestamp": "2026-08-24T17:21:07Z", "message": {"model": "claude-opus-5"}}) + "\n"
+    with open(path, "w") as f:
+        f.write(data)
+    result = claude_usage.get_active_model()
+    assert result["model"] == "claude-opus-5"
+
+
+def test_get_active_model_small_file_with_no_usable_record_returns_unknown(usage_env):
+    """Prove that a small file with no usable model returns 'unknown'."""
+    path = usage_env["proj_dir"] / "test2.jsonl"
+    data = json.dumps({"timestamp": "2026-08-24T17:21:07Z"}) + "\n"
+    with open(path, "w") as f:
+        f.write(data)
+    result = claude_usage.get_active_model()
+    assert result["model"] == "unknown"
+
+
+def test_get_active_model_prefers_env_session_id_over_newer_file(usage_env, monkeypatch):
+    """Proves environment variable overrides newer file by modification time."""
+    proj_dir = usage_env["proj_dir"]
+    old_file_path = proj_dir / "old-session.jsonl"
+    new_file_path = proj_dir / "new-session.jsonl"
+    with open(old_file_path, "w") as f:
+        json.dump({"timestamp": "2023-01-01T00:00:00Z", "message": {"model": "claude-sonnet-5"}}, f)
+        f.write("\n")
+    with open(new_file_path, "w") as f:
+        json.dump({"timestamp": "2023-01-01T00:00:00Z", "message": {"model": "claude-opus-5"}}, f)
+        f.write("\n")
+    old_mtime = old_file_path.stat().st_mtime
+    os.utime(new_file_path, (old_mtime + 10000, old_mtime + 10000))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "old-session")
+    result = claude_usage.get_active_model()
+    assert result["model"] == "claude-sonnet-5"
+
+
+def test_get_active_model_falls_back_when_env_session_id_has_no_matching_file(usage_env, monkeypatch):
+    """Proves function falls back to most recent file when no matching session file exists."""
+    proj_dir = usage_env["proj_dir"]
+    file_path = proj_dir / "real-session.jsonl"
+    with open(file_path, "w") as f:
+        json.dump({"timestamp": "2023-01-01T00:00:00Z", "message": {"model": "claude-opus-5"}}, f)
+        f.write("\n")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "nonexistent-session-id")
+    result = claude_usage.get_active_model()
+    assert result["model"] == "claude-opus-5"
+
+
+def test_get_correction_rates_computes_rate_correctly(monkeypatch):
+    """Test that rate is computed correctly when all conditions are met."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-opus-5": {"requests": 100, "family": "opus"}}})
+    memory_dir = runtime.config.memory_dir
+    memory_dir.mkdir(parents=True, exist_ok=True)
+    (memory_dir / "some-name.md").write_text("project: kage-corrections\ncloud_model: claude-opus-5\nSome text with CLOUD: in it.")
+    result = claude_usage.get_correction_rates()
+    assert result["claude-opus-5"]["requests"] == 100
+    assert result["claude-opus-5"]["corrections"] == 1
+    assert result["claude-opus-5"]["rate"] == 0.01
+
+def test_get_correction_rates_insufficient_data_below_threshold(monkeypatch):
+    """Test that rate is 'insufficient_data' when requests is below threshold."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-sonnet-5": {"requests": 5, "family": "sonnet"}}})
+    result = claude_usage.get_correction_rates()
+    assert result["claude-sonnet-5"]["rate"] == "insufficient_data"
+
+def test_get_correction_rates_zero_requests_no_division_by_zero(monkeypatch):
+    """Test that rate is 'insufficient_data' when requests is zero."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-fable-5": {"requests": 0, "family": "other"}}})
+    result = claude_usage.get_correction_rates()
+    assert result["claude-fable-5"]["rate"] == "insufficient_data"
+
+def test_get_correction_rates_ignores_note_without_cloud_marker(monkeypatch):
+    """Test that notes without 'CLOUD:' are ignored."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-opus-5": {"requests": 100, "family": "opus"}}})
+    memory_dir = runtime.config.memory_dir
+    memory_dir.mkdir(parents=True, exist_ok=True)
+    (memory_dir / "some-name.md").write_text("project: kage-corrections\ncloud_model: claude-opus-5\nLOCAL only, no cloud section here.")
+    result = claude_usage.get_correction_rates()
+    assert result["claude-opus-5"]["corrections"] == 0
+
+def test_get_correction_rates_ignores_note_from_other_project(monkeypatch):
+    """Test that notes from other projects are ignored."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-opus-5": {"requests": 100, "family": "opus"}}})
+    memory_dir = runtime.config.memory_dir
+    memory_dir.mkdir(parents=True, exist_ok=True)
+    (memory_dir / "some-name.md").write_text("project: some-other-project\ncloud_model: claude-opus-5\nCLOUD: here.")
+    result = claude_usage.get_correction_rates()
+    assert result["claude-opus-5"]["corrections"] == 0
+
+def test_get_correction_rates_model_with_corrections_but_no_usage_history(monkeypatch):
+    """Test that models with corrections but no usage history are handled correctly."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {}})
+    memory_dir = runtime.config.memory_dir
+    memory_dir.mkdir(parents=True, exist_ok=True)
+    (memory_dir / "some-name.md").write_text("project: kage-corrections\ncloud_model: claude-opus-4-7\nCLOUD: here.")
+    result = claude_usage.get_correction_rates()
+    assert "claude-opus-4-7" in result
+    assert result["claude-opus-4-7"]["requests"] == 0
+    assert result["claude-opus-4-7"]["corrections"] == 1
+    assert result["claude-opus-4-7"]["family"] == "unknown"
+    assert result["claude-opus-4-7"]["rate"] == "insufficient_data"

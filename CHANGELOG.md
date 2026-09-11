@@ -26,6 +26,40 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.66.0] — 2026-09-11
+
+Cycle 67 — cloud-model attribution for `kage-corrections` — closes a real gap in the
+mistake log CLAUDE.md calls "the deliverable; the code is the byproduct": six different
+Claude models have authored turns in this repo's own sessions, and until now nothing
+recorded which one made a given mistake. Ground truth comes from the transcript's own
+per-turn `message.model` field, never from asking a model which model it is — proven live
+this session that self-report only reads a string from its own system prompt, unrelated to
+which model is actually answering. New `claude_usage.get_active_model()` reads only the
+tail of the active session's transcript (files exceed 700MB on this machine) — scoped by
+`CLAUDE_CODE_SESSION_ID` when present, falling back to most-recently-modified across all
+projects only for a bare script invocation outside Claude Code. `notes._save()` stamps a
+`cloud_model` frontmatter field on new `kage-corrections` notes only, via the same
+lazy-import pattern the module already uses to dodge its `notes → claude_usage → privacy →
+notes` circular dependency. `scripts/probes/backfill_correction_models.py` retagged 33
+existing notes against real transcript data, after a `--dry-run` and a full backup of
+`~/.kage/memory` — the earlier estimate of how many notes were even attributable (from
+transcripts allegedly surviving only to 2026-08-06) turned out to be wrong when checked
+directly at execution time; the real earliest surviving record is 2026-06-08, which meant
+26 more notes were attributable than the estimate implied. `get_correction_rates()` gives a
+per-model mistake rate, denominator from `get_claude_usage()`'s existing `by_model.requests`,
+with an `insufficient_data` floor below roughly 20 requests and for any model that has since
+rotated off the retention window entirely — reporting nothing there would misread as "never
+used," which is false. Local is explicitly excluded from this measurement, per Chirag's own
+direction — it is a constant background process, not a comparable axis here. One subagent
+cold review on the pitch (6 defects — 2 fixed before code was written, 2 forcing a real scope
+cut on the backfill's viability, 2 recorded as documented limitations); execution surfaced 5
+more real defects on its own, the sharpest being a bare `except:` around
+`datetime.fromisoformat` that would have silently marked all 34 in-window notes
+unattributable had it not been caught. Backend only — no cockpit wiring in this cycle. A
+follow-on hardening pass (Cycle 67.1) is planned, not yet executed, covering five defects a
+post-execution review subsequently found; it ships separately. See
+`docs/cycle-67-cloud-model-attribution.md`.
+
 ## [0.65.0] — 2026-09-05
 
 Cycle 66 — hard ceilings on the agent path, plus identity scope closed on three

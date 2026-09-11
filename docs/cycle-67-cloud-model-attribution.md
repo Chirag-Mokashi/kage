@@ -1,12 +1,16 @@
 # Cycle 67 — cloud-model attribution for kage-corrections
 
-*Status: EXECUTED 2026-09-09, uncommitted. All four slices built and live-verified against
-real data on this machine. 1548 tests pass, 0 fail, 5 xfailed (unrelated, pre-existing);
-`ruff check src/kage` clean; README/CLAUDE.md test counts current (1550 AST). Pitch drafted
-after one independent subagent cold review (6 defects found, see §Cold review); execution
-itself found 5 more real defects beyond that review, all fixed and mutation- or live-tested
-before being trusted -- see the per-slice notes below and the correction-log entries for
-2026-09-09.*
+*Status: SHIPPED 2026-09-11, v0.66.0 (commit `b811a6f`). All four slices built and
+live-verified against real data on this machine. 1547 tests across 39 files (AST
+count, matching tests/test_docs_current.py's enforcement check -- distinct from the
+1548-passed/5-xfailed pytest execution count from 2026-09-09's original run); `ruff
+check src/kage` clean; README/CLAUDE.md test counts current, re-verified 2026-09-11
+after an earlier --collect-only-based check wrongly reported 1550. Pitch drafted after one independent subagent cold
+review (6 defects found, see §Cold review); execution itself found 5 more real defects
+beyond that review, all fixed and mutation- or live-tested before being trusted -- see the
+per-slice notes below and the correction-log entries for 2026-09-09. A follow-on hardening
+pass (Cycle 67.1, five more defects a post-execution review found) is planned, not yet
+executed, and ships separately -- see `docs/cycle-67.1-attribution-hardening.md`.*
 
 ## Why
 
@@ -159,7 +163,9 @@ as single choke point, `get_claude_usage()`'s `requests` denominator, model-stri
       field but not yet on disk) — the existing `if memory_dir is None` guard was dead code
       for a condition that can never occur.
 - [x] Full suite green (1548 passed, 5 xfailed unrelated), `ruff check src/kage` clean,
-      README/CLAUDE.md test counts updated to 1550 (AST)
+      README/CLAUDE.md test counts updated to 1547 (AST) -- corrected 2026-09-11 from an
+      initially-wrong 1550, caught only by using _test_totals()'s own AST method rather
+      than a plausible-looking --collect-only substitute
 - [x] `docs/backlog.md` updated: the `<synthetic>`-in-`by_model` gap (new), plus the D1
       undercount finding from the earlier review pass of this same cycle's own drift
 

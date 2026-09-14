@@ -27,7 +27,7 @@ from typer.testing import CliRunner
 from unittest import mock
 
 from contextlib import asynccontextmanager
-from kage import answer, cli, cloud, notes, retrieval, router, runtime
+from kage import answer, claude_usage, cli, cloud, notes, retrieval, router, runtime
 from kage import privacy as kage_privacy
 from kage import embed as _embed_module
 from kage import identity as kage_identity
@@ -8033,3 +8033,89 @@ def test_concurrent_writes_no_database_locked_error(monkeypatch, tmp_path):
     for t in threads:
         t.join()
     assert errors == []
+
+def test_websearch_status_reports_functional_when_reachable_and_working(monkeypatch, tmp_path):
+    from kage import arms
+    from kage import websearch as ws
+    _patch_home(monkeypatch, tmp_path / ".kage")
+    CliRunner().invoke(cli.app, ["init"])
+    monkeypatch.setattr(runtime, "config", mock.Mock(data={"arms": {"websearch": {"url": "http://127.0.0.1:8888"}}}))
+    async def check_health(*args, **kwargs):
+        return True
+    monkeypatch.setattr(arms, "_check_arm_health", check_health)
+    monkeypatch.setattr(ws, "check_functional", lambda url, **kw: True)
+    result = CliRunner().invoke(cli.app, ["websearch", "status"])
+    assert result.exit_code == 0
+    assert "reachable:  yes" in result.output
+    assert "functional: yes" in result.output
+
+
+def test_websearch_status_reports_not_functional_when_reachable_but_no_results(monkeypatch, tmp_path):
+    from kage import arms
+    from kage import websearch as ws
+    _patch_home(monkeypatch, tmp_path / ".kage")
+    CliRunner().invoke(cli.app, ["init"])
+    monkeypatch.setattr(runtime, "config", mock.Mock(data={"arms": {"websearch": {"url": "http://127.0.0.1:8888"}}}))
+    async def check_health(*args, **kwargs):
+        return True
+    monkeypatch.setattr(arms, "_check_arm_health", check_health)
+    monkeypatch.setattr(ws, "check_functional", lambda url, **kw: False)
+    result = CliRunner().invoke(cli.app, ["websearch", "status"])
+    assert result.exit_code == 0
+    assert "reachable:  yes" in result.output
+    assert "functional: no" in result.output
+
+
+def test_websearch_status_never_calls_check_functional_when_unreachable(monkeypatch, tmp_path):
+    from kage import arms
+    from kage import websearch as ws
+    _patch_home(monkeypatch, tmp_path / ".kage")
+    CliRunner().invoke(cli.app, ["init"])
+    monkeypatch.setattr(runtime, "config", mock.Mock(data={"arms": {"websearch": {"url": "http://127.0.0.1:8888"}}}))
+    async def check_health(*args, **kwargs):
+        return False
+    monkeypatch.setattr(arms, "_check_arm_health", check_health)
+    fake_check_functional = mock.Mock(return_value=True)
+    monkeypatch.setattr(ws, "check_functional", fake_check_functional)
+    result = CliRunner().invoke(cli.app, ["websearch", "status"])
+    assert result.exit_code == 0
+    assert "reachable:  no" in result.output
+    assert "functional: unknown (unreachable)" in result.output
+    assert not fake_check_functional.called
+
+
+def test_save_stamps_cloud_model_for_kage_corrections_project(monkeypatch, tmp_path):
+    """Prove that the cloud model is stamped for kage-corrections project."""
+    h = _mp_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(claude_usage, "get_active_model", lambda: {"model": "claude-opus-5", "family": "opus", "ts": None, "age_seconds": None})
+    monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
+    fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
+    monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
+    note_id = notes._save("a correction note", "kage-corrections")
+    note_path = h / "memory" / f"{note_id}.md"
+    text = note_path.read_text()
+    assert "cloud_model: claude-opus-5" in text
+
+def test_save_does_not_stamp_cloud_model_for_other_projects(monkeypatch, tmp_path):
+    """Prove that the cloud model is not stamped for non-kage-corrections projects."""
+    h = _mp_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(claude_usage, "get_active_model", lambda: {"model": "claude-opus-5", "family": "opus", "ts": None, "age_seconds": None})
+    monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
+    fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
+    monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
+    note_id = notes._save("an ordinary note", "myproject")
+    note_path = h / "memory" / f"{note_id}.md"
+    text = note_path.read_text()
+    assert "cloud_model" not in text
+
+def test_save_omits_cloud_model_when_unknown(monkeypatch, tmp_path):
+    """Prove that the cloud model is omitted when the model is unknown."""
+    h = _mp_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(claude_usage, "get_active_model", lambda: {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None})
+    monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
+    fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
+    monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
+    note_id = notes._save("a correction note with no model info", "kage-corrections")
+    note_path = h / "memory" / f"{note_id}.md"
+    text = note_path.read_text()
+    assert "cloud_model" not in text

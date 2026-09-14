@@ -1,3 +1,4 @@
+import inspect
 import io
 import json
 import os
@@ -323,4 +324,104 @@ def test_agent_system_curl_example_is_valid_bash():
         server.shutdown()
         thread.join()
         shutil.rmtree(temp_dir)
+
+def test_run_agent_raises_on_ollama_deadline_exceeded(monkeypatch):
+    def slow_and_raises(req, timeout=None):
+        time.sleep(0.3)
+        raise TimeoutError("should never get here")
+    monkeypatch.setattr(engine._urllib_req, "urlopen", slow_and_raises)
+    start_time = time.time()
+    with pytest.raises(engine.OllamaDeadlineExceeded):
+        engine.run_agent("hi", {"agent_ollama_deadline": 0.1}, max_steps=1)
+    assert time.time() - start_time < 0.3
+
+
+def test_run_agent_ollama_deadline_default_is_150():
+    source = inspect.getsource(engine.run_agent)
+    assert 'cfg.get("agent_ollama_deadline", 150)' in source
+
+
+def test_run_agent_succeeds_within_configured_deadline(monkeypatch):
+    class FakeResponse:
+        def __init__(self, content):
+            self.content = content
+        def read(self):
+            return self.content
+        def __enter__(self):
+            return self
+        def __exit__(self, exc_type, exc_val, exc_tb):
+            return None
+    def slow_and_returns(req, timeout=None):
+        time.sleep(0.05)
+        return FakeResponse(json.dumps({"message": {"content": "ok", "tool_calls": None}}).encode())
+    monkeypatch.setattr(engine._urllib_req, "urlopen", slow_and_returns)
+    result = engine.run_agent("hi", {"agent_ollama_deadline": 5}, max_steps=1)
+    assert result["answer"] == "ok"
+
+
+def test_agent_endpoint_timeout_returns_504_within_deadline(live_server, monkeypatch):
+    base_url = live_server
+    def _slow_run_agent(task, cfg):
+        time.sleep(2)
+        return {"steps": [], "answer": "late", "step_count": 0}
+    monkeypatch.setattr(engine, "run_agent", _slow_run_agent)
+    serve._Handler.cfg = {"agent_request_timeout": 0.3}
+    try:
+        req = urllib.request.Request(
+            base_url + "/v1/agent",
+            data=json.dumps({"task": "do something"}).encode(),
+            headers={"Content-Type": "application/json", "Authorization": "Bearer testtoken123"},
+            method="POST",
+        )
+        start_time = time.monotonic()
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(req, timeout=5)
+        assert exc_info.value.code == 504
+        elapsed = time.monotonic() - start_time
+        assert elapsed < 1.0
+
+        # The 504 alone proves the deadline fires -- it does not prove the
+        # executor's worker thread was actually released, since the HTTP
+        # response is fully written to this client before a with-wrapped
+        # executor's __exit__ would block on shutdown(wait=True). A second,
+        # unrelated request right after the first is what surfaces that: the
+        # live_server fixture's HTTPServer runs a single-threaded accept
+        # loop, so if the prior handler thread is still stuck in a blocking
+        # shutdown, this next request queues behind it and pays the
+        # remaining ~1.7s of the stub's sleep. This is the actual case that
+        # distinguishes the correct bare-executor + shutdown(wait=False)
+        # form from the with-wrapped form -- confirmed by mutation-testing
+        # against the with-wrapped form live before trusting this test.
+        probe_req = urllib.request.Request(
+            base_url + "/v1/models",
+            headers={"Authorization": "Bearer testtoken123"},
+            method="GET",
+        )
+        probe_start = time.monotonic()
+        urllib.request.urlopen(probe_req, timeout=5)
+        probe_elapsed = time.monotonic() - probe_start
+        assert probe_elapsed < 1.0
+    finally:
+        serve._Handler.cfg = {}
+
+
+def test_agent_endpoint_ollama_deadline_exceeded_returns_504(live_server, monkeypatch):
+    base_url = live_server
+    monkeypatch.setattr(engine, "run_agent", MagicMock(side_effect=engine.OllamaDeadlineExceeded("boom")))
+    req = urllib.request.Request(
+        base_url + "/v1/agent",
+        data=json.dumps({"task": "do something"}).encode(),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer testtoken123"},
+        method="POST",
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 504
+    body = json.loads(exc_info.value.read())
+    assert body["error"] == "agent: boom"
+
+
+def test_handle_agent_default_agent_request_timeout_is_300():
+    source = inspect.getsource(serve._Handler._handle_agent)
+    assert 'cfg.get("agent_request_timeout", 300)' in source
 

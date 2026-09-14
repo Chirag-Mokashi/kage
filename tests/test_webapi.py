@@ -1151,45 +1151,139 @@ def test_get_scout_digest_days_back_past_mode(scout_home):
 
 def test_view_handlers_key_set_is_exactly_v1_scope():
     """The pitch's own drift guard: the closed dict must not silently grow beyond
-    the view(s) locked for v1 without a matching test case. 'queue' and
-    'wall_integrity' were dropped after a cold review found they return data
-    across ALL identities with no filter, and get_screen_view has no identity
-    parameter to scope them -- see the comment on _VIEW_HANDLERS."""
-    assert set(webapi._VIEW_HANDLERS.keys()) == {"limits"}
+    the views locked for this scope without a matching test case. 'queue' and
+    'wall_integrity' were added in Cycle 66 once get_queue/get_wall_integrity
+    became identity-scoped (A6) -- see the comment history on _VIEW_HANDLERS."""
+    assert set(webapi._VIEW_HANDLERS.keys()) == {"limits", "queue", "wall_integrity"}
 
 
-def test_get_screen_view_rejects_cross_identity_unsafe_views():
-    """queue/wall_integrity must stay rejected until they're identity-scoped --
-    a regression here would silently fold a DIFFERENT identity's pending item
-    into the active identity's screen context."""
-    assert webapi.get_screen_view("queue") == ""
-    assert webapi.get_screen_view("wall_integrity") == ""
+def test_get_screen_view_queue_is_identity_scoped(monkeypatch):
+    """Direct regression guard for the exact Cycle 61 finding this wiring closes:
+    a self-report 'queue' view for one identity must never surface a DIFFERENT
+    identity's pending item."""
+    monkeypatch.setattr(webapi._lib, "list_pending_approvals", lambda: [
+        {"id": "a1", "action": "create", "write_identity": "personal", "identity_state": "resolved", "sanitized_preview": "personal item"},
+        {"id": "a2", "action": "create", "write_identity": "school", "identity_state": "resolved", "sanitized_preview": "school item"},
+    ])
+    monkeypatch.setattr(webapi._gate, "load_queue", lambda: [])
+    monkeypatch.setattr(webapi._calendar_write, "get_queue", lambda: [])
+    result = webapi.get_screen_view("queue", "personal")
+    assert "personal item" in result
+    assert "school item" not in result
+
+
+def test_get_screen_view_wall_integrity_is_identity_scoped(webapi_home):
+    """Same regression guard as above, for the 'wall_integrity' view."""
+    audit_path = webapi_home["home"] / "audit.jsonl"
+    audit_path.write_text(
+        json.dumps({"type": "arm_blocked", "ts": "2026-09-05T09:00:00", "identity": "personal"}) + "\n"
+        + json.dumps({"type": "arm_blocked", "ts": "2026-09-05T09:01:00", "identity": "school"}) + "\n"
+    )
+    result = webapi.get_screen_view("wall_integrity", "personal")
+    assert json.loads(result) == [{"identity": "personal", "blocked_n": 1}]
+    assert "school" not in result
 
 
 def test_get_screen_view_dispatches_known_id(monkeypatch):
-    monkeypatch.setitem(webapi._VIEW_HANDLERS, "limits", lambda: {"a": 1})
-    result = webapi.get_screen_view("limits")
+    monkeypatch.setitem(webapi._VIEW_HANDLERS, "limits", lambda identity: {"a": 1})
+    result = webapi.get_screen_view("limits", "personal")
     assert json.loads(result) == {"a": 1}
 
 
 def test_get_screen_view_rejects_unknown_id():
-    assert webapi.get_screen_view("nope") == ""
+    assert webapi.get_screen_view("nope", "personal") == ""
 
 
 def test_get_screen_view_rejects_parameterized_shaped_id():
     """audit/scout-digest-shaped ids need a client-supplied day/hours param and are
     explicitly out of v1 scope (S3.2) -- must be rejected like any other unknown
     id, never silently accepted via a getattr-style guess."""
-    assert webapi.get_screen_view("audit") == ""
-    assert webapi.get_screen_view("scout_digest") == ""
+    assert webapi.get_screen_view("audit", "personal") == ""
+    assert webapi.get_screen_view("scout_digest", "personal") == ""
 
 
 def test_get_screen_view_empty_id_rejected():
-    assert webapi.get_screen_view("") == ""
+    assert webapi.get_screen_view("", "personal") == ""
 
 
 def test_get_screen_view_handler_exception_returns_empty(monkeypatch):
-    def _boom():
+    def _boom(identity):
         raise RuntimeError("panel data unavailable")
     monkeypatch.setitem(webapi._VIEW_HANDLERS, "limits", _boom)
-    assert webapi.get_screen_view("limits") == ""
+    assert webapi.get_screen_view("limits", "personal") == ""
+
+
+def test_get_audit_scopes_by_identity(webapi_home):
+    audit_path = webapi_home["home"] / "audit.jsonl"
+    audit_path.write_text(
+        json.dumps({"type": "egress", "ts": "2026-09-05T09:00:00", "identity": "personal", "detail": "personal-secret"}) + "\n"
+        + json.dumps({"type": "egress", "ts": "2026-09-05T09:01:00", "identity": "school", "detail": "school-secret"}) + "\n"
+        + json.dumps({"type": "egress", "ts": "2026-09-05T09:02:00", "detail": "no-identity-record"}) + "\n"
+    )
+    result = webapi.get_audit(identity="personal")
+    assert result["total"] == 1
+    assert result["rows"][0]["detail"] == "personal-secret"
+    assert "school-secret" not in json.dumps(result)
+    assert "no-identity-record" not in json.dumps(result)
+    result = webapi.get_audit()
+    assert result["total"] == 3
+
+
+def test_get_wall_integrity_scopes_by_identity(webapi_home):
+    audit_path = webapi_home["home"] / "audit.jsonl"
+    audit_path.write_text(
+        json.dumps({"type": "arm_blocked", "ts": "2026-09-05T09:00:00", "identity": "personal"}) + "\n"
+        + json.dumps({"type": "arm_blocked", "ts": "2026-09-05T09:01:00", "identity": "personal"}) + "\n"
+        + json.dumps({"type": "arm_blocked", "ts": "2026-09-05T09:02:00", "identity": "school"}) + "\n"
+    )
+    result = webapi.get_wall_integrity(identity="personal")
+    assert result == [{"identity": "personal", "blocked_n": 2}]
+    assert "school" not in json.dumps(result)
+    result = webapi.get_wall_integrity()
+    identities_seen = {row["identity"] for row in result}
+    assert identities_seen == {"personal", "school"}
+
+
+def test_get_queue_librarian_scopes_by_identity(monkeypatch):
+    monkeypatch.setattr(webapi._lib, "list_pending_approvals", lambda: [
+        {"id": "a1", "action": "create", "write_identity": "personal", "identity_state": "resolved", "sanitized_preview": "personal item"},
+        {"id": "a2", "action": "create", "write_identity": "school", "identity_state": "resolved", "sanitized_preview": "school item"},
+    ])
+    monkeypatch.setattr(webapi._gate, "load_queue", lambda: [])
+    monkeypatch.setattr(webapi._calendar_write, "get_queue", lambda: [])
+    result = webapi.get_queue(identity="personal")
+    assert len(result["librarian"]) == 1
+    assert result["librarian"][0]["id"] == "a1"
+    assert "school item" not in json.dumps(result)
+    result = webapi.get_queue()
+    assert len(result["librarian"]) == 2
+
+
+def test_get_queue_excludes_delete_action_items_when_identity_given(monkeypatch):
+    monkeypatch.setattr(webapi._lib, "list_pending_approvals", lambda: [
+        {"id": "d1", "action": "delete", "write_identity": None, "identity_state": "n/a", "sanitized_preview": "delete this note"},
+    ])
+    monkeypatch.setattr(webapi._gate, "load_queue", lambda: [])
+    monkeypatch.setattr(webapi._calendar_write, "get_queue", lambda: [])
+    result = webapi.get_queue(identity="personal")
+    assert result["librarian"] == []
+    result = webapi.get_queue()
+    assert len(result["librarian"]) == 1
+
+
+def test_get_queue_excludes_calendar_and_privacy_items_when_identity_given(monkeypatch):
+    monkeypatch.setattr(webapi._lib, "list_pending_approvals", lambda: [])
+    monkeypatch.setattr(webapi._gate, "load_queue", lambda: [
+        {"id": "p1", "status": "pending", "value": "some-secret-value", "type": "email"},
+    ])
+    monkeypatch.setattr(webapi._calendar_write, "get_queue", lambda: [
+        {"title": "some-calendar-title", "status": "pending"},
+    ])
+    result = webapi.get_queue(identity="personal")
+    assert result["calendar"] == []
+    assert result["privacy"] == []
+    assert "some-secret-value" not in json.dumps(result)
+    assert "some-calendar-title" not in json.dumps(result)
+    result = webapi.get_queue()
+    assert len(result["calendar"]) == 1
+    assert len(result["privacy"]) == 1

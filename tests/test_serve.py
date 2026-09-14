@@ -915,12 +915,32 @@ def test_capture_screen_context_enabled_combines_ax_and_self_report(monkeypatch)
 
     monkeypatch.setattr(_screen, "capture", lambda: "fake-snapshot")
     monkeypatch.setattr(_screen, "to_prompt_block", lambda snap, identity: "[screen] AX BLOCK TEXT")
-    monkeypatch.setattr(webapi, "get_screen_view", lambda view_id: '{"self": "REPORT TEXT"}' if view_id == "queue" else "")
+    monkeypatch.setattr(webapi, "get_screen_view", lambda view_id, identity: '{"self": "REPORT TEXT"}' if view_id == "queue" else "")
 
     fake_self = SimpleNamespace(cfg={"screen_context_enabled": True})
     result = serve._Handler._capture_screen_context(fake_self, "personal", "queue")
     assert "AX BLOCK TEXT" in result
     assert "REPORT TEXT" in result
+
+
+def test_capture_screen_context_threads_identity_to_get_screen_view(monkeypatch):
+    """The actual Cycle 66 wiring: identity must reach get_screen_view unchanged,
+    not merely be present in scope -- a swapped-argument bug here would silently
+    re-open the exact Cycle 61 leak this wiring exists to close."""
+    from kage import screen as _screen
+
+    monkeypatch.setattr(_screen, "capture", lambda: "fake-snapshot")
+    monkeypatch.setattr(_screen, "to_prompt_block", lambda snap, identity: "")
+    received = {}
+    def _capture_args(view_id, identity):
+        received["view_id"] = view_id
+        received["identity"] = identity
+        return ""
+    monkeypatch.setattr(webapi, "get_screen_view", _capture_args)
+
+    fake_self = SimpleNamespace(cfg={"screen_context_enabled": True})
+    serve._Handler._capture_screen_context(fake_self, "school", "queue")
+    assert received == {"view_id": "queue", "identity": "school"}
 
 
 def test_capture_screen_context_empty_view_id_skips_self_report(monkeypatch):
@@ -929,7 +949,7 @@ def test_capture_screen_context_empty_view_id_skips_self_report(monkeypatch):
     monkeypatch.setattr(_screen, "capture", lambda: "fake-snapshot")
     monkeypatch.setattr(_screen, "to_prompt_block", lambda snap, identity: "[screen] AX ONLY")
 
-    def _boom(view_id):
+    def _boom(view_id, identity):
         raise AssertionError("get_screen_view must not be called when no view id was supplied")
     monkeypatch.setattr(webapi, "get_screen_view", _boom)
 
@@ -946,7 +966,7 @@ def test_capture_screen_context_capture_exception_falls_back_to_marker(monkeypat
     def _boom():
         raise RuntimeError("AX server unreachable")
     monkeypatch.setattr(_screen, "capture", _boom)
-    monkeypatch.setattr(webapi, "get_screen_view", lambda view_id: "")
+    monkeypatch.setattr(webapi, "get_screen_view", lambda view_id, identity: "")
 
     fake_self = SimpleNamespace(cfg={"screen_context_enabled": True})
     result = serve._Handler._capture_screen_context(fake_self, "personal", "")

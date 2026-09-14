@@ -72,5 +72,7 @@ def websearch_status() -> None:
         raise typer.Exit(1)
     url = cfg.get("url", _ws.DEFAULT_URL)
     reachable = _asyncio.run(_arms._check_arm_health("websearch"))
-    typer.echo(f"url:       {url}")
-    typer.echo(f"reachable: {'yes' if reachable else 'no'}")
+    functional = _ws.check_functional(url) if reachable else False
+    typer.echo(f"url:        {url}")
+    typer.echo(f"reachable:  {'yes' if reachable else 'no'}")
+    typer.echo(f"functional: {'yes' if functional else ('no' if reachable else 'unknown (unreachable)')}")

@@ -1,4 +1,5 @@
 import pytest
+
 from kage import websearch as ws
 
 
@@ -54,3 +55,24 @@ def test_generate_websearch_plist_has_expected_fields():
     assert "<key>KeepAlive</key><true/>" in plist
     assert "<string>/Users/x</string>" in plist
     assert "--settings" not in plist
+
+def test_check_functional_true_when_results_present(monkeypatch):
+    monkeypatch.setattr(ws._http, "_get", lambda *args, **kwargs: '{"results": [{"title": "x"}], "answers": [], "infoboxes": []}')
+    assert ws.check_functional("http://127.0.0.1:8888")
+
+
+def test_check_functional_false_when_all_empty(monkeypatch):
+    monkeypatch.setattr(ws._http, "_get", lambda *args, **kwargs: '{"results": [], "answers": [], "infoboxes": []}')
+    assert not ws.check_functional("http://127.0.0.1:8888")
+
+
+def test_check_functional_false_on_connection_error(monkeypatch):
+    def _raise(*args, **kwargs):
+        raise OSError("connection refused")
+    monkeypatch.setattr(ws._http, "_get", _raise)
+    assert not ws.check_functional("http://127.0.0.1:8888")
+
+
+def test_check_functional_false_on_malformed_json(monkeypatch):
+    monkeypatch.setattr(ws._http, "_get", lambda *args, **kwargs: "not json at all")
+    assert not ws.check_functional("http://127.0.0.1:8888")

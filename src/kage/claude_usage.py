@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -302,3 +303,150 @@ def get_claude_usage(now: datetime | None = None) -> dict:
         "transcript_count": len(jsonl_files),
         "cursor_bytes": cursor_bytes,
     }
+
+
+def get_active_model() -> dict:
+    """
+    Reads ground truth from transcripts rather than trusting a model's self-report.
+    """
+    dir_path = _claude_dir()
+    if not dir_path.exists():
+        return {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}
+
+    session_id = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    latest_file = None
+    if session_id:
+        for sub_dir in dir_path.iterdir():
+            if sub_dir.is_dir():
+                candidate = sub_dir / (session_id + ".jsonl")
+                if candidate.exists():
+                    latest_file = candidate
+                    break
+    if not latest_file:
+        latest_time = None
+        for sub_dir in dir_path.iterdir():
+            if sub_dir.is_dir():
+                for file in sub_dir.glob("*.jsonl"):
+                    if file.stat().st_mtime > (latest_time or 0):
+                        latest_time = file.stat().st_mtime
+                        latest_file = file
+
+    if not latest_file:
+        return {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}
+
+    try:
+        with latest_file.open("rb") as f:
+            f.seek(0, 2)
+            file_size = f.tell()
+            chunk_size = min(262144, file_size)
+            seek_was_nonzero = file_size > chunk_size
+            f.seek(max(file_size - chunk_size, 0))
+            chunk = f.read()
+    except Exception:
+        return {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}
+
+    try:
+        chunk_text = chunk.decode("utf-8", errors="ignore")
+    except Exception:
+        return {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}
+
+    lines = chunk_text.splitlines()
+    if seek_was_nonzero:
+        if len(lines) > 1:
+            lines = lines[1:]
+        else:
+            lines = []
+
+    for line in reversed(lines):
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
+        message = data.get("message", {})
+        model = (message.get("model", "") if isinstance(message, dict) else "").strip()
+        if not model or model == "<synthetic>":
+            continue
+
+        timestamp = data.get("timestamp")
+        try:
+            ts = datetime.fromisoformat(timestamp) if timestamp else None
+        except (ValueError, TypeError):
+            ts = None
+
+        if ts:
+            now = datetime.now(UTC)
+            epoch_now = now.timestamp()
+            epoch_ts = ts.timestamp()
+            age_seconds = max(0, round(epoch_now - epoch_ts, 1))
+        else:
+            epoch_ts = None
+            age_seconds = None
+
+        return {
+            "model": model,
+            "family": _family(model),
+            "ts": epoch_ts,
+            "age_seconds": age_seconds,
+        }
+
+    return {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}
+def get_correction_rates(min_requests: int = 20) -> dict:
+    """
+    Compute correction rates for each cloud model.
+    """
+    usage = get_claude_usage()
+    request_counts = {
+        model: data["requests"]
+        for model, data in usage["by_model"].items()
+        if model != "<synthetic>"
+    }
+    correction_counts = {}
+
+    memory_dir = Path(runtime.config.memory_dir)
+    memory_files = memory_dir.iterdir() if memory_dir.exists() else []
+
+    for file_path in memory_files:
+        if not file_path.is_file() or file_path.suffix != ".md":
+            continue
+
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                text = f.read()
+        except Exception:
+            continue
+
+        if "project: kage-corrections" not in text:
+            continue
+
+        cloud_model_line = next((line for line in text.splitlines() if line.startswith("cloud_model:")), None)
+        if cloud_model_line is None:
+            continue
+
+        model_name = cloud_model_line.split("cloud_model:", 1)[1].strip()
+        if "CLOUD:" not in text:
+            continue
+
+        if model_name not in correction_counts:
+            correction_counts[model_name] = 0
+        correction_counts[model_name] += 1
+
+    result = {}
+    for model in set(request_counts.keys()).union(set(correction_counts.keys())):
+        corrections = correction_counts.get(model, 0)
+        requests = request_counts.get(model, 0)
+        family = usage["by_model"].get(model, {}).get("family", "unknown")
+
+        if requests < min_requests or requests == 0:
+            rate = "insufficient_data"
+        else:
+            rate = corrections / requests
+
+        result[model] = {
+            "requests": requests,
+            "corrections": corrections,
+            "family": family,
+            "rate": rate,
+        }
+
+    return result

@@ -166,6 +166,13 @@ as single choke point, `get_claude_usage()`'s `requests` denominator, model-stri
       README/CLAUDE.md test counts updated to 1547 (AST) -- corrected 2026-09-11 from an
       initially-wrong 1550, caught only by using _test_totals()'s own AST method rather
       than a plausible-looking --collect-only substitute
+      **Correction 2026-09-14:** Slice B's own 3 tests (`test_save_stamps_cloud_model_for_kage_corrections_project`,
+      `test_save_does_not_stamp_cloud_model_for_other_projects`, `test_save_omits_cloud_model_when_unknown`
+      in `tests/test_cli.py`) were written on release day but never made it into the release
+      commit -- found uncommitted during a later pre-push check, when `test_docs_current` reported
+      1547 claimed vs 1550 real. Each was mutation-verified before committing (never-stamp,
+      stamp-every-project, stamp-when-unknown each caught by exactly its own test). Count now
+      1550 across 39 files.
 - [x] `docs/backlog.md` updated: the `<synthetic>`-in-`by_model` gap (new), plus the D1
       undercount finding from the earlier review pass of this same cycle's own drift
 

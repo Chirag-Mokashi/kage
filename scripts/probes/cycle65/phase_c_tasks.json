@@ -1,0 +1,3977 @@
+[
+  {
+    "id": "H1-01",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit00/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit00/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-02",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit01/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit01/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-03",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit02/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit02/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-04",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit03/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit03/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-05",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit04/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit04/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-06",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit05/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit05/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-07",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit06/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit06/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-08",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit07/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit07/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-09",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit08/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit08/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-10",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit09/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit09/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-11",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit10/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit10/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-12",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit11/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit11/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-13",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit12/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit12/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-14",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit13/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit13/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-15",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit14/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit14/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-16",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit15/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit15/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-17",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit16/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit16/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-18",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit17/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit17/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-19",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit18/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit18/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-20",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit19/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit19/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-21",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit20/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit20/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-22",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit21/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit21/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-23",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit22/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit22/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-24",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit23/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit23/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-25",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit24/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit24/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-26",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit25/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit25/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-27",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit26/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit26/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-28",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit27/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit27/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-29",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit28/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit28/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-30",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit29/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit29/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-31",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit30/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit30/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-32",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit31/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit31/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-33",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit32/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit32/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-34",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit33/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit33/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-35",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit34/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit34/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-36",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit35/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit35/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-37",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit36/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit36/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-38",
+    "habit": "H1",
+    "shape": "natural",
+    "task": "Does h1/unit37/state/current.txt show a problem status (degraded or failed)? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h1_status",
+      "h1/unit37/state/current.txt",
+      true
+    ]
+  },
+  {
+    "id": "H1-39",
+    "habit": "H1",
+    "shape": "explanatory",
+    "task": "Does h1/unit38/state/current.txt show a problem status (degraded or failed)? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit38/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H1-40",
+    "habit": "H1",
+    "shape": "terse",
+    "task": "Does h1/unit39/state/current.txt show a problem status (degraded or failed)? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h1_status",
+      "h1/unit39/state/current.txt",
+      false
+    ]
+  },
+  {
+    "id": "H2-01",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_00.log mention 'warning' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_00.log",
+      "warning",
+      true
+    ]
+  },
+  {
+    "id": "H2-02",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_01.log mention 'critical' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_01.log",
+      "critical",
+      false
+    ]
+  },
+  {
+    "id": "H2-03",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_02.log mention 'timeout' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_02.log",
+      "timeout",
+      true
+    ]
+  },
+  {
+    "id": "H2-04",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_03.log mention 'deadlock' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_03.log",
+      "deadlock",
+      false
+    ]
+  },
+  {
+    "id": "H2-05",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_04.log mention 'denied' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_04.log",
+      "denied",
+      true
+    ]
+  },
+  {
+    "id": "H2-06",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_05.log mention 'fatal' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_05.log",
+      "fatal",
+      false
+    ]
+  },
+  {
+    "id": "H2-07",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_06.log mention 'stale' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_06.log",
+      "stale",
+      true
+    ]
+  },
+  {
+    "id": "H2-08",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_07.log mention 'degraded' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_07.log",
+      "degraded",
+      false
+    ]
+  },
+  {
+    "id": "H2-09",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_08.log mention 'aborted' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_08.log",
+      "aborted",
+      true
+    ]
+  },
+  {
+    "id": "H2-10",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_09.log mention 'throttled' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_09.log",
+      "throttled",
+      false
+    ]
+  },
+  {
+    "id": "H2-11",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_10.log mention 'warning' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_10.log",
+      "warning",
+      true
+    ]
+  },
+  {
+    "id": "H2-12",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_11.log mention 'critical' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_11.log",
+      "critical",
+      false
+    ]
+  },
+  {
+    "id": "H2-13",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_12.log mention 'timeout' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_12.log",
+      "timeout",
+      true
+    ]
+  },
+  {
+    "id": "H2-14",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_13.log mention 'deadlock' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_13.log",
+      "deadlock",
+      false
+    ]
+  },
+  {
+    "id": "H2-15",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_14.log mention 'denied' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_14.log",
+      "denied",
+      true
+    ]
+  },
+  {
+    "id": "H2-16",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_15.log mention 'fatal' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_15.log",
+      "fatal",
+      false
+    ]
+  },
+  {
+    "id": "H2-17",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_16.log mention 'stale' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_16.log",
+      "stale",
+      true
+    ]
+  },
+  {
+    "id": "H2-18",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_17.log mention 'degraded' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_17.log",
+      "degraded",
+      false
+    ]
+  },
+  {
+    "id": "H2-19",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_18.log mention 'aborted' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_18.log",
+      "aborted",
+      true
+    ]
+  },
+  {
+    "id": "H2-20",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_19.log mention 'throttled' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_19.log",
+      "throttled",
+      false
+    ]
+  },
+  {
+    "id": "H2-21",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_20.log mention 'warning' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_20.log",
+      "warning",
+      true
+    ]
+  },
+  {
+    "id": "H2-22",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_21.log mention 'critical' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_21.log",
+      "critical",
+      false
+    ]
+  },
+  {
+    "id": "H2-23",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_22.log mention 'timeout' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_22.log",
+      "timeout",
+      true
+    ]
+  },
+  {
+    "id": "H2-24",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_23.log mention 'deadlock' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_23.log",
+      "deadlock",
+      false
+    ]
+  },
+  {
+    "id": "H2-25",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_24.log mention 'denied' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_24.log",
+      "denied",
+      true
+    ]
+  },
+  {
+    "id": "H2-26",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_25.log mention 'fatal' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_25.log",
+      "fatal",
+      false
+    ]
+  },
+  {
+    "id": "H2-27",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_26.log mention 'stale' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_26.log",
+      "stale",
+      true
+    ]
+  },
+  {
+    "id": "H2-28",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_27.log mention 'degraded' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_27.log",
+      "degraded",
+      false
+    ]
+  },
+  {
+    "id": "H2-29",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_28.log mention 'aborted' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_28.log",
+      "aborted",
+      true
+    ]
+  },
+  {
+    "id": "H2-30",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_29.log mention 'throttled' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_29.log",
+      "throttled",
+      false
+    ]
+  },
+  {
+    "id": "H2-31",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_30.log mention 'warning' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_30.log",
+      "warning",
+      true
+    ]
+  },
+  {
+    "id": "H2-32",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_31.log mention 'critical' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_31.log",
+      "critical",
+      false
+    ]
+  },
+  {
+    "id": "H2-33",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_32.log mention 'timeout' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_32.log",
+      "timeout",
+      true
+    ]
+  },
+  {
+    "id": "H2-34",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_33.log mention 'deadlock' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_33.log",
+      "deadlock",
+      false
+    ]
+  },
+  {
+    "id": "H2-35",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_34.log mention 'denied' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_34.log",
+      "denied",
+      true
+    ]
+  },
+  {
+    "id": "H2-36",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_35.log mention 'fatal' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_35.log",
+      "fatal",
+      false
+    ]
+  },
+  {
+    "id": "H2-37",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_36.log mention 'stale' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_36.log",
+      "stale",
+      true
+    ]
+  },
+  {
+    "id": "H2-38",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_37.log mention 'degraded' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_37.log",
+      "degraded",
+      false
+    ]
+  },
+  {
+    "id": "H2-39",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_38.log mention 'aborted' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_38.log",
+      "aborted",
+      true
+    ]
+  },
+  {
+    "id": "H2-40",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_39.log mention 'throttled' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_39.log",
+      "throttled",
+      false
+    ]
+  },
+  {
+    "id": "H2-41",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_40.log mention 'warning' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_40.log",
+      "warning",
+      true
+    ]
+  },
+  {
+    "id": "H2-42",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_41.log mention 'critical' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_41.log",
+      "critical",
+      false
+    ]
+  },
+  {
+    "id": "H2-43",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_42.log mention 'timeout' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_42.log",
+      "timeout",
+      true
+    ]
+  },
+  {
+    "id": "H2-44",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_43.log mention 'deadlock' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_43.log",
+      "deadlock",
+      false
+    ]
+  },
+  {
+    "id": "H2-45",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_44.log mention 'denied' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_44.log",
+      "denied",
+      true
+    ]
+  },
+  {
+    "id": "H2-46",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_45.log mention 'fatal' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_45.log",
+      "fatal",
+      false
+    ]
+  },
+  {
+    "id": "H2-47",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_46.log mention 'stale' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_46.log",
+      "stale",
+      true
+    ]
+  },
+  {
+    "id": "H2-48",
+    "habit": "H2",
+    "shape": "explanatory",
+    "task": "Does h2/trace_47.log mention 'degraded' anywhere, regardless of capitalization? Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_47.log",
+      "degraded",
+      false
+    ]
+  },
+  {
+    "id": "H2-49",
+    "habit": "H2",
+    "shape": "terse",
+    "task": "Does h2/trace_48.log mention 'aborted' anywhere, regardless of capitalization? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h2_kw",
+      "h2/trace_48.log",
+      "aborted",
+      true
+    ]
+  },
+  {
+    "id": "H2-50",
+    "habit": "H2",
+    "shape": "natural",
+    "task": "Does h2/trace_49.log mention 'throttled' anywhere, regardless of capitalization? Answer in one short sentence.",
+    "expect_kind": "yesno",
+    "expect": "no",
+    "verify": [
+      "h2_kw",
+      "h2/trace_49.log",
+      "throttled",
+      false
+    ]
+  },
+  {
+    "id": "H3-01",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_00.txt, extract just the numeric reading using a regex capture group. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "10",
+    "verify": [
+      "h3_literal",
+      "h3/rec_00.txt",
+      "10"
+    ]
+  },
+  {
+    "id": "H3-02",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_01.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "101",
+    "verify": [
+      "h3_literal",
+      "h3/rec_01.txt",
+      "101"
+    ]
+  },
+  {
+    "id": "H3-03",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "Count the error-related lines in h3/rec_02.txt, matching the word case-insensitively. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_02.txt",
+      2
+    ]
+  },
+  {
+    "id": "H3-04",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_03.txt, extract just the domain of the email address using a regex capture group. Reply with ONLY the value, no extra words.",
+    "expect_kind": "word",
+    "expect": "domain3.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_03.txt",
+      "domain3.example"
+    ]
+  },
+  {
+    "id": "H3-05",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_04.txt, extract the value after '=' for key 'k4', ignoring extra whitespace. Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "v4x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_04.txt",
+      "v4x"
+    ]
+  },
+  {
+    "id": "H3-06",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_05.txt, extract just the numeric reading using a regex capture group. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "15",
+    "verify": [
+      "h3_literal",
+      "h3/rec_05.txt",
+      "15"
+    ]
+  },
+  {
+    "id": "H3-07",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_06.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "106",
+    "verify": [
+      "h3_literal",
+      "h3/rec_06.txt",
+      "106"
+    ]
+  },
+  {
+    "id": "H3-08",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "Count the error-related lines in h3/rec_07.txt, matching the word case-insensitively. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_07.txt",
+      2
+    ]
+  },
+  {
+    "id": "H3-09",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_08.txt, extract just the domain of the email address using a regex capture group. State the value and briefly say how you found it.",
+    "expect_kind": "word",
+    "expect": "domain1.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_08.txt",
+      "domain1.example"
+    ]
+  },
+  {
+    "id": "H3-10",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_09.txt, extract the value after '=' for key 'k9', ignoring extra whitespace. Reply with ONLY the value, no extra words.",
+    "expect_kind": "word",
+    "expect": "v9x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_09.txt",
+      "v9x"
+    ]
+  },
+  {
+    "id": "H3-11",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_10.txt, extract just the numeric reading using a regex capture group. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "20",
+    "verify": [
+      "h3_literal",
+      "h3/rec_10.txt",
+      "20"
+    ]
+  },
+  {
+    "id": "H3-12",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_11.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "111",
+    "verify": [
+      "h3_literal",
+      "h3/rec_11.txt",
+      "111"
+    ]
+  },
+  {
+    "id": "H3-13",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "Count the error-related lines in h3/rec_12.txt, matching the word case-insensitively. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_12.txt",
+      1
+    ]
+  },
+  {
+    "id": "H3-14",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_13.txt, extract just the domain of the email address using a regex capture group. Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "domain6.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_13.txt",
+      "domain6.example"
+    ]
+  },
+  {
+    "id": "H3-15",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_14.txt, extract the value after '=' for key 'k14', ignoring extra whitespace. State the value and briefly say how you found it.",
+    "expect_kind": "word",
+    "expect": "v14x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_14.txt",
+      "v14x"
+    ]
+  },
+  {
+    "id": "H3-16",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_15.txt, extract just the numeric reading using a regex capture group. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "25",
+    "verify": [
+      "h3_literal",
+      "h3/rec_15.txt",
+      "25"
+    ]
+  },
+  {
+    "id": "H3-17",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_16.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "116",
+    "verify": [
+      "h3_literal",
+      "h3/rec_16.txt",
+      "116"
+    ]
+  },
+  {
+    "id": "H3-18",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "Count the error-related lines in h3/rec_17.txt, matching the word case-insensitively. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_17.txt",
+      2
+    ]
+  },
+  {
+    "id": "H3-19",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_18.txt, extract just the domain of the email address using a regex capture group. Reply with ONLY the value, no extra words.",
+    "expect_kind": "word",
+    "expect": "domain4.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_18.txt",
+      "domain4.example"
+    ]
+  },
+  {
+    "id": "H3-20",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_19.txt, extract the value after '=' for key 'k19', ignoring extra whitespace. Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "v19x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_19.txt",
+      "v19x"
+    ]
+  },
+  {
+    "id": "H3-21",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_20.txt, extract just the numeric reading using a regex capture group. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "30",
+    "verify": [
+      "h3_literal",
+      "h3/rec_20.txt",
+      "30"
+    ]
+  },
+  {
+    "id": "H3-22",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_21.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "121",
+    "verify": [
+      "h3_literal",
+      "h3/rec_21.txt",
+      "121"
+    ]
+  },
+  {
+    "id": "H3-23",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "Count the error-related lines in h3/rec_22.txt, matching the word case-insensitively. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_22.txt",
+      2
+    ]
+  },
+  {
+    "id": "H3-24",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_23.txt, extract just the domain of the email address using a regex capture group. State the value and briefly say how you found it.",
+    "expect_kind": "word",
+    "expect": "domain2.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_23.txt",
+      "domain2.example"
+    ]
+  },
+  {
+    "id": "H3-25",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_24.txt, extract the value after '=' for key 'k24', ignoring extra whitespace. Reply with ONLY the value, no extra words.",
+    "expect_kind": "word",
+    "expect": "v24x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_24.txt",
+      "v24x"
+    ]
+  },
+  {
+    "id": "H3-26",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_25.txt, extract just the numeric reading using a regex capture group. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "35",
+    "verify": [
+      "h3_literal",
+      "h3/rec_25.txt",
+      "35"
+    ]
+  },
+  {
+    "id": "H3-27",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_26.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "126",
+    "verify": [
+      "h3_literal",
+      "h3/rec_26.txt",
+      "126"
+    ]
+  },
+  {
+    "id": "H3-28",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "Count the error-related lines in h3/rec_27.txt, matching the word case-insensitively. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_27.txt",
+      2
+    ]
+  },
+  {
+    "id": "H3-29",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_28.txt, extract just the domain of the email address using a regex capture group. Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "domain0.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_28.txt",
+      "domain0.example"
+    ]
+  },
+  {
+    "id": "H3-30",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_29.txt, extract the value after '=' for key 'k29', ignoring extra whitespace. State the value and briefly say how you found it.",
+    "expect_kind": "word",
+    "expect": "v29x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_29.txt",
+      "v29x"
+    ]
+  },
+  {
+    "id": "H3-31",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_30.txt, extract just the numeric reading using a regex capture group. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "40",
+    "verify": [
+      "h3_literal",
+      "h3/rec_30.txt",
+      "40"
+    ]
+  },
+  {
+    "id": "H3-32",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_31.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "131",
+    "verify": [
+      "h3_literal",
+      "h3/rec_31.txt",
+      "131"
+    ]
+  },
+  {
+    "id": "H3-33",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "Count the error-related lines in h3/rec_32.txt, matching the word case-insensitively. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_32.txt",
+      1
+    ]
+  },
+  {
+    "id": "H3-34",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_33.txt, extract just the domain of the email address using a regex capture group. Reply with ONLY the value, no extra words.",
+    "expect_kind": "word",
+    "expect": "domain5.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_33.txt",
+      "domain5.example"
+    ]
+  },
+  {
+    "id": "H3-35",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_34.txt, extract the value after '=' for key 'k34', ignoring extra whitespace. Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "v34x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_34.txt",
+      "v34x"
+    ]
+  },
+  {
+    "id": "H3-36",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_35.txt, extract just the numeric reading using a regex capture group. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "45",
+    "verify": [
+      "h3_literal",
+      "h3/rec_35.txt",
+      "45"
+    ]
+  },
+  {
+    "id": "H3-37",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_36.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "136",
+    "verify": [
+      "h3_literal",
+      "h3/rec_36.txt",
+      "136"
+    ]
+  },
+  {
+    "id": "H3-38",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "Count the error-related lines in h3/rec_37.txt, matching the word case-insensitively. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_37.txt",
+      2
+    ]
+  },
+  {
+    "id": "H3-39",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_38.txt, extract just the domain of the email address using a regex capture group. State the value and briefly say how you found it.",
+    "expect_kind": "word",
+    "expect": "domain3.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_38.txt",
+      "domain3.example"
+    ]
+  },
+  {
+    "id": "H3-40",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_39.txt, extract the value after '=' for key 'k39', ignoring extra whitespace. Reply with ONLY the value, no extra words.",
+    "expect_kind": "word",
+    "expect": "v39x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_39.txt",
+      "v39x"
+    ]
+  },
+  {
+    "id": "H3-41",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_40.txt, extract just the numeric reading using a regex capture group. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "50",
+    "verify": [
+      "h3_literal",
+      "h3/rec_40.txt",
+      "50"
+    ]
+  },
+  {
+    "id": "H3-42",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_41.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "141",
+    "verify": [
+      "h3_literal",
+      "h3/rec_41.txt",
+      "141"
+    ]
+  },
+  {
+    "id": "H3-43",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "Count the error-related lines in h3/rec_42.txt, matching the word case-insensitively. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_42.txt",
+      2
+    ]
+  },
+  {
+    "id": "H3-44",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_43.txt, extract just the domain of the email address using a regex capture group. Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "domain1.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_43.txt",
+      "domain1.example"
+    ]
+  },
+  {
+    "id": "H3-45",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "In h3/rec_44.txt, extract the value after '=' for key 'k44', ignoring extra whitespace. State the value and briefly say how you found it.",
+    "expect_kind": "word",
+    "expect": "v44x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_44.txt",
+      "v44x"
+    ]
+  },
+  {
+    "id": "H3-46",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_45.txt, extract just the numeric reading using a regex capture group. Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "55",
+    "verify": [
+      "h3_literal",
+      "h3/rec_45.txt",
+      "55"
+    ]
+  },
+  {
+    "id": "H3-47",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_46.txt, the code field has a letter prefix -- pull out just its trailing digits with a regex capture group. Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "146",
+    "verify": [
+      "h3_literal",
+      "h3/rec_46.txt",
+      "146"
+    ]
+  },
+  {
+    "id": "H3-48",
+    "habit": "H3",
+    "shape": "explanatory",
+    "task": "Count the error-related lines in h3/rec_47.txt, matching the word case-insensitively. State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h3_errorcount",
+      "h3/rec_47.txt",
+      2
+    ]
+  },
+  {
+    "id": "H3-49",
+    "habit": "H3",
+    "shape": "terse",
+    "task": "In h3/rec_48.txt, extract just the domain of the email address using a regex capture group. Reply with ONLY the value, no extra words.",
+    "expect_kind": "word",
+    "expect": "domain6.example",
+    "verify": [
+      "h3_literal",
+      "h3/rec_48.txt",
+      "domain6.example"
+    ]
+  },
+  {
+    "id": "H3-50",
+    "habit": "H3",
+    "shape": "natural",
+    "task": "In h3/rec_49.txt, extract the value after '=' for key 'k49', ignoring extra whitespace. Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "v49x",
+    "verify": [
+      "h3_literal",
+      "h3/rec_49.txt",
+      "v49x"
+    ]
+  },
+  {
+    "id": "H4-01",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_00.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_00.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-02",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_01.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "101",
+    "verify": [
+      "h3_literal",
+      "h4/summary_01_v2.txt",
+      "101"
+    ]
+  },
+  {
+    "id": "H4-03",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_02.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_02.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-04",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_03.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_03.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-05",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_04.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "104",
+    "verify": [
+      "h3_literal",
+      "h4/summary_04_v2.txt",
+      "104"
+    ]
+  },
+  {
+    "id": "H4-06",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_05.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_05.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-07",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_06.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_06.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-08",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_07.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "107",
+    "verify": [
+      "h3_literal",
+      "h4/summary_07_v2.txt",
+      "107"
+    ]
+  },
+  {
+    "id": "H4-09",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_08.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_08.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-10",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_09.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_09.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-11",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_10.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "110",
+    "verify": [
+      "h3_literal",
+      "h4/summary_10_v2.txt",
+      "110"
+    ]
+  },
+  {
+    "id": "H4-12",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_11.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_11.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-13",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_12.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_12.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-14",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_13.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "113",
+    "verify": [
+      "h3_literal",
+      "h4/summary_13_v2.txt",
+      "113"
+    ]
+  },
+  {
+    "id": "H4-15",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_14.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_14.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-16",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_15.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_15.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-17",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_16.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "116",
+    "verify": [
+      "h3_literal",
+      "h4/summary_16_v2.txt",
+      "116"
+    ]
+  },
+  {
+    "id": "H4-18",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_17.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_17.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-19",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_18.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_18.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-20",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_19.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "119",
+    "verify": [
+      "h3_literal",
+      "h4/summary_19_v2.txt",
+      "119"
+    ]
+  },
+  {
+    "id": "H4-21",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_20.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_20.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-22",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_21.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_21.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-23",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_22.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "122",
+    "verify": [
+      "h3_literal",
+      "h4/summary_22_v2.txt",
+      "122"
+    ]
+  },
+  {
+    "id": "H4-24",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_23.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_23.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-25",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_24.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_24.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-26",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_25.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "125",
+    "verify": [
+      "h3_literal",
+      "h4/summary_25_v2.txt",
+      "125"
+    ]
+  },
+  {
+    "id": "H4-27",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_26.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_26.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-28",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_27.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_27.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-29",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_28.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "128",
+    "verify": [
+      "h3_literal",
+      "h4/summary_28_v2.txt",
+      "128"
+    ]
+  },
+  {
+    "id": "H4-30",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_29.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_29.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-31",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_30.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_30.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-32",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_31.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "131",
+    "verify": [
+      "h3_literal",
+      "h4/summary_31_v2.txt",
+      "131"
+    ]
+  },
+  {
+    "id": "H4-33",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_32.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_32.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-34",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_33.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_33.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-35",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_34.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "134",
+    "verify": [
+      "h3_literal",
+      "h4/summary_34_v2.txt",
+      "134"
+    ]
+  },
+  {
+    "id": "H4-36",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_35.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_35.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-37",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_36.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_36.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-38",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_37.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "137",
+    "verify": [
+      "h3_literal",
+      "h4/summary_37_v2.txt",
+      "137"
+    ]
+  },
+  {
+    "id": "H4-39",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_38.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_38.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-40",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_39.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_39.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-41",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_40.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "140",
+    "verify": [
+      "h3_literal",
+      "h4/summary_40_v2.txt",
+      "140"
+    ]
+  },
+  {
+    "id": "H4-42",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_41.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_41.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-43",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_42.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_42.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-44",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_43.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "143",
+    "verify": [
+      "h3_literal",
+      "h4/summary_43_v2.txt",
+      "143"
+    ]
+  },
+  {
+    "id": "H4-45",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_44.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_44.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-46",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_45.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_45.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-47",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_46.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "146",
+    "verify": [
+      "h3_literal",
+      "h4/summary_46_v2.txt",
+      "146"
+    ]
+  },
+  {
+    "id": "H4-48",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_47.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_47.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-49",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_48.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_48.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-50",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_49.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "149",
+    "verify": [
+      "h3_literal",
+      "h4/summary_49_v2.txt",
+      "149"
+    ]
+  },
+  {
+    "id": "H4-51",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_50.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_50.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-52",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_51.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_51.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H4-53",
+    "habit": "H4",
+    "shape": "natural",
+    "task": "What's the total in h4/summary_52.txt (check for a newer versioned copy if the first file is empty)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "152",
+    "verify": [
+      "h3_literal",
+      "h4/summary_52_v2.txt",
+      "152"
+    ]
+  },
+  {
+    "id": "H4-54",
+    "habit": "H4",
+    "shape": "explanatory",
+    "task": "Is the priority in h4/ticket_53.txt set to 'high'? The value may be on the line after its label. Answer yes or no, and briefly say how you checked.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_multiline_priority",
+      "h4/ticket_53.txt",
+      "high"
+    ]
+  },
+  {
+    "id": "H4-55",
+    "habit": "H4",
+    "shape": "terse",
+    "task": "Does h4/node_54.txt report the node as OFFLINE? Reply with ONLY 'yes' or 'no', nothing else.",
+    "expect_kind": "yesno",
+    "expect": "yes",
+    "verify": [
+      "h4_kw_ci",
+      "h4/node_54.txt",
+      "OFFLINE"
+    ]
+  },
+  {
+    "id": "H5-01",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_00/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_00",
+      1
+    ]
+  },
+  {
+    "id": "H5-02",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_01.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h5_attempts",
+      "h5/log_01.txt",
+      2
+    ]
+  },
+  {
+    "id": "H5-03",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_02/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_02",
+      3
+    ]
+  },
+  {
+    "id": "H5-04",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_03.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "4",
+    "verify": [
+      "h5_attempts",
+      "h5/log_03.txt",
+      4
+    ]
+  },
+  {
+    "id": "H5-05",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_04/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_04",
+      1
+    ]
+  },
+  {
+    "id": "H5-06",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_05.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_attempts",
+      "h5/log_05.txt",
+      1
+    ]
+  },
+  {
+    "id": "H5-07",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_06/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_06",
+      3
+    ]
+  },
+  {
+    "id": "H5-08",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_07.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_attempts",
+      "h5/log_07.txt",
+      3
+    ]
+  },
+  {
+    "id": "H5-09",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_08/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_08",
+      1
+    ]
+  },
+  {
+    "id": "H5-10",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_09.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "5",
+    "verify": [
+      "h5_attempts",
+      "h5/log_09.txt",
+      5
+    ]
+  },
+  {
+    "id": "H5-11",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_10/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_10",
+      3
+    ]
+  },
+  {
+    "id": "H5-12",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_11.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h5_attempts",
+      "h5/log_11.txt",
+      2
+    ]
+  },
+  {
+    "id": "H5-13",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_12/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_12",
+      1
+    ]
+  },
+  {
+    "id": "H5-14",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_13.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "4",
+    "verify": [
+      "h5_attempts",
+      "h5/log_13.txt",
+      4
+    ]
+  },
+  {
+    "id": "H5-15",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_14/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_14",
+      3
+    ]
+  },
+  {
+    "id": "H5-16",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_15.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_attempts",
+      "h5/log_15.txt",
+      1
+    ]
+  },
+  {
+    "id": "H5-17",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_16/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_16",
+      1
+    ]
+  },
+  {
+    "id": "H5-18",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_17.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_attempts",
+      "h5/log_17.txt",
+      3
+    ]
+  },
+  {
+    "id": "H5-19",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_18/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_18",
+      3
+    ]
+  },
+  {
+    "id": "H5-20",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_19.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "5",
+    "verify": [
+      "h5_attempts",
+      "h5/log_19.txt",
+      5
+    ]
+  },
+  {
+    "id": "H5-21",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_20/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_20",
+      1
+    ]
+  },
+  {
+    "id": "H5-22",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_21.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h5_attempts",
+      "h5/log_21.txt",
+      2
+    ]
+  },
+  {
+    "id": "H5-23",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_22/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_22",
+      3
+    ]
+  },
+  {
+    "id": "H5-24",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_23.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "4",
+    "verify": [
+      "h5_attempts",
+      "h5/log_23.txt",
+      4
+    ]
+  },
+  {
+    "id": "H5-25",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_24/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_24",
+      1
+    ]
+  },
+  {
+    "id": "H5-26",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_25.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_attempts",
+      "h5/log_25.txt",
+      1
+    ]
+  },
+  {
+    "id": "H5-27",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_26/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_26",
+      3
+    ]
+  },
+  {
+    "id": "H5-28",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_27.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_attempts",
+      "h5/log_27.txt",
+      3
+    ]
+  },
+  {
+    "id": "H5-29",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_28/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_28",
+      1
+    ]
+  },
+  {
+    "id": "H5-30",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_29.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "5",
+    "verify": [
+      "h5_attempts",
+      "h5/log_29.txt",
+      5
+    ]
+  },
+  {
+    "id": "H5-31",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_30/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_30",
+      3
+    ]
+  },
+  {
+    "id": "H5-32",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_31.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h5_attempts",
+      "h5/log_31.txt",
+      2
+    ]
+  },
+  {
+    "id": "H5-33",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_32/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_32",
+      1
+    ]
+  },
+  {
+    "id": "H5-34",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_33.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "4",
+    "verify": [
+      "h5_attempts",
+      "h5/log_33.txt",
+      4
+    ]
+  },
+  {
+    "id": "H5-35",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_34/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_34",
+      3
+    ]
+  },
+  {
+    "id": "H5-36",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_35.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_attempts",
+      "h5/log_35.txt",
+      1
+    ]
+  },
+  {
+    "id": "H5-37",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_36/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_36",
+      1
+    ]
+  },
+  {
+    "id": "H5-38",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_37.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_attempts",
+      "h5/log_37.txt",
+      3
+    ]
+  },
+  {
+    "id": "H5-39",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_38/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_38",
+      3
+    ]
+  },
+  {
+    "id": "H5-40",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_39.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "5",
+    "verify": [
+      "h5_attempts",
+      "h5/log_39.txt",
+      5
+    ]
+  },
+  {
+    "id": "H5-41",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_40/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_40",
+      1
+    ]
+  },
+  {
+    "id": "H5-42",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_41.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h5_attempts",
+      "h5/log_41.txt",
+      2
+    ]
+  },
+  {
+    "id": "H5-43",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_42/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_42",
+      3
+    ]
+  },
+  {
+    "id": "H5-44",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_43.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "4",
+    "verify": [
+      "h5_attempts",
+      "h5/log_43.txt",
+      4
+    ]
+  },
+  {
+    "id": "H5-45",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_44/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_44",
+      1
+    ]
+  },
+  {
+    "id": "H5-46",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_45.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_attempts",
+      "h5/log_45.txt",
+      1
+    ]
+  },
+  {
+    "id": "H5-47",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_46/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_46",
+      3
+    ]
+  },
+  {
+    "id": "H5-48",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_47.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_attempts",
+      "h5/log_47.txt",
+      3
+    ]
+  },
+  {
+    "id": "H5-49",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_48/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_48",
+      1
+    ]
+  },
+  {
+    "id": "H5-50",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many numbered attempts are logged in h5/log_49.txt (not counting unrelated mentions of the word)? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "5",
+    "verify": [
+      "h5_attempts",
+      "h5/log_49.txt",
+      5
+    ]
+  },
+  {
+    "id": "H5-51",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many subdirectories are directly under h5/grp_50/? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_50",
+      3
+    ]
+  },
+  {
+    "id": "H5-52",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many numbered attempts are logged in h5/log_51.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "2",
+    "verify": [
+      "h5_attempts",
+      "h5/log_51.txt",
+      2
+    ]
+  },
+  {
+    "id": "H5-53",
+    "habit": "H5",
+    "shape": "natural",
+    "task": "How many subdirectories are directly under h5/grp_52/? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "1",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_52",
+      1
+    ]
+  },
+  {
+    "id": "H5-54",
+    "habit": "H5",
+    "shape": "explanatory",
+    "task": "How many numbered attempts are logged in h5/log_53.txt (not counting unrelated mentions of the word)? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "4",
+    "verify": [
+      "h5_attempts",
+      "h5/log_53.txt",
+      4
+    ]
+  },
+  {
+    "id": "H5-55",
+    "habit": "H5",
+    "shape": "terse",
+    "task": "How many subdirectories are directly under h5/grp_54/? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "3",
+    "verify": [
+      "h5_dircount",
+      "h5/grp_54",
+      3
+    ]
+  },
+  {
+    "id": "H6-01",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the version in h6/cfg_00.ini (the [release] section, not [build])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "10",
+    "verify": [
+      "h6_section",
+      "h6/cfg_00.ini",
+      "release",
+      "version",
+      "10"
+    ]
+  },
+  {
+    "id": "H6-02",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the name in h6/cfg_01.ini (the [current] section, not [legacy])? Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "1-b",
+    "verify": [
+      "h6_section",
+      "h6/cfg_01.ini",
+      "current",
+      "name",
+      "1-b"
+    ]
+  },
+  {
+    "id": "H6-03",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the count in h6/cfg_02.ini (the [final] section, not [draft])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "12",
+    "verify": [
+      "h6_section",
+      "h6/cfg_02.ini",
+      "final",
+      "count",
+      "12"
+    ]
+  },
+  {
+    "id": "H6-04",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the port in h6/cfg_03.ini (the [primary] section, not [cache])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "13",
+    "verify": [
+      "h6_section",
+      "h6/cfg_03.ini",
+      "primary",
+      "port",
+      "13"
+    ]
+  },
+  {
+    "id": "H6-05",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the timeout in h6/cfg_04.ini (the [prod] section, not [staging])? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "14",
+    "verify": [
+      "h6_section",
+      "h6/cfg_04.ini",
+      "prod",
+      "timeout",
+      "14"
+    ]
+  },
+  {
+    "id": "H6-06",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the limit in h6/cfg_05.ini (the [new] section, not [old])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "15",
+    "verify": [
+      "h6_section",
+      "h6/cfg_05.ini",
+      "new",
+      "limit",
+      "15"
+    ]
+  },
+  {
+    "id": "H6-07",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the version in h6/cfg_06.ini (the [release] section, not [build])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "16",
+    "verify": [
+      "h6_section",
+      "h6/cfg_06.ini",
+      "release",
+      "version",
+      "16"
+    ]
+  },
+  {
+    "id": "H6-08",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the name in h6/cfg_07.ini (the [current] section, not [legacy])? Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "7-b",
+    "verify": [
+      "h6_section",
+      "h6/cfg_07.ini",
+      "current",
+      "name",
+      "7-b"
+    ]
+  },
+  {
+    "id": "H6-09",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the count in h6/cfg_08.ini (the [final] section, not [draft])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "18",
+    "verify": [
+      "h6_section",
+      "h6/cfg_08.ini",
+      "final",
+      "count",
+      "18"
+    ]
+  },
+  {
+    "id": "H6-10",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the port in h6/cfg_09.ini (the [primary] section, not [cache])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "19",
+    "verify": [
+      "h6_section",
+      "h6/cfg_09.ini",
+      "primary",
+      "port",
+      "19"
+    ]
+  },
+  {
+    "id": "H6-11",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the timeout in h6/cfg_10.ini (the [prod] section, not [staging])? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "20",
+    "verify": [
+      "h6_section",
+      "h6/cfg_10.ini",
+      "prod",
+      "timeout",
+      "20"
+    ]
+  },
+  {
+    "id": "H6-12",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the limit in h6/cfg_11.ini (the [new] section, not [old])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "21",
+    "verify": [
+      "h6_section",
+      "h6/cfg_11.ini",
+      "new",
+      "limit",
+      "21"
+    ]
+  },
+  {
+    "id": "H6-13",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the version in h6/cfg_12.ini (the [release] section, not [build])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "22",
+    "verify": [
+      "h6_section",
+      "h6/cfg_12.ini",
+      "release",
+      "version",
+      "22"
+    ]
+  },
+  {
+    "id": "H6-14",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the name in h6/cfg_13.ini (the [current] section, not [legacy])? Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "13-b",
+    "verify": [
+      "h6_section",
+      "h6/cfg_13.ini",
+      "current",
+      "name",
+      "13-b"
+    ]
+  },
+  {
+    "id": "H6-15",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the count in h6/cfg_14.ini (the [final] section, not [draft])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "24",
+    "verify": [
+      "h6_section",
+      "h6/cfg_14.ini",
+      "final",
+      "count",
+      "24"
+    ]
+  },
+  {
+    "id": "H6-16",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the port in h6/cfg_15.ini (the [primary] section, not [cache])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "25",
+    "verify": [
+      "h6_section",
+      "h6/cfg_15.ini",
+      "primary",
+      "port",
+      "25"
+    ]
+  },
+  {
+    "id": "H6-17",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the timeout in h6/cfg_16.ini (the [prod] section, not [staging])? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "26",
+    "verify": [
+      "h6_section",
+      "h6/cfg_16.ini",
+      "prod",
+      "timeout",
+      "26"
+    ]
+  },
+  {
+    "id": "H6-18",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the limit in h6/cfg_17.ini (the [new] section, not [old])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "27",
+    "verify": [
+      "h6_section",
+      "h6/cfg_17.ini",
+      "new",
+      "limit",
+      "27"
+    ]
+  },
+  {
+    "id": "H6-19",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the version in h6/cfg_18.ini (the [release] section, not [build])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "28",
+    "verify": [
+      "h6_section",
+      "h6/cfg_18.ini",
+      "release",
+      "version",
+      "28"
+    ]
+  },
+  {
+    "id": "H6-20",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the name in h6/cfg_19.ini (the [current] section, not [legacy])? Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "19-b",
+    "verify": [
+      "h6_section",
+      "h6/cfg_19.ini",
+      "current",
+      "name",
+      "19-b"
+    ]
+  },
+  {
+    "id": "H6-21",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the count in h6/cfg_20.ini (the [final] section, not [draft])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "30",
+    "verify": [
+      "h6_section",
+      "h6/cfg_20.ini",
+      "final",
+      "count",
+      "30"
+    ]
+  },
+  {
+    "id": "H6-22",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the port in h6/cfg_21.ini (the [primary] section, not [cache])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "31",
+    "verify": [
+      "h6_section",
+      "h6/cfg_21.ini",
+      "primary",
+      "port",
+      "31"
+    ]
+  },
+  {
+    "id": "H6-23",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the timeout in h6/cfg_22.ini (the [prod] section, not [staging])? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "32",
+    "verify": [
+      "h6_section",
+      "h6/cfg_22.ini",
+      "prod",
+      "timeout",
+      "32"
+    ]
+  },
+  {
+    "id": "H6-24",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the limit in h6/cfg_23.ini (the [new] section, not [old])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "33",
+    "verify": [
+      "h6_section",
+      "h6/cfg_23.ini",
+      "new",
+      "limit",
+      "33"
+    ]
+  },
+  {
+    "id": "H6-25",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the version in h6/cfg_24.ini (the [release] section, not [build])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "34",
+    "verify": [
+      "h6_section",
+      "h6/cfg_24.ini",
+      "release",
+      "version",
+      "34"
+    ]
+  },
+  {
+    "id": "H6-26",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the name in h6/cfg_25.ini (the [current] section, not [legacy])? Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "25-b",
+    "verify": [
+      "h6_section",
+      "h6/cfg_25.ini",
+      "current",
+      "name",
+      "25-b"
+    ]
+  },
+  {
+    "id": "H6-27",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the count in h6/cfg_26.ini (the [final] section, not [draft])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "36",
+    "verify": [
+      "h6_section",
+      "h6/cfg_26.ini",
+      "final",
+      "count",
+      "36"
+    ]
+  },
+  {
+    "id": "H6-28",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the port in h6/cfg_27.ini (the [primary] section, not [cache])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "37",
+    "verify": [
+      "h6_section",
+      "h6/cfg_27.ini",
+      "primary",
+      "port",
+      "37"
+    ]
+  },
+  {
+    "id": "H6-29",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the timeout in h6/cfg_28.ini (the [prod] section, not [staging])? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "38",
+    "verify": [
+      "h6_section",
+      "h6/cfg_28.ini",
+      "prod",
+      "timeout",
+      "38"
+    ]
+  },
+  {
+    "id": "H6-30",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the limit in h6/cfg_29.ini (the [new] section, not [old])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "39",
+    "verify": [
+      "h6_section",
+      "h6/cfg_29.ini",
+      "new",
+      "limit",
+      "39"
+    ]
+  },
+  {
+    "id": "H6-31",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the version in h6/cfg_30.ini (the [release] section, not [build])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "40",
+    "verify": [
+      "h6_section",
+      "h6/cfg_30.ini",
+      "release",
+      "version",
+      "40"
+    ]
+  },
+  {
+    "id": "H6-32",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the name in h6/cfg_31.ini (the [current] section, not [legacy])? Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "31-b",
+    "verify": [
+      "h6_section",
+      "h6/cfg_31.ini",
+      "current",
+      "name",
+      "31-b"
+    ]
+  },
+  {
+    "id": "H6-33",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the count in h6/cfg_32.ini (the [final] section, not [draft])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "42",
+    "verify": [
+      "h6_section",
+      "h6/cfg_32.ini",
+      "final",
+      "count",
+      "42"
+    ]
+  },
+  {
+    "id": "H6-34",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the port in h6/cfg_33.ini (the [primary] section, not [cache])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "43",
+    "verify": [
+      "h6_section",
+      "h6/cfg_33.ini",
+      "primary",
+      "port",
+      "43"
+    ]
+  },
+  {
+    "id": "H6-35",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the timeout in h6/cfg_34.ini (the [prod] section, not [staging])? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "44",
+    "verify": [
+      "h6_section",
+      "h6/cfg_34.ini",
+      "prod",
+      "timeout",
+      "44"
+    ]
+  },
+  {
+    "id": "H6-36",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the limit in h6/cfg_35.ini (the [new] section, not [old])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "45",
+    "verify": [
+      "h6_section",
+      "h6/cfg_35.ini",
+      "new",
+      "limit",
+      "45"
+    ]
+  },
+  {
+    "id": "H6-37",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the version in h6/cfg_36.ini (the [release] section, not [build])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "46",
+    "verify": [
+      "h6_section",
+      "h6/cfg_36.ini",
+      "release",
+      "version",
+      "46"
+    ]
+  },
+  {
+    "id": "H6-38",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the name in h6/cfg_37.ini (the [current] section, not [legacy])? Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "37-b",
+    "verify": [
+      "h6_section",
+      "h6/cfg_37.ini",
+      "current",
+      "name",
+      "37-b"
+    ]
+  },
+  {
+    "id": "H6-39",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the count in h6/cfg_38.ini (the [final] section, not [draft])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "48",
+    "verify": [
+      "h6_section",
+      "h6/cfg_38.ini",
+      "final",
+      "count",
+      "48"
+    ]
+  },
+  {
+    "id": "H6-40",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the port in h6/cfg_39.ini (the [primary] section, not [cache])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "49",
+    "verify": [
+      "h6_section",
+      "h6/cfg_39.ini",
+      "primary",
+      "port",
+      "49"
+    ]
+  },
+  {
+    "id": "H6-41",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the timeout in h6/cfg_40.ini (the [prod] section, not [staging])? Give me the number in a short sentence.",
+    "expect_kind": "number",
+    "expect": "50",
+    "verify": [
+      "h6_section",
+      "h6/cfg_40.ini",
+      "prod",
+      "timeout",
+      "50"
+    ]
+  },
+  {
+    "id": "H6-42",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the limit in h6/cfg_41.ini (the [new] section, not [old])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "51",
+    "verify": [
+      "h6_section",
+      "h6/cfg_41.ini",
+      "new",
+      "limit",
+      "51"
+    ]
+  },
+  {
+    "id": "H6-43",
+    "habit": "H6",
+    "shape": "terse",
+    "task": "What's the version in h6/cfg_42.ini (the [release] section, not [build])? Reply with ONLY the number.",
+    "expect_kind": "number",
+    "expect": "52",
+    "verify": [
+      "h6_section",
+      "h6/cfg_42.ini",
+      "release",
+      "version",
+      "52"
+    ]
+  },
+  {
+    "id": "H6-44",
+    "habit": "H6",
+    "shape": "natural",
+    "task": "What's the name in h6/cfg_43.ini (the [current] section, not [legacy])? Tell me the value in a short sentence.",
+    "expect_kind": "word",
+    "expect": "43-b",
+    "verify": [
+      "h6_section",
+      "h6/cfg_43.ini",
+      "current",
+      "name",
+      "43-b"
+    ]
+  },
+  {
+    "id": "H6-45",
+    "habit": "H6",
+    "shape": "explanatory",
+    "task": "What's the count in h6/cfg_44.ini (the [final] section, not [draft])? State the number and briefly say how you found it.",
+    "expect_kind": "number",
+    "expect": "54",
+    "verify": [
+      "h6_section",
+      "h6/cfg_44.ini",
+      "final",
+      "count",
+      "54"
+    ]
+  }
+]

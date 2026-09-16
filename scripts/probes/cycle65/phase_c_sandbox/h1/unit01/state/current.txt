@@ -1,0 +1,3 @@
+unit=01
+status=degraded
+checked_at=2026-09-02

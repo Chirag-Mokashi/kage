@@ -1,0 +1,4 @@
+attempt 2 of task
+attempt 1 of task
+attemptless mode disabled
+attempt 3 of task

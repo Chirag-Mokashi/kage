@@ -12,6 +12,223 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Found 2026-09-14 — one test still reads the real `~/.kage/indexes/kage.db`
+
+*Confirmed 2026-09-14 by a full-suite probe (a pytest plugin wrapping `Store.connect` and
+recording which test opened a connection to the real database path).*
+
+- [ ] **`tests/test_serve.py::test_serve_status_includes_uptime_seconds` opens the real
+  database.** It drives a live server's `/kage/status`, whose `webapi.get_status()` runs
+  `SELECT COUNT(*) FROM session_turns` through `runtime.store`. **Read-only** -- no writes --
+  so this is a hermeticity bug, not a data-risk bug.
+- **Why it can happen at all:** `tests/conftest.py`'s autouse `_isolate_kage_home` redirects
+  `runtime.config` but not `runtime.store`, which `runtime.reset()` builds at import time from
+  the real environment. Found during Cycle 67.1 F4, where all 8 `get_correction_rates` tests
+  were confirmed to be querying the real database -- those 8 are now isolated by a real-schema
+  `correction_notes` fixture. After that fix, this is the **only** test in the suite (1557
+  passed) that still reaches the real database.
+- **Fix options:** (a) give this one test an isolated store, the narrow fix; or (b) extend the
+  autouse fixture to also point `runtime.store` at a fresh `init_schema()` database, the way
+  Cycle 67.1 F3 did for `claude_usage._claude_dir` -- closes the trap for future tests too, but
+  measure the per-test schema-init cost across ~1560 tests before choosing it.
+
+## Deferred 2026-09-14 — `get_correction_rates()` re-scans every note on every call (Cycle 67.1 F6)
+
+- [ ] No cursor or cache, unlike `get_claude_usage()`'s incremental mtime/size cursor. After
+  Cycle 67.1 F4 it reads only the notes SQL says belong to `kage-corrections` (44 of 64 on
+  2026-09-11), but it still opens every one of them on each call. **Only bites if something
+  polls it** -- nothing does; Cycle 67 is backend-only with no cockpit wiring. Revisit when
+  the correction rates get a cockpit panel or any periodic caller.
+
+## 2026-09-12 — mobile-arm connectivity probe campaign: results, dead ends, one blocking bug
+
+*Confirmed 2026-09-12, all measured live on this Mac against the real Pixel 8 + Galaxy A17.
+Long exploratory session; this entry is the record so none of it is re-derived. **Nothing
+here is committed as code beyond `scripts/phone-check.sh` + its selfcheck.***
+
+### THE PRIORITY — bare-minimum reliable connection
+
+- [ ] **`scripts/phone-check.sh` cannot discover a phone that is already connected on a TCP
+  transport.** Reproduced 2026-09-12: the A17 answered `adb shell echo ok` -> `ok` and
+  `getprop ro.serialno` -> `<DEVICE_SERIAL>`, while the script reported `UNREACHABLE`, exit 1.
+  Cause: discovery has exactly two paths -- an mDNS advert, or the raw serial matching
+  `^<serial>\s+device` in `adb devices`. An existing network transport is listed as
+  `192.0.2.40:41123`, matching neither. **This is the only thing standing between us and a
+  dependable manual connection to both phones, and is the bare minimum worth fixing first.**
+  Same "reported wrong despite being reachable" family as the false-REACHABLE bug this
+  session's cold review already fixed, inverted.
+
+### The bare-minimum connection surface, as actually proven
+
+| Pair | Channel | Reliability |
+|---|---|---|
+| Mac -> A17 | adb over WiFi (mDNS `:41123`; legacy `:5555` also still open) | 100% while docked/charging |
+| Mac -> Pixel | adb over Wireless debugging (mDNS, **ephemeral port**) | good at desk, dies when carried |
+| Mac -> Pixel | adb over USB | 100%, 38-63 ms RTT |
+| Pixel <-> A17 | **none** | never established or tested |
+| phone -> Mac (events) | **none** | no return path exists |
+
+Shape: **the Mac is a hub with two independent spokes.** The phones cannot reach each other
+and neither can initiate anything. Buys a full remote shell on both, battery/charging state
+on both, live sensors on the Pixel only, app launch / input injection / screencap / file
+transfer. Does NOT buy presence, unprompted events, or any reach to a phone off WiFi.
+
+mDNS port observed at **5 distinct values** in one day (41123, 36613, 39759, 42729, 34045).
+Never hardcode; always re-resolve.
+
+### Real findings worth keeping
+
+- [x] **Step-event recency works as a motion signal (Pixel only).** `age` collapsed
+  1091.9s -> **3.7s** on walking. While walking it sawtooths **13s -> 261s** (hardware
+  batching flushes every 2-4 min); stationary it climbs monotonically (893s, 1153s, 4592s).
+  **A ~300s threshold separates the two.** The A17 physically cannot do this -- registry
+  only, no `last N events` buffer.
+- [x] **Android 17 masks step *values* (`[value masked]`) but NOT timestamps.** Not a
+  permission problem: shell holds `ACTIVITY_RECOGNITION` as
+  `granted=true, SYSTEM_FIXED|GRANTED_BY_DEFAULT`. **Any step-COUNT-delta design is
+  impossible; step-RECENCY is the workaround** (newest `ts` vs `/proc/uptime`).
+- [x] **Health Connect keeps a permanent step listener** (`connections=2`,
+  `Active Duration: 26:28:17`), so kage never registers one -- the buffer stays populated free.
+- [x] **The step buffer keeps filling while adb is disconnected** and is readable
+  retroactively once reachability returns.
+- [x] **ARP and mDNS both answer stale-positive during a real blackout.** Observed mid-38s
+  outage: `arp=YES ... mdns=YES` while `icmp=LOSS tcp=FAIL wadb=FAIL`. **Neither is ever
+  liveness evidence.** (`phone-check.sh` already defends against this -- it liveness-probes
+  after discovery. Verified, not a bug.)
+- [x] **Correct "docked" detector is `dumpsys battery`, not adb transport shape.**
+  `AC powered: true, USB powered: false` = at the charging stand; `USB powered: true` =
+  cabled to a host; both false = on battery. Three states, works on both phones. The
+  `usb:`-tag-in-`adb devices -l` approach detects only "cabled to *this Mac*", which was
+  false for both phones while they sat charging (`ioreg -c IOUSBHostInterface` = 0 interfaces).
+- [x] **Mac-side live BLE RSSI works** -- `blescan2.swift` (CoreBluetooth, ~15 lines,
+  `swiftc`, no packages, no TCC problem; `state=5 poweredOn`). 81 peripherals in 15s,
+  RSSI **-40 to -91**, real advert counts. This is a genuine live gradient.
+
+### DEAD ENDS — do not retry
+
+- [x] **RSSI as a proximity signal: dead.** Bands overlap *across devices*: the A17 **docked
+  at its stand reads -65**, identical to the Pixel at the **far balcony edge** (-65..-81).
+  Also drifted **-51 -> -65 at a fixed position, same BSSID, still charging** over ~40 min.
+- [x] **Link speed as a proximity signal: dead, structurally.** Device-capability-bound via
+  MCS/antenna/channel-width quantization -- A17 tops ~433 Mbps docked, Pixel does 816-864 at
+  the same desk. A Pixel-derived `<272 Mbps = edge` rule classifies a *docked A17* as
+  being at the balcony. Not portable across devices or routers.
+- [x] **ICMP RTT as proximity: dead.** WiFi power-save dominates -- 12-165 ms *at the desk*.
+- [x] **ICMP loss as proximity: dead at the edge.** At the far balcony edge, loss was
+  **0% (120/120 OK)** while link speed had collapsed 12x. Sustained loss only appears in the
+  final "about to break" zone (20%), so it is an imminent-disconnect alarm, not a distance
+  measure. A single dropped packet also occurred at `rssi=-39 link=864` -- better than desk.
+- [x] **Classic BT RSSI: dead, re-verified.** `system_profiler` reports **-34 identically**
+  for the Pixel and the Echo Pop across 5 samples / 40s. Frozen placeholder.
+  *Refines memory's `reference_macos_bluetooth_rssi_static`: an RSSI field DOES exist in
+  `system_profiler` output; it is simply never updated. CoreBluetooth BLE RSSI is a different,
+  genuinely live API.*
+- [x] **Identifying the Pixel in a BLE scan without an app: dead.**
+  `retrieveConnectedPeripherals` -> 0 (Android exposes no GATT passively to a bonded Mac);
+  no advertiser carries Google's mfg ID `00e0`; named advertisers were all neighbours'
+  hardware (`ELK-BLEDOM`, `DREO`, `BJ_LED`). **Bonding does NOT rescue this** -- macOS
+  resolves rotating LE addresses only for devices it holds an active connection with.
+- [x] **Cellular signal read: unusable.** `rsrp=2147483647` (INT_MAX), `level=0`.
+- [x] **Alexa / Echo Pop as a presence anchor: no local API.** It IS BT-connected to the Mac
+  (`<MAC_REDACTED>`) but its RSSI is frozen too, and it exposes no device-presence query.
+
+### Open — needs a decision or Chirag's action
+
+- [ ] **BLE proximity is buildable but needs a phone-side advertiser.** Mac half is done and
+  working. **Zero-code validation available:** install **nRF Connect** on the Pixel, advertise
+  a fixed 128-bit UUID, filter the scanner for it, walk to the balcony. BLE's ~10 m range is
+  genuinely "at the desk" rather than building-wide, and it is an independent radio that works
+  when WiFi does not. Not started.
+- [ ] **Phone-side detection is the architecturally correct answer** and was re-derived from
+  three independent directions today. `adb` is the act channel, never the detect channel.
+  Cheapest path: **Tasker** on the Pixel (WiFi/BT/geofence triggers -> HTTP POST to
+  `kage serve`, ntfy fallback off-LAN) -- no APK project. See memory's
+  `project_mobile_arm_brainstorm`, which proposed exactly this before this session took the
+  adb route. Not started, not decided.
+- [ ] `wifi_scan_throttle_enabled` is `null` (unset = throttling on). Settable; **benefit
+  unproven**. `cmd wifi start-scan` was confirmed **safe** (does not sever the link) but
+  cannot revive an already-dead link.
+- [ ] **A17's legacy `adb tcpip` listener on `:5555` is still open.** Tidy with `adb usb`
+  or a reboot when convenient.
+- [ ] A17 has **`Bonded devices: 0`** -- cannot be a BT anchor without pairing first.
+- [ ] **Pixel <-> A17 direct channel never attempted.** Both on the same LAN; nothing set up.
+- [ ] **Doze across a real multi-hour absence never tested.** Every disconnection measured
+  today was within/near WiFi edge range, not a genuine leave-the-building test.
+- [ ] **No raw sample data persisted in-repo** for any threshold above (cold review flagged
+  this as an audit gap, inconsistent with this repo's "computed, never recalled" standard).
+  Traces live only in the session scratchpad and will be lost.
+
+### Corrections to standing docs
+
+- [ ] **`docs/cycle-68-mobile-arm-and-presence.md` still reads `PITCH`** while its central
+  mechanism (step-count delta) is now **proven impossible**, and its `derive()` table row
+  `"Reachable, steps flat, accelerometer still" -> present (at desk)` is unreconciled with
+  today's counterexample (which only tested step age, never the accelerometer half -- so the
+  row is **not** cleanly refuted). Needs rewrite or explicit supersede; do not build from it.
+- [ ] **`docs/device-pixel-8-connectivity.md` still does not exist**, despite being cited as
+  an evidence source in the Cycle 68 pitch and in memory. Today produced enough to fill it.
+- [ ] **Cloud-side process errors this session, for the correction log:** claimed RSSI failed
+  as a gradient (wrong -- confounded by the phone's WiFi being off until nearly at the desk);
+  then claimed it worked (wrong -- cross-device bands overlap); built a docked-detector for
+  the wrong definition of "docked"; asserted a `phone-check.sh` mDNS-trust bug without
+  reading the script, which already handles it; overclaimed refutation of the `derive()` row
+  above. **Three of those four were caught by Chirag or by the subagent cold review, not
+  self-caught.** Pattern: a confident mechanism claim was repeatedly made from data whose
+  controlling variable had never been varied -- state the untested variable before naming a
+  cause.
+
+---
+
+## Idea 2026-09-08 — the stay-at-home phone as an external observer / recovery trigger (not built)
+
+Chirag's framing: kage has a local model that could fix small hiccups (WiFi dropped, Ollama
+not running), but **nothing triggers it** when the Mac itself is the thing that's degraded.
+Android rejoins WiFi reliably and unattended; macOS is finickier. So use the always-home
+Samsung A17 as the outside observer that notices and pokes.
+
+- [ ] **Layer the recovery, because each layer only catches the failure of the one below it.**
+  - **L1 — macOS auto-rejoin.** Exists, unreliable, not ours.
+  - **L2 — `away-mode.sh`'s watchdog.** Built and live-tested 2026-09-05: polls every 30s
+    (default route + ping), cycles `en0` power after two consecutive failures, backs off after
+    three failed recoveries. **This already covers the "macOS didn't reconnect" case Chirag
+    describes — as long as the watchdog itself is alive.**
+  - **L3 — a launchd `KeepAlive` supervisor for the watchdog.** NOT built. Today the watchdog
+    is a plain `nohup` background process; if it dies, nothing restarts it and there is no
+    signal anywhere. `kage monitor`'s `MONITOR_JOBS` / `_generate_ax_plist` is the existing
+    proven pattern to copy. **This is the cheapest of the three and should come first.**
+  - **L4 — the A17 as external observer.** NOT built. Catches total failure of the Mac,
+    including L2 and L3 dying together.
+
+- [ ] **State L4's real limit honestly, because it is easy to over-promise.** The A17 can
+  *alert* far more than it can *fix*, and the split is clean:
+  - **Mac's network is down** → the A17 cannot reach it over the network either, so it can do
+    nothing but notify Chirag's Pixel ("the Mac went dark at 09:14"). That alone is worth
+    building: it converts "discovered hours later" into "knew in a minute." ~~Bluetooth is the
+    only remaining channel and macOS exposes no run-a-script-over-Bluetooth mechanism, so
+    treat network-down as alert-only unless someone proves otherwise.~~
+    **CORRECTED 2026-09-11 — "someone proved otherwise."** `adb reverse` gives a docked phone a
+    full bidirectional channel to the Mac over USB **bulk endpoints**, never touching IP, so a
+    Mac network outage does not sever it. Demonstrated end-to-end (payload confirmed in both
+    directions, not merely a tunnel that accepts connections) — no kext, no root, no password,
+    no third-party code. **So network-down is *not* alert-only: a docked A17 can genuinely
+    trigger a repair in that case too.** Caveat that keeps this honest: it requires the cable,
+    and `adb` dies with the Mac — so adb is the **act** channel, never the **detect** channel;
+    the phone still needs some other means to notice the Mac went dark. See
+    `docs/device-capability-probe-2026-09-09.md`, session log 2026-09-11.
+  - **Mac's network is up but a service is down** (Ollama not running, `kage serve` dead,
+    watchdog exited) → the A17 *can* reach it, so it can genuinely trigger a repair over
+    HTTP. This is the case worth automating.
+
+- [ ] **Prerequisite, and it is the same one blocking everything else here:** any repair that
+  touches `pmset`, launchd, or restarting a service needs sudo, which needs the login password
+  Chirag currently cannot supply. An A17-triggered repair endpoint that cannot elevate can
+  restart user-level things (Ollama, `kage serve`) but not system-level ones. Scope L4 to
+  user-level repairs until that is resolved.
+
+- [ ] **Related, same session:** Chirag confirmed presence detection must never unlock —
+  Touch ID and the password already cover that — but the machine *should* still know he is
+  present. So presence is an awareness signal feeding kage's own state, not an auth factor.
+
 ## Found 2026-09-09 — `get_claude_usage()`'s `by_model` includes `<synthetic>` as a fake model
 
 - [ ] **`get_claude_usage()` never filters harness-injected `<synthetic>` records out of its
@@ -24,6 +241,46 @@ point-in-time observations, not guaranteed-current state (same discipline as
   safe to touch), but `get_claude_usage()` itself is a shared, heavily-consumed function with
   its own test coverage; filtering it there needs its own small cycle checking every
   consumer, not a drive-by fix bundled into an unrelated slice.
+
+## Found 2026-09-07 — the gate protects kage's memory, not the session's observations
+
+- [ ] **kage's two-pass gate has no visibility into data a Claude Code session gathers by
+  running commands, and there is currently no path by which it could.** Found when Chirag
+  asked whether "the kage privacy layer is running" on an ordinary Claude Code session and
+  the honest answer was no. Verified 2026-09-07: `kage serve` not running, nothing listening,
+  no `HTTPS_PROXY` and no `ANTHROPIC_BASE_URL` override (so Claude Code talks straight to
+  `api.anthropic.com`), and `~/.kage/audit.jsonl`'s newest record was four days stale.
+
+  **The correction that matters, because the first answer given was too broad:** a gated path
+  *does* exist. With the `okiro` toggle ON, answers route through `kage_ask`/`kage_recall`,
+  and the MCP boundary genuinely gates them — `mcp_server.py:38` runs `_disclosure_gate`,
+  `:43` runs `two_pass_gate` on every recalled excerpt, and the session path gates the
+  condensed query, history turns and context at `:169-175` (Cycle 39's "gate runs
+  unconditionally at the MCP boundary"). So the gap is **not** "there is no gate."
+
+  The gap is its **scope**: the gate sits on the *memory → cloud* path. It sees notes
+  retrieved from `~/.kage/memory`. It does not and structurally cannot see what a session
+  learns from `ioreg` / `pmset` / `networksetup` / `fdesetup` output and then types into its
+  own reply to the model. In the session that surfaced this, that unfiltered set included
+  home SSIDs and the full preferred-network list (which contains personal hotspot names),
+  local IPs, the Mac's WiFi MAC, `fdesetup status`, and a stated daily six-hour absence
+  window — network identifiers plus an absence schedule plus a known auth weakness, which is
+  precisely the correlation class Layer 3e exists to break up. `okiro` being ON would not
+  have changed any of it.
+
+  **Why this is architectural, not a misconfiguration:** closing it means putting kage
+  *in the path* of the session itself rather than beside it. `kage serve` already speaks an
+  OpenAI-compatible `/v1/chat/completions`, so an `ANTHROPIC_BASE_URL`-style shim pointed at
+  a kage endpoint is the obvious seam — but that is a cycle with real design questions
+  (Anthropic vs OpenAI wire-shape translation, streaming, tool-call passthrough, and what a
+  gate *should* do to a tool result versus a user turn), not a config toggle. Related to, but
+  distinct from, the "route Claude Code through kage" idea in
+  `docs/kage-frontdoor-brainstorm` — that one is about a chat surface, this one is about
+  egress mediation for an agentic session that runs shell commands.
+
+  Until it is built, the honest framing for anyone reading this: **kage does not mediate
+  Claude Code sessions, and nothing in the repo claims otherwise — but a user could
+  reasonably assume it does, which is itself the finding.**
 
 ## Found 2026-09-05 — Cycle 63's D1 undercounted its own `_call_arm` enumeration (3 of 6)
 

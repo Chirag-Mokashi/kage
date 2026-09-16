@@ -1,53 +1,52 @@
-import subprocess
+#!/usr/bin/env python3
+"""Probes kage ask --limit boundary-value behavior (-1/0/1/5/999)."""
 import json
-import time
+import subprocess
+from pathlib import Path
 
-# Define the boundary values to test
-limit_values = [-1, 0, 1, 5, 999]
+REPO = Path(__file__).resolve().parent.parent.parent
 
-# Define the command template
-cmd_template = 'uv run kage ask --limit {{limit}} --provider ollama "probe test -- ignore"'
-
-results = []
-
-for limit in limit_values:
-    cmd = cmd_template.replace("{{limit}}", str(limit))
+def test_limit(limit_val):
+    cmd = [
+        "uv", "run", "kage", "ask",
+        "--limit", str(limit_val),
+        "--cloud", "--provider", "does-not-exist",
+        "probe test -- ignore"
+    ]
     try:
-        # Run the command with a timeout of 60 seconds
-        result = subprocess.run(
-            cmd,
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=60
+        # We pass input="y\n" to automatically confirm any "Proceed with partial context?" prompt.
+        res = subprocess.run(
+            cmd, cwd=REPO, capture_output=True, text=True, input="y\n", timeout=15
         )
+        stdout = res.stdout.strip()
+        stderr = res.stderr.strip()
         
-        # Check if the command failed (e.g., due to a traceback)
-        if 'Traceback' in result.stderr:
-            success = False
-            error = result.stderr.strip()
+        if "TypeError" in stderr:
+            verdict = "TypeError (ChromaDB validation)"
+        elif "OverflowError" in stderr:
+            verdict = "OverflowError (SQLite boundary)"
+        elif "Unknown provider" in stderr:
+            verdict = "Success (passed DB checks, failed at dispatch as expected)"
         else:
-            success = True
-            error = ''
-        
-        # Store the result
-        results.append({
-            'limit': limit,
-            'success': success,
-            'error': error
-        })
-    except subprocess.CalledProcessError as e:
-        results.append({
-            'limit': limit,
-            'success': False,
-            'error': str(e)
-        })
-    except subprocess.TimeoutExpired:
-        results.append({
-            'limit': limit,
-            'success': False,
-            'error': 'Command timed out after 60 seconds'
-        })
+            verdict = "Unexpected exit/crashed"
 
-# Print the results as a JSON report
-print(json.dumps(results, indent=2))
+        return {
+            "limit": str(limit_val),
+            "exit_code": res.returncode,
+            "verdict": verdict,
+            "stderr_tail": stderr[-300:] if stderr else "",
+            "stdout_tail": stdout[-300:] if stdout else ""
+        }
+    except Exception as e:
+        return {
+            "limit": str(limit_val),
+            "error": str(e)
+        }
+
+def main():
+    test_cases = [-1, 0, 1, 5, 999]
+    results = [test_limit(val) for val in test_cases]
+    print(json.dumps(results, indent=2))
+
+if __name__ == "__main__":
+    main()

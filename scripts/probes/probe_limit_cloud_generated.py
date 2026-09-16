@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Probe for kage ask --limit flag.
+Probe for kage ask --limit flag (cloud-generated shape).
 
 Tests boundary and equivalence classes for the --limit parameter
 controlling memory note retrieval count.
@@ -23,22 +23,24 @@ class ProbeResult:
     timed_out: bool
     duration_ms: int
 
-def run_probe(limit: int, timeout_sec: int = 60) -> ProbeResult:
+def run_probe(limit: int, timeout_sec: int = 15) -> ProbeResult:
     """Run kage ask with given --limit value and return structured result."""
     cmd = [
         "uv", "run", "kage", "ask",
         "--limit", str(limit),
-        "--provider", "ollama",
+        "--cloud", "--provider", "does-not-exist",
         "probe test -- ignore"
     ]
     
     start = time.perf_counter()
     timed_out = False
     try:
+        # We pass input="y\n" to automatically confirm any "Proceed with partial context?" prompt.
         result = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
+            input="y\n",
             timeout=timeout_sec
         )
         exit_code = result.returncode

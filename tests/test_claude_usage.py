@@ -356,56 +356,174 @@ def test_get_active_model_falls_back_when_env_session_id_has_no_matching_file(us
     assert result["model"] == "claude-opus-5"
 
 
-def test_get_correction_rates_computes_rate_correctly(monkeypatch):
+def test_get_correction_rates_computes_rate_correctly(monkeypatch, correction_notes):
     """Test that rate is computed correctly when all conditions are met."""
     monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-opus-5": {"requests": 100, "family": "opus"}}})
-    memory_dir = runtime.config.memory_dir
-    memory_dir.mkdir(parents=True, exist_ok=True)
-    (memory_dir / "some-name.md").write_text("project: kage-corrections\ncloud_model: claude-opus-5\nSome text with CLOUD: in it.")
+    correction_notes("some-name.md", "project: kage-corrections\ncloud_model: claude-opus-5\nSome text with CLOUD: in it.", "kage-corrections")
     result = claude_usage.get_correction_rates()
     assert result["claude-opus-5"]["requests"] == 100
     assert result["claude-opus-5"]["corrections"] == 1
     assert result["claude-opus-5"]["rate"] == 0.01
-
-def test_get_correction_rates_insufficient_data_below_threshold(monkeypatch):
+def test_get_correction_rates_insufficient_data_below_threshold(monkeypatch, correction_notes):
     """Test that rate is 'insufficient_data' when requests is below threshold."""
     monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-sonnet-5": {"requests": 5, "family": "sonnet"}}})
     result = claude_usage.get_correction_rates()
     assert result["claude-sonnet-5"]["rate"] == "insufficient_data"
-
-def test_get_correction_rates_zero_requests_no_division_by_zero(monkeypatch):
+def test_get_correction_rates_zero_requests_no_division_by_zero(monkeypatch, correction_notes):
     """Test that rate is 'insufficient_data' when requests is zero."""
     monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-fable-5": {"requests": 0, "family": "other"}}})
     result = claude_usage.get_correction_rates()
     assert result["claude-fable-5"]["rate"] == "insufficient_data"
-
-def test_get_correction_rates_ignores_note_without_cloud_marker(monkeypatch):
+def test_get_correction_rates_ignores_note_without_cloud_marker(monkeypatch, correction_notes):
     """Test that notes without 'CLOUD:' are ignored."""
     monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-opus-5": {"requests": 100, "family": "opus"}}})
-    memory_dir = runtime.config.memory_dir
-    memory_dir.mkdir(parents=True, exist_ok=True)
-    (memory_dir / "some-name.md").write_text("project: kage-corrections\ncloud_model: claude-opus-5\nLOCAL only, no cloud section here.")
+    correction_notes("some-name.md", "project: kage-corrections\ncloud_model: claude-opus-5\nLOCAL only, no cloud section here.", "kage-corrections")
     result = claude_usage.get_correction_rates()
     assert result["claude-opus-5"]["corrections"] == 0
-
-def test_get_correction_rates_ignores_note_from_other_project(monkeypatch):
+def test_get_correction_rates_ignores_note_from_other_project(monkeypatch, correction_notes):
     """Test that notes from other projects are ignored."""
     monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-opus-5": {"requests": 100, "family": "opus"}}})
-    memory_dir = runtime.config.memory_dir
-    memory_dir.mkdir(parents=True, exist_ok=True)
-    (memory_dir / "some-name.md").write_text("project: some-other-project\ncloud_model: claude-opus-5\nCLOUD: here.")
+    correction_notes("some-name.md", "project: some-other-project\ncloud_model: claude-opus-5\nCLOUD: here.", "some-other-project")
     result = claude_usage.get_correction_rates()
     assert result["claude-opus-5"]["corrections"] == 0
-
-def test_get_correction_rates_model_with_corrections_but_no_usage_history(monkeypatch):
+def test_get_correction_rates_model_with_corrections_but_no_usage_history(monkeypatch, correction_notes):
     """Test that models with corrections but no usage history are handled correctly."""
     monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {}})
-    memory_dir = runtime.config.memory_dir
-    memory_dir.mkdir(parents=True, exist_ok=True)
-    (memory_dir / "some-name.md").write_text("project: kage-corrections\ncloud_model: claude-opus-4-7\nCLOUD: here.")
+    correction_notes("some-name.md", "project: kage-corrections\ncloud_model: claude-opus-4-7\nCLOUD: here.", "kage-corrections")
     result = claude_usage.get_correction_rates()
     assert "claude-opus-4-7" in result
     assert result["claude-opus-4-7"]["requests"] == 0
     assert result["claude-opus-4-7"]["corrections"] == 1
     assert result["claude-opus-4-7"]["family"] == "unknown"
     assert result["claude-opus-4-7"]["rate"] == "insufficient_data"
+def test_get_correction_rates_survives_claude_code_not_installed(monkeypatch, correction_notes):
+    """Test that get_correction_rates survives when claude code is not installed."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"available": False, "reason": "claude code not installed"})
+    correction_notes("note-a.md", "project: kage-corrections\ncloud_model: claude-opus-5\nText with CLOUD: marker.", "kage-corrections")
+    result = claude_usage.get_correction_rates()
+    assert result["claude-opus-5"]["requests"] == 0
+    assert result["claude-opus-5"]["corrections"] == 1
+    assert result["claude-opus-5"]["family"] == "unknown"
+    assert result["claude-opus-5"]["rate"] == "insufficient_data"
+def test_get_correction_rates_survives_no_transcript_files(monkeypatch, correction_notes):
+    """Test that get_correction_rates survives when no transcript files are found."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"available": False, "reason": "no transcript files found"})
+    correction_notes("note-b.md", "project: kage-corrections\ncloud_model: claude-sonnet-5\nText with CLOUD: marker.", "kage-corrections")
+    result = claude_usage.get_correction_rates()
+    assert result["claude-sonnet-5"]["requests"] == 0
+    assert result["claude-sonnet-5"]["corrections"] == 1
+    assert result["claude-sonnet-5"]["family"] == "unknown"
+    assert result["claude-sonnet-5"]["rate"] == "insufficient_data"
+def test_get_active_model_returns_unknown_when_directory_listing_raises(monkeypatch):
+    """Test that get_active_model returns unknown when directory listing raises."""
+    class _VanishingDir:
+        def exists(self):
+            return True
+        def iterdir(self):
+            raise FileNotFoundError("rotated")
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.setattr(claude_usage, "_claude_dir", lambda: _VanishingDir())
+    result = claude_usage.get_active_model()
+    assert result == {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}
+
+def test_get_active_model_returns_unknown_when_transcript_vanishes_before_stat(monkeypatch, tmp_path):
+    """Test that get_active_model returns unknown when transcript vanishes before stat."""
+    class _SubDir:
+        def is_dir(self):
+            return True
+        def glob(self, pattern):
+            return [tmp_path / "vanished.jsonl"]
+    class _Root:
+        def exists(self):
+            return True
+        def iterdir(self):
+            return [_SubDir()]
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.setattr(claude_usage, "_claude_dir", lambda: _Root())
+    result = claude_usage.get_active_model()
+    assert result == {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}
+
+def test_autouse_fixture_points_claude_dir_at_tmp_path(tmp_path):
+    """Default isolation: no test reads the real ~/.claude/projects."""
+    assert claude_usage._claude_dir() == tmp_path / "_autouse_claude_projects"
+
+def test_usage_env_override_wins_over_autouse_default(usage_env):
+    """A test's own _claude_dir patch still overrides the autouse default."""
+    assert claude_usage._claude_dir() == usage_env["claude_dir"].parent
+
+
+@pytest.fixture
+def correction_notes(monkeypatch):
+    """Fixture to create an isolated store and add notes for testing correction rates."""
+    from kage.store import Store
+    home = runtime.config.home
+    os.makedirs(home / "indexes", exist_ok=True)
+    store = Store(home / "indexes" / "kage.db")
+    store.init_schema()
+    monkeypatch.setattr(runtime, "store", store)
+    os.makedirs(home / "memory", exist_ok=True)
+
+    def add(name, text, project):
+        path = home / "memory" / name
+        with open(path, "w") as f:
+            f.write(text)
+        conn = store.connect()
+        try:
+            mem_id = name.removesuffix(".md")
+            content_path = f"memory/{name}"
+            created_at = "2026-09-14T00:00:00"
+            conn.execute(
+                "INSERT INTO memories (id, content_path, project, created_at) VALUES (?, ?, ?, ?)",
+                (mem_id, content_path, project, created_at),
+            )
+            conn.execute(
+                "INSERT INTO memory_projects (mem_id, project) VALUES (?, ?)",
+                (mem_id, project),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    return add
+
+
+def test_get_correction_rates_ignores_other_project_note_quoting_the_marker(monkeypatch, correction_notes):
+    """Test that notes in other projects are not counted even if they quote the marker."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-opus-5": {"requests": 100, "family": "opus"}}})
+    correction_notes("design-note.md", "project: kage-corrections\ncloud_model: claude-opus-5\nThis design note quotes the marker. CLOUD: here.", "design-notes")
+    result = claude_usage.get_correction_rates()
+    assert result["claude-opus-5"]["corrections"] == 0
+
+
+def test_get_correction_rates_counts_note_by_database_membership(monkeypatch, correction_notes):
+    """Test that note membership is determined by the database, not the file text."""
+    monkeypatch.setattr(claude_usage, "get_claude_usage", lambda: {"by_model": {"claude-opus-5": {"requests": 100, "family": "opus"}}})
+    correction_notes("real-correction.md", "cloud_model: claude-opus-5\nNo project line in this file at all. CLOUD: here.", "kage-corrections")
+    result = claude_usage.get_correction_rates()
+    assert result["claude-opus-5"]["corrections"] == 1
+
+
+def test_get_active_model_widens_past_large_trailing_record(monkeypatch, tmp_path):
+    """Test that get_active_model widens the window past a large trailing record."""
+    projects = tmp_path / "projects" / "proj"
+    projects.mkdir(parents=True)
+    line1 = json.dumps({"timestamp": "2026-09-14T10:00:00.000Z", "message": {"model": "claude-opus-5"}}) + "\n"
+    line2 = json.dumps({"type": "tool_result", "content": "x" * 400000}) + "\n"
+    (projects / "session.jsonl").write_text(line1 + line2)
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.setattr(claude_usage, "_claude_dir", lambda: tmp_path / "projects")
+    result = claude_usage.get_active_model()
+    assert result["model"] == "claude-opus-5"
+
+
+def test_get_active_model_stops_at_16mb_cap(monkeypatch, tmp_path):
+    """Test that get_active_model stops at the 16 MB cap when no model line is found."""
+    projects = tmp_path / "projects" / "proj"
+    projects.mkdir(parents=True)
+    line1 = json.dumps({"timestamp": "2026-09-14T10:00:00.000Z", "message": {"model": "claude-opus-5"}}) + "\n"
+    line2 = json.dumps({"type": "tool_result", "content": "x" * 17_000_000}) + "\n"
+    (projects / "session.jsonl").write_text(line1 + line2)
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.setattr(claude_usage, "_claude_dir", lambda: tmp_path / "projects")
+    result = claude_usage.get_active_model()
+    assert result == {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from kage import context, runtime, webapi
+from kage import claude_usage, context, runtime, webapi
 from kage.config import Config
 from kage.store import Store
 
@@ -28,6 +28,7 @@ def _isolate_kage_home(tmp_path, monkeypatch):
     home_dir = tmp_path / "_autouse_kage_home"
     home_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(runtime, "config", Config(home_dir))
+    monkeypatch.setattr(claude_usage, "_claude_dir", lambda: tmp_path / "_autouse_claude_projects")
 
 
 @pytest.fixture

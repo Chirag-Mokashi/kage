@@ -160,13 +160,12 @@ Never hardcode; always re-resolve.
 
 ### Corrections to standing docs
 
-- [ ] **`docs/cycle-68-mobile-arm-and-presence.md` still reads `PITCH`** while its central
-  mechanism (step-count delta) is now **proven impossible**, and its `derive()` table row
-  `"Reachable, steps flat, accelerometer still" -> present (at desk)` is unreconciled with
-  today's counterexample (which only tested step age, never the accelerometer half -- so the
-  row is **not** cleanly refuted). Needs rewrite or explicit supersede; do not build from it.
-- [ ] **`docs/device-pixel-8-connectivity.md` still does not exist**, despite being cited as
-  an evidence source in the Cycle 68 pitch and in memory. Today produced enough to fill it.
+- [x] ~~`docs/cycle-68-mobile-arm-and-presence.md` still reads `PITCH` while its central
+  mechanism is proven impossible.~~ **Closed 2026-09-12** -- the doc was rewritten the same
+  day to `SUPERSEDED, never built`, exactly the explicit-supersede this item asked for; see
+  the doc's own status line and `docs/cycle-69-lid-closed-remote-control.md`, which replaces it.
+- [x] ~~`docs/device-pixel-8-connectivity.md` still does not exist~~ **Closed
+  2026-09-15** -- written (220 lines), committed `6616e49`.
 - [ ] **Cloud-side process errors this session, for the correction log:** claimed RSSI failed
   as a gradient (wrong -- confounded by the phone's WiFi being off until nearly at the desk);
   then claimed it worked (wrong -- cross-device bands overlap); built a docked-detector for

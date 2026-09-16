@@ -26,6 +26,42 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.68.0] — 2026-09-16
+
+Cycle 69 — lid-closed operation with the phone as remote control — the first release to
+document away mode at all. `scripts/away-mode.sh` has existed since 2026-09-06 and none of
+its commits ever reached this file. The ask, in Chirag's words, was that the lid can close
+and everything else still works, controlled from the phone. The answer is plain SSH over the
+LAN, not exposing the cockpit: no new server code, more capability, and key possession as the
+gate. `sshd` is hardened to key-only auth with `AllowUsers` limited to the LAN and loopback,
+made urgent by finding it listening on tcp6 while the Mac holds public IPv6 addresses with
+the firewall off. Every key additionally carries `from="192.0.2.0/24,127.0.0.1,::1"`, so a
+stolen phone off the LAN cannot use it. Verified live from the Pixel on 2026-09-13 through
+Termux, with a key generated on the phone: `away-mode.sh on`, lid physically closed for
+about 23 minutes with a Mac-side logger sampling every 30s and no gap, the watchdog
+heartbeat written with the lid shut, then `off` from the phone.
+
+That live run found that `away-mode.sh on` **had never worked on any machine**:
+`sleep_disabled` piped `ioreg` into `grep -q` under `pipefail`, `grep -q` exited at the
+match, `ioreg` died of SIGPIPE, and the pipeline returned 141 every time (30/30), so `on`
+always reverted itself. Fixed in `sleep_disabled`, `on_ac_power` and `net_healthy`, with a
+5000-line mock that fails against the old code while both existing one-line mocks never
+could. Cold review found two more real bugs, both fixed: the watchdog could cut the very SSH
+session controlling it by cycling Wi-Fi during a WAN-only outage (new `lan_healthy()` skips
+the radio cycle while the gateway still answers), and the watchdog ran unsupervised under
+`nohup` (now a launchd job, `dev.kage.away.watchdog`, following `kage monitor`'s
+`MONITOR_JOBS` pattern). Also three `((var++))` counters that `set -e` could treat as
+fatal from zero. Five cold reviews in all; selfcheck at 64/64 at release.
+
+These changes were first committed in `6616e49` on 2026-09-15, in the same commit as
+Cycle 70 and 71 work on the same scripts (the phone button, battery auto-off, the live-state
+widget). That work is inside this tag but belongs to those cycles, which are still open and
+get their own entries when they close. Left open and tracked in `docs/backlog.md`: reaching
+the Mac from off the LAN (hit for real the day this closed, from a guest Wi-Fi), whether
+port 22 is reachable from the internet over IPv6, and a live watchdog recovery with an SSH
+session open. No `src/kage/` change; pytest unchanged at 1575 passed, 5 xfailed. See
+`docs/cycle-69-lid-closed-remote-control.md`.
+
 ## [0.67.0] — 2026-09-16
 
 Cycle 67.1 — attribution hardening — five real defects a post-execution code review of

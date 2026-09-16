@@ -1,14 +1,15 @@
 # Cycle 67.1 — attribution hardening
 
-*Status: **EXECUTED 2026-09-14 -- all five fixes applied and mutation-verified; not yet
-committed or released.** Before any fix, every defect was re-checked against the post-merge
-`main` (Cycle 67 had merged in PR #41 by then): F1 crashed live (`KeyError: 'by_model'`), a
-pytest plugin probe showed F3's two tests really reading `~/.claude`, and F2/F4/F5 were
-confirmed in the current code. Full suite after all five: 1557 passed, 5 xfailed; the only 2
-failures are the doc-count checks, which update in the release step. `ruff` clean. Originally:
-fixes five real defects found by a post-execution code review of Cycle 67, all independently
-re-verified against live code and runtime behavior before being written down here. Cycle number assigned at draft time per the doc-naming rule
-(dotted sub-cycle, same form as 28.1 / 30.2 / 45.1 / 51.1).*
+*Status: **SHIPPED 2026-09-16, v0.67.0.** Executed and mutation-verified 2026-09-14;
+committed the same day (`5a2cd16`) but the release ritual -- version bump, CHANGELOG, README/
+CLAUDE.md cross-references -- ran two days later, alongside Cycles 65 and 68. Before any fix,
+every defect was re-checked against the post-merge `main` (Cycle 67 had merged in PR #41 by
+then): F1 crashed live (`KeyError: 'by_model'`), a pytest plugin probe showed F3's two tests
+really reading `~/.claude`, and F2/F4/F5 were confirmed in the current code. Full suite at
+release time: 1575 passed, 5 xfailed; `ruff check src/kage` clean. Fixes five real defects
+found by a post-execution code review of Cycle 67, all independently re-verified against live
+code and runtime behavior before being written down here. Cycle number assigned at draft time
+per the doc-naming rule (dotted sub-cycle, same form as 28.1 / 30.2 / 45.1 / 51.1).*
 
 ## Why this exists
 
@@ -200,9 +201,9 @@ authors them, which is the cross-model direction that pays.
 - [x] F6 logged to `docs/backlog.md` ("Deferred 2026-09-14"), alongside the `runtime.store`
       isolation finding below
 - [x] Each fix mutation-tested -- reverting it fails exactly its own test, no others
-- [ ] Full suite green, `ruff check src/kage` clean, README/CLAUDE.md test counts updated.
-      Suite: 1557 passed, 5 xfailed, `ruff` clean; the 2 remaining failures are
-      `test_docs_current` (docs say 1550, 11 tests added). Counts update in the release step.
+- [x] Full suite green, `ruff check src/kage` clean, README/CLAUDE.md test counts updated.
+      Suite at release: 1575 passed, 5 xfailed, `ruff` clean; `test_docs_current` 7/7 --
+      README/CLAUDE.md now state v0.67.0 and the real 1570/40 total.
 - [x] Correction-log entry covering both local's and cloud's errors in this pass (three
       entries: F2, F3+F4, F5).
 

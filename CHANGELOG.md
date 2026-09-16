@@ -26,6 +26,34 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.67.0] — 2026-09-16
+
+Cycle 67.1 — attribution hardening — five real defects a post-execution code review of
+Cycle 67 found, all independently re-verified against live code and runtime behavior before
+being fixed, and none caught by Cycle 67's own tests: two are in code paths those tests
+structurally could not reach, because every test mocked the very thing that breaks. The
+sharpest, F1, is a live crash (`KeyError: 'by_model'`) in `get_correction_rates()` on any
+machine where `get_claude_usage()` returns one of its two early-exit shapes that omit
+`by_model` entirely (Claude Code not installed, or no transcript files found) -- it now
+returns the note-derived models with `rate: "insufficient_data"` instead of raising. F2
+guards both the note-directory walk and the `notes._save()` call site against a raised
+`OSError` -- a transient failure looking up the active model (a transcript rotated between
+`glob()` and `.stat()`, realistic under concurrent sessions) could otherwise abort the write
+of the correction note currently being saved; it now degrades to `unknown` instead. F3
+closes a test-isolation gap: two tests believed they were reading a fake `~/.claude` but
+were actually reading the real one, via `claude_usage._claude_dir` -- a new autouse fixture
+isolates it for every test, not just the two that happened to notice. F4 fixes a false
+membership check that could count another project's notes toward `kage-corrections`'
+correction rate, verified against a real `init_schema()` database per the REAL-SCHEMA TEST
+RULE. F5 widens the trailing-256KB transcript read to retry further back, up to a stated
+cap, when the tail window yields no usable model line, instead of silently returning
+`unknown` for a session that is demonstrably active. Every fix is mutation-tested --
+reverting it fails exactly its own test, no others. A sixth finding, `get_correction_rates()`
+re-scanning every note on every call with no cursor, is a real future concern but not a live
+defect (nothing currently polls it) -- deferred to `docs/backlog.md` rather than fixed here.
+1575 passed, 5 xfailed; `ruff check src/kage` clean. See
+`docs/cycle-67.1-attribution-hardening.md`.
+
 ## [0.66.0] — 2026-09-11
 
 Cycle 67 — cloud-model attribution for `kage-corrections` — closes a real gap in the

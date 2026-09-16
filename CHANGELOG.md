@@ -39,7 +39,8 @@ returns the note-derived models with `rate: "insufficient_data"` instead of rais
 guards both the note-directory walk and the `notes._save()` call site against a raised
 `OSError` -- a transient failure looking up the active model (a transcript rotated between
 `glob()` and `.stat()`, realistic under concurrent sessions) could otherwise abort the write
-of the correction note currently being saved; it now degrades to `unknown` instead. F3
+of the correction note currently being saved; the walk now degrades to `unknown`, and the
+call site now omits the `cloud_model` field rather than losing the note. F3
 closes a test-isolation gap: two tests believed they were reading a fake `~/.claude` but
 were actually reading the real one, via `claude_usage._claude_dir` -- a new autouse fixture
 isolates it for every test, not just the two that happened to notice. F4 fixes a false

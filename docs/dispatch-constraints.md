@@ -59,9 +59,9 @@ macOS 27 (Darwin 27), **bash 3.2** at `/bin/bash`, zsh as the login shell.
 | Path | Runs on | Is |
 |---|---|---|
 | `scripts/away-mode.sh` | the Mac | the away-mode CLI and its launchd watchdog |
-| `scripts/away-mode-selfcheck.sh` | the Mac | its test suite (63 checks) |
+| `scripts/away-mode-selfcheck.sh` | the Mac | its test suite (64 checks) |
 | `scripts/phone-check.sh` | the Mac | adb reachability probe for both phones |
-| `scripts/phone-check-selfcheck.sh` | the Mac | its test suite |
+| `scripts/phone-check-selfcheck.sh` | the Mac | its test suite (12 checks) |
 | `scripts/pixel/kage-away.sh` | the **phone**, inside Termux | the phone-side control script |
 | `scripts/pixel/kage-away-selfcheck.sh` | the Mac | its test suite (15 checks, fakes `ssh` on `PATH`) |
 | `scripts/pixel/build-widget.sh` | the Mac | Gradle-free APK build; runs the Java parser test **before** packaging |
@@ -87,6 +87,13 @@ mechanical limits that cause most rework, and no spec should assume otherwise:
   belongs inside a function. State the exact column and re-indent on apply.
 - When a spec lists several assertions, the **label of the first is copy-pasted onto the
   rest**. Say explicitly that each label text is used exactly once.
+- A **prose** description of test setup ("record the seconds before and after") reliably
+  produces a block that skips the setup entirely and asserts nothing. An explicitly
+  **numbered statement sequence** naming each variable ("1. assign `t0` the current epoch
+  seconds using `date +%s`") produced correct output first try, twice. Numbering is
+  specification, not transcription — use it for every test dispatch.
+- A **stray closing brace** may be appended, which truncates the enclosing function. Check
+  the last line as well as the first.
 - The **first line** of a completion is frequently corrupted — a capitalised keyword
   (`While` for `while`), or lost leading indentation. Always check line 1 by eye before
   applying.

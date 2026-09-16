@@ -12,6 +12,40 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Deferred 2026-09-16 — Cycle 69 leftovers (off-LAN reach and three untested edges)
+
+*Moved here when `docs/cycle-69-lid-closed-remote-control.md` closed. Security facts
+re-checked live 2026-09-16: `/etc/ssh/sshd_config.d/50-kage-lan.conf` still sets key-only
+auth and `AllowUsers mokashi@192.0.2.0/24 mokashi@127.0.0.1 mokashi@::1`; all 3
+`authorized_keys` entries still carry `from="192.0.2.0/24,127.0.0.1,::1"`; the application
+firewall is off; `en0` holds 3 public `2601:` IPv6 addresses.*
+
+- [ ] **Slice 3 — reaching the Mac from off the home network. Now a real, observed gap.**
+  On 2026-09-16 the phone was on a guest Wi-Fi at Chirag's shift and neither the widget nor
+  Termux could reach the Mac. Mac side was proven fine: port 22 listening (`netstat`),
+  firewall off. The phone's last address `192.0.2.30` was absent from the Mac's ARP table
+  and `sshd` logged zero activity in 20 minutes, not even a refusal. So packets never
+  arrived. That is the designed behaviour, not a bug: the SSH path is LAN-only by
+  intent. Cycle 69's guidance stands: **never port-forward SSH to the internet**; if off-LAN
+  reach is wanted, use a private overlay network (e.g. Tailscale) with SSH bound to that
+  interface only, and widen `from=`/`AllowUsers` to that overlay's subnet deliberately,
+  never to `*`. Related but not the same: Cycle 72 (Mac borrows the phone's hotspot)
+  covers the *Mac* losing its network, not the *phone* being elsewhere. Interim workaround
+  proven the same day: Claude Code's own remote control goes over Anthropic's relay, not
+  the LAN, so a session on the Mac can run `away-mode.sh` on request.
+- [ ] **Is port 22 reachable from the internet over IPv6?** Never tested; it needs a probe
+  from outside the LAN, which is an outward-facing action to decide separately. Key-only
+  auth plus `AllowUsers` should make a reachable port refuse everything, but the firewall
+  is off and the Mac holds public IPv6 addresses. Closing it at the network layer (firewall
+  on, or the router's IPv6 inbound policy) would add a second layer.
+- [ ] **Watchdog recovery during a live SSH session, end to end.** Cycle 69's
+  `lan_healthy()` fix (skip the radio cycle when the gateway still answers) is proven by
+  logic and a live gateway check, but a real forced recovery cycle with an SSH session open
+  was never run.
+- [ ] **Slice 2c — Screen Sharing over an SSH tunnel.** Optional, and needs Chirag's
+  decision before any work. Plain-SSH screenshots are blocked, so this is the only route to
+  seeing the screen remotely.
+
 ## Found 2026-09-14 — one test still reads the real `~/.kage/indexes/kage.db`
 
 *Confirmed 2026-09-14 by a full-suite probe (a pytest plugin wrapping `Store.connect` and
@@ -191,10 +225,10 @@ Samsung A17 as the outside observer that notices and pokes.
     (default route + ping), cycles `en0` power after two consecutive failures, backs off after
     three failed recoveries. **This already covers the "macOS didn't reconnect" case Chirag
     describes — as long as the watchdog itself is alive.**
-  - **L3 — a launchd `KeepAlive` supervisor for the watchdog.** NOT built. Today the watchdog
-    is a plain `nohup` background process; if it dies, nothing restarts it and there is no
-    signal anywhere. `kage monitor`'s `MONITOR_JOBS` / `_generate_ax_plist` is the existing
-    proven pattern to copy. **This is the cheapest of the three and should come first.**
+  - ~~**L3 — a launchd `KeepAlive` supervisor for the watchdog.** NOT built.~~ **Built
+    2026-09-12 by Cycle 69** as launchd job `dev.kage.away.watchdog`, copying `kage monitor`'s
+    `MONITOR_JOBS` pattern; see `docs/cycle-69-lid-closed-remote-control.md`. Since
+    2026-09-15 it restarts only on an unsuccessful exit (`b125e86`).
   - **L4 — the A17 as external observer.** NOT built. Catches total failure of the Mac,
     including L2 and L3 dying together.
 

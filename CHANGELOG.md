@@ -26,6 +26,134 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.69.0] — 2026-09-18
+
+Cycles 72 and 74 together — both are connectivity-and-control cycles, and their commits are
+genuinely **interleaved** (Cycle 74's Slices 0 and 2b sit below all four Cycle 72 commits;
+Cycle 74's cockpit fix sits above them), so there is no commit at which one cycle is complete
+and the other absent. Tagging them apart would produce a tag whose name claims one cycle
+while its tree contains both — the same reasoning that bundled Cycles 53+54 under `0.53.0`
+and 52+57 under `0.56.0`. **This is a partial-status release**, like `0.60.0` and `0.61.0`
+were: what is genuinely unfinished is listed at the end rather than quietly omitted.
+
+**Cycle 74 — the Vivobook as a thin client.** Chirag asked whether a Windows laptop could
+talk to the Mac's kage instead of cloning the repo and running a second instance. A second
+instance is the thing to avoid, for concrete reasons and not stylistic ones: the markdown
+memory under `~/.kage/memory` would fork with nothing in kage to reconcile it, the identity
+wall and the `audit.jsonl` egress record would both split (half a record is worse than none,
+because it reads as complete), and Qwen3 14B would double onto hardware that already treats
+the Ollama slot as contended. One instance, many clients is the correct shape, and Cycle 69
+had already proved it with the Pixel — this cycle repeats it for a device with a real
+keyboard and a real browser, which makes the *cockpit* reachable in a way a phone never did.
+
+**Slice 3 was closed before a line was written**, and how it closed is the point: the first
+`Get-PnpDevice` probe for a USB4/Thunderbolt controller returned empty and was **discarded as
+inconclusive rather than recorded as a negative**, because no positive control had been run.
+The re-probe with a control settled it — the X1502ZA has no USB4/Thunderbolt, so plain USB
+cannot carry a host-to-host IP link, and **D2 (the CIDR question) was withdrawn entirely**:
+the SSH `from=` restriction is untouched for this whole cycle. Measurement also refuted the
+premise that a wired link would cut debugging time — SSH connection multiplexing is roughly
+10x faster than cold handshakes and costs nothing.
+
+**Slice 0** adds `scripts/vivobook-check.sh` and its selfcheck: a Mac-side health check that
+deliberately **never pings the Vivobook**, because Windows Defender blocks inbound ICMP by
+default — measured as 30 packets, 100% loss, while `arp -n` resolved the MAC perfectly, so a
+`phone-check.sh`-style probe would have reported `UNREACHABLE` on a completely healthy link.
+Two independent review passes on the applied code found two real defects: a **cross-line glob
+match**, where `[[ "$blob" == *X*Y* ]]` let bash's `*` span the embedded newlines of a whole
+`netstat` dump and conflate two unrelated lines into a false positive (fixed by iterating
+line-by-line at all three call sites), and a **silent false PASS** in the selfcheck's own
+ping-guard, where a CWD-relative path made `grep` fail with file-not-found and that was read
+as "pattern absent." Reintroducing the ping check is confirmed to fail the selfcheck.
+
+**Slices 1 and 2 are live-verified, with pasted evidence rather than description.** Slice 1 is
+one generated key appended with the **unchanged** `from="192.0.2.0/24,127.0.0.1,::1"`
+restriction and **zero** `sshd_config` edits, since `AllowUsers` is scoped by user+CIDR
+rather than per key; a real `kage recall` ran from the Vivobook and returned real retrieval
+results, which also settles **D1** — the key is a general, separately-revocable shell key,
+proven by an arbitrary command executing rather than just a login succeeding. Slice 2 puts the
+cockpit on the Vivobook over `ssh -L 11435:127.0.0.1:11435` with **`serve.py` not touched at
+all**, and that claim is computed rather than asserted: `git log 988cb53^..HEAD --
+src/kage/serve.py` is empty and the file was last modified by Cycle 66. A tunnelled connection
+genuinely arrives on loopback with `Host: localhost`, so both of Cycle 36's guards are
+satisfied as written. Three of Slice 2's four done-conditions were observed — page loads,
+chat round-trips, receipt renders, and the streaming path proven live by a *mid-stream*
+provider failure surfacing in place (`Provider 'mistral' request failed: HTTP Error 429`,
+reachable only on the streaming path).
+
+**D6 was answered yes, and the deciding argument was not the one it was framed on.** D6 was
+originally a check-quality question. What actually settled it was workflow: with SSH running
+only Vivobook→Mac, every Windows-side command had to be hand-pasted between machine and
+session, which made diagnosis impractical. Installing Windows' own OpenSSH **Server** inverts
+the trust direction so a Mac session drives the Vivobook directly. A **separate** key
+(`id_ed25519_kage_vivobook`, so the Vivobook stays independently revocable), an inbound
+firewall rule scoped `-RemoteAddress 192.0.2.0/24` and IPv4-only, and `ControlPersist` on the
+Mac side. One finding runs against the expected direction and is recorded because of it:
+**the Vivobook's posture here is better than the Mac's.** Windows Firewall defaults inbound to
+**deny** — which is why port 22 was unreachable until a rule was added by hand — so its
+`[::]:22` listener stays blocked even though the machine holds a public `2601:` IPv6 address.
+That is precisely the exposure still open and untested on the Mac, where the application
+firewall is off entirely.
+
+**The cockpit's Windows rendering**, reported by Chirag during the first real Vivobook
+session, came down to two genuine CSS defects, both cross-platform but only *visible* on
+Windows. `.mbrief` forced a horizontal scrollbar because the unbreakable path
+`~/.kage/state/morning/personal.md` has a wider min-content than its 174px column — fixed
+with `overflow-wrap: anywhere`, deliberately `anywhere` and **not** `break-word`, since only
+the former reduces min-content width and the column is sized by that minimum (Qwen3's first
+attempt chose `break-word`, which would have left the overflow in place). And `cockpit.html`
+had **no scrollbar styling whatsoever**, so Windows drew thick light-grey classic bars over a
+dark UI while macOS's zero-width overlay bars hid the omission for every prior cycle — now
+`scrollbar-width: thin` on the universal selector (the property is *not* inherited, so a
+`:root` rule would miss every nested scroller) plus an inherited `scrollbar-color` built from
+`var(--faint)` so the light theme still resolves. `scrollbar-gutter: stable` was considered
+and **rejected**: it reserves gutter on macOS too, making the Mac worse to tidy a Windows
+detail. The remaining `devicePixelRatio` 1.25-vs-2.0 crispness gap is hardware and is not
+fixable in CSS. Verified live over the DevTools protocol: overflow 28px → **0**.
+
+**A claim made during that diagnosis is retracted rather than deleted**, because the reason it
+was believed is the durable part. Three cockpit sections — the entire right rail, the bottom
+status bar, and four header icons — were reported missing on Windows and described as "roughly
+a third of the cockpit unreachable." All three were **artifacts of a DPI-unaware screenshot**:
+Windows was at 125% scaling, so `Screen.PrimaryScreen.Bounds` reported 1536x864 against a real
+1920x1080 panel and `CopyFromScreen` **cropped** the top-left region instead of scaling the
+screen, covering only CSS x 0–1229 of a 1528px viewport. Disproven two independent ways — a
+DPI-aware recapture via `SetProcessDPIAware`, and a CDP `Runtime.evaluate` returning
+`bodyGridCols: "256px 972px 300px"`, `railRightDisplay: "flex"`, `mq1120: false`,
+`docScrollWidth == docClientWidth`. The generalizable pattern is in `docs/backlog.md` and the
+`kage-corrections` log: the existing rule that *a null result from an unvalidated probe proves
+nothing* covers only half the danger, because a **detailed, self-consistent** result from an
+unvalidated probe is worse — it looks like data.
+
+**Cycle 72 — network fallback, shipped as Travel Mode.** Slices 0 and 1 only. Slice 0's
+`scripts/net-guard.sh` is a pure observability log (SSID via `ioreg`, gateway via
+`route -n get default`, reachability via `ping`), live-verified against a real active Pixel
+hotspot the Mac happened to be on. Slice 1's `scripts/travel-mode.sh` is the fallback itself,
+and its shape came from Chirag resolving all three of the cycle's open questions plus a
+fourth: it is **toggle-gated rather than always-on** ("we can build on the travel mode, that
+is when we carry pixel and macbook together"), **Travel Mode being ON is the consent** for an
+automatic network join, the hotspot **stays on** while enabled, and the way back is
+**manual hotspot-off** rather than an automatic return — deliberately, since only one network
+was in range to test against. The watchdog polls, and on two consecutive failures joins the
+Pixel SSID via `networksetup -setairportnetwork`, whose **output and exit code are never
+trusted** (it prints failure and exits 0 regardless), then waits and re-probes to find out
+what actually happened. Core logic was decomposed into a testable `_watchdog_step(fail_count)`
+before any test was written, which is why both join outcomes are covered by a call-counting
+fake. Selfchecks: 13/13 for Travel Mode, 9/9 for net-guard.
+
+**What is genuinely NOT done**, stated rather than omitted: Cycle 74's Slice 2b (a launchd job
+for `kage serve`) is built and 8/8 tested but **not installed** — and the macOS 27.2 reboot on
+2026-09-18 killed `kage serve` and proved the need, so **D4 remains formally open** with its
+argument now stronger than when it was written. Slice 2's remaining two done-conditions (the
+thinking panel observed streaming *progressively*, and a screenshot) were never observed and
+stay unticked. `PasswordAuthentication` on the Vivobook is still commented out and therefore
+defaults to **yes**, where the Mac is key-only. `docs/device-vivobook-connectivity.md` is
+unwritten. Cycle 72's Slices 2, 3 and 4 are not started, and its real network-join behaviour
+is selfcheck-verified only — no live join has been performed. Five reusable gotchas from
+Cycle 74 are recorded in its cycle doc rather than left in a transcript.
+
+1578 tests pass (5 xfailed), `ruff` clean.
+
 ## [0.68.0] — 2026-09-16
 
 Cycle 69 — lid-closed operation with the phone as remote control — the first release to

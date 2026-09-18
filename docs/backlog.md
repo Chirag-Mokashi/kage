@@ -12,6 +12,53 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Deferred 2026-09-18 — what v0.69.0 (Cycles 72 + 74) knowingly ships without
+
+*Written at release time. Every item below was a real decision, not an oversight; each says
+why it was left.*
+
+- [ ] **`kage serve` has no launchd job installed, and the first reboot after building one
+  proved the cost.** `scripts/kage-serve-launchd.sh` (`install`/`uninstall`/`status` for
+  `dev.kage.serve`) is built and 8/8 selfchecks pass, but **`install` has never been run** —
+  **D4 was never formally answered**. The macOS 27.0 → 27.2 update rebooted the Mac on
+  2026-09-18 and `kage serve` was simply gone (`pgrep -fl "kage serve"` empty, cockpit
+  unreachable), which is exactly the failure the job removes. Slice 1 (SSH CLI) is unaffected;
+  Slice 2 (the cockpit over the tunnel) is dead whenever `serve` is not hand-started. **The
+  argument for installing it is now stronger than when it was written** — this is a decision
+  waiting on Chirag, not an unknown.
+- [ ] **The Vivobook's `sshd` still accepts passwords, where the Mac is key-only.**
+  `PasswordAuthentication` is commented out in `C:\ProgramData\ssh\sshd_config`, so it
+  **defaults to yes**. Tightening it is a one-line global-scope edit and was deliberately
+  gated on explicit approval as a persistent security change on a second machine. **The trap,
+  recorded so it is not re-derived:** the stock file ends with a `Match Group administrators`
+  block, so a directive *appended* to the file is silently scoped to administrators only — the
+  edit must be made **in place, above** that block. Key auth from the Mac is already proven
+  working, and Chirag sits at the machine, so a mistake is recoverable.
+- [ ] **Travel Mode's network join has never run for real.** Cycle 72 Slice 1 is verified by
+  selfcheck only (13/13, including both join-outcome branches via a call-counting fake `ping`).
+  A live test needs two networks in range and the deciding session had one. Until then, the
+  *mechanism* is proven and the *behaviour against real hardware* is not — the distinction
+  matters here because `networksetup -setairportnetwork` is known to print failure and exit 0
+  regardless, which is why the watchdog re-probes rather than trusting it.
+- [ ] **Cycle 72 Slices 2, 3 and 4 are not started.** Slice 2 (making the phone button work off
+  home Wi-Fi) is **security-critical** — it touches `authorized_keys`/`from=` — and was
+  explicitly held until Slice 1 is proven live. Slice 3 needs a phone-side setting change
+  (Android's "Turn off hotspot automatically"). Slice 4 is observation-only: does the Claude
+  Code remote-control session survive a network switch.
+- [ ] **Two of Cycle 74 Slice 2's four done-conditions were never observed:** the thinking
+  panel rendering *progressively* (streaming itself was proven live, by a mid-stream provider
+  error surfacing in place — but progressive rendering specifically was not watched), and a
+  screenshot. Left unticked rather than inferred from the other three.
+- [ ] **`docs/device-vivobook-connectivity.md` is unwritten**, even though the material for it
+  now exists — five measured gotchas plus the ICMP/firewall findings currently live in
+  `docs/cycle-74-vivobook-thin-client.md`. The per-device doc convention (verdict-first tables,
+  a `DO NOT RETRY` block, a `GOTCHAS` block) exists for the two phones and this machine has
+  earned one. Specifically worth a `DO NOT RETRY` entry: plain USB cannot carry a host-to-host
+  IP link, and the X1502ZA has no USB4/Thunderbolt — settled with a positive control, so it
+  should never be re-probed.
+
+---
+
 ## Found 2026-09-17 — first real cockpit session from the Vivobook (Cycle 74 Slice 2)
 
 *All three surfaced in one live chat session driven from the Vivobook's browser over the

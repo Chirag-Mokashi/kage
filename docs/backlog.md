@@ -12,6 +12,75 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Found 2026-09-17 — first real cockpit session from the Vivobook (Cycle 74 Slice 2)
+
+*All three surfaced in one live chat session driven from the Vivobook's browser over the
+Slice 2 SSH tunnel, the first time the cockpit has ever been used from a machine other than
+the Mac. Deliberately captured and NOT fixed in Cycle 74, which is a connectivity cycle.*
+
+- [x] ~~**`.mbrief` overflows horizontally by 28px on an unbreakable path string.**~~ **FIXED 2026-09-17** — `overflow-wrap: anywhere` added to the `.mbrief` rule (deliberately `anywhere`, not `break-word`: only the former reduces the element's min-content width, which is what the column is sized by). Verified live over CDP on the Vivobook: `overflowX_px` went 28 → **0**, `clientWidth == scrollWidth`. Mutation-tested — removing the declaration brings the overflow back (18px, smaller only because the thin-scrollbar change freed width) and fails exactly `test_mbrief_wraps_unbreakable_strings`. Original finding: The only
+  *real* defect behind Chirag's "UI does not look good on windows." Measured live via CDP
+  `Runtime.evaluate` against the headed Edge page: `.mbrief` has `clientWidth 174` vs
+  `scrollWidth 202`, `overflow-x: auto`, `overflow-wrap: normal`, and its `<p>` child
+  overflows identically — because `~/.kage/state/morning/personal.md` has a min-content
+  width wider than the 174px column, so it forces a horizontal scrollbar instead of
+  wrapping. **Not Windows-specific**: the same overflow exists on macOS and is simply
+  *invisible* there, because macOS uses overlay scrollbars while Windows renders a classic
+  one that occupies layout space. Candidate fix is `overflow-wrap: anywhere` (or
+  `word-break: break-word`) on `.mbrief`, which is a one-property change — but it is
+  `cockpit.html`, so it goes through the dev-workflow gate like any other implementation
+  code. Everything else that showed as overflowing (`lim-local-mini`, `mmn`, `id-wrap`) is
+  deliberate `overflow: hidden` truncation or `visible` by design, not a bug.
+- [x] ~~**"The Windows cockpit is missing its right rail, status bar, and header icons."**~~
+  **RETRACTED 2026-09-17 — this was never real.** Recorded here rather than deleted because
+  the *reason* it was believed is worth keeping. A screenshot of the Vivobook was captured
+  from a **DPI-unaware** PowerShell process; Windows scaling was 125%, so
+  `Screen.PrimaryScreen.Bounds` reported `1536x864` against a real `1920x1080` panel and
+  `CopyFromScreen` **cropped** the top-left region instead of scaling the screen. At
+  `devicePixelRatio 1.25` that crop covered only CSS x 0–1229 of a 1528px viewport, so the
+  300px right rail and the bottom status bar genuinely sat outside the image. Disproven two
+  independent ways: a DPI-aware recapture (`SetProcessDPIAware` + `GetSystemMetrics`)
+  returned the true `1920x1080` with every element present, and CDP reported
+  `bodyGridCols: "256px 972px 300px"`, `railRightDisplay: "flex"`, `railRightWidth: 300`,
+  `mq1120: false`, `docScrollWidth == docClientWidth` — no breakpoint firing, no overflow.
+  See the `kage-corrections` note of 2026-09-17 for the generalizable pattern (an
+  instrument must be validated against a quantity it does not itself supply, *before* any
+  finding is derived from it — and a detailed, self-consistent wrong answer is harder to
+  doubt than a null one).
+- [x] ~~**Windows' chunky default scrollbars.**~~ **FIXED 2026-09-17** — `cockpit.html` had *no* scrollbar styling at all, so Windows drew thick light-grey classic bars over a dark UI while macOS's zero-width overlay bars hid the omission. Added `* { scrollbar-width: thin; }` (universal selector because the property is **not** inherited, so `:root` alone would miss every nested scroller) and `:root { scrollbar-color: var(--faint) transparent; }` (inherited, so one declaration suffices; `var()` rather than hex so the light theme still works). Both mutation-tested. **The `devicePixelRatio` half is NOT fixed and is not fixable in CSS** — the Vivobook runs 1.25 against the Mac's 2.0 Retina, so text is simply less crisp. `scrollbar-gutter: stable` was considered and rejected: it would reserve gutter space on macOS too, making the Mac worse to tidy a Windows detail. Original finding: Two
+  measured causes, neither fixable in `cockpit.html`: Windows renders **classic scrollbars
+  that consume layout width** (so the 256px left rail and every card inside it lose ~17px
+  and read as visually tighter than on macOS, where overlay scrollbars cost zero), and the
+  Vivobook runs **`devicePixelRatio 1.25`** against the Mac's `2.0` Retina panel, so text
+  is genuinely less crisp. Worth deciding whether to *design for* the first — e.g.
+  `scrollbar-gutter: stable`, or widening the rail slightly when a classic scrollbar is
+  present — rather than treating it as a defect. No action taken.
+- [ ] **kage has no device awareness at all — it cannot say which machine it is running on
+  or which machine the client is.** Asked "where are you currently answering from" and
+  "can you check which device you are present on," it answered honestly but blindly: *"I
+  currently don't have the capability to check which device I am present on."* That is
+  correct behaviour for a model with no such fact in context (no confabulation — the
+  anti-fabrication posture held), but the *fact itself is missing*. Nothing in the warm
+  context tier, the provenance frame, or the receipt identifies the serving host or the
+  client host. This was a harmless curiosity while the Mac was the only surface; with a
+  second client machine it becomes a real gap — a "stayed fully local" receipt now means
+  "local to the Mac," which is not where the user was sitting. Candidate fix is a warm fact
+  (serving hostname) plus a client-side hint, but that is a design question, not a
+  one-liner, and it overlaps Cycle 61's screen-context provenance work.
+- [ ] **A mid-stream provider failure loses the whole turn, with no fallback.** A chat turn
+  routed to `mistral` died with `[kage: stream interrupted -- Provider 'mistral' request
+  failed: HTTP Error 429: Too Many Requests]` and the answer was simply gone; Chirag
+  re-asked manually against a different provider. The *reporting* is exactly right and
+  fail-loud, so this is not a receipt-honesty bug. What is missing is the provider fallback
+  chain Cycle 53 already built for Scout's Stage 3 cloud call — the chat path has no
+  equivalent, so a free-tier rate limit discards a turn that a retry against the next
+  candidate would have completed. Note the asymmetry deliberately: Scout got a fallback
+  chain because an autonomous run's work was expensive to lose; a chat turn is cheap to
+  retry by hand, so this may be a "correct as-is" rather than a defect. Worth deciding, not
+  assuming.
+
+---
+
 ## Deferred 2026-09-16 — Cycle 69 leftovers (off-LAN reach and three untested edges)
 
 *Moved here when `docs/cycle-69-lid-closed-remote-control.md` closed. Security facts

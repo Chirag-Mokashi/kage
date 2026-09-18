@@ -47,6 +47,8 @@
   @property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #626890; }
   :root { --ease: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.5, .64, 1); }
   html { transition: --accent .55s var(--ease), --accent-2 .55s var(--ease); }
+  :root { scrollbar-color: var(--faint) transparent; }
+  * { scrollbar-width: thin; }
   @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .fact, .todo, .tev, .prow, .mmrow, .dcard, .astage, .arow { animation: fadein .32s var(--ease) both; }
   button { transition: transform .11s var(--ease-spring); }
@@ -301,7 +303,7 @@
 
   /* ── Today panel ── */
   .today { padding: 11px 13px; }
-  .mbrief { font-size: 12px; line-height: 1.5; color: var(--ink-2); max-height: 260px; overflow-y: auto; padding-bottom: 9px; margin-bottom: 9px; border-bottom: 1px solid var(--edge-2); }
+  .mbrief { font-size: 12px; line-height: 1.5; color: var(--ink-2); max-height: 260px; overflow-y: auto; padding-bottom: 9px; margin-bottom: 9px; border-bottom: 1px solid var(--edge-2); overflow-wrap: anywhere; }
   .mbrief[hidden] { display: none; }
   .mbrief h3, .mbrief h4 { font-size: 12.5px; margin: 6px 0 4px; color: var(--ink); }
   .mbrief p { margin: 4px 0; }

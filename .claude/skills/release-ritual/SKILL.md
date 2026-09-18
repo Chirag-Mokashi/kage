@@ -25,10 +25,33 @@ memory is how `1413 tests` survived 17 tests past its own truth.
 uv run pytest -q 2>&1 | tail -3     # must be all-pass; note the number, you need it below
 uvx ruff@0.16.2 check src/kage      # CI's exact lint command — local pytest does NOT cover this
 gh run list --branch "$(git branch --show-current)" --limit 3 \
-  --jq '.[] | "\(.conclusion // "running")  \(.headSha[0:7])"' \
-  --json conclusion,headSha          # remote CI — green, or know exactly why not
+  --jq '.[] | "\(.conclusion // "running")  \(.event)  \(.headSha[0:7])"' \
+  --json conclusion,event,headSha    # remote CI — and read the THREE checks below, not just
+                                     # the word "success"
 git status --short                  # know what is staged vs incidental
 git log --oneline -3
+```
+
+**"success" from that command is not evidence until all three of these hold.** A conclusion
+is about *some* commit via *some* trigger, and neither is necessarily this release:
+
+```bash
+# 1. Does the newest run actually cover the code being shipped?
+NEWEST=$(gh run list --branch "$(git branch --show-current)" --limit 1 \
+  --json headSha --jq '.[0].headSha')
+git merge-base --is-ancestor "$NEWEST" HEAD && echo "on this history" \
+  || echo "DIFFERENT history entirely"
+git log --oneline "$NEWEST..HEAD" | wc -l    # <- THE number that matters. Nonzero means the
+                                             # run does not cover this release, no matter how
+                                             # green it is. Verified 2026-09-18: the ancestor
+                                             # check printed the reassuring branch while this
+                                             # line read 27.
+
+# 2. Can this branch trigger CI at all?
+sed -n '/^on:/,/^[a-z]/p' .github/workflows/ci.yml   # read the triggers, do not assume
+
+# 3. If push is limited to main, CI needs an open PR — is there one?
+gh pr list --head "$(git branch --show-current)" --json number --jq 'length'
 ```
 
 If the suite is not green, the ritual does not start. If untracked files exist that
@@ -48,6 +71,23 @@ the remote result, before believing a release is shippable.**
 The same check belongs *after* step 7's push, not only before: a release commit is new
 code, and CI's verdict on it arrives minutes later. A ritual that ends at `git push` has
 not seen the thing it is claiming to have shipped.
+
+**And an ABSENCE of CI is worse than a failure, because it reads as success. This skill got
+that wrong too — on 2026-09-18, while running itself.** Every precondition passed. The remote
+check printed `success  cf8c34f  2026-09-14` and was noted as "predates the commits, expected
+since they are unpushed" — which was true, and completely missed the real problem. Computed
+after the fact: `.github/workflows/ci.yml` triggers on `push` for **`main` only**, plus
+`pull_request`. That `cf8c34f` run was a `pull_request` event for PR #41, **merged
+2026-09-14**. With no open PR after that merge, the branch had no way to trigger CI at all —
+so `v0.68.0` (tagged 2026-09-16) and `v0.69.0` (tagged 2026-09-18) were both cut with **zero**
+CI verification, 27 commits ahead of `main`. A failing build is loud; a build that never ran
+looks identical to a passing one at a glance, and the stale `success` actively reassures.
+
+The fix that was applied, and the general rule: **opening a PR is the cheap way to get CI to
+run on a release, and it is not a merge.** Step 8 (PR SYNC) already assumes a PR may exist; if
+one does not and the branch cannot trigger CI, opening one *is* part of shipping honestly.
+Whether to then **merge** stays the separate, explicitly-confirmed decision it has always been
+(see "Deliberately not in this ritual").
 
 ---
 

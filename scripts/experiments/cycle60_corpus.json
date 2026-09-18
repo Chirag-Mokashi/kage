@@ -1,0 +1,548 @@
+[
+  {
+    "id": "A1",
+    "class": "A",
+    "text": "how many unread emails do i have",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "A2",
+    "class": "A",
+    "text": "is there any program for tomorrow evening",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A3",
+    "class": "A",
+    "text": "the weather updated to the using spb weather it either updates forecasts from intellicast or weathercom both rather poor for my site",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A4",
+    "class": "A",
+    "text": "when defining words give thesaurus and use in a sentence to make it clearer",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A5",
+    "class": "A",
+    "text": "what is it today",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A6",
+    "class": "A",
+    "text": "what is a fjord",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A7",
+    "class": "A",
+    "text": "what's on my calendar today",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A8",
+    "class": "A",
+    "text": "remind me to call mom at six",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A9",
+    "class": "A",
+    "text": "send an email to the team about the deadline",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A10",
+    "class": "A",
+    "text": "what time is my next meeting",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A11",
+    "class": "A",
+    "text": "play some music",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "A12",
+    "class": "A",
+    "text": "turn up the volume",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B1",
+    "class": "B",
+    "text": "I want to show you something that I've been building called Kage.",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "B2",
+    "class": "B",
+    "text": "So Kage sits between you and all of those tools as a second layer, a shadow layer.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B3",
+    "class": "B",
+    "text": "Scout is a proactive agent, runs independently.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B4",
+    "class": "B",
+    "text": "The three agents scout, librarian monitor, all feed into the same memory store.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B5",
+    "class": "B",
+    "text": "Stage one runs entirely or locally on Quen 3.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B6",
+    "class": "B",
+    "text": "Librarian is an ADK LLM agent with 10 tools.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B7",
+    "class": "B",
+    "text": "Item is written to permanent memory as a markdown file, embedded into chroma DB for vector search.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B8",
+    "class": "B",
+    "text": "It runs two jobs launch via launchd and observe daemon polls every 5 minutes.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B9",
+    "class": "B",
+    "text": "Kage also ships as an MCP server with 4 tools.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B10",
+    "class": "B",
+    "text": "It checks for duplicates against existing memory using FTS5 full text search.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B11",
+    "class": "B",
+    "text": "You can see it registered here in Antigravity.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "B12",
+    "class": "B",
+    "text": "Say okiro to wake kage up.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C1",
+    "class": "C",
+    "text": "In JavaScript, double equals will only compare the values after it coerces them into the same type.",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "C2",
+    "class": "C",
+    "text": "Thanks to Ecma Script 2024 standard specification as defined by Ecma 262.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C3",
+    "class": "C",
+    "text": "The Python language refers to special method names, also known as double underscores, or dunder.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C4",
+    "class": "C",
+    "text": "In C Python, there is the Python Standard Library, and within that, there is documentation for sequence types.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C5",
+    "class": "C",
+    "text": "There is an optimization to create a list of integers for you from negative 128 to 127.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C6",
+    "class": "C",
+    "text": "If we go done to add on a dict, we can see that it's attribute error.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C7",
+    "class": "C",
+    "text": "Json dot stringify will give you a stringy representation of the contents of an object.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C8",
+    "class": "C",
+    "text": "We can concatenate an empty string, an empty object, and we know it's an empty string.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C9",
+    "class": "C",
+    "text": "An optimization of C Python is to create a list of integers from negative 5 to 256.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C10",
+    "class": "C",
+    "text": "If we want to check for numeric equality, then we use double equals.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C11",
+    "class": "C",
+    "text": "The primitive of the object starts with a bracket, which is not a number.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "C12",
+    "class": "C",
+    "text": "In bash, I can use conditions to test values.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "D1",
+    "class": "D",
+    "text": "Kokoro synthesizes speech locally using the CoreML execution provider.",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "D2",
+    "class": "D",
+    "text": "Silero VAD detects when someone starts speaking.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "D3",
+    "class": "D",
+    "text": "Resemblyzer generates a voiceprint embedding for speaker identification.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "D4",
+    "class": "D",
+    "text": "Pipecat orchestrates the audio pipeline end to end.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "D5",
+    "class": "D",
+    "text": "SpeechAnalyzer transcribes without requiring authorization.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "D6",
+    "class": "D",
+    "text": "Parakeet-TDT is an alternative English-only speech recognition model.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "D7",
+    "class": "D",
+    "text": "The AVSpeechSynthesizer buffer callback delivers audio in a tight burst.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "D8",
+    "class": "D",
+    "text": "PHONEMIZER_ESPEAK_LIBRARY points the phonemizer at a different dylib.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E1",
+    "class": "E",
+    "text": "kage is currently at version v0.57.0.",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "E2",
+    "class": "E",
+    "text": "Today's date is 2026-08-15.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E3",
+    "class": "E",
+    "text": "The test suite has 1437 tests across 35 files.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E4",
+    "class": "E",
+    "text": "The server listens on port 8000 by default.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E5",
+    "class": "E",
+    "text": "The context window is 16384 tokens.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E6",
+    "class": "E",
+    "text": "That request took 3.5 seconds to complete.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E7",
+    "class": "E",
+    "text": "Cycle 59 shipped stages 59 and 59.1.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E8",
+    "class": "E",
+    "text": "The meeting is at 11:00 AM at ISEC.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E9",
+    "class": "E",
+    "text": "Kokoro's model file is 310.5 megabytes.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "E10",
+    "class": "E",
+    "text": "The cancellation latency measured 0.4 milliseconds.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "F1",
+    "class": "F",
+    "text": "This is **bold** text that should not be read literally.",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "F2",
+    "class": "F",
+    "text": "Run `kage ask --limit 1` to test this.",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "F3",
+    "class": "F",
+    "text": "Here are the options:\n- First item\n- Second item\n- Third item",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "F4",
+    "class": "F",
+    "text": "See the docs at https://github.com/example/kage for details.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "F5",
+    "class": "F",
+    "text": "The *italic* word should be spoken normally.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "F6",
+    "class": "F",
+    "text": "A [link](https://example.com) embedded in a sentence.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "F7",
+    "class": "F",
+    "text": "```python\ndef add(a, b):\n    return a + b\n```",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "F8",
+    "class": "F",
+    "text": "This has a # heading marker at the start.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "F9",
+    "class": "F",
+    "text": "Check the `session_turns` table in the database.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "F10",
+    "class": "F",
+    "text": "> This is a blockquote that should read as plain text.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G1",
+    "class": "G",
+    "text": "",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "G2",
+    "class": "G",
+    "text": "   ",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "G3",
+    "class": "G",
+    "text": "a",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G4",
+    "class": "G",
+    "text": "Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. Hello. ",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G5",
+    "class": "G",
+    "text": "😊🎉🍌",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G6",
+    "class": "G",
+    "text": "日本語のテスト文章です。",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G7",
+    "class": "G",
+    "text": "مرحبا بكم في كيج",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G8",
+    "class": "G",
+    "text": "\u0000\u0001 control characters",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G9",
+    "class": "G",
+    "text": "\"unmatched quote",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G10",
+    "class": "G",
+    "text": "'another unmatched quote",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G11",
+    "class": "G",
+    "text": "((unbalanced parens",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "G12",
+    "class": "G",
+    "text": "consecutive    spaces     everywhere",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H1",
+    "class": "H",
+    "text": "Your calendar shows no events today, and you have no unread emails. Let me know if you'd like help with anything else!",
+    "in_c1_subsample": true
+  },
+  {
+    "id": "H2",
+    "class": "H",
+    "text": "Here's your full daily briefing: 1. Calendar: No events today. 2. Email: No unread messages in your inbox. 3. Top Technology News: Unable to fetch results due to a CAPTCHA block on Brave Search.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H3",
+    "class": "H",
+    "text": "Today's calendar has the following events: 11:00 AM Advisor meeting at ISEC, 3:00 PM Gym downtown, 6:00 PM Call mom at home.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H4",
+    "class": "H",
+    "text": "Your calendar shows no events today. This answer is based on the most recent data provided.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H5",
+    "class": "H",
+    "text": "Based on the data in your ARM storage, your Gmail inbox has no unread messages. The system reports: No unread messages.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H6",
+    "class": "H",
+    "text": "Coffee is a popular beverage known for its caffeine content, which boosts energy and focus.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H7",
+    "class": "H",
+    "text": "I cannot perform web searches or access real-time data. My capabilities are limited to the information and tools provided within the system.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H8",
+    "class": "H",
+    "text": "I don't have access to your work logs or project details today. The only available data shows your calendar has no events scheduled.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H9",
+    "class": "H",
+    "text": "The context provided does not include any information about running or executing files in a scripts slash probes directory.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H10",
+    "class": "H",
+    "text": "Hello! How can I assist you today? If you'd like to wake me up or trigger my attention, you can say okiro.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H11",
+    "class": "H",
+    "text": "Hello again! How can I assist you today? If you have any questions or need help with something specific, feel free to ask!",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H12",
+    "class": "H",
+    "text": "I'm sorry, but I do not have access to a file located at slash projects slash kage slash readme dot m d.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H13",
+    "class": "H",
+    "text": "Got it! Your favorite color is blue, calm, vibrant, and full of depth. Let me know if you'd like me to incorporate that into anything!",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H14",
+    "class": "H",
+    "text": "The latest cycle explicitly mentioned in the provided documents is Cycle 28.",
+    "in_c1_subsample": false
+  },
+  {
+    "id": "H15",
+    "class": "H",
+    "text": "I'll remember the word banana for our conversation. Let me know if you'd like to use it later!",
+    "in_c1_subsample": false
+  }
+]

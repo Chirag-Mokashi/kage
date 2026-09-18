@@ -366,7 +366,7 @@ def test_get_today_returns_events_and_synthetic_todos_flag(monkeypatch):
         return "No events today or tomorrow."
     monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
     result = asyncio.run(webapi.get_today("personal"))
-    assert result == {"events": [], "todos": [], "todos_synthetic": True}
+    assert result == {"events": [], "todos": [], "todos_synthetic": True, "brief": None}
 
 
 def test_get_today_arm_failure_returns_empty_events(monkeypatch):
@@ -374,7 +374,7 @@ def test_get_today_arm_failure_returns_empty_events(monkeypatch):
         raise RuntimeError("arm down")
     monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
     result = asyncio.run(webapi.get_today("personal"))
-    assert result == {"events": [], "todos": [], "todos_synthetic": True}
+    assert result == {"events": [], "todos": [], "todos_synthetic": True, "brief": None}
 
 
 def test_get_today_parses_real_events_from_arm(monkeypatch):
@@ -1287,3 +1287,67 @@ def test_get_queue_excludes_calendar_and_privacy_items_when_identity_given(monke
     result = webapi.get_queue()
     assert len(result["calendar"]) == 1
     assert len(result["privacy"]) == 1
+
+
+def test_get_today_reads_morning_brief_todos_and_text(monkeypatch):
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("# Morning brief\nAll checks green.\n- [ ] Tap away-on\n- [x] Dock the phone\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos_synthetic"] is False
+    assert result["todos"] == [{"text": "Tap away-on", "done": False, "source": "brief"}, {"text": "Dock the phone", "done": True, "source": "brief"}]
+    assert result["brief"] == "# Morning brief\nAll checks green."
+
+def test_get_today_accepts_star_uppercase_and_indented_todos(monkeypatch):
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("* [X] Star upper\n  - [ ] Indented open\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert [(t["text"], t["done"]) for t in result["todos"]] == [("Star upper", True), ("Indented open", False)]
+    assert result["brief"] == ""
+
+@pytest.mark.parametrize("bad_identity", ["../secret", "../../secret", "a/b", "Personal", "", "x" * 65, "../morning/personal", "personal\x00"])
+def test_get_today_rejects_unsafe_identity_without_reading_files(monkeypatch, bad_identity):
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    (morning / "a").mkdir(parents=True)
+    for decoy in (runtime.config.home / "state" / "secret.md", runtime.config.home / "secret.md", morning / "a" / "b.md"):
+        decoy.write_text("- [ ] LEAKED\n")
+    (morning / "personal.md").write_text("- [ ] PERSONAL-ONLY\n")
+    result = asyncio.run(webapi.get_today(bad_identity))
+    assert result["todos_synthetic"] is True
+    assert result["todos"] == []
+    assert result["brief"] is None
+
+
+def test_get_today_rejects_symlink_escaping_morning_dir(monkeypatch):
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    outside = runtime.config.home / "outside.md"
+    outside.write_text("- [ ] LEAKED\n")
+    (morning / "personal.md").symlink_to(outside)
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos_synthetic"] is True
+    assert result["brief"] is None
+
+def test_get_today_undecodable_brief_degrades_without_raising(monkeypatch):
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_bytes(b"\xff\xfe\xfa not utf-8")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos_synthetic"] is True
+    assert result["brief"] is None

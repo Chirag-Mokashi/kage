@@ -103,6 +103,60 @@ CASES = [
         ['<a href="https://github.com/a/snake_case_repo"', ">my_repo</a>"],
         [],
     ),
+    (
+        'tagged fence, dominant bug (D1)',
+        "before\\n```python\\ndef f(x):\\n    return x + 1\\n```\\nafter",
+        ['before', 'def f(x):', 'return x + 1', 'after'],
+        ['```python', '```'],
+    ),
+    (
+        'js tagged fence',
+        "```js\\nconst x = 1;\\n```",
+        ['const x = 1;'],
+        ['```js'],
+    ),
+    (
+        'tagged fence with trailing space (D2)',
+        "```python \\nx = 1\\n```",
+        ['x = 1'],
+        ['```python'],
+    ),
+    (
+        '4-backtick fence containing a literal 3-backtick line (D3)',
+        "````\\ncode with ``` inside\\n````",
+        ['code with ```', 'inside'],
+        [],
+    ),
+    (
+        'two tagged fences in one message, no desync',
+        "```python\\ncode1\\n```\\n\\ntext\\n\\n```js\\ncode2\\n```",
+        ['code1', 'text', 'code2'],
+        ['```python', '```js'],
+    ),
+    (
+        'unclosed tagged fence still flushes at EOF',
+        "before\\n```python\\ncode line one\\ncode line two\\n",
+        ['before', 'code line one', 'code line two'],
+        [],
+    ),
+    (
+        'D9 regression, real corpus text (no-worse-than-before check)',
+        "- **Electron App**: Open Antigravity via the app icon or terminal command:\\n  ```bash\\n  open /Applications/Antigravity.app\\n  ```\\n- **Observation Loop**: The app uses VNRecognizeTextRequest for OCR.",
+        ['Electron App', 'Observation Loop'],
+        [],
+    ),
+    (
+        'D9 flush, heading variant (closes coverage gap found in cold review 2)',
+        "### Setup\\n```bash\\necho hi\\n```\\nafter",
+        ['Setup', 'echo hi', 'after'],
+        [],
+    ),
+    (
+        'D9 flush, list-item variant (closes coverage gap found in cold review 2)',
+        "- item one\\n```bash\\necho hi\\n```\\n- item two",
+        ['item one', 'echo hi', 'item two'],
+        [],
+    ),
 ]
 
 

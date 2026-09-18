@@ -47,6 +47,8 @@
   @property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #626890; }
   :root { --ease: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.5, .64, 1); }
   html { transition: --accent .55s var(--ease), --accent-2 .55s var(--ease); }
+  :root { scrollbar-color: var(--faint) transparent; }
+  * { scrollbar-width: thin; }
   @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .fact, .todo, .tev, .prow, .mmrow, .dcard, .astage, .arow { animation: fadein .32s var(--ease) both; }
   button { transition: transform .11s var(--ease-spring); }
@@ -301,6 +303,12 @@
 
   /* ── Today panel ── */
   .today { padding: 11px 13px; }
+  .mbrief { font-size: 12px; line-height: 1.5; color: var(--ink-2); max-height: 260px; overflow-y: auto; padding-bottom: 9px; margin-bottom: 9px; border-bottom: 1px solid var(--edge-2); overflow-wrap: anywhere; }
+  .mbrief[hidden] { display: none; }
+  .mbrief h3, .mbrief h4 { font-size: 12.5px; margin: 6px 0 4px; color: var(--ink); }
+  .mbrief p { margin: 4px 0; }
+  .mbrief ul { margin: 4px 0; padding-left: 16px; }
+  .mbrief code { font-family: var(--mono); font-size: 11px; }
   .tev { display: flex; gap: 11px; align-items: baseline; padding: 5px 0; font-size: 12.5px; }
   .tev-time { font-family: var(--mono); font-size: 11px; color: var(--accent); width: 40px; flex: none; font-variant-numeric: tabular-nums; }
   .tev-t { color: var(--ink); }
@@ -729,6 +737,7 @@
       <section>
         <div class="grouphead"><span class="lbl">Today</span><span class="tick" id="today-count">—</span></div>
         <div class="glass today">
+          <div id="morning-brief" class="mbrief" hidden></div>
           <div id="today-events">
             <div class="tev"><span class="tev-time">14:00</span><span class="tev-t">Advisor sync<span class="tev-tag">30m</span></span></div>
             <div class="tev"><span class="tev-time">17:30</span><span class="tev-t">Gym block<span class="tev-tag">1h</span></span></div>
@@ -1237,11 +1246,22 @@
     }
 
     async function renderTodayLive(identity) {
+      var briefEl = document.getElementById('morning-brief');
+      briefEl.innerHTML = '';
+      briefEl.hidden = true;
       tevWrap.innerHTML = '<div class="tev"><span class="tev-time">—</span><span class="tev-t" style="color:var(--faint)">loading…</span></div>';
       todoList.innerHTML = '';
       try {
         var resp = await fetch('/kage/today?identity=' + encodeURIComponent(identity), { headers: { Authorization: 'Bearer ' + window.KAGE_TOKEN } });
         var d = await resp.json();
+        if (identity !== curId) return;
+        if (d.brief) {
+          briefEl.innerHTML = renderMarkdown(d.brief);
+          briefEl.hidden = false;
+        } else {
+          briefEl.innerHTML = '';
+          briefEl.hidden = true;
+        }
         tevWrap.innerHTML = '';
         if (d.events.length) {
           d.events.forEach(function (e) {
@@ -1262,12 +1282,19 @@
           d.todos.forEach(function (t) {
             var l = document.createElement('label'); l.className = 'todo';
             l.innerHTML = '<input type="checkbox"><span class="tx"></span><span class="src"></span>';
-            l.querySelector('.tx').textContent = t.text; l.querySelector('.src').textContent = t.source; todoList.appendChild(l);
+            l.querySelector('.tx').textContent = t.text; l.querySelector('.src').textContent = t.source;
+            var cb = l.querySelector('input');
+            cb.checked = !!t.done;
+            cb.disabled = true;
+            l.title = 'From your morning brief (read-only)';
+            todoList.appendChild(l);
           });
         } else {
           todoList.innerHTML = '<div style="font-family:var(--mono);font-size:11px;color:var(--faint);padding:6px 2px">no tasks surfaced</div>';
         }
       } catch (e) {
+        if (identity !== curId) return;
+        briefEl.hidden = true;
         tevWrap.innerHTML = '<div class="tev"><span class="tev-time">—</span><span class="tev-t" style="color:var(--faint)">refreshing…</span></div>';
       }
     }

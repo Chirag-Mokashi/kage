@@ -55,8 +55,10 @@ def _save(
         front += "local_only: true\n"
     if project == "kage-corrections":
         from kage import claude_usage as _claude_usage
-        active_model = _claude_usage.get_active_model()
-        model = active_model.get("model", "")
+        try:
+            model = _claude_usage.get_active_model().get("model", "")
+        except Exception:
+            model = ""
         if model and model != "unknown":
             front += f"cloud_model: {model}\n"
     front += "identities:\n"

@@ -1,0 +1,4 @@
+Error: fatal
+error: retry
+line 2
+line 3

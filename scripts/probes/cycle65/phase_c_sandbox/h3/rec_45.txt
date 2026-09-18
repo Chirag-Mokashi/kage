@@ -1,0 +1,1 @@
+metric_id=045 reading=55

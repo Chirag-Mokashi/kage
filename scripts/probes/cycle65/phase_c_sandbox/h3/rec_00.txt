@@ -1,0 +1,1 @@
+metric_id=000 reading=10

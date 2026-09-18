@@ -8119,3 +8119,19 @@ def test_save_omits_cloud_model_when_unknown(monkeypatch, tmp_path):
     note_path = h / "memory" / f"{note_id}.md"
     text = note_path.read_text()
     assert "cloud_model" not in text
+
+def test_save_keeps_correction_note_when_active_model_lookup_raises(monkeypatch, tmp_path):
+    """Test that save keeps correction note when active model lookup raises."""
+    h = _mp_home(monkeypatch, tmp_path)
+    def _raise(*a, **kw):
+        raise FileNotFoundError("transcript rotated mid-scan")
+    monkeypatch.setattr(claude_usage, "get_active_model", _raise)
+    monkeypatch.setattr(cli, "_embed", lambda *a, **kw: [0.1] * 768)
+    fake_coll = type("C", (), {"add": lambda self, **kw: None, "count": lambda self: 0, "query": lambda self, **kw: {"ids": [[]], "metadatas": [[]], "distances": [[]]}, "delete": lambda self, **kw: None})()
+    monkeypatch.setattr(cli, "_get_chroma", lambda: fake_coll)
+    note_id = notes._save("a correction note that must survive", "kage-corrections")
+    note_path = h / "memory" / f"{note_id}.md"
+    assert note_path.exists()
+    text = note_path.read_text()
+    assert "a correction note that must survive" in text
+    assert "cloud_model" not in text

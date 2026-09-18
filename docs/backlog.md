@@ -12,6 +12,546 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Deferred 2026-09-18 — what v0.69.0 (Cycles 72 + 74) knowingly ships without
+
+*Written at release time. Every item below was a real decision, not an oversight; each says
+why it was left.*
+
+- [x] ~~**`kage serve` has no launchd job installed, and the first reboot after building one
+  proved the cost.**~~ **INSTALLED 2026-09-18, D4 answered YES.**
+  `scripts/kage-serve-launchd.sh install` run; `dev.kage.serve` is live and managed. The
+  macOS 27.0 → 27.2 reboot earlier the same day had killed the hand-started process outright
+  (`pgrep -fl "kage serve"` empty, cockpit unreachable), which is exactly the failure this
+  removes. **Verified by recovery, not by boot:** the hand-started process was killed first to
+  free port 11435 (`RunAtLoad` + `KeepAlive` would otherwise crash-loop against the occupied
+  port), then after install, `kill -9` on the managed PID and launchd restarted it under a new
+  PID with the cockpit back to HTTP 200. A job that *starts* is not a job that *recovers*, and
+  only the second property is why the slice exists. Plist is user-scoped
+  (`~/.config/kage/dev.kage.serve.plist`), needs no sudo, and `uninstall` fully reverses it.
+- [ ] **The Vivobook's `sshd` still accepts passwords, where the Mac is key-only.**
+  `PasswordAuthentication` is commented out in `C:\ProgramData\ssh\sshd_config`, so it
+  **defaults to yes**. Tightening it is a one-line global-scope edit and was deliberately
+  gated on explicit approval as a persistent security change on a second machine. **The trap,
+  recorded so it is not re-derived:** the stock file ends with a `Match Group administrators`
+  block, so a directive *appended* to the file is silently scoped to administrators only — the
+  edit must be made **in place, above** that block. Key auth from the Mac is already proven
+  working, and Chirag sits at the machine, so a mistake is recoverable.
+- [ ] **Travel Mode's network join has never run for real.** Cycle 72 Slice 1 is verified by
+  selfcheck only (13/13, including both join-outcome branches via a call-counting fake `ping`).
+  A live test needs two networks in range and the deciding session had one. Until then, the
+  *mechanism* is proven and the *behaviour against real hardware* is not — the distinction
+  matters here because `networksetup -setairportnetwork` is known to print failure and exit 0
+  regardless, which is why the watchdog re-probes rather than trusting it.
+- [ ] **Cycle 72 Slices 2, 3 and 4 are not started.** Slice 2 (making the phone button work off
+  home Wi-Fi) is **security-critical** — it touches `authorized_keys`/`from=` — and was
+  explicitly held until Slice 1 is proven live. Slice 3 needs a phone-side setting change
+  (Android's "Turn off hotspot automatically"). Slice 4 is observation-only: does the Claude
+  Code remote-control session survive a network switch.
+- [ ] **Two of Cycle 74 Slice 2's four done-conditions were never observed:** the thinking
+  panel rendering *progressively* (streaming itself was proven live, by a mid-stream provider
+  error surfacing in place — but progressive rendering specifically was not watched), and a
+  screenshot. Left unticked rather than inferred from the other three.
+- [ ] **`docs/device-vivobook-connectivity.md` is unwritten**, even though the material for it
+  now exists — five measured gotchas plus the ICMP/firewall findings currently live in
+  `docs/cycle-74-vivobook-thin-client.md`. The per-device doc convention (verdict-first tables,
+  a `DO NOT RETRY` block, a `GOTCHAS` block) exists for the two phones and this machine has
+  earned one. Specifically worth a `DO NOT RETRY` entry: plain USB cannot carry a host-to-host
+  IP link, and the X1502ZA has no USB4/Thunderbolt — settled with a positive control, so it
+  should never be re-probed.
+
+---
+
+## Found 2026-09-18 — cycle-status audit: four cycles whose docs disagree with the code
+
+*Computed, not recalled: every status line in `docs/cycle-*.md` was read, DoD checkboxes were
+counted, and each claim below was checked against the code or `git log`. Parked here by
+Chirag's call — none of this is planned work yet, it is recorded so the return trip is cheap.*
+
+### C59 — Stage 59 of Cycle 59 is ALREADY SHIPPED; its pitch still says "not started"
+
+`docs/cycle-59-cockpit-markdown-correctness.md` reads `**PITCH v1**, not started` and is
+**wrong**. Stage 59 (RC-1 → D1/D2/D3/D9, fence correctness) is live on `main`, landed
+**2026-08-12 in commit `baa2081`** — titled *"fix: cockpit Agent mode -- agentReceiptHtml
+scoping bug broke every turn"*, which mentions Cycle 59 **zero times** while changing 117
+lines of `cockpit.html`. The pitch was drafted 2026-08-11, so the fix landed the next day
+under an unrelated name. The code itself carries the attribution the commit message didn't:
+`cockpit.html:1938` says `(state-gated: open and close use different regexes -- Cycle 59
+Stage 59)` and `:1949` says `(Cycle 59 D9 fix)`.
+
+**Verified live, by extracting the real shipped `renderMarkdown`/`escapeHtml` out of
+`cockpit.html` and running them under node** (same technique as the committed
+`scripts/probes/probe_fence_bug.py`, which covers the fence case only and would need
+extending for the rest):
+
+| Stage | Defects | Live result |
+|---|---|---|
+| 59 | D1 lang-tagged fence · D2 trailing space · D3 4-backtick · D9 dropped segment | **all FIXED** |
+| 59.1 | D4 inline code w/ `_` · D5 dunders · D6 italic flanking | **all BROKEN** |
+| 59.2 | D7 nested lists · D8 `hr`, blockquote | **all BROKEN** |
+| 59.3 | D8 tables | **BROKEN** |
+
+Actual current output, worth keeping because it is worse than the pitch described:
+
+```
+D4  see `pii_type_counts` here
+    -> <p>see <code>pii<em>type</em>counts</code> here</p>
+D5  the `__init__.py` and __main__ file
+    -> <p>the <code>_<em>init</em><em>.py</code> and </em><em>main</em>_ file</p>
+       ^ structurally malformed: </em> escapes the <code> element, tags interleave
+D6  compute a * b * c here     -> <p>compute a <em> b </em> c here</p>
+D7  - outer / ..- inner        -> <ul><li>outer</li><li>inner</li></ul>  (nesting lost)
+D8  ---                        -> <p>---</p>
+D8  > quoted line              -> <p>&gt; quoted line</p>
+D8  | a | b | (3 rows)         -> <p>| a | b | | - | - | | 1 | 2 |</p>  (rows MERGED)
+```
+
+Two things make 59.1 the natural next stage whenever this restarts. First, **the mechanism
+already exists**: `cockpit.html:2045-2063` shields emitted link HTML behind random
+placeholders so later inline rules cannot re-match it — generalising that to inline `<code>`
+plus a flanking rule on italic is RC-2's whole fix. Second, **the defect was already met and
+routed around rather than fixed**: `probe_fence_bug.py`'s own docstring warns *"don't use
+underscores in the 'did content survive' marker string -- the renderer's own italic rule will
+split it and produce a false 'still broken'"* — that is D4/D5 being worked around inside a
+test harness a month ago. See [[project_renderMarkdown_langtag_fence_bug]], which is now
+partly stale: the lang-tag half is fixed.
+
+- [ ] **`renderMarkdown` has 2 test functions total** (`tests/test_cockpit_render.py`) against
+  nine documented defect classes. Whatever stage runs next should raise that floor; the
+  node-extraction probe is the cheap harness for it.
+
+### C73 — built, tested, live in the shipped tree, and absent from the CHANGELOG
+
+Cycle 73 (cockpit morning brief) is complete code: `src/kage/webapi.py`, `cockpit.html`
+(`.mbrief`), and `tests/test_cockpit_morning_brief.py`. Its doc says *"It ships in the next
+release ritual alongside whatever else lands."* It executed 2026-09-15 and **two rituals have
+run since — v0.68.0 (09-16) and v0.69.0 (09-18) — and both left it out.**
+
+Measured: `CHANGELOG.md` has **0** mentions of Cycle 73 or "morning brief"; README's cycle
+table jumps **Cycle 72 → Cycle 74** with no row; `CLAUDE.md`'s three `73` hits are all the
+string `1573 tests`. The single place it appears is README's per-file test tree.
+
+**That exception is the real finding.** The tree line exists because
+`tests/test_docs_current.py` *enforces* it — a `tests/test_*.py` file the README never names
+fails the build. So the one enforced artifact self-corrected and the three unenforced ones
+(CHANGELOG, cycle table, prose paragraph) all silently skipped the cycle. **The enforcement
+floor's reach is narrower than the ritual it guards**, and a feature can ship with no record
+of its existence as long as it adds no test file — Cycle 73 added one, which is the only
+reason any trace survives.
+
+- [ ] Decide, don't default: fold Cycle 73 into the **next** version bump's artifacts, or
+  retroactively amend v0.69.0's CHANGELOG section. Either is defensible; silently leaving it
+  out of both is not.
+- [ ] Consider extending `test_docs_current.py` so the newest SHIPPED/EXECUTED `cycle-<N>-*.md`
+  must appear in README's cycle table. This is the exact upgrade path the `release-ritual`
+  skill's own Ceiling section already names as unbuilt, now with an observed failure behind it.
+
+### C70 — status line says `PITCH`; 9 of 16 DoD items are genuinely done
+
+`docs/cycle-70-phone-button-and-away-hardening.md` opens `**PITCH, drafted 2026-09-13**`,
+but Slice A, D0, D0a, D1, D2, D3, B0-B1, B2 and B3 are all ticked with tests and mutation
+verification recorded. Cycle 71's own status even asserts Cycle 70's *"phone button works"*.
+**A fresh session reading Cycle 70 would conclude nothing exists and could redo finished
+work** — this is the actively hazardous one of the four.
+
+Remaining 7: D4 (delete the unused `pixel8-to-macbook-20260912` key + Mac-side files), D5
+(read the Private Wi-Fi Address setting), B6 (subagent security cold review — **contradicts**
+Cycle 71, which says one ran; reconcile before re-running), the B live DoD from the
+home-screen widget, C (record three commands' real output), backlog update, mistake-log
+entries. Most need the Pixel in hand.
+
+- [ ] Correct Cycle 70's status line to PARTIAL with the 9/16 split named.
+
+### C68 — a superseded pitch keeps 7 unticked boxes that read as pending
+
+Cycle 68 is `**SUPERSEDED 2026-09-12, never built**` — step-count delta proved impossible
+(Android 17 masks the values), every distance-gradient substitute tested dead, and Chirag
+independently rejected unattended triggers. Its DoD still shows **0 ticked / 7 unticked**, so
+any checkbox-counting sweep reports it as the most incomplete cycle in the repo.
+
+- [ ] Mark Cycle 68's DoD boxes as void (strike them, or add a one-line header saying the list
+  is retained for the record and is not pending work). Same treatment the retraction pattern
+  already gets elsewhere in this file: keep the record, kill the false signal.
+
+### Genuinely complete in that range, checked so nobody re-checks
+
+Cycle 67 (6/6), Cycle 67.1 (9/9), Cycle 69 (10/10) — all DoD-complete, no open items.
+Separately, ten shipped cycles still carry stale `PLAN`/`PITCH`/`EXECUTED` status lines
+(26, 27, 28, 29, 29.1, 32-slice2, 32-slice3, 33.1, 46, 47, 53, 55). Cosmetic — every one of
+them is described as shipped in `CLAUDE.md` and `CHANGELOG.md`, so no code implication, but
+it is why a status-line sweep alone cannot be trusted to find real gaps.
+
+---
+
+## Found 2026-09-18 — driving the Vivobook from the Mac: one real defect, two gotchas, one retraction
+
+*Found while checking the bidirectional SSH link and inventorying what is visible on the
+Vivobook. The link itself worked in both directions.*
+
+- [x] ~~**`scripts/vivobook-check.sh` called an unresolved ARP entry "entry present" —
+  the opposite of what it means.**~~ Fixed 2026-09-18. macOS `arp -n` has **three** outputs,
+  and `check_arp_hint` merged the first two: a resolved entry (`at 94:bb:...`, exit 0), an
+  **incomplete** entry (`at (incomplete)`, exit 0 — the host was asked over the network and
+  never answered, a strong negative), and a genuinely absent entry (`-- no entry`, exit 1 —
+  no information at all). The old test was "contains the IP and not `no entry`", which an
+  incomplete line satisfies. Live consequence: with the Vivobook asleep, the script printed
+  `arp: entry present` and `VERDICT: HEALTHY` while `ssh` was failing with `No route to
+  host`. **This matters more than a mislabeled log line, because ARP was deliberately chosen
+  as the substitute for `ping`** (Windows blocks inbound ICMP, so the script is forbidden from
+  pinging and the selfcheck enforces that) — a check that cannot tell resolved from
+  incomplete defeats the only Vivobook-side signal the script has. Now three-state, verdict
+  semantics deliberately unchanged (still informational, since a sleeping Vivobook is not a
+  Mac-side failure). **Root cause of why it survived Cycle 74: the selfcheck had `arp`
+  fixtures but never asserted on an `arp` message at all** — the function was entirely
+  untested. Now 12/12 (was 9/9), mutation-verified: reverting the fix fails exactly the 3 new
+  tests and no others, and fails on the message grep with the exit code still matching,
+  which is what proves the verdict did not move.
+- [ ] **The Vivobook's default SSH shell is `cmd.exe`, not PowerShell.** A `;`-separated
+  command silently mangles — `ssh vivobook "hostname; whoami"` passes `;` and `whoami` as
+  *arguments to `hostname`*, which fails with an unrelated-looking `sethostname: Use the
+  Network Control Panel Applet` and never runs the second command. Everything non-trivial
+  must go through `powershell -NoProfile -EncodedCommand <base64 UTF-16LE>`, which also
+  sidesteps the already-recorded trap that `cmd.exe` eats `|` inside a quoted PowerShell
+  string. Belongs in `docs/device-vivobook-connectivity.md` when that finally gets written.
+- [ ] **Claude Code's project-directory encoding is lossy and cannot be reversed.** Both `\`
+  and spaces become `-`, so `~/.claude/projects/c--Users-mokas-OneDrive-Documents-Claude-Projects-ai-job-hunt`
+  is ambiguous between `...\Documents\Claude Projects\ai-job-hunt` and
+  `...\Documents\Claude\Projects\ai-job-hunt`. It is the second; the first guess cost a
+  wrong `Test-Path` that reported `NOT PRESENT` for a repo that exists. Resolve such a path
+  by searching for the leaf name, never by decoding the directory name.
+- [x] ~~**81 git repos in the Vivobook's `Temp` — reported as notable, retracted.**~~
+  Retracted 2026-09-18, same day. The count was right and the significance was asserted
+  without being measured: the 81 directories total **1.1 MB**, 80 have no remote at all, and
+  a sampled one contains nothing but an empty `.git` directory — they are not clones, just
+  stubs something leaves behind while probing whether it is inside a repository. Disk has
+  195.9 GB free of 475.3 GB, so even `Temp`'s real 725 MB bulk (an Antigravity IDE installer
+  and its unpacked payload) is not worth reclaiming. **Kept rather than deleted because the
+  pattern is the durable part:** a correct count is not a finding, and this one nearly
+  authorised a destructive cleanup of directories a *live* Claude session — transcript
+  written 7 seconds before the measurement — might have been using. Same family as the DPI
+  phantom bugs above, with the instrument fine and the inference unvalidated. See
+  [[feedback_validate_the_instrument_before_diagnosing]].
+
+---
+
+## Found 2026-09-17 — first real cockpit session from the Vivobook (Cycle 74 Slice 2)
+
+*All three surfaced in one live chat session driven from the Vivobook's browser over the
+Slice 2 SSH tunnel, the first time the cockpit has ever been used from a machine other than
+the Mac. Deliberately captured and NOT fixed in Cycle 74, which is a connectivity cycle.*
+
+- [x] ~~**`.mbrief` overflows horizontally by 28px on an unbreakable path string.**~~ **FIXED 2026-09-17** — `overflow-wrap: anywhere` added to the `.mbrief` rule (deliberately `anywhere`, not `break-word`: only the former reduces the element's min-content width, which is what the column is sized by). Verified live over CDP on the Vivobook: `overflowX_px` went 28 → **0**, `clientWidth == scrollWidth`. Mutation-tested — removing the declaration brings the overflow back (18px, smaller only because the thin-scrollbar change freed width) and fails exactly `test_mbrief_wraps_unbreakable_strings`. Original finding: The only
+  *real* defect behind Chirag's "UI does not look good on windows." Measured live via CDP
+  `Runtime.evaluate` against the headed Edge page: `.mbrief` has `clientWidth 174` vs
+  `scrollWidth 202`, `overflow-x: auto`, `overflow-wrap: normal`, and its `<p>` child
+  overflows identically — because `~/.kage/state/morning/personal.md` has a min-content
+  width wider than the 174px column, so it forces a horizontal scrollbar instead of
+  wrapping. **Not Windows-specific**: the same overflow exists on macOS and is simply
+  *invisible* there, because macOS uses overlay scrollbars while Windows renders a classic
+  one that occupies layout space. Candidate fix is `overflow-wrap: anywhere` (or
+  `word-break: break-word`) on `.mbrief`, which is a one-property change — but it is
+  `cockpit.html`, so it goes through the dev-workflow gate like any other implementation
+  code. Everything else that showed as overflowing (`lim-local-mini`, `mmn`, `id-wrap`) is
+  deliberate `overflow: hidden` truncation or `visible` by design, not a bug.
+- [x] ~~**"The Windows cockpit is missing its right rail, status bar, and header icons."**~~
+  **RETRACTED 2026-09-17 — this was never real.** Recorded here rather than deleted because
+  the *reason* it was believed is worth keeping. A screenshot of the Vivobook was captured
+  from a **DPI-unaware** PowerShell process; Windows scaling was 125%, so
+  `Screen.PrimaryScreen.Bounds` reported `1536x864` against a real `1920x1080` panel and
+  `CopyFromScreen` **cropped** the top-left region instead of scaling the screen. At
+  `devicePixelRatio 1.25` that crop covered only CSS x 0–1229 of a 1528px viewport, so the
+  300px right rail and the bottom status bar genuinely sat outside the image. Disproven two
+  independent ways: a DPI-aware recapture (`SetProcessDPIAware` + `GetSystemMetrics`)
+  returned the true `1920x1080` with every element present, and CDP reported
+  `bodyGridCols: "256px 972px 300px"`, `railRightDisplay: "flex"`, `railRightWidth: 300`,
+  `mq1120: false`, `docScrollWidth == docClientWidth` — no breakpoint firing, no overflow.
+  See the `kage-corrections` note of 2026-09-17 for the generalizable pattern (an
+  instrument must be validated against a quantity it does not itself supply, *before* any
+  finding is derived from it — and a detailed, self-consistent wrong answer is harder to
+  doubt than a null one).
+- [x] ~~**Windows' chunky default scrollbars.**~~ **FIXED 2026-09-17** — `cockpit.html` had *no* scrollbar styling at all, so Windows drew thick light-grey classic bars over a dark UI while macOS's zero-width overlay bars hid the omission. Added `* { scrollbar-width: thin; }` (universal selector because the property is **not** inherited, so `:root` alone would miss every nested scroller) and `:root { scrollbar-color: var(--faint) transparent; }` (inherited, so one declaration suffices; `var()` rather than hex so the light theme still works). Both mutation-tested. **The `devicePixelRatio` half is NOT fixed and is not fixable in CSS** — the Vivobook runs 1.25 against the Mac's 2.0 Retina, so text is simply less crisp. `scrollbar-gutter: stable` was considered and rejected: it would reserve gutter space on macOS too, making the Mac worse to tidy a Windows detail. Original finding: Two
+  measured causes, neither fixable in `cockpit.html`: Windows renders **classic scrollbars
+  that consume layout width** (so the 256px left rail and every card inside it lose ~17px
+  and read as visually tighter than on macOS, where overlay scrollbars cost zero), and the
+  Vivobook runs **`devicePixelRatio 1.25`** against the Mac's `2.0` Retina panel, so text
+  is genuinely less crisp. Worth deciding whether to *design for* the first — e.g.
+  `scrollbar-gutter: stable`, or widening the rail slightly when a classic scrollbar is
+  present — rather than treating it as a defect. No action taken.
+- [ ] **kage has no device awareness at all — it cannot say which machine it is running on
+  or which machine the client is.** Asked "where are you currently answering from" and
+  "can you check which device you are present on," it answered honestly but blindly: *"I
+  currently don't have the capability to check which device I am present on."* That is
+  correct behaviour for a model with no such fact in context (no confabulation — the
+  anti-fabrication posture held), but the *fact itself is missing*. Nothing in the warm
+  context tier, the provenance frame, or the receipt identifies the serving host or the
+  client host. This was a harmless curiosity while the Mac was the only surface; with a
+  second client machine it becomes a real gap — a "stayed fully local" receipt now means
+  "local to the Mac," which is not where the user was sitting. Candidate fix is a warm fact
+  (serving hostname) plus a client-side hint, but that is a design question, not a
+  one-liner, and it overlaps Cycle 61's screen-context provenance work.
+- [ ] **A mid-stream provider failure loses the whole turn, with no fallback.** A chat turn
+  routed to `mistral` died with `[kage: stream interrupted -- Provider 'mistral' request
+  failed: HTTP Error 429: Too Many Requests]` and the answer was simply gone; Chirag
+  re-asked manually against a different provider. The *reporting* is exactly right and
+  fail-loud, so this is not a receipt-honesty bug. What is missing is the provider fallback
+  chain Cycle 53 already built for Scout's Stage 3 cloud call — the chat path has no
+  equivalent, so a free-tier rate limit discards a turn that a retry against the next
+  candidate would have completed. Note the asymmetry deliberately: Scout got a fallback
+  chain because an autonomous run's work was expensive to lose; a chat turn is cheap to
+  retry by hand, so this may be a "correct as-is" rather than a defect. Worth deciding, not
+  assuming.
+
+---
+
+## Deferred 2026-09-16 — Cycle 69 leftovers (off-LAN reach and three untested edges)
+
+*Moved here when `docs/cycle-69-lid-closed-remote-control.md` closed. Security facts
+re-checked live 2026-09-16: `/etc/ssh/sshd_config.d/50-kage-lan.conf` still sets key-only
+auth and `AllowUsers mokashi@192.0.2.0/24 mokashi@127.0.0.1 mokashi@::1`; all 3
+`authorized_keys` entries still carry `from="192.0.2.0/24,127.0.0.1,::1"`; the application
+firewall is off; `en0` holds 3 public `2601:` IPv6 addresses.*
+
+- [ ] **Slice 3 — reaching the Mac from off the home network. Now a real, observed gap.**
+  On 2026-09-16 the phone was on a guest Wi-Fi at Chirag's shift and neither the widget nor
+  Termux could reach the Mac. Mac side was proven fine: port 22 listening (`netstat`),
+  firewall off. The phone's last address `192.0.2.30` was absent from the Mac's ARP table
+  and `sshd` logged zero activity in 20 minutes, not even a refusal. So packets never
+  arrived. That is the designed behaviour, not a bug: the SSH path is LAN-only by
+  intent. Cycle 69's guidance stands: **never port-forward SSH to the internet**; if off-LAN
+  reach is wanted, use a private overlay network (e.g. Tailscale) with SSH bound to that
+  interface only, and widen `from=`/`AllowUsers` to that overlay's subnet deliberately,
+  never to `*`. Related but not the same: Cycle 72 (Mac borrows the phone's hotspot)
+  covers the *Mac* losing its network, not the *phone* being elsewhere. Interim workaround
+  proven the same day: Claude Code's own remote control goes over Anthropic's relay, not
+  the LAN, so a session on the Mac can run `away-mode.sh` on request.
+- [ ] **Is port 22 reachable from the internet over IPv6?** Never tested; it needs a probe
+  from outside the LAN, which is an outward-facing action to decide separately. Key-only
+  auth plus `AllowUsers` should make a reachable port refuse everything, but the firewall
+  is off and the Mac holds public IPv6 addresses. Closing it at the network layer (firewall
+  on, or the router's IPv6 inbound policy) would add a second layer.
+- [ ] **Watchdog recovery during a live SSH session, end to end.** Cycle 69's
+  `lan_healthy()` fix (skip the radio cycle when the gateway still answers) is proven by
+  logic and a live gateway check, but a real forced recovery cycle with an SSH session open
+  was never run.
+- [ ] **Slice 2c — Screen Sharing over an SSH tunnel.** Optional, and needs Chirag's
+  decision before any work. Plain-SSH screenshots are blocked, so this is the only route to
+  seeing the screen remotely.
+
+## Found 2026-09-14 — one test still reads the real `~/.kage/indexes/kage.db`
+
+*Confirmed 2026-09-14 by a full-suite probe (a pytest plugin wrapping `Store.connect` and
+recording which test opened a connection to the real database path).*
+
+- [ ] **`tests/test_serve.py::test_serve_status_includes_uptime_seconds` opens the real
+  database.** It drives a live server's `/kage/status`, whose `webapi.get_status()` runs
+  `SELECT COUNT(*) FROM session_turns` through `runtime.store`. **Read-only** -- no writes --
+  so this is a hermeticity bug, not a data-risk bug.
+- **Why it can happen at all:** `tests/conftest.py`'s autouse `_isolate_kage_home` redirects
+  `runtime.config` but not `runtime.store`, which `runtime.reset()` builds at import time from
+  the real environment. Found during Cycle 67.1 F4, where all 8 `get_correction_rates` tests
+  were confirmed to be querying the real database -- those 8 are now isolated by a real-schema
+  `correction_notes` fixture. After that fix, this is the **only** test in the suite (1557
+  passed) that still reaches the real database.
+- **Fix options:** (a) give this one test an isolated store, the narrow fix; or (b) extend the
+  autouse fixture to also point `runtime.store` at a fresh `init_schema()` database, the way
+  Cycle 67.1 F3 did for `claude_usage._claude_dir` -- closes the trap for future tests too, but
+  measure the per-test schema-init cost across ~1560 tests before choosing it.
+
+## Deferred 2026-09-14 — `get_correction_rates()` re-scans every note on every call (Cycle 67.1 F6)
+
+- [ ] No cursor or cache, unlike `get_claude_usage()`'s incremental mtime/size cursor. After
+  Cycle 67.1 F4 it reads only the notes SQL says belong to `kage-corrections` (44 of 64 on
+  2026-09-11), but it still opens every one of them on each call. **Only bites if something
+  polls it** -- nothing does; Cycle 67 is backend-only with no cockpit wiring. Revisit when
+  the correction rates get a cockpit panel or any periodic caller.
+
+## 2026-09-12 — mobile-arm connectivity probe campaign: results, dead ends, one blocking bug
+
+*Confirmed 2026-09-12, all measured live on this Mac against the real Pixel 8 + Galaxy A17.
+Long exploratory session; this entry is the record so none of it is re-derived. **Nothing
+here is committed as code beyond `scripts/phone-check.sh` + its selfcheck.***
+
+### THE PRIORITY — bare-minimum reliable connection
+
+- [ ] **`scripts/phone-check.sh` cannot discover a phone that is already connected on a TCP
+  transport.** Reproduced 2026-09-12: the A17 answered `adb shell echo ok` -> `ok` and
+  `getprop ro.serialno` -> `<DEVICE_SERIAL>`, while the script reported `UNREACHABLE`, exit 1.
+  Cause: discovery has exactly two paths -- an mDNS advert, or the raw serial matching
+  `^<serial>\s+device` in `adb devices`. An existing network transport is listed as
+  `192.0.2.40:41123`, matching neither. **This is the only thing standing between us and a
+  dependable manual connection to both phones, and is the bare minimum worth fixing first.**
+  Same "reported wrong despite being reachable" family as the false-REACHABLE bug this
+  session's cold review already fixed, inverted.
+
+### The bare-minimum connection surface, as actually proven
+
+| Pair | Channel | Reliability |
+|---|---|---|
+| Mac -> A17 | adb over WiFi (mDNS `:41123`; legacy `:5555` also still open) | 100% while docked/charging |
+| Mac -> Pixel | adb over Wireless debugging (mDNS, **ephemeral port**) | good at desk, dies when carried |
+| Mac -> Pixel | adb over USB | 100%, 38-63 ms RTT |
+| Pixel <-> A17 | **none** | never established or tested |
+| phone -> Mac (events) | **none** | no return path exists |
+
+Shape: **the Mac is a hub with two independent spokes.** The phones cannot reach each other
+and neither can initiate anything. Buys a full remote shell on both, battery/charging state
+on both, live sensors on the Pixel only, app launch / input injection / screencap / file
+transfer. Does NOT buy presence, unprompted events, or any reach to a phone off WiFi.
+
+mDNS port observed at **5 distinct values** in one day (41123, 36613, 39759, 42729, 34045).
+Never hardcode; always re-resolve.
+
+### Real findings worth keeping
+
+- [x] **Step-event recency works as a motion signal (Pixel only).** `age` collapsed
+  1091.9s -> **3.7s** on walking. While walking it sawtooths **13s -> 261s** (hardware
+  batching flushes every 2-4 min); stationary it climbs monotonically (893s, 1153s, 4592s).
+  **A ~300s threshold separates the two.** The A17 physically cannot do this -- registry
+  only, no `last N events` buffer.
+- [x] **Android 17 masks step *values* (`[value masked]`) but NOT timestamps.** Not a
+  permission problem: shell holds `ACTIVITY_RECOGNITION` as
+  `granted=true, SYSTEM_FIXED|GRANTED_BY_DEFAULT`. **Any step-COUNT-delta design is
+  impossible; step-RECENCY is the workaround** (newest `ts` vs `/proc/uptime`).
+- [x] **Health Connect keeps a permanent step listener** (`connections=2`,
+  `Active Duration: 26:28:17`), so kage never registers one -- the buffer stays populated free.
+- [x] **The step buffer keeps filling while adb is disconnected** and is readable
+  retroactively once reachability returns.
+- [x] **ARP and mDNS both answer stale-positive during a real blackout.** Observed mid-38s
+  outage: `arp=YES ... mdns=YES` while `icmp=LOSS tcp=FAIL wadb=FAIL`. **Neither is ever
+  liveness evidence.** (`phone-check.sh` already defends against this -- it liveness-probes
+  after discovery. Verified, not a bug.)
+- [x] **Correct "docked" detector is `dumpsys battery`, not adb transport shape.**
+  `AC powered: true, USB powered: false` = at the charging stand; `USB powered: true` =
+  cabled to a host; both false = on battery. Three states, works on both phones. The
+  `usb:`-tag-in-`adb devices -l` approach detects only "cabled to *this Mac*", which was
+  false for both phones while they sat charging (`ioreg -c IOUSBHostInterface` = 0 interfaces).
+- [x] **Mac-side live BLE RSSI works** -- `blescan2.swift` (CoreBluetooth, ~15 lines,
+  `swiftc`, no packages, no TCC problem; `state=5 poweredOn`). 81 peripherals in 15s,
+  RSSI **-40 to -91**, real advert counts. This is a genuine live gradient.
+
+### DEAD ENDS — do not retry
+
+- [x] **RSSI as a proximity signal: dead.** Bands overlap *across devices*: the A17 **docked
+  at its stand reads -65**, identical to the Pixel at the **far balcony edge** (-65..-81).
+  Also drifted **-51 -> -65 at a fixed position, same BSSID, still charging** over ~40 min.
+- [x] **Link speed as a proximity signal: dead, structurally.** Device-capability-bound via
+  MCS/antenna/channel-width quantization -- A17 tops ~433 Mbps docked, Pixel does 816-864 at
+  the same desk. A Pixel-derived `<272 Mbps = edge` rule classifies a *docked A17* as
+  being at the balcony. Not portable across devices or routers.
+- [x] **ICMP RTT as proximity: dead.** WiFi power-save dominates -- 12-165 ms *at the desk*.
+- [x] **ICMP loss as proximity: dead at the edge.** At the far balcony edge, loss was
+  **0% (120/120 OK)** while link speed had collapsed 12x. Sustained loss only appears in the
+  final "about to break" zone (20%), so it is an imminent-disconnect alarm, not a distance
+  measure. A single dropped packet also occurred at `rssi=-39 link=864` -- better than desk.
+- [x] **Classic BT RSSI: dead, re-verified.** `system_profiler` reports **-34 identically**
+  for the Pixel and the Echo Pop across 5 samples / 40s. Frozen placeholder.
+  *Refines memory's `reference_macos_bluetooth_rssi_static`: an RSSI field DOES exist in
+  `system_profiler` output; it is simply never updated. CoreBluetooth BLE RSSI is a different,
+  genuinely live API.*
+- [x] **Identifying the Pixel in a BLE scan without an app: dead.**
+  `retrieveConnectedPeripherals` -> 0 (Android exposes no GATT passively to a bonded Mac);
+  no advertiser carries Google's mfg ID `00e0`; named advertisers were all neighbours'
+  hardware (`ELK-BLEDOM`, `DREO`, `BJ_LED`). **Bonding does NOT rescue this** -- macOS
+  resolves rotating LE addresses only for devices it holds an active connection with.
+- [x] **Cellular signal read: unusable.** `rsrp=2147483647` (INT_MAX), `level=0`.
+- [x] **Alexa / Echo Pop as a presence anchor: no local API.** It IS BT-connected to the Mac
+  (`<MAC_REDACTED>`) but its RSSI is frozen too, and it exposes no device-presence query.
+
+### Open — needs a decision or Chirag's action
+
+- [ ] **BLE proximity is buildable but needs a phone-side advertiser.** Mac half is done and
+  working. **Zero-code validation available:** install **nRF Connect** on the Pixel, advertise
+  a fixed 128-bit UUID, filter the scanner for it, walk to the balcony. BLE's ~10 m range is
+  genuinely "at the desk" rather than building-wide, and it is an independent radio that works
+  when WiFi does not. Not started.
+- [ ] **Phone-side detection is the architecturally correct answer** and was re-derived from
+  three independent directions today. `adb` is the act channel, never the detect channel.
+  Cheapest path: **Tasker** on the Pixel (WiFi/BT/geofence triggers -> HTTP POST to
+  `kage serve`, ntfy fallback off-LAN) -- no APK project. See memory's
+  `project_mobile_arm_brainstorm`, which proposed exactly this before this session took the
+  adb route. Not started, not decided.
+- [ ] `wifi_scan_throttle_enabled` is `null` (unset = throttling on). Settable; **benefit
+  unproven**. `cmd wifi start-scan` was confirmed **safe** (does not sever the link) but
+  cannot revive an already-dead link.
+- [ ] **A17's legacy `adb tcpip` listener on `:5555` is still open.** Tidy with `adb usb`
+  or a reboot when convenient.
+- [ ] A17 has **`Bonded devices: 0`** -- cannot be a BT anchor without pairing first.
+- [ ] **Pixel <-> A17 direct channel never attempted.** Both on the same LAN; nothing set up.
+- [ ] **Doze across a real multi-hour absence never tested.** Every disconnection measured
+  today was within/near WiFi edge range, not a genuine leave-the-building test.
+- [ ] **No raw sample data persisted in-repo** for any threshold above (cold review flagged
+  this as an audit gap, inconsistent with this repo's "computed, never recalled" standard).
+  Traces live only in the session scratchpad and will be lost.
+
+### Corrections to standing docs
+
+- [x] ~~`docs/cycle-68-mobile-arm-and-presence.md` still reads `PITCH` while its central
+  mechanism is proven impossible.~~ **Closed 2026-09-12** -- the doc was rewritten the same
+  day to `SUPERSEDED, never built`, exactly the explicit-supersede this item asked for; see
+  the doc's own status line and `docs/cycle-69-lid-closed-remote-control.md`, which replaces it.
+- [x] ~~`docs/device-pixel-8-connectivity.md` still does not exist~~ **Closed
+  2026-09-15** -- written (220 lines), committed `6616e49`.
+- [ ] **Cloud-side process errors this session, for the correction log:** claimed RSSI failed
+  as a gradient (wrong -- confounded by the phone's WiFi being off until nearly at the desk);
+  then claimed it worked (wrong -- cross-device bands overlap); built a docked-detector for
+  the wrong definition of "docked"; asserted a `phone-check.sh` mDNS-trust bug without
+  reading the script, which already handles it; overclaimed refutation of the `derive()` row
+  above. **Three of those four were caught by Chirag or by the subagent cold review, not
+  self-caught.** Pattern: a confident mechanism claim was repeatedly made from data whose
+  controlling variable had never been varied -- state the untested variable before naming a
+  cause.
+
+---
+
+## Idea 2026-09-08 — the stay-at-home phone as an external observer / recovery trigger (not built)
+
+Chirag's framing: kage has a local model that could fix small hiccups (WiFi dropped, Ollama
+not running), but **nothing triggers it** when the Mac itself is the thing that's degraded.
+Android rejoins WiFi reliably and unattended; macOS is finickier. So use the always-home
+Samsung A17 as the outside observer that notices and pokes.
+
+- [ ] **Layer the recovery, because each layer only catches the failure of the one below it.**
+  - **L1 — macOS auto-rejoin.** Exists, unreliable, not ours.
+  - **L2 — `away-mode.sh`'s watchdog.** Built and live-tested 2026-09-05: polls every 30s
+    (default route + ping), cycles `en0` power after two consecutive failures, backs off after
+    three failed recoveries. **This already covers the "macOS didn't reconnect" case Chirag
+    describes — as long as the watchdog itself is alive.**
+  - ~~**L3 — a launchd `KeepAlive` supervisor for the watchdog.** NOT built.~~ **Built
+    2026-09-12 by Cycle 69** as launchd job `dev.kage.away.watchdog`, copying `kage monitor`'s
+    `MONITOR_JOBS` pattern; see `docs/cycle-69-lid-closed-remote-control.md`. Since
+    2026-09-15 it restarts only on an unsuccessful exit (`b125e86`).
+  - **L4 — the A17 as external observer.** NOT built. Catches total failure of the Mac,
+    including L2 and L3 dying together.
+
+- [ ] **State L4's real limit honestly, because it is easy to over-promise.** The A17 can
+  *alert* far more than it can *fix*, and the split is clean:
+  - **Mac's network is down** → the A17 cannot reach it over the network either, so it can do
+    nothing but notify Chirag's Pixel ("the Mac went dark at 09:14"). That alone is worth
+    building: it converts "discovered hours later" into "knew in a minute." ~~Bluetooth is the
+    only remaining channel and macOS exposes no run-a-script-over-Bluetooth mechanism, so
+    treat network-down as alert-only unless someone proves otherwise.~~
+    **CORRECTED 2026-09-11 — "someone proved otherwise."** `adb reverse` gives a docked phone a
+    full bidirectional channel to the Mac over USB **bulk endpoints**, never touching IP, so a
+    Mac network outage does not sever it. Demonstrated end-to-end (payload confirmed in both
+    directions, not merely a tunnel that accepts connections) — no kext, no root, no password,
+    no third-party code. **So network-down is *not* alert-only: a docked A17 can genuinely
+    trigger a repair in that case too.** Caveat that keeps this honest: it requires the cable,
+    and `adb` dies with the Mac — so adb is the **act** channel, never the **detect** channel;
+    the phone still needs some other means to notice the Mac went dark. See
+    `docs/device-capability-probe-2026-09-09.md`, session log 2026-09-11.
+  - **Mac's network is up but a service is down** (Ollama not running, `kage serve` dead,
+    watchdog exited) → the A17 *can* reach it, so it can genuinely trigger a repair over
+    HTTP. This is the case worth automating.
+
+- [ ] **Prerequisite, and it is the same one blocking everything else here:** any repair that
+  touches `pmset`, launchd, or restarting a service needs sudo, which needs the login password
+  Chirag currently cannot supply. An A17-triggered repair endpoint that cannot elevate can
+  restart user-level things (Ollama, `kage serve`) but not system-level ones. Scope L4 to
+  user-level repairs until that is resolved.
+
+- [ ] **Related, same session:** Chirag confirmed presence detection must never unlock —
+  Touch ID and the password already cover that — but the machine *should* still know he is
+  present. So presence is an awareness signal feeding kage's own state, not an auth factor.
+
 ## Found 2026-09-09 — `get_claude_usage()`'s `by_model` includes `<synthetic>` as a fake model
 
 - [ ] **`get_claude_usage()` never filters harness-injected `<synthetic>` records out of its
@@ -24,6 +564,46 @@ point-in-time observations, not guaranteed-current state (same discipline as
   safe to touch), but `get_claude_usage()` itself is a shared, heavily-consumed function with
   its own test coverage; filtering it there needs its own small cycle checking every
   consumer, not a drive-by fix bundled into an unrelated slice.
+
+## Found 2026-09-07 — the gate protects kage's memory, not the session's observations
+
+- [ ] **kage's two-pass gate has no visibility into data a Claude Code session gathers by
+  running commands, and there is currently no path by which it could.** Found when Chirag
+  asked whether "the kage privacy layer is running" on an ordinary Claude Code session and
+  the honest answer was no. Verified 2026-09-07: `kage serve` not running, nothing listening,
+  no `HTTPS_PROXY` and no `ANTHROPIC_BASE_URL` override (so Claude Code talks straight to
+  `api.anthropic.com`), and `~/.kage/audit.jsonl`'s newest record was four days stale.
+
+  **The correction that matters, because the first answer given was too broad:** a gated path
+  *does* exist. With the `okiro` toggle ON, answers route through `kage_ask`/`kage_recall`,
+  and the MCP boundary genuinely gates them — `mcp_server.py:38` runs `_disclosure_gate`,
+  `:43` runs `two_pass_gate` on every recalled excerpt, and the session path gates the
+  condensed query, history turns and context at `:169-175` (Cycle 39's "gate runs
+  unconditionally at the MCP boundary"). So the gap is **not** "there is no gate."
+
+  The gap is its **scope**: the gate sits on the *memory → cloud* path. It sees notes
+  retrieved from `~/.kage/memory`. It does not and structurally cannot see what a session
+  learns from `ioreg` / `pmset` / `networksetup` / `fdesetup` output and then types into its
+  own reply to the model. In the session that surfaced this, that unfiltered set included
+  home SSIDs and the full preferred-network list (which contains personal hotspot names),
+  local IPs, the Mac's WiFi MAC, `fdesetup status`, and a stated daily six-hour absence
+  window — network identifiers plus an absence schedule plus a known auth weakness, which is
+  precisely the correlation class Layer 3e exists to break up. `okiro` being ON would not
+  have changed any of it.
+
+  **Why this is architectural, not a misconfiguration:** closing it means putting kage
+  *in the path* of the session itself rather than beside it. `kage serve` already speaks an
+  OpenAI-compatible `/v1/chat/completions`, so an `ANTHROPIC_BASE_URL`-style shim pointed at
+  a kage endpoint is the obvious seam — but that is a cycle with real design questions
+  (Anthropic vs OpenAI wire-shape translation, streaming, tool-call passthrough, and what a
+  gate *should* do to a tool result versus a user turn), not a config toggle. Related to, but
+  distinct from, the "route Claude Code through kage" idea in
+  `docs/kage-frontdoor-brainstorm` — that one is about a chat surface, this one is about
+  egress mediation for an agentic session that runs shell commands.
+
+  Until it is built, the honest framing for anyone reading this: **kage does not mediate
+  Claude Code sessions, and nothing in the repo claims otherwise — but a user could
+  reasonably assume it does, which is itself the finding.**
 
 ## Found 2026-09-05 — Cycle 63's D1 undercounted its own `_call_arm` enumeration (3 of 6)
 

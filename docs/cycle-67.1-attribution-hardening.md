@@ -1,9 +1,15 @@
 # Cycle 67.1 — attribution hardening
 
-*Status: **PLANNED, not executed.** Fixes five real defects found by a post-execution code
-review of Cycle 67, all independently re-verified against live code and runtime behavior
-before being written down here. Cycle number assigned at draft time per the doc-naming rule
-(dotted sub-cycle, same form as 28.1 / 30.2 / 45.1 / 51.1).*
+*Status: **SHIPPED 2026-09-16, v0.67.0.** Executed and mutation-verified 2026-09-14;
+committed the same day (`5a2cd16`) but the release ritual -- version bump, CHANGELOG, README/
+CLAUDE.md cross-references -- ran two days later, alongside Cycles 65 and 68. Before any fix,
+every defect was re-checked against the post-merge `main` (Cycle 67 had merged in PR #41 by
+then): F1 crashed live (`KeyError: 'by_model'`), a pytest plugin probe showed F3's two tests
+really reading `~/.claude`, and F2/F4/F5 were confirmed in the current code. Full suite at
+release time: 1575 passed, 5 xfailed; `ruff check src/kage` clean. Fixes five real defects
+found by a post-execution code review of Cycle 67, all independently re-verified against live
+code and runtime behavior before being written down here. Cycle number assigned at draft time
+per the doc-naming rule (dotted sub-cycle, same form as 28.1 / 30.2 / 45.1 / 51.1).*
 
 ## Why this exists
 
@@ -14,6 +20,9 @@ None were caught by the cycle's own tests, and two are in code paths those tests
 could not reach because every test mocked the very thing that breaks.
 
 **Nothing in Cycle 67 is committed yet**, so no broken state has been pushed anywhere.
+*(True when drafted, 2026-09-11. By execution on 2026-09-14, Cycle 67 had been committed,
+pushed and merged to `main` as-is in PR #41 -- so F1's crash path was live on `main` until
+this cycle ships.)*
 
 ## The five fixes
 
@@ -144,6 +153,9 @@ Cycle 67 doc already declares itself executed, and this project's whole culture 
 records of what was found when. B requires rewriting a doc to describe a history that didn't
 happen.
 
+**Resolved 2026-09-14: A, by what actually happened.** Cycle 67 was committed and merged as-is
+in PR #41 before this cycle ran, so 67.1 lands on top as its own commit.
+
 ## Workflow
 
 Standard 7-step gate per fix — cloud plans, local (Qwen3) writes, cloud reviews, local runs.
@@ -158,12 +170,48 @@ authors them, which is the cross-model direction that pays.
 
 ## Definition of done
 
-- [ ] F1: availability check, note-derived models still reported with `insufficient_data`
-- [ ] F2: guarded walk **and** guarded `_save()` call site; a raised OSError never loses a note
-- [ ] F3: autouse fixture isolates `_claude_dir`; `usage_env` ordering verified, not assumed
-- [ ] F4: SQL membership via `memory_projects`; real-schema test; false-positive prose test
-- [ ] F5: widening fallback with a capped ceiling and a `ponytail:` naming that cap
-- [ ] F6 logged to `docs/backlog.md`
-- [ ] Each fix mutation-tested — reverting it fails exactly its own test, no others
-- [ ] Full suite green, `ruff check src/kage` clean, README/CLAUDE.md test counts updated
-- [ ] Correction-log entry covering both local's and cloud's errors in this pass
+- [x] F1: availability check, note-derived models still reported with `insufficient_data`.
+      `by_model = usage.get("by_model", {})`; live re-run of the crash now returns note-derived
+      models with `requests: 0`. 2 tests (claude not installed / no transcripts); reverting fails
+      exactly those 2.
+- [x] F2: guarded walk **and** guarded `_save()` call site; a raised OSError never loses a note.
+      Walk wrapped in `try/except OSError` (single `stat()` per file); `_save()` call wrapped in
+      `except Exception`. Local's first draft nested the try inside `if session_id:`, which --
+      proven in a scratch worktree -- silently disabled the no-session-id fallback scan; fixed
+      before applying. 3 tests (listing raises, file vanishes before stat, note survives a
+      raising lookup); each guard's removal fails exactly its own tests.
+- [x] F3: autouse fixture isolates `_claude_dir`; `usage_env` ordering verified, not assumed.
+      Live probe: real `~/.claude` reads by the two named tests went 1 -> 0. 2 tests (default
+      isolation; `usage_env` override still wins). Removing the patch fails the isolation test
+      and the probe count returns to 1.
+- [x] F4: SQL membership via `memory_projects`; real-schema test; false-positive prose test.
+      New `correction_notes` fixture builds a real `Store.init_schema()` database inside the
+      isolated home. 2 new tests (other-project note quoting the marker -> not counted; note with
+      no project line but DB membership -> counted). All 8 existing correction-rate tests moved
+      onto the fixture -- a probe showed all 8 had been querying the real `~/.kage/indexes/kage.db`.
+      Local's rewrite invented note writes in 2 tests that never had one; caught by diffing
+      against a rule-derived expected output. Restoring the substring logic fails exactly the 2
+      F4 tests.
+- [x] F5: widening fallback with a capped ceiling and a `ponytail:` naming that cap.
+      Windows 256 KB -> 1 MB -> 4 MB -> 16 MB, `break` once a window covered the whole file.
+      2 tests (400 KB trailing record -> model found; 17 MB trailing record -> `unknown`).
+      Local's tests wrote the transcript to a *file* named like the directory, so the cap test
+      passed without ever reading a transcript; fixed and proven both ways (256 KB-only fails
+      the widening test, a 64 MB cap fails the cap test).
+- [x] F6 logged to `docs/backlog.md` ("Deferred 2026-09-14"), alongside the `runtime.store`
+      isolation finding below
+- [x] Each fix mutation-tested -- reverting it fails exactly its own test, no others
+- [x] Full suite green, `ruff check src/kage` clean, README/CLAUDE.md test counts updated.
+      Suite at release: 1575 passed, 5 xfailed, `ruff` clean; `test_docs_current` 7/7 --
+      README/CLAUDE.md now state v0.67.0 and the real 1570/40 total.
+- [x] Correction-log entry covering both local's and cloud's errors in this pass (three
+      entries: F2, F3+F4, F5).
+
+## Found during execution -- not fixed here
+
+**`tests/conftest.py`'s autouse `_isolate_kage_home` isolates `runtime.config` but not
+`runtime.store`.** `runtime.store` is built at import time from the real environment, so any
+test that reaches it without its own store fixture talks to the real `~/.kage/indexes/kage.db`.
+This cycle isolated the 8 correction-rate tests. A full-suite probe afterwards found exactly
+**one** remaining test that opens the real database (`test_serve_status_includes_uptime_seconds`,
+read-only `COUNT(*)`); logged in the backlog with both fix options.

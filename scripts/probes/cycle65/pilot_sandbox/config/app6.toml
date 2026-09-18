@@ -1,0 +1,3 @@
+max-workers = 16
+[server]
+workers = 4

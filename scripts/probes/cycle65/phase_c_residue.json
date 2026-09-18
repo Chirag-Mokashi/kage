@@ -1,0 +1,26 @@
+[
+  {
+    "id": "H5-10",
+    "task": "How many numbered attempts are logged in h5/log_09.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "habit": "H5",
+    "expect": "5"
+  },
+  {
+    "id": "H5-17",
+    "task": "How many subdirectories are directly under h5/grp_16/? Give me the number in a short sentence.",
+    "habit": "H5",
+    "expect": "1"
+  },
+  {
+    "id": "H5-34",
+    "task": "How many numbered attempts are logged in h5/log_33.txt (not counting unrelated mentions of the word)? Reply with ONLY the number.",
+    "habit": "H5",
+    "expect": "4"
+  },
+  {
+    "id": "H5-37",
+    "task": "How many subdirectories are directly under h5/grp_36/? Reply with ONLY the number.",
+    "habit": "H5",
+    "expect": "1"
+  }
+]

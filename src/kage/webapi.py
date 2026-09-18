@@ -905,13 +905,47 @@ def get_warm(identity: str = "personal") -> dict:
     return {"facts": [f.to_dict() for f in facts]}
 
 
+def _read_morning_brief(identity: str) -> dict | None:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", identity):
+        return None
+    brief_dir = _runtime.config.home / "state" / "morning"
+    brief_path = brief_dir / f"{identity}.md"
+    try:
+        if brief_path.resolve().parent != brief_dir.resolve():
+            return None
+    except (OSError, RuntimeError):
+        return None
+    try:
+        with brief_path.open("r", encoding="utf-8") as f:
+            # ponytail: 256 KB cap -- a runaway brief file must not cost GBs; a truncated last line is acceptable. Upgrade path: stream-parse and stop at the cap on a line boundary.
+            content = f.read(256000)
+    except (OSError, UnicodeDecodeError):
+        return None
+    todos = []
+    non_todos = []
+    for line in content.splitlines():
+        match = re.match(r"^\s*[-*] \[( |x|X)\] (.+)$", line)
+        if match:
+            text = match.group(2).strip()
+            done = match.group(1) in ("x", "X")
+            todos.append({"text": text, "done": done, "source": "brief"})
+        else:
+            non_todos.append(line)
+    brief = "\n".join(non_todos).strip()
+    return {"todos": todos, "brief": brief}
+
+
 async def get_today(identity: str = "personal") -> dict:
     try:
         raw = await _arms._call_arm("calendar", "today's events", identity)
     except Exception:
         raw = None
     events = _parse_calendar_events(raw)
-    return {"events": events, "todos": [], "todos_synthetic": True}
+    brief = _read_morning_brief(identity)
+    if brief is None:
+        return {"events": events, "todos": [], "todos_synthetic": True, "brief": None}
+    else:
+        return {"events": events, "todos": brief["todos"], "todos_synthetic": False, "brief": brief["brief"]}
 
 
 _PROCESS_START_ISO = _dt.datetime.now().astimezone().isoformat(timespec="seconds")

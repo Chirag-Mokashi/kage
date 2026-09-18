@@ -24,6 +24,49 @@ run as often as you want. A backlog item that genuinely needs model judgment to
 re-verify (not just "does this code pattern still exist") is out of scope for this
 folder by design — route those through local Qwen3 or a non-Claude cloud provider instead.
 
+## The cockpit-only loop (2026-08-13, zero Claude-extension involvement)
+
+Finalized after several live pilots: generation happens in cockpit **Chat mode** with
+the engine explicitly **pinned to a non-Claude provider** (the `router.py` default
+table puts `claude-opus` first for `code`/`reasoning` task classes, which shells out to
+this machine's real Claude subscription — confirmed live to burn real weekly quota).
+Use this exact prompt shape every time — it also makes the response self-documenting,
+so you never have to come back and re-derive the next commands:
+
+```
+I need a Python test script for kage, a local-first CLI tool. The target: TARGET.
+Design a test using TECHNIQUE. Write a complete, self-contained Python script that
+checks this mechanically (subprocess to the real `kage` CLI, or reading
+~/.kage/kage.db / ~/.kage/audit.jsonl directly where relevant) and prints a
+structured JSON verdict. The script's job is to discover the actual behavior, not
+assert a predicted one.
+
+Propose a filename for it following the pattern scripts/probes/probe_<short_slug>.py.
+After the code block, give me exactly these two commands, with that filename filled
+in, ready to paste as-is:
+
+Command 1 (save):
+Run `uv run python scripts/probes/save_last_response.py scripts/probes/probe_<slug>.py` and show me the exact raw output.
+
+Command 2 (execute):
+Run `uv run python scripts/probes/probe_<slug>.py` and show me the exact raw output.
+```
+
+Then, per target:
+1. Paste the filled-in prompt into Chat mode (engine pinned). Confirm the receipt
+   doesn't name `claude-opus`.
+2. Paste Command 1 into Agent mode (or run it in a terminal) — saves the script.
+   Check the preview line: it should be real Python, not something else.
+3. Paste Command 2 into Agent mode (or a terminal) — runs it.
+   **Always read the raw step-output block, not just the prose "answer" below
+   it** — Agent mode has two confirmed bugs (misreported final answers, unexecuted
+   tool-call JSON leaking through as an "answer") that only show up in the summary
+   text, never in the raw output.
+4. Move to the next target. Grading against ground truth is deliberately deferred
+   until the weekly Claude quota resets (2026-08-15) — just accumulate results.
+
+See `TEST_TARGETS.md` in this folder for the running list of targets.
+
 ## Building a new probe/live_check/experiment without spending Claude tokens
 
 `run_test_pipeline.py` is the standing, reusable version of a pipeline validated across
@@ -59,12 +102,54 @@ Prints JSON to stdout. A result of `{"error": ...}` means the probe itself broke
 line number, missing binary), not that the bug is fixed — read the error before trusting
 a clean result next to it.
 
+## Save what Chat mode just generated — `save_last_response.py` (2026-08-13, no manual copy-paste)
+
+`kage serve` already persists every Chat-mode answer's full text in `session_turns`
+(for cockpit's own history redraw on reload) — so saving a just-generated script needs
+no new server endpoint, UI button, or manual `pbpaste`, just a read of that table:
+
+```bash
+uv run python scripts/probes/save_last_response.py scripts/probes/probe_new_thing.py
+```
+
+Pulls the most recently active session's latest assistant turn, extracts the first
+fenced code block (or the whole answer if unfenced), writes it to the target path, and
+prints a preview. **Always check the preview** — "most recently active session" means
+whatever you last chatted with, in any tab; a stray follow-up question in between would
+also look like "most recent."
+
+## Run all of them — `run_batch.py` (2026-08-13, no LLM involved)
+
+For scripts that already exist on disk (written earlier via the chat-generate pipeline
+below), running them is pure mechanical subprocess execution — it needs no model
+reasoning on either side. Routing that through cockpit's Agent mode anyway just exposes
+it to Agent mode's own bugs for no benefit (misreported final answers, unexecuted
+tool-call JSON leaking through as an "answer" — both logged in `docs/backlog.md`,
+2026-08-13). `run_batch.py` runs every `probe_*.py`/`experiment_*.py` in
+`scripts/probes/` and `scripts/experiments/` directly, no LLM call anywhere in the loop:
+
+```bash
+uv run python scripts/probes/run_batch.py                      # both dirs, 300s/script default
+uv run python scripts/probes/run_batch.py scripts/experiments  # one dir only
+uv run python scripts/probes/run_batch.py --timeout 180        # tighter per-script ceiling
+```
+
+Prints a combined JSON report to stdout and also saves it to
+`scripts/probes/_results/batch-<timestamp>.json` — grading against ground truth is
+deliberately deferred (2026-08-13, Chirag's call: batch results, review once the
+weekly Claude quota resets rather than per-test).
+
+If you do want it triggered from within cockpit rather than a terminal, a single-line
+Agent-mode command is fine here specifically *because* there's nothing for the model to
+reason about — it's one deterministic command, not a multi-step task:
+
+> Run `uv run python scripts/probes/run_batch.py` and report the result.
+
 ## Convention
-
-Target one at a time from cockpit's Agent mode (or any future session) with, e.g.:
-
-> Run `uv run python scripts/probes/probe_fence_bug.py` and report the result.
 
 New backlog item needing a repeatable re-check → one new `probe_<name>.py` file here,
 following the same shape (docstring naming the backlog item + why the check can't fully
 settle it, a `REPO` path, one `if __name__ == "__main__":` block printing JSON).
+`scripts/experiments/` follows the same shape for `experiment_<name>.py` spikes — the
+test-strategy skill's fourth class (a new idea being tried out, not a suspected defect
+being probed).

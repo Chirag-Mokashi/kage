@@ -1,0 +1,3 @@
+default_timeout: 120
+[nested]
+timeout: 15

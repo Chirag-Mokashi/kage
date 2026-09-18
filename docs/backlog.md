@@ -59,6 +59,127 @@ why it was left.*
 
 ---
 
+## Found 2026-09-18 — cycle-status audit: four cycles whose docs disagree with the code
+
+*Computed, not recalled: every status line in `docs/cycle-*.md` was read, DoD checkboxes were
+counted, and each claim below was checked against the code or `git log`. Parked here by
+Chirag's call — none of this is planned work yet, it is recorded so the return trip is cheap.*
+
+### C59 — Stage 59 of Cycle 59 is ALREADY SHIPPED; its pitch still says "not started"
+
+`docs/cycle-59-cockpit-markdown-correctness.md` reads `**PITCH v1**, not started` and is
+**wrong**. Stage 59 (RC-1 → D1/D2/D3/D9, fence correctness) is live on `main`, landed
+**2026-08-12 in commit `baa2081`** — titled *"fix: cockpit Agent mode -- agentReceiptHtml
+scoping bug broke every turn"*, which mentions Cycle 59 **zero times** while changing 117
+lines of `cockpit.html`. The pitch was drafted 2026-08-11, so the fix landed the next day
+under an unrelated name. The code itself carries the attribution the commit message didn't:
+`cockpit.html:1938` says `(state-gated: open and close use different regexes -- Cycle 59
+Stage 59)` and `:1949` says `(Cycle 59 D9 fix)`.
+
+**Verified live, by extracting the real shipped `renderMarkdown`/`escapeHtml` out of
+`cockpit.html` and running them under node** (same technique as the committed
+`scripts/probes/probe_fence_bug.py`, which covers the fence case only and would need
+extending for the rest):
+
+| Stage | Defects | Live result |
+|---|---|---|
+| 59 | D1 lang-tagged fence · D2 trailing space · D3 4-backtick · D9 dropped segment | **all FIXED** |
+| 59.1 | D4 inline code w/ `_` · D5 dunders · D6 italic flanking | **all BROKEN** |
+| 59.2 | D7 nested lists · D8 `hr`, blockquote | **all BROKEN** |
+| 59.3 | D8 tables | **BROKEN** |
+
+Actual current output, worth keeping because it is worse than the pitch described:
+
+```
+D4  see `pii_type_counts` here
+    -> <p>see <code>pii<em>type</em>counts</code> here</p>
+D5  the `__init__.py` and __main__ file
+    -> <p>the <code>_<em>init</em><em>.py</code> and </em><em>main</em>_ file</p>
+       ^ structurally malformed: </em> escapes the <code> element, tags interleave
+D6  compute a * b * c here     -> <p>compute a <em> b </em> c here</p>
+D7  - outer / ..- inner        -> <ul><li>outer</li><li>inner</li></ul>  (nesting lost)
+D8  ---                        -> <p>---</p>
+D8  > quoted line              -> <p>&gt; quoted line</p>
+D8  | a | b | (3 rows)         -> <p>| a | b | | - | - | | 1 | 2 |</p>  (rows MERGED)
+```
+
+Two things make 59.1 the natural next stage whenever this restarts. First, **the mechanism
+already exists**: `cockpit.html:2045-2063` shields emitted link HTML behind random
+placeholders so later inline rules cannot re-match it — generalising that to inline `<code>`
+plus a flanking rule on italic is RC-2's whole fix. Second, **the defect was already met and
+routed around rather than fixed**: `probe_fence_bug.py`'s own docstring warns *"don't use
+underscores in the 'did content survive' marker string -- the renderer's own italic rule will
+split it and produce a false 'still broken'"* — that is D4/D5 being worked around inside a
+test harness a month ago. See [[project_renderMarkdown_langtag_fence_bug]], which is now
+partly stale: the lang-tag half is fixed.
+
+- [ ] **`renderMarkdown` has 2 test functions total** (`tests/test_cockpit_render.py`) against
+  nine documented defect classes. Whatever stage runs next should raise that floor; the
+  node-extraction probe is the cheap harness for it.
+
+### C73 — built, tested, live in the shipped tree, and absent from the CHANGELOG
+
+Cycle 73 (cockpit morning brief) is complete code: `src/kage/webapi.py`, `cockpit.html`
+(`.mbrief`), and `tests/test_cockpit_morning_brief.py`. Its doc says *"It ships in the next
+release ritual alongside whatever else lands."* It executed 2026-09-15 and **two rituals have
+run since — v0.68.0 (09-16) and v0.69.0 (09-18) — and both left it out.**
+
+Measured: `CHANGELOG.md` has **0** mentions of Cycle 73 or "morning brief"; README's cycle
+table jumps **Cycle 72 → Cycle 74** with no row; `CLAUDE.md`'s three `73` hits are all the
+string `1573 tests`. The single place it appears is README's per-file test tree.
+
+**That exception is the real finding.** The tree line exists because
+`tests/test_docs_current.py` *enforces* it — a `tests/test_*.py` file the README never names
+fails the build. So the one enforced artifact self-corrected and the three unenforced ones
+(CHANGELOG, cycle table, prose paragraph) all silently skipped the cycle. **The enforcement
+floor's reach is narrower than the ritual it guards**, and a feature can ship with no record
+of its existence as long as it adds no test file — Cycle 73 added one, which is the only
+reason any trace survives.
+
+- [ ] Decide, don't default: fold Cycle 73 into the **next** version bump's artifacts, or
+  retroactively amend v0.69.0's CHANGELOG section. Either is defensible; silently leaving it
+  out of both is not.
+- [ ] Consider extending `test_docs_current.py` so the newest SHIPPED/EXECUTED `cycle-<N>-*.md`
+  must appear in README's cycle table. This is the exact upgrade path the `release-ritual`
+  skill's own Ceiling section already names as unbuilt, now with an observed failure behind it.
+
+### C70 — status line says `PITCH`; 9 of 16 DoD items are genuinely done
+
+`docs/cycle-70-phone-button-and-away-hardening.md` opens `**PITCH, drafted 2026-09-13**`,
+but Slice A, D0, D0a, D1, D2, D3, B0-B1, B2 and B3 are all ticked with tests and mutation
+verification recorded. Cycle 71's own status even asserts Cycle 70's *"phone button works"*.
+**A fresh session reading Cycle 70 would conclude nothing exists and could redo finished
+work** — this is the actively hazardous one of the four.
+
+Remaining 7: D4 (delete the unused `pixel8-to-macbook-20260912` key + Mac-side files), D5
+(read the Private Wi-Fi Address setting), B6 (subagent security cold review — **contradicts**
+Cycle 71, which says one ran; reconcile before re-running), the B live DoD from the
+home-screen widget, C (record three commands' real output), backlog update, mistake-log
+entries. Most need the Pixel in hand.
+
+- [ ] Correct Cycle 70's status line to PARTIAL with the 9/16 split named.
+
+### C68 — a superseded pitch keeps 7 unticked boxes that read as pending
+
+Cycle 68 is `**SUPERSEDED 2026-09-12, never built**` — step-count delta proved impossible
+(Android 17 masks the values), every distance-gradient substitute tested dead, and Chirag
+independently rejected unattended triggers. Its DoD still shows **0 ticked / 7 unticked**, so
+any checkbox-counting sweep reports it as the most incomplete cycle in the repo.
+
+- [ ] Mark Cycle 68's DoD boxes as void (strike them, or add a one-line header saying the list
+  is retained for the record and is not pending work). Same treatment the retraction pattern
+  already gets elsewhere in this file: keep the record, kill the false signal.
+
+### Genuinely complete in that range, checked so nobody re-checks
+
+Cycle 67 (6/6), Cycle 67.1 (9/9), Cycle 69 (10/10) — all DoD-complete, no open items.
+Separately, ten shipped cycles still carry stale `PLAN`/`PITCH`/`EXECUTED` status lines
+(26, 27, 28, 29, 29.1, 32-slice2, 32-slice3, 33.1, 46, 47, 53, 55). Cosmetic — every one of
+them is described as shipped in `CLAUDE.md` and `CHANGELOG.md`, so no code implication, but
+it is why a status-line sweep alone cannot be trusted to find real gaps.
+
+---
+
 ## Found 2026-09-18 — driving the Vivobook from the Mac: one real defect, two gotchas, one retraction
 
 *Found while checking the bidirectional SSH link and inventorying what is visible on the

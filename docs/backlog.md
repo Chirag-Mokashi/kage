@@ -59,6 +59,57 @@ why it was left.*
 
 ---
 
+## Found 2026-09-18 — driving the Vivobook from the Mac: one real defect, two gotchas, one retraction
+
+*Found while checking the bidirectional SSH link and inventorying what is visible on the
+Vivobook. The link itself worked in both directions.*
+
+- [x] ~~**`scripts/vivobook-check.sh` called an unresolved ARP entry "entry present" —
+  the opposite of what it means.**~~ Fixed 2026-09-18. macOS `arp -n` has **three** outputs,
+  and `check_arp_hint` merged the first two: a resolved entry (`at 94:bb:...`, exit 0), an
+  **incomplete** entry (`at (incomplete)`, exit 0 — the host was asked over the network and
+  never answered, a strong negative), and a genuinely absent entry (`-- no entry`, exit 1 —
+  no information at all). The old test was "contains the IP and not `no entry`", which an
+  incomplete line satisfies. Live consequence: with the Vivobook asleep, the script printed
+  `arp: entry present` and `VERDICT: HEALTHY` while `ssh` was failing with `No route to
+  host`. **This matters more than a mislabeled log line, because ARP was deliberately chosen
+  as the substitute for `ping`** (Windows blocks inbound ICMP, so the script is forbidden from
+  pinging and the selfcheck enforces that) — a check that cannot tell resolved from
+  incomplete defeats the only Vivobook-side signal the script has. Now three-state, verdict
+  semantics deliberately unchanged (still informational, since a sleeping Vivobook is not a
+  Mac-side failure). **Root cause of why it survived Cycle 74: the selfcheck had `arp`
+  fixtures but never asserted on an `arp` message at all** — the function was entirely
+  untested. Now 12/12 (was 9/9), mutation-verified: reverting the fix fails exactly the 3 new
+  tests and no others, and fails on the message grep with the exit code still matching,
+  which is what proves the verdict did not move.
+- [ ] **The Vivobook's default SSH shell is `cmd.exe`, not PowerShell.** A `;`-separated
+  command silently mangles — `ssh vivobook "hostname; whoami"` passes `;` and `whoami` as
+  *arguments to `hostname`*, which fails with an unrelated-looking `sethostname: Use the
+  Network Control Panel Applet` and never runs the second command. Everything non-trivial
+  must go through `powershell -NoProfile -EncodedCommand <base64 UTF-16LE>`, which also
+  sidesteps the already-recorded trap that `cmd.exe` eats `|` inside a quoted PowerShell
+  string. Belongs in `docs/device-vivobook-connectivity.md` when that finally gets written.
+- [ ] **Claude Code's project-directory encoding is lossy and cannot be reversed.** Both `\`
+  and spaces become `-`, so `~/.claude/projects/c--Users-mokas-OneDrive-Documents-Claude-Projects-ai-job-hunt`
+  is ambiguous between `...\Documents\Claude Projects\ai-job-hunt` and
+  `...\Documents\Claude\Projects\ai-job-hunt`. It is the second; the first guess cost a
+  wrong `Test-Path` that reported `NOT PRESENT` for a repo that exists. Resolve such a path
+  by searching for the leaf name, never by decoding the directory name.
+- [x] ~~**81 git repos in the Vivobook's `Temp` — reported as notable, retracted.**~~
+  Retracted 2026-09-18, same day. The count was right and the significance was asserted
+  without being measured: the 81 directories total **1.1 MB**, 80 have no remote at all, and
+  a sampled one contains nothing but an empty `.git` directory — they are not clones, just
+  stubs something leaves behind while probing whether it is inside a repository. Disk has
+  195.9 GB free of 475.3 GB, so even `Temp`'s real 725 MB bulk (an Antigravity IDE installer
+  and its unpacked payload) is not worth reclaiming. **Kept rather than deleted because the
+  pattern is the durable part:** a correct count is not a finding, and this one nearly
+  authorised a destructive cleanup of directories a *live* Claude session — transcript
+  written 7 seconds before the measurement — might have been using. Same family as the DPI
+  phantom bugs above, with the instrument fine and the inference unvalidated. See
+  [[feedback_validate_the_instrument_before_diagnosing]].
+
+---
+
 ## Found 2026-09-17 — first real cockpit session from the Vivobook (Cycle 74 Slice 2)
 
 *All three surfaced in one live chat session driven from the Vivobook's browser over the

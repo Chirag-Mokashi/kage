@@ -41,7 +41,6 @@ wrong number into permanent history.
 
 ```bash
 PR=<number>
-BRANCH=$(git branch --show-current)
 git fetch origin main --quiet
 ```
 
@@ -74,14 +73,20 @@ gh pr view "$PR" --json mergeable,mergeStateStatus --jq '{mergeable,state:.merge
 git ls-remote origin "refs/pull/$PR/*"        # a mergeable PR has BOTH head and merge
 ```
 
-`CONFLICTING` / `DIRTY`, or a missing `refs/pull/N/merge`, means CI *cannot* run — and that is
-the whole explanation for any missing run. Resolve the conflict locally and push; do not go
-hunting for a billing or workflow cause first. Name the conflicting files before touching
-them:
+Three outcomes, not two. `MERGEABLE`/`CLEAN` with both refs present means proceed.
+`CONFLICTING`/`DIRTY`, or a missing `refs/pull/N/merge`, means CI *cannot* run — and that is
+the whole explanation for any missing run; resolve the conflict locally and push, and do not
+go hunting for a billing or workflow cause first. **`UNKNOWN` is a third, transient state**
+GitHub returns while it is still computing mergeability, most likely right after a push —
+exactly when this skill tends to run. It is neither of the other two; re-run the check after
+a few seconds rather than reading it as either safe or blocked.
+
+Name the conflicting files before touching them:
 
 ```bash
-git merge-tree --write-tree HEAD origin/main >/dev/null || \
-  git merge-tree --write-tree HEAD origin/main | grep -A2 CONFLICT
+git merge-tree --write-tree HEAD origin/main > /tmp/mt.$$ 2>&1
+grep -q CONFLICT /tmp/mt.$$ && grep -A2 CONFLICT /tmp/mt.$$ || echo "clean, no conflict"
+rm -f /tmp/mt.$$
 ```
 
 ### 4. Fast-forward, or a real merge?
@@ -143,9 +148,15 @@ becomes the merge commit body.
 ```bash
 git diff --stat origin/main HEAD | tail -3
 git diff --numstat origin/main HEAD | sort -rn -k1 | head -5
-git diff origin/main HEAD | grep -acoiE "(sk-[a-z0-9]{10,}|ghp_[a-z0-9]{10,}|AIza[a-z0-9_-]{10,}|Bearer [a-z0-9._-]{15,})"
+git diff origin/main HEAD | grep -aoiE "(sk-[a-z0-9]{10,}|ghp_[a-z0-9]{10,}|AIza[a-z0-9_-]{10,}|Bearer [a-z0-9._-]{15,})"
 git status --short --untracked-files=all
 ```
+
+Use `-o` alone, not `-c` combined with it — verified live that `-c`+`-o` together counts
+*occurrences* on this machine's `grep` (actually `ugrep`) but GNU grep's own docs say `-o` is
+ignored once `-c` is given, so the same command silently means something different on a
+GNU-grep system (most Linux CI runners). `-o` alone prints the matched strings directly —
+empty output is the all-clear, and it means the same thing everywhere.
 
 A large diff is not itself a problem — a long-lived branch legitimately carries tens of
 thousands of lines of docs and probe output. **Open the biggest added files and look**, rather

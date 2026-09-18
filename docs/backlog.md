@@ -17,15 +17,17 @@ point-in-time observations, not guaranteed-current state (same discipline as
 *Written at release time. Every item below was a real decision, not an oversight; each says
 why it was left.*
 
-- [ ] **`kage serve` has no launchd job installed, and the first reboot after building one
-  proved the cost.** `scripts/kage-serve-launchd.sh` (`install`/`uninstall`/`status` for
-  `dev.kage.serve`) is built and 8/8 selfchecks pass, but **`install` has never been run** —
-  **D4 was never formally answered**. The macOS 27.0 → 27.2 update rebooted the Mac on
-  2026-09-18 and `kage serve` was simply gone (`pgrep -fl "kage serve"` empty, cockpit
-  unreachable), which is exactly the failure the job removes. Slice 1 (SSH CLI) is unaffected;
-  Slice 2 (the cockpit over the tunnel) is dead whenever `serve` is not hand-started. **The
-  argument for installing it is now stronger than when it was written** — this is a decision
-  waiting on Chirag, not an unknown.
+- [x] ~~**`kage serve` has no launchd job installed, and the first reboot after building one
+  proved the cost.**~~ **INSTALLED 2026-09-18, D4 answered YES.**
+  `scripts/kage-serve-launchd.sh install` run; `dev.kage.serve` is live and managed. The
+  macOS 27.0 → 27.2 reboot earlier the same day had killed the hand-started process outright
+  (`pgrep -fl "kage serve"` empty, cockpit unreachable), which is exactly the failure this
+  removes. **Verified by recovery, not by boot:** the hand-started process was killed first to
+  free port 11435 (`RunAtLoad` + `KeepAlive` would otherwise crash-loop against the occupied
+  port), then after install, `kill -9` on the managed PID and launchd restarted it under a new
+  PID with the cockpit back to HTTP 200. A job that *starts* is not a job that *recovers*, and
+  only the second property is why the slice exists. Plist is user-scoped
+  (`~/.config/kage/dev.kage.serve.plist`), needs no sudo, and `uninstall` fully reverses it.
 - [ ] **The Vivobook's `sshd` still accepts passwords, where the Mac is key-only.**
   `PasswordAuthentication` is commented out in `C:\ProgramData\ssh\sshd_config`, so it
   **defaults to yes**. Tightening it is a one-line global-scope edit and was deliberately

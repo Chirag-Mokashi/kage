@@ -5433,6 +5433,40 @@ class TestActiveContext:
         assert "neu" in result.output
         assert "sticky" in result.output
 
+    def test_kage_where_shows_local_console_without_ssh_client(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("SSH_CLIENT", raising=False)
+        h = self._setup(monkeypatch, tmp_path)
+        r = CliRunner()
+        result = r.invoke(cli.app, ["where"])
+        assert result.exit_code == 0
+        assert "local console" in result.output
+
+    def test_kage_where_shows_ssh_peer_ip_when_ssh_client_set(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("SSH_CLIENT", "192.0.2.20 55234 22")
+        h = self._setup(monkeypatch, tmp_path)
+        r = CliRunner()
+        result = r.invoke(cli.app, ["where"])
+        assert result.exit_code == 0
+        assert "192.0.2.20" in result.output
+        assert "via SSH" in result.output
+
+    def test_kage_status_rewords_local_claim_when_viewed_via_ssh(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("SSH_CLIENT", "192.0.2.20 55234 22")
+        h = self._setup(monkeypatch, tmp_path)
+        r = CliRunner()
+        result = r.invoke(cli.app, ["status"])
+        assert result.exit_code == 0
+        assert "nothing has left this Mac" not in result.output
+        assert "over SSH" in result.output
+
+    def test_kage_status_keeps_original_claim_when_local(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("SSH_CLIENT", raising=False)
+        h = self._setup(monkeypatch, tmp_path)
+        r = CliRunner()
+        result = r.invoke(cli.app, ["status"])
+        assert result.exit_code == 0
+        assert "nothing has left this Mac" in result.output
+
     def test_wall_holds_under_active_context(self, monkeypatch, tmp_path):
         h = self._setup(monkeypatch, tmp_path)
         cli._write_active({"identity": "neu", "project": "kaggle-capstone"})

@@ -214,3 +214,24 @@ def test_server_bind_cleared_restores_normal_precedence(ctx_env):
     identity, project, source = context._resolve_context(None, None)
     assert identity == "personal"
     assert source == "fallback"
+
+
+def test_resolve_cli_client_local_when_ssh_client_unset(monkeypatch):
+    monkeypatch.delenv("SSH_CLIENT", raising=False)
+    label, is_remote = context._resolve_cli_client()
+    assert label == "local console"
+    assert is_remote is False
+
+
+def test_resolve_cli_client_remote_when_ssh_client_set(monkeypatch):
+    monkeypatch.setenv("SSH_CLIENT", "192.0.2.20 55234 22")
+    label, is_remote = context._resolve_cli_client()
+    assert label == "via SSH from 192.0.2.20"
+    assert is_remote is True
+
+
+def test_resolve_cli_client_empty_string_treated_as_local(monkeypatch):
+    monkeypatch.setenv("SSH_CLIENT", "")
+    label, is_remote = context._resolve_cli_client()
+    assert label == "local console"
+    assert is_remote is False

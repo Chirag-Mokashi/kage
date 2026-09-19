@@ -104,3 +104,92 @@ console.log('ok');
 """
     result = _run_node(script)
     assert result.returncode == 0, f"receiptHtml cloud test failed:\n{result.stdout}\n{result.stderr}"
+
+
+def test_receipt_html_local_confirmed_device_keeps_original_claim():
+    escape_html_js, receipt_js = _extract_receipt()
+
+    script = escape_html_js + "\n" + receipt_js + "\n" + """
+const prov = {
+  destination: 'ollama', arm_names: [], egressing_arms: [], masked_count: 0, egress_diff: [], client_device: 'local'
+};
+const out = receiptHtml(prov, 'local:qwen3:14b', 42);
+const failures = [];
+if (!out.includes('Stayed fully local — nothing left your machine.')) failures.push('missing local confirmation message');
+if (failures.length) { console.error(failures.join('\\n')); process.exit(1); }
+console.log('ok');
+"""
+    result = _run_node(script)
+    assert result.returncode == 0, f"receiptHtml local confirmed test failed:\n{result.stdout}\n{result.stderr}"
+
+
+def test_receipt_html_unknown_device_does_not_claim_nothing_left_the_machine():
+    escape_html_js, receipt_js = _extract_receipt()
+
+    script = escape_html_js + "\n" + receipt_js + "\n" + """
+const prov = {
+  destination: 'ollama', arm_names: [], egressing_arms: [], masked_count: 0, egress_diff: [], client_device: 'unknown'
+};
+const out = receiptHtml(prov, 'local:qwen3:14b', 42);
+const failures = [];
+if (out.includes('nothing left your machine')) failures.push('incorrectly shows nothing left your machine for unknown device');
+if (!out.includes("isn't declared")) failures.push('missing undeclared device message');
+if (failures.length) { console.error(failures.join('\\n')); process.exit(1); }
+console.log('ok');
+"""
+    result = _run_node(script)
+    assert result.returncode == 0, f"receiptHtml unknown device test failed:\n{result.stdout}\n{result.stderr}"
+
+
+def test_receipt_html_missing_client_device_defaults_to_undeclared_not_local():
+    escape_html_js, receipt_js = _extract_receipt()
+
+    script = escape_html_js + "\n" + receipt_js + "\n" + """
+const prov = {
+  destination: 'ollama', arm_names: [], egressing_arms: [], masked_count: 0, egress_diff: []
+};
+const out = receiptHtml(prov, 'local:qwen3:14b', 42);
+const failures = [];
+if (out.includes('nothing left your machine')) failures.push('incorrectly shows nothing left your machine for missing client_device');
+if (!out.includes("isn't declared")) failures.push('missing undeclared device message');
+if (failures.length) { console.error(failures.join('\\n')); process.exit(1); }
+console.log('ok');
+"""
+    result = _run_node(script)
+    assert result.returncode == 0, f"receiptHtml missing client_device test failed:\n{result.stdout}\n{result.stderr}"
+
+
+def test_receipt_html_declared_remote_device_names_itself():
+    escape_html_js, receipt_js = _extract_receipt()
+
+    script = escape_html_js + "\n" + receipt_js + "\n" + """
+const prov = {
+  destination: 'ollama', arm_names: [], egressing_arms: [], masked_count: 0, egress_diff: [], client_device: 'vivobook'
+};
+const out = receiptHtml(prov, 'local:qwen3:14b', 42);
+const failures = [];
+if (out.includes('nothing left your machine')) failures.push('incorrectly shows nothing left your machine for declared remote device');
+if (!out.includes('vivobook')) failures.push('missing declared remote device name');
+if (failures.length) { console.error(failures.join('\\n')); process.exit(1); }
+console.log('ok');
+"""
+    result = _run_node(script)
+    assert result.returncode == 0, f"receiptHtml declared remote device test failed:\n{result.stdout}\n{result.stderr}"
+
+
+def test_receipt_html_client_device_is_html_escaped():
+    escape_html_js, receipt_js = _extract_receipt()
+
+    script = escape_html_js + "\n" + receipt_js + "\n" + """
+const prov = {
+  destination: 'ollama', arm_names: [], egressing_arms: [], masked_count: 0, egress_diff: [], client_device: '<img src=x onerror=alert(1)>'
+};
+const out = receiptHtml(prov, 'local:qwen3:14b', 42);
+const failures = [];
+if (out.includes('<img')) failures.push('XSS risk: client_device HTML not escaped');
+if (!out.includes('&lt;img')) failures.push('missing HTML-escaped client_device');
+if (failures.length) { console.error(failures.join('\\n')); process.exit(1); }
+console.log('ok');
+"""
+    result = _run_node(script)
+    assert result.returncode == 0, f"receiptHtml client_device HTML escaping test failed:\n{result.stdout}\n{result.stderr}"

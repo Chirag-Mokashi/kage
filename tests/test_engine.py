@@ -281,6 +281,24 @@ def test_answer_once_screen_context_used_false_by_default(monkeypatch):
     assert result["screen_context_used"] is False
 
 
+def test_answer_once_client_device_defaults_to_unknown(monkeypatch):
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["ANSWER"])
+
+    result = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama"))
+    assert result["client_device"] == "unknown"
+
+
+def test_answer_once_client_device_passthrough(monkeypatch):
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["ANSWER"])
+
+    result = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama", "", "vivobook"))
+    assert result["client_device"] == "vivobook"
+
+
 def test_answer_once_screen_context_used_false_on_capture_failure_marker(monkeypatch):
     """Consolidated-review finding: a bare capture-failure marker (screen.py's own
     guaranteed non-empty output) was reported as 'used' -- conflating attempted

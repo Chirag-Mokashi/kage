@@ -26,7 +26,7 @@ from kage import retrieval as _retrieval
 from kage import runtime
 
 
-async def _prepare(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = "") -> dict:
+async def _prepare(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = "", client_device: str = "unknown") -> dict:
     masked = destination != "ollama"
     rows = _retrieval._search(question, project, 5, any_terms=True, identity=identity)
     withheld_count = 0
@@ -87,7 +87,7 @@ async def _prepare(question: str, history: list[dict], identity: str, project: s
     # per Cycle 61 S3.1.1) is not "used" in any meaningful sense -- distinguishing
     # attempted from succeeded matters for receipt honesty (Cycle 58's principle).
     screen_context_used = bool(screen_context) and screen_context != "[screen content unavailable]"
-    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "egressing_arms": egressing_arms, "warm_facts_count": warm_facts_count, "arm_mask_map": arm_mask_map, "screen_context_used": screen_context_used}
+    return {"q_for_answer": q_for_answer, "context": context, "sources": sources, "withheld_count": withheld_count, "masked": masked, "arm_names": arm_names, "egressing_arms": egressing_arms, "warm_facts_count": warm_facts_count, "arm_mask_map": arm_mask_map, "screen_context_used": screen_context_used, "client_device": client_device}
 
 
 def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dict) -> dict:
@@ -130,7 +130,8 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
         "warm_facts_count": prep["warm_facts_count"],
         "masked_count": len(_req_map),
         "egress_diff": egress_diff,
-        "screen_context_used": prep["screen_context_used"]
+        "screen_context_used": prep["screen_context_used"],
+        "client_device": prep["client_device"],
     }
 
 
@@ -171,13 +172,13 @@ def _stream_local(prep: dict, history: list[dict], cfg: dict):
         yield {"type": "content", "delta": f"\n\n[kage: stream interrupted -- {exc}]"}
 
 
-async def answer_once(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = "") -> dict:
-    prep = await _prepare(question, history, identity, project, cfg, destination, screen_context)
+async def answer_once(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = "", client_device: str = "unknown") -> dict:
+    prep = await _prepare(question, history, identity, project, cfg, destination, screen_context, client_device)
     return _finish_buffered(prep, history, destination, cfg)
 
 
-async def answer_stream(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = ""):
-    prep = await _prepare(question, history, identity, project, cfg, destination, screen_context)
+async def answer_stream(question: str, history: list[dict], identity: str, project: str | None, cfg: dict, destination: str, screen_context: str = "", client_device: str = "unknown"):
+    prep = await _prepare(question, history, identity, project, cfg, destination, screen_context, client_device)
     if not prep["masked"]:
         for delta in _stream_local(prep, history, cfg):
             yield delta
@@ -191,6 +192,7 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
             "provider": f"local:{cfg.get('ollama_model', 'qwen3:14b')}",
             "sources": prep["sources"],
             "screen_context_used": prep["screen_context_used"],
+            "client_device": prep["client_device"],
         }
         yield {"type": "provenance", "value": provenance}
     else:
@@ -206,6 +208,7 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
             "provider": result["provider"],
             "sources": result["sources"],
             "screen_context_used": result["screen_context_used"],
+            "client_device": result["client_device"],
         }
         yield {"type": "provenance", "value": provenance}
 

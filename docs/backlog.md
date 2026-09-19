@@ -276,18 +276,19 @@ the Mac. Deliberately captured and NOT fixed in Cycle 74, which is a connectivit
   is genuinely less crisp. Worth deciding whether to *design for* the first — e.g.
   `scrollbar-gutter: stable`, or widening the rail slightly when a classic scrollbar is
   present — rather than treating it as a defect. No action taken.
-- [ ] **kage has no device awareness at all — it cannot say which machine it is running on
-  or which machine the client is.** Asked "where are you currently answering from" and
-  "can you check which device you are present on," it answered honestly but blindly: *"I
-  currently don't have the capability to check which device I am present on."* That is
-  correct behaviour for a model with no such fact in context (no confabulation — the
-  anti-fabrication posture held), but the *fact itself is missing*. Nothing in the warm
-  context tier, the provenance frame, or the receipt identifies the serving host or the
-  client host. This was a harmless curiosity while the Mac was the only surface; with a
-  second client machine it becomes a real gap — a "stayed fully local" receipt now means
-  "local to the Mac," which is not where the user was sitting. Candidate fix is a warm fact
-  (serving hostname) plus a client-side hint, but that is a design question, not a
-  one-liner, and it overlaps Cycle 61's screen-context provenance work.
+- [x] ~~**kage has no device awareness at all — it cannot say which machine it is running on
+  or which machine the client is.**~~ **CLOSED 2026-09-18, Cycle 75 (all 4 slices SHIPPED).**
+  Slice 1 gave the serving machine a warm fact (`produce_serving_host`). Slices 2–3 gave the
+  cockpit a client-declared identity (`X-Kage-Client`, defaulting honestly to `unknown`) and
+  reworded the "stayed fully local" receipt so it stops conflating "computation stayed on the
+  serving machine" with "nothing left the device you're sitting at." Slice 4 did the same for
+  the CLI, using `SSH_CLIENT` (a real, `sshd`-set fact, not a self-report) — and in the process
+  found and fixed the identical false claim already living in `kage status`'s "everything
+  local" line, independently of the cockpit fix. See `docs/cycle-75-device-awareness.md`.
+  **Not closed by this cycle, recorded there as a deliberate, named gap rather than silently
+  left:** no client — not even the Mac's own cockpit — currently sends `X-Kage-Client` yet, so
+  every cockpit session today reads as `unknown` until a future cycle designs how the one
+  client that's genuinely local learns to say so.
 - [ ] **A mid-stream provider failure loses the whole turn, with no fallback.** A chat turn
   routed to `mistral` died with `[kage: stream interrupted -- Provider 'mistral' request
   failed: HTTP Error 429: Too Many Requests]` and the answer was simply gone; Chirag

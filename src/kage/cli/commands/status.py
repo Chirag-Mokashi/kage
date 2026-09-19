@@ -7,7 +7,7 @@ import typer
 
 from kage import runtime
 from kage.cloud import DEFAULT_PROVIDERS
-from kage.context import _read_active, _resolve_context
+from kage.context import _read_active, _resolve_cli_client, _resolve_context
 
 
 def status(
@@ -64,9 +64,11 @@ def status(
 
     _ac_identity, _ac_project, _ac_source = _resolve_context(None, None)
     _ac_display = f"{_ac_identity}" + (f"/{_ac_project}" if _ac_project else "")
+    _client_label, _client_is_remote = _resolve_cli_client()
 
     typer.echo("\nkage status")
     typer.echo(f"  context  {_ac_display}  [{_ac_source}]")
+    typer.echo(f"  client   {_client_label}")
     _active_raw = _read_active()
     _inf_total = _active_raw.get("_project_inference_total", 0)
     if _inf_total > 0:
@@ -99,7 +101,10 @@ def status(
             permission = arm.get("permission", "read")
             mark = "✓" if enabled else "·"
             typer.echo(f"    {mark} {arm_name:<12}  {transport:<5}  {permission}")
-    typer.echo("  ✓ everything local — nothing has left this Mac")
+    if _client_is_remote:
+        typer.echo("  ✓ computation stayed local — you're viewing this over SSH, not sitting at this Mac")
+    else:
+        typer.echo("  ✓ everything local — nothing has left this Mac")
     # Active Monitor alerts (silent when none)
     try:
         _alert_conn = runtime.store.connect()

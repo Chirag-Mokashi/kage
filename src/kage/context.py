@@ -36,6 +36,19 @@ def _write_active(state: dict) -> None:
     os.replace(tmp, p)
 
 
+def _resolve_cli_client() -> tuple[str, bool]:
+    """SSH_CLIENT is set by sshd itself from the real TCP peer address -- not a
+    self-report -- so its absence reliably means no SSH layer is involved,
+    unlike the cockpit's client_device (Cycle 75 Slice 2), which must default
+    to "unknown" because no comparably trustworthy signal exists over a
+    browser tunnel."""
+    ssh_client = os.environ.get("SSH_CLIENT", "")
+    if ssh_client:
+        peer_ip = ssh_client.split()[0]
+        return f"via SSH from {peer_ip}", True
+    return "local console", False
+
+
 def _resolve_context(
     arg_identity: str | None,
     arg_project: str | None,

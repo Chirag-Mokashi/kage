@@ -12,6 +12,7 @@ sharing its checks into the warm tier is a real refactor, deferred.
 from __future__ import annotations
 
 import datetime as _dt
+import socket as _socket
 from collections.abc import Callable
 
 from kage import arms as _arms
@@ -28,6 +29,7 @@ from kage.warm import WarmFact
 # miss-metric, Slice 6).
 _TTL = {
     "timezone": 3600,
+    "serving_host": 3600,
     "calendar_next": 900,
     "mail_flagged": 900,
     "pending_approvals": 120,
@@ -69,6 +71,14 @@ def _make_fact(key: str, identity: str, value: str | None, provenance: str) -> W
 def produce_timezone(identity: str) -> WarmFact:
     tz_name = _dt.datetime.now().astimezone().tzname()
     return _make_fact("timezone", identity, tz_name, "macos-tz")
+
+
+def produce_serving_host(identity: str) -> WarmFact:
+    try:
+        host = _socket.gethostname()
+    except Exception:
+        host = None
+    return _make_fact("serving_host", identity, host, "socket.gethostname")
 
 
 async def produce_calendar_next(identity: str) -> WarmFact:
@@ -149,6 +159,7 @@ def produce_interrupt_seed(identity: str) -> WarmFact:
 
 _SYNC_PRODUCERS: dict[str, Callable[[str], WarmFact]] = {
     "timezone": produce_timezone,
+    "serving_host": produce_serving_host,
     "pending_approvals": produce_pending_approvals,
     "scout_state": produce_scout_state,
     "machine_state": produce_machine_state,

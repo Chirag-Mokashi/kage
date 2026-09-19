@@ -2520,7 +2520,17 @@
       html += '<div class="egdiff"><div class="egtog" onclick="this.parentElement.classList.toggle(\'open\')">' + egTitle + ' <span class="rcv">›</span></div>' +
         '<div class="egbody"><div class="eghead">' + egHead + '</div>' + rows + '</div></div>';
     } else if (loc && Array.isArray(prov.egressing_arms) && prov.egressing_arms.length === 0) {
-      html += '<div class="eglocal">🛡 Stayed fully local — nothing left your machine.</div>';
+      if (prov.client_device === 'local') {
+        html += '<div class="eglocal">🛡 Stayed fully local — nothing left your machine.</div>';
+      } else {
+        var deviceNote;
+        if (prov.client_device && prov.client_device !== 'unknown') {
+          deviceNote = 'you\'re on ' + escapeHtml(prov.client_device) + ', so this doesn\'t confirm nothing left that device.';
+        } else {
+          deviceNote = 'the device you\'re using isn\'t declared, so this doesn\'t confirm nothing left it.';
+        }
+        html += '<div class="eglocal">🛡 Stayed fully local on this machine — ' + deviceNote + '</div>';
+      }
     }
     return html;
   }

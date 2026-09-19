@@ -26,6 +26,69 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.70.0] — 2026-09-18
+
+Cycle 75 — device awareness. Cycle 74 gave the Vivobook a real path to the Mac's one kage
+instance, and that quietly broke an assumption every prior cycle had gotten to take for
+granted: with one client machine, "stayed fully local" and "nothing left the device you're
+sitting at" were the same claim. With two, they came apart, and nothing in the warm-context
+tier, the provenance frame, or the receipt said so. Asked directly, kage answered honestly
+that it had no such fact — correct behavior, but the fact itself was simply missing.
+
+The obvious fix — read `self.client_address` in `serve.py` — is provably useless, measured
+live rather than assumed: a purpose-built listener showed a genuinely-local request and one
+tunneled from the Vivobook through `ssh -L 11435:127.0.0.1:11435` producing **identical**
+`client_address` and `Host` values. This isn't a quirk to patch around; it's what SSH port
+forwarding *is* — the daemon opens the forwarded connection from its own loopback, so a remote
+client is indistinguishable from a local one at the network layer, by design. That measurement
+reframed the whole cycle: the serving machine is a near-trivial constant (one instance, by
+Cycle 74's own design), but the client's identity has to come from somewhere other than the
+network, and every candidate mechanism has a real weakness. Two independent subagent cold
+reviews on the pitch caught three real defects before any code existed — an overstated claim
+about which headers `serve.py` already reads, a genuine 5th provenance-construction site the
+invariant count had missed, and a missing 4th mechanism option — plus a follow-up finding
+tying that option's own ceiling back to a live incident (a second, independent kage clone that
+briefly existed on the Vivobook).
+
+**Slice 1** gives the serving machine a warm fact (`produce_serving_host`, `socket.gethostname()`
+wrapped the same defensive way `produce_machine_state` already is). Registering a 6th sync
+producer broke a test hardcoding the kernel's total fact count at eight — a real regression
+from the cycle's own planning gap, caught by running the full suite rather than the targeted
+file, the same discipline that also caught the doc-count enforcement floor firing exactly as
+designed.
+
+**Slices 2 and 3** implement D1 (a client-declared identity via a new `X-Kage-Client` header,
+defaulting to `"unknown"`, never `"local"`) and D2 (reword the receipt in every
+non-confirmed-local case, not only when a remote device is positively known) — both locked by
+Chirag after the pitch's recommendation. `client_device` threads through all five
+provenance-construction sites, including the non-streaming `/v1/chat/completions` path the
+invariant count had almost missed. Slice 3, marked security-critical since it changes what
+kage *asserts* about egress, got its plan cold-reviewed by an independent subagent *before* any
+code was written — a discipline that found 5 real gaps a code-only review couldn't have:
+a missing doc-count-sync step, prose-only test descriptions risking a test that passes for the
+wrong reason, an imprecisely-stated mutation (the review surfaced the actually sharp one — a
+missing/falsy `client_device` silently read as `'local'`), no adversarial/XSS test despite the
+security label, and an unresolved wording question flagged rather than silently decided. Both
+mutation-tested afterward exactly as predicted.
+
+**Slice 4** extends the same fix to the CLI via `SSH_CLIENT` — a real fact `sshd` sets itself
+from the TCP peer address, not a self-report, making this a genuinely easier case than the
+cockpit's tunnel-indistinguishable one. Inspecting the target files before dispatching surfaced
+an independent instance of the same defect class: `kage status`'s own "everything local —
+nothing has left this Mac" line made the identical false-by-omission claim the cockpit receipt
+made, undiscovered until this slice touched the same code for an unrelated reason. Fixed the
+same way, with the same honest default.
+
+What this cycle deliberately does not close, recorded rather than silently shipped: no
+client — not even the Mac's own cockpit — currently sends `X-Kage-Client`, so every cockpit
+session today reads `client_device: "unknown"` and gets the hedged wording, including the
+single most common case. A naive fix (hardcoding `'local'` in the cockpit's own fetch call)
+would be actively wrong, not merely incomplete — the identical `cockpit.html` runs on the
+Vivobook too, over the same tunnel that made the network layer useless in the first place.
+Designing how the one client that genuinely could self-declare safely learns to do so is a
+named follow-on, not this cycle's job. 1591 tests across 41 test files. See
+`docs/cycle-75-device-awareness.md`.
+
 ## [0.69.0] — 2026-09-18
 
 Cycles 72 and 74 together — both are connectivity-and-control cycles, and their commits are

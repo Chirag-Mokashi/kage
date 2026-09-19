@@ -150,6 +150,20 @@ def test_produce_machine_state_formats_cpu_and_ram(monkeypatch):
     assert "8192" in fact.value
 
 
+def test_produce_serving_host_returns_hostname(monkeypatch):
+    monkeypatch.setattr(warm_producers._socket, "gethostname", lambda: "test-mac-host")
+    fact = warm_producers.produce_serving_host("personal")
+    assert fact.value == "test-mac-host"
+    assert fact.key == "serving_host"
+    assert fact.provenance == "socket.gethostname"
+
+
+def test_produce_serving_host_handles_lookup_failure(monkeypatch):
+    monkeypatch.setattr(warm_producers._socket, "gethostname", lambda: (_ for _ in ()).throw(OSError("no hostname")))
+    fact = warm_producers.produce_serving_host("personal")
+    assert fact.value is None
+
+
 def test_produce_capability_state_all_healthy(monkeypatch):
     async def fake_health():
         return {"calendar": {"status": "healthy"}}
@@ -186,11 +200,11 @@ def test_produce_interrupt_seed_no_alerts_is_none(mon_env):
     assert fact.value is None
 
 
-def test_refresh_kernel_first_call_touches_all_eight_facts(tmp_path, monkeypatch):
+def test_refresh_kernel_first_call_touches_all_nine_facts(tmp_path, monkeypatch):
     _stub_all_producers(monkeypatch)
     path = tmp_path / "warm.json"
     ops = asyncio.run(refresh_kernel(path, "personal"))
-    assert len(ops) == 8
+    assert len(ops) == 9
 
 
 def test_refresh_kernel_second_call_is_a_no_op_when_fresh(tmp_path, monkeypatch):

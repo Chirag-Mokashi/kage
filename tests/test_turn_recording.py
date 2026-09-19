@@ -91,7 +91,7 @@ def test_empty_answer_not_recorded(rec_store):
 
 @pytest.fixture
 def stream_rec_server(monkeypatch, rec_store):
-    async def fake_answer_stream(question, history, identity, project, cfg, destination, screen_context=""):
+    async def fake_answer_stream(question, history, identity, project, cfg, destination, screen_context="", client_device=""):
         yield {"type": "reasoning", "delta": "thinking"}
         yield {"type": "content", "delta": "the "}
         yield {"type": "content", "delta": "answer"}

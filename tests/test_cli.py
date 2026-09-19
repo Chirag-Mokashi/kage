@@ -7789,9 +7789,9 @@ def test_serve_chat_completions_threads_declared_identity(monkeypatch):
 
     calls = []
 
-    async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context=""):
+    async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context="", client_device=""):
         calls.append({"identity": identity})
-        return {"answer": "OK", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False}
+        return {"answer": "OK", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False, "client_device": client_device}
 
     monkeypatch.setattr(_serve.engine, "answer_once", fake_answer_once)
     _serve._Handler.cfg = {}

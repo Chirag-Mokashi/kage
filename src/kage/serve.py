@@ -248,15 +248,16 @@ class _Handler(BaseHTTPRequestHandler):
         chat_id = self.headers.get("X-OpenWebUI-Chat-Id", "")
         identity = self.headers.get("X-Kage-Identity", "personal")
         screen_view = self.headers.get("X-Kage-Screen-View", "")
+        client_device = self.headers.get("X-Kage-Client", "") or "unknown"
         screen_context = self._capture_screen_context(identity, screen_view)
         stream_options = body.get("stream_options")
         include_provenance = bool(stream_options.get("include_provenance")) if isinstance(stream_options, dict) else False
         if body.get("stream"):
-            self._stream_response(question, history, chat_id, identity, destination, include_provenance, screen_context)
+            self._stream_response(question, history, chat_id, identity, destination, include_provenance, screen_context, client_device)
             return
         t0 = time.monotonic()
         try:
-            result = asyncio.run(engine.answer_once(question, history, identity, None, self.cfg, destination, screen_context))
+            result = asyncio.run(engine.answer_once(question, history, identity, None, self.cfg, destination, screen_context, client_device))
         except Exception as exc:
             self._log_serve_failure("/v1/chat/completions", exc, identity)
             self._send_json(502, {"error": f"kage: request failed -- {exc}"})
@@ -270,7 +271,7 @@ class _Handler(BaseHTTPRequestHandler):
             "model": model,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "egressing_arms": result["egressing_arms"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"], "screen_context_used": result["screen_context_used"]},
+            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "egressing_arms": result["egressing_arms"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"], "screen_context_used": result["screen_context_used"], "client_device": result["client_device"]},
         })
         self._record(chat_id, question, result["answer"], result["sources"], identity, result["destination"])
 
@@ -428,7 +429,7 @@ class _Handler(BaseHTTPRequestHandler):
         _executor.shutdown(wait=True)
         self._send_json(200, result)
 
-    def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str, include_provenance: bool, screen_context: str = "") -> None:
+    def _stream_response(self, question: str, history: list[dict], chat_id: str, identity: str, destination: str, include_provenance: bool, screen_context: str = "", client_device: str = "unknown") -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -445,7 +446,7 @@ class _Handler(BaseHTTPRequestHandler):
 
         async def _run() -> None:
             nonlocal provenance
-            async for d in engine.answer_stream(question, history, identity, None, self.cfg, destination, screen_context):
+            async for d in engine.answer_stream(question, history, identity, None, self.cfg, destination, screen_context, client_device):
                 if d["type"] == "reasoning":
                     _emit({"reasoning_content": d["delta"]})
                 elif d["type"] == "provenance":

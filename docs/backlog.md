@@ -101,6 +101,23 @@ the university pool's own quota moving. kage was written when there was one.
   nothing currently reports that. Making it account-aware means `--user-data-dir` plus an
   explicit `env=`, which is real `src/kage/` work under the 7-step gate, not a config change.
 
+- [ ] **Some real sessions write NO transcript at all — so `claude_usage` cannot even count
+  them, let alone attribute them.** Found live 2026-09-20: a Claude Code session started in
+  Antigravity's **integrated terminal** prints
+  `⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker` and produces no
+  `.jsonl`. Verified by reading the process environments rather than inferring:
+  - the IDE's main process carries **none** of these markers;
+  - a session spawned in its integrated terminal carries `CLAUDE_CODE_CHILD_SESSION=1`;
+  - launching with `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` **does not clear the marker** —
+    both variables are present together on the fixed session — it overrides it, and the
+    warning disappears.
+
+  This compounds the attribution problem above rather than duplicating it: that one says kage
+  cannot tell *whose* tokens a transcript represents; this one says an entire class of session
+  leaves no transcript to read. Both failures are **silent** — a missing file and an
+  unattributable file look identical to a consumer that just sums what it finds. Any fix must
+  decide what kage reports for usage it can prove happened but cannot measure.
+
 **Why this is worth a cycle rather than a patch:** the honest fix is not "read a second
 slot," it is deciding what kage should claim when the ground truth for per-account
 attribution does not exist in the data. Reporting a merged total as if it were one account is

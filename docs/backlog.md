@@ -12,6 +12,54 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Cycle 77 candidate — kage assumes ONE Claude account; two are now live
+
+*Found 2026-09-20 while building a per-account launcher outside the repo
+(`~/.kage/bin/claude-pool`). Confirmed live, not recalled: both seams below were grepped at
+the time of writing and both line numbers verified.*
+
+Two Claude accounts now run side by side on this machine — a personal **Pro** seat
+(`~/.claude`, keychain `Claude Code-credentials`) and a **Northeastern enterprise** seat
+(`~/.claude-university`, keychain `Claude Code-credentials-43017753`, named by
+`sha256(config-dir)[:8]`). Both verified serving real turns via `claude auth status` and via
+the university pool's own quota moving. kage was written when there was one.
+
+- [ ] **`webapi.py:70` reads a single hardcoded keychain slot**, `"Claude Code-credentials"` —
+  the *default folder's* slot. So `get_claude_quota()` reports **Pro only**, and the cockpit's
+  quota widget is structurally blind to the university seat. It does not under-report by a
+  little; it cannot see that pool at all. Fixing it means reading both slots, which also means
+  handling the naming rule: **the hash suffix is appended whenever `CLAUDE_CONFIG_DIR` is set
+  at all**, so the default folder named *explicitly* hashes to a slot that does not exist
+  (`-42f967c7`, verified absent) and reads as "not logged in". Any enumeration must treat
+  "unset" as its own case, not as a path.
+- [ ] **`claude_usage.py:18` hardcodes `Path.home()/".claude"/"projects"`.** Today this is
+  **masked, not correct**: `~/.claude-university/projects` is a *symlink* back to that same
+  directory, so both accounts write into one transcript tree and the aggregates happen to
+  include both. Two consequences worth stating separately, because they fail differently:
+  1. Remove or re-point that symlink and kage silently loses every university session, with
+     no error — the same silent-undercount shape as Cycle 41's `session_turns` bug.
+  2. **Attribution is impossible as the data stands.** Transcript records carry **no account
+     identifier** — checked field-by-field on a real assistant record 2026-09-19: top-level
+     keys are `cwd, entrypoint, gitBranch, isSidechain, message, parentUuid, requestId,
+     sessionId, timestamp, type, userType, uuid, version`, and `message` carries no owner
+     either. `ownerAccountUuid`/`ownerOrganizationUuid` appear only on `bridge-session`
+     (Remote Control) records. The resolved model name does **not** discriminate either —
+     both accounts returned `claude-opus-4-7` for the same alias. So kage currently reports
+     one undifferentiated token pool and *cannot* say which account spent what.
+
+**Why this is worth a cycle rather than a patch:** the honest fix is not "read a second
+slot," it is deciding what kage should claim when the ground truth for per-account
+attribution does not exist in the data. Reporting a merged total as if it were one account is
+the same class of dishonesty Cycle 58 (receipt honesty) and Cycle 75 (device awareness) both
+existed to correct — a true-looking number that answers a different question than the one the
+reader is asking.
+
+*Deliberately NOT proposed for the repo: the launcher itself. It hardcodes this machine's
+home paths and a keychain hash derived from this machine's config-dir string, so it is inert
+anywhere else, and kage is a public MIT repo. It stays in `~/.kage/bin/`.*
+
+---
+
 ## Deferred 2026-09-18 — what v0.69.0 (Cycles 72 + 74) knowingly ships without
 
 *Written at release time. Every item below was a real decision, not an oversight; each says

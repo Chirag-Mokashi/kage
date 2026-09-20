@@ -12,6 +12,42 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Found 2026-09-20 — arm identity/permission enforcement gets rebuilt per-arm, or skipped, every time
+
+*Found while cold-reviewing `docs/cycle-76-vivobook-arm.md` (round 2). Confirmed by reading
+the real code, not inferred from the pitch: `calendar_write.propose_create()`/`.approve()`
+take no identity argument at all and perform no `resolve_write_identity`/`active_class`
+check anywhere in the module or its CLI wrapper; `webapi.get_queue(identity=...)` has to
+defensively *exclude* calendar items when identity-filtering is requested, with its own
+comment citing this as a known deferred gap (A7). Cycle 76's Slice 3b (the Vivobook's
+window-place/launch actions, HITL-gated like calendar-write) was about to inherit that same
+absence rather than a working policy to extend — caught before any code was written, not
+found live.*
+
+- [ ] **Decide, don't default: does every new write-capable arm get its own bespoke
+  identity/permission check (the current de facto pattern — calendar-write has none, the
+  Vivobook arm's write path was about to have none), or does kage build one reusable
+  identity-gating pipeline that every write arm plugs into once?** Chirag's framing,
+  2026-09-20: either (a) ship the base capability working first and bolt an identity check
+  on per-arm later, accepting that each arm's gate gets built — or found missing — on its
+  own, the calendar-write pattern, now on its second repeat; or (b) build a single
+  identity/permission chokepoint once, the shape `resolve_write_identity()` already is for
+  `memory_identities` writes (Cycle 28.1), so every future write arm calls the same gate
+  instead of each shipping ungated and being caught later by a cold review.
+- **Why this is worth a real decision, not a drive-by fix on calendar-write alone:** Cycle
+  28's read-only identity class was built specifically to auto-block write-permissioned
+  *arm-registry* arms (the `_detect_arms`/arm-registry path) — but neither calendar-write nor
+  Cycle 76's HITL-queue write path go through that registry at all, so Cycle 28's guarantee
+  silently never reaches either of them. kage now has **two parallel write-arm shapes**
+  (arm-registry `permission: write`, and HITL propose→approve outside the registry), and
+  only the first has an identity gate. A third write arm built calendar-write's way would
+  repeat the gap a third time.
+- **Not fixed here.** Recorded so the decision gets made once, deliberately, the next time a
+  write-capable arm is pitched — rather than being rediscovered by the next cold review on
+  the next one.
+
+---
+
 ## Cycle 77 candidate — kage assumes ONE Claude account; two are now live
 
 *Found 2026-09-20 while building a per-account launcher outside the repo
@@ -46,6 +82,24 @@ the university pool's own quota moving. kage was written when there was one.
      (Remote Control) records. The resolved model name does **not** discriminate either —
      both accounts returned `claude-opus-4-7` for the same alias. So kage currently reports
      one undifferentiated token pool and *cannot* say which account spent what.
+
+- [ ] **`launcher.py` (Cycle 39's Antigravity arm) cannot open a window on a second account** —
+  a third seam, found 2026-09-20 when the obvious question was asked: *"can't the arm already
+  do this?"* It opens the IDE fine; it just cannot carry an account. Two independent reasons,
+  both checked against the code and the tool's own `--help`:
+  1. `launcher.py:194` launches with **`--profile`**, which the help describes as *"opens the
+     provided folder or workspace with the given profile"* — a **settings** profile inside the
+     **same instance**. Only `--user-data-dir` *"can be used to open multiple distinct
+     instances"*, and only a distinct instance gets a distinct environment.
+  2. `launch_workspace()`'s `subprocess.run([...], check=True)` passes **no `env=`**, so the
+     child inherits kage's own environment regardless.
+
+  Consequence: the arm's `kage.<identity>.<project>` profiles separate MCP binding and
+  settings, but **every window it opens talks to whichever Claude account the running IDE
+  process started with.** kage's identity wall is therefore *not* mirrored at the Claude-account
+  layer — an arm launched for one identity can be spending a different account's tokens, and
+  nothing currently reports that. Making it account-aware means `--user-data-dir` plus an
+  explicit `env=`, which is real `src/kage/` work under the 7-step gate, not a config change.
 
 **Why this is worth a cycle rather than a patch:** the honest fix is not "read a second
 slot," it is deciding what kage should claim when the ground truth for per-account

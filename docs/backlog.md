@@ -805,7 +805,41 @@ reason any trace survives.
   must appear in README's cycle table. This is the exact upgrade path the `release-ritual`
   skill's own Ceiling section already names as unbuilt, now with an observed failure behind it.
 
-### C70 — status line says `PITCH`; 9 of 16 DoD items are genuinely done
+### C70 — UPDATE 2026-09-27: 13 of 16 DoD items now done; the B6 contradiction is resolved, not a duplicate
+
+*Everything below this line was true as of 2026-09-18. Since then: re-verified every "done"
+claim directly against the real `scripts/away-mode.sh` (Cycle 59's own pitch was found the same
+day to contain a fabricated "already tested" claim, so nothing here was taken on trust either)
+— A, D0, D0a, D1, D2, D3, B0-B1, B2, B3 all confirmed real and matching their claimed detail
+exactly (B0-B1's actual sudoers file content is the one thing still unreadable without a
+password from this session; its live-verified *scope*, both `disablesleep` values succeeding
+passwordless while `pmset -g` still prompts, stands independently).*
+
+*The noted B6/Cycle-71 contradiction is now resolved: Cycle 71's 2026-09-15 review was scoped
+to ITS OWN new code (the Termux widget app, "a new app that can make Termux run commands"), not
+Cycle 70's `_remote_dispatch` mechanism — though one of its findings (#1, log-spoofing to make
+the phone's status widget show ON while the Mac is OFF) did touch the same
+`tr -d '\000-\037\177' | cut -c1-80` sanitization line, already fixed there. Today's B6 review
+was scoped to Cycle 70's own remote-dispatch surface specifically, from a different threat
+model (command injection / privilege escalation, not status-display spoofing), against the
+CURRENT file which already includes Cycle 71's fix. Complementary, not duplicate — no
+re-running needed. Result: no command-injection, log-injection, or privilege-escalation path
+found; one accepted architectural gap (the script has no independent enforcement if
+`restrict`/`command=` were ever dropped from `authorized_keys` — standard for forced-command
+SSH, flagged not fixed).*
+
+*Also closed 2026-09-27: the 5 corrections this doc's own account already described (Slice A's
+3 test-isolation gaps + 1 mutation gap, D0's `set +e`-defeats-the-test gap, B2's `$?`-is-not-
+a-check bug + its sibling test bug, B3's unguarded-`SSH_CLIENT` gap) had never actually reached
+`kage-corrections` despite being fully diagnosed in prose — logged retroactively, 5 entries.
+Full account: `docs/cycle-70-phone-button-and-away-hardening.md`'s status line and DoD.*
+
+*Genuinely remaining, all needing the phone in hand: **B live** (every DoD line, from the
+home-screen widget), **D5** (read the Private Wi-Fi Address setting in the phone's own
+Settings app — only Chirag can do this), **C** (three commands' real output via Termux + the
+A17 docked). D4 is closed by explicit deferral (Chirag's call, 2026-09-14), not left open.*
+
+### C70 (as found 2026-09-18) — status line says `PITCH`; 9 of 16 DoD items are genuinely done
 
 `docs/cycle-70-phone-button-and-away-hardening.md` opens `**PITCH, drafted 2026-09-13**`,
 but Slice A, D0, D0a, D1, D2, D3, B0-B1, B2 and B3 are all ticked with tests and mutation
@@ -819,7 +853,8 @@ Cycle 71, which says one ran; reconcile before re-running), the B live DoD from 
 home-screen widget, C (record three commands' real output), backlog update, mistake-log
 entries. Most need the Pixel in hand.
 
-- [ ] Correct Cycle 70's status line to PARTIAL with the 9/16 split named.
+- [x] Correct Cycle 70's status line to PARTIAL with the split named. **DONE 2026-09-27** —
+      status line now reads 13/16, with the 3 remaining items named and why each needs the phone.
 
 ### C68 — a superseded pitch keeps 7 unticked boxes that read as pending
 

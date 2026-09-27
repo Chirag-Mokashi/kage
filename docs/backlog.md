@@ -569,7 +569,7 @@ run) — fabricated narrative, not a lost artifact, confirmed by `grep`-checking
 mechanism was genuinely absent from `cockpit.html` until applied that day. Real numbers this time:
 18 new test cases (one real transcription bug caught — dropped tuple-grouping parens, logged to
 `kage-corrections`), all 5 previously-failing cases confirmed failing against the OLD code in the
-documented way BEFORE the fix, then 40/40 passing after, 1595/1600 full suite passing with zero
+documented way BEFORE the fix, then 40/40 passing after, 1596/1601 full suite passing with zero
 regressions, and a mandatory security cold review (XSS-adjacent, innerHTML-bound) finding no
 escape-invariant bypass and one bounded, low-severity content-integrity limitation (a shield-token
 restore that matches by pattern, not by binding to its origin call — named, not fixed, in the

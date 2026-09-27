@@ -2149,7 +2149,7 @@ wheels = [
 
 [[package]]
 name = "kage"
-version = "0.70.0"
+version = "0.70.1"
 source = { editable = "." }
 dependencies = [
     { name = "chromadb" },

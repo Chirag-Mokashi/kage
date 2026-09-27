@@ -654,7 +654,12 @@ reason any trace survives.
   must appear in README's cycle table. This is the exact upgrade path the `release-ritual`
   skill's own Ceiling section already names as unbuilt, now with an observed failure behind it.
 
-### C70 — UPDATE 2026-09-27: 13 of 16 DoD items now done; the B6 contradiction is resolved, not a duplicate
+### C70 — UPDATE 2026-09-27: 12 of 16 DoD items now done; the B6 contradiction is resolved, not a duplicate
+
+*Correction, same day: this section originally said 13/16 — a duplicated D5 checkbox in the
+cycle doc inflated the count by one, caught only when the release ritual for v0.70.1 counted
+the boxes directly rather than trusting the prior tally. Real count is 12/16, D4 closed by
+explicit deferral (not a gap), 3 remaining items genuinely need the phone.*
 
 *Everything below this line was true as of 2026-09-18. Since then: re-verified every "done"
 claim directly against the real `scripts/away-mode.sh` (Cycle 59's own pitch was found the same
@@ -702,8 +707,10 @@ Cycle 71, which says one ran; reconcile before re-running), the B live DoD from 
 home-screen widget, C (record three commands' real output), backlog update, mistake-log
 entries. Most need the Pixel in hand.
 
-- [x] Correct Cycle 70's status line to PARTIAL with the split named. **DONE 2026-09-27** —
-      status line now reads 13/16, with the 3 remaining items named and why each needs the phone.
+- [x] Correct Cycle 70's status line to PARTIAL with the split named. **DONE 2026-09-27,
+      corrected same day** — status line first read 13/16 (a duplicated D5 checkbox
+      inflated the count), fixed to the real 12/16 when the v0.70.1 release ritual counted
+      the boxes directly; the 3 remaining phone-dependent items and D4's deferral are both named.
 
 ### C68 — a superseded pitch keeps 7 unticked boxes that read as pending
 

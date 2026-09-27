@@ -1,6 +1,6 @@
 # Cycle 59 — Cockpit markdown correctness: finishing what Cycle 55 started
 
-*Status: **Stages 59 and 59.1 SHIPPED** (59 landed 2026-08-12 under an unrelated commit message, `baa2081`; 59.1 landed 2026-09-27). **Stages 59.2 and 59.3 remain PITCH, not started.***
+*Status: **Stages 59 and 59.1 SHIPPED, released as v0.70.1 (2026-09-27)** (59 landed 2026-08-12 under an unrelated commit message, `baa2081`; 59.1 landed 2026-09-27, `03f1205`). **Stages 59.2 and 59.3 remain PITCH, not started.***
 
 *This doc's own §3 Stage 59.1 code block previously carried two internally-contradictory claims of having "already" been run and tested — one line said "40 committed cases... zero failures," another said "35 total cases... zero failures," for the same claimed run. Both were fabricated narrative, not a lost execution log: `grep`-confirmed 2026-09-27 that the shield/shelf mechanism was not present anywhere in `cockpit.html` until applied that day, and the 18 new test cases did not exist in `tests/test_cockpit_render.py` until written that day either. The design itself (the regex logic, the flanking rules, the two named bug-fixes) held up and is now genuinely verified — but the "already tested" prose is left here uncorrected as a record of what was found, per this repo's own convention of naming a mistake rather than quietly fixing the trail. See `docs/backlog.md`'s 2026-09-27 entry and [[feedback_proxy_target_must_not_share_construct]]'s sibling lesson about trusting unverified prior-execution claims.*
 

@@ -26,6 +26,46 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.70.1] — 2026-09-27
+
+Cycle 59 Stage 59.1 — cockpit markdown correctness, part two of four. Closes D4/D5/D6:
+inline `` `code` `` containing an underscore no longer gets spuriously italicized, `__dunder__`
+identifiers in prose no longer produce malformed interleaved `<em>`/`<code>` tags, and
+`a * b * c` no longer triggers italic. A per-segment `shield()`/`shelf`/restore mechanism with
+flanking rules on both italic delimiters replaces the old bare `.replace()` chain and its
+bespoke link-placeholder scheme, affecting roughly 40 of 99 real stored model answers as
+measured at the stage's original 2026-08-11 drafting (the live corpus has since shrunk to 4
+documents, likely from an unrelated DB migration — noted, not chased here).
+
+The stage's own pitch document was caught fabricating an execution history for this exact
+code — one line claimed "40 committed cases, zero failures," another claimed "35 total cases"
+for the same run, an internal contradiction proving neither run had happened. An independent
+cold review caught it and rejected a shortcut that would have applied the "already tested"
+code directly; the real sequence instead wrote the 18 new test cases first, confirmed they
+failed against the *old* code in exactly the documented way, then applied the fix and
+confirmed all 40 renderer cases (22 pre-existing + 18 new) pass. A mandatory security cold
+review (this surface renders untrusted model output straight into `.innerHTML`) found no
+escape-invariant bypass, measured ReDoS resistance live (50K-char adversarial runs, 0–6ms),
+and named one real, bounded, low-severity limitation — the restore step matches shield tokens
+by pattern rather than by binding to their origin call, always substituting that call's own
+already-escaped content and never raw attacker HTML. A second, consolidated whole-feature
+review re-ran the suite independently, diffed the applied code against the pitch line-by-line,
+and caught the one thing still wrong: the release commit's own prose repeated the fabrication
+pattern in miniature, stating "1595 passed" where the real, independently re-run count is 1596
+— fixed. Full suite: 1596 passed, 5 xfailed, zero regressions. Stages 59.2 (nested lists,
+`<hr>`, blockquote) and 59.3 (tables) remain open; see `docs/cycle-59-cockpit-markdown-correctness.md`.
+
+Also closes 12 of 16 Definition-of-Done items for Cycle 70 (one-tap phone button + away-mode
+hardening), all doc/verification work with no production code change: every "done" claim was
+re-checked directly against the live `scripts/away-mode.sh` rather than trusted from prose,
+the mandatory B6 security cold review of the SSH remote-dispatch mechanism ran clean (no
+command-injection, log-injection, or privilege-escalation path; one accepted architectural
+gap named), and five corrections the cycle's own account had fully diagnosed but never
+actually logged were retroactively recorded to `kage-corrections`. The three remaining items
+(a home-screen-widget live check, a phone Settings-app reading, a Termux SSH session)
+structurally require the physical phone and are unstarted; see
+`docs/cycle-70-phone-button-and-away-hardening.md`.
+
 ## [0.70.0] — 2026-09-18
 
 Cycle 75 — device awareness. Cycle 74 gave the Vivobook a real path to the Mac's one kage

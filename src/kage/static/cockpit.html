@@ -2035,32 +2035,58 @@
 
       let text = segment.text;
 
-      // Inline code
-      text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+      // One shelf per segment. Every rule that emits HTML parks it here and leaves an
+      // inert token behind, so no later rule can ever match inside HTML an earlier rule
+      // produced. Restore below is a single global regex pass repeated to a fixed point --
+      // see the comment on that loop for why (Cycle 59 Stage 59.1).
+      const shelf = [];
+      // Prefixed with a fixed non-digit sentinel so `key` can never be empty or all-numeric --
+      // Math.random().toString(36).slice(2) alone degrades to "" (on an exact 0 draw) or an
+      // all-digit string (~1-in-1.6M calls each, measured), which collapses the restore regex
+      // below to something that matches ordinary digits in the message text itself, corrupting
+      // unrelated numbers (e.g. version strings, dates) to the literal word "undefined" -- a
+      // real, reproduced bug found by cold review #3, not a security break (Cycle 59 Stage 59.1).
+      const key = 'k' + Math.random().toString(36).slice(2);
+      function shield(html) {
+        shelf.push(html);
+        return key + (shelf.length - 1) + key;
+      }
 
-      // Link — the produced <a> HTML is shielded behind a placeholder so the bold/italic
-      // rules below can't re-match characters (e.g. the _ in target="_blank" or in the URL
-      // itself) inside HTML this same phase already emitted, the same protection principle
-      // used for fenced code.
-      const linkPlaceholders = [];
-      text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (match, linkText, url) {
-        const html = '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + linkText + '</a>';
-        const token = ' LINK' + linkPlaceholders.length + '-' + Math.random().toString(36).slice(2) + ' ';
-        linkPlaceholders.push({ token: token, html: html });
-        return token;
-      });
+      // Inline code
+      text = text.replace(/`([^`]+)`/g, (m, c) => shield('<code>' + c + '</code>'));
+
+      // Link
+      text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, url) =>
+        shield('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + t + '</a>')
+      );
 
       // Bold
-      text = text.replace(/\*\*([^\*]+)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/\*\*([^\*]+)\*\*/g, (m, c) => shield('<strong>' + c + '</strong>'));
 
-      // Italic
-      text = text.replace(/\*([^\*]+)\*/g, '<em>$1</em>');
-      text = text.replace(/_([^_]+)_/g, '<em>$1</em>');
+      // Italic (*) -- left/right-flanking: content must not start or end with whitespace OR
+      // the delimiter char itself (a lone \S boundary would let the match eat through an
+      // adjacent, already-partially-consumed run of the same delimiter -- see the underscore
+      // bug found below; applied to both delimiters for consistency).
+      text = text.replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, (m, c) => shield('<em>' + c + '</em>'));
 
-      // Restore the protected link HTML
-      linkPlaceholders.forEach(function (p) {
-        text = text.replace(p.token, function () { return p.html; });
-      });
+      // Italic (_) -- same flanking rule, plus the outside boundary must not be a word char
+      // or backtick, so snake_case/__dunder__ identifiers in prose stop matching (Cycle 59 D5).
+      text = text.replace(/(?<![\w`])_([^_\s](?:[^_]*[^_\s])?)_(?![\w`])/g, (m, c) => shield('<em>' + c + '</em>'));
+
+      // Restore shielded HTML. A single global-regex pass, repeated to a fixed point, bounds
+      // cost by nesting DEPTH (typically 1-3) rather than shelf SIZE (which can be O(n) on
+      // dense markup) -- a naive per-index full-string .replace() loop here was O(shelf.length
+      // x text.length), confirmed by cold review #2 to blow up past ~100ms on 40K+ adversarial
+      // chars of dense shielded content, a case the real corpus doesn't hit today but a live
+      // model glitch plausibly could. Each pass restores every currently-present token in one
+      // scan; a token nested inside another token's HTML only becomes textually present after
+      // its parent is restored, so the loop naturally re-scans for it on the next pass.
+      const tokenRe = new RegExp(key + '(\\d+)' + key, 'g');
+      let prevText;
+      do {
+        prevText = text;
+        text = text.replace(tokenRe, (m, i) => shelf[Number(i)]);
+      } while (text !== prevText);
 
       return { ...segment, text };
     });

@@ -1,0 +1,109 @@
+{
+  "summary": {
+    "59": {
+      "fixed": 4,
+      "total": 4,
+      "broken": []
+    },
+    "59.1": {
+      "fixed": 3,
+      "total": 3,
+      "broken": []
+    },
+    "59.2": {
+      "fixed": 0,
+      "total": 3,
+      "broken": [
+        "D7 nested list",
+        "D8 horizontal rule",
+        "D8 blockquote"
+      ]
+    },
+    "59.3": {
+      "fixed": 0,
+      "total": 1,
+      "broken": [
+        "D8 table"
+      ]
+    }
+  },
+  "rows": [
+    {
+      "defect": "D1 language-tagged fence",
+      "stage": "59",
+      "expected": "content after a ```js fence survives",
+      "fixed": true,
+      "rendered": "<pre><code>console.log(1)\n</code></pre><p>AFTERFENCEMARKER plain</p>"
+    },
+    {
+      "defect": "D2 fence w/ trailing space",
+      "stage": "59",
+      "expected": "content after a fence with a trailing space survives",
+      "fixed": true,
+      "rendered": "<pre><code>code here\n</code></pre><p>AFTERTRAILMARKER plain</p>"
+    },
+    {
+      "defect": "D3 four-backtick fence",
+      "stage": "59",
+      "expected": "content after a 4-backtick fence survives",
+      "fixed": true,
+      "rendered": "<pre><code>code\n</code></pre><p>AFTERQUADMARKER plain</p>"
+    },
+    {
+      "defect": "D9 unclosed fence drops tail",
+      "stage": "59",
+      "expected": "an unclosed fence does not swallow its own content",
+      "fixed": true,
+      "rendered": "<pre><code>open and never closed\nDROPTAILMARKER still here\n</code></pre>"
+    },
+    {
+      "defect": "D4 inline code containing _",
+      "stage": "59.1",
+      "expected": "snake_case inside `code` is not italicised",
+      "fixed": true,
+      "rendered": "<p>see <code>pii_type_counts</code> here</p>"
+    },
+    {
+      "defect": "D5 dunders in prose + code",
+      "stage": "59.1",
+      "expected": "dunders do not emit interleaved/malformed em tags",
+      "fixed": true,
+      "rendered": "<p>the <code>__init__.py</code> and __main__ file</p>"
+    },
+    {
+      "defect": "D6 italic flanking (a * b * c)",
+      "stage": "59.1",
+      "expected": "spaced asterisks are arithmetic, not emphasis",
+      "fixed": true,
+      "rendered": "<p>compute a * b * c here</p>"
+    },
+    {
+      "defect": "D7 nested list",
+      "stage": "59.2",
+      "expected": "an indented item produces a second, nested <ul>",
+      "fixed": false,
+      "rendered": "<ul><li>outer</li><li>inner</li></ul>"
+    },
+    {
+      "defect": "D8 horizontal rule",
+      "stage": "59.2",
+      "expected": "--- becomes an <hr>",
+      "fixed": false,
+      "rendered": "<p>above</p><p>---</p><p>below</p>"
+    },
+    {
+      "defect": "D8 blockquote",
+      "stage": "59.2",
+      "expected": "> becomes a <blockquote>",
+      "fixed": false,
+      "rendered": "<p>&gt; quoted line</p>"
+    },
+    {
+      "defect": "D8 table",
+      "stage": "59.3",
+      "expected": "a pipe table becomes a <table>",
+      "fixed": false,
+      "rendered": "<p>| a | b | | - | - | | 1 | 2 |</p>"
+    }
+  ]
+}

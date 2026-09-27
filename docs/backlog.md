@@ -113,6 +113,157 @@ this entry. Every number here was computed, not recalled.*
 
 ---
 
+## Found 2026-09-27 — the audit log is 98.9% one event type; two live outages found inside it
+
+*Started as "can we add more log categories and types," and measurement reversed the premise:
+the log already defines **21** types and has ever emitted **5**. Full pitch, with the build
+order, in [docs/cycle-78-audit-log-schema.md](cycle-78-audit-log-schema.md). Every number
+computed 2026-09-27 against the real `~/.kage/audit.jsonl` and `src/kage/`. Sibling of the
+2026-09-27 routing-confidence entry above — that entry's **B3** hit the same wall from the
+other side, and this one is the substrate B3 needs.*
+
+### The two live outages — act on these independently of the cycle
+
+- [ ] **`kage serve` is DOWN and `dev.kage.serve` is not loaded.** `dev.kage.serve.plist`
+  exists in `~/.config/kage/` (785 bytes, 2026-09-18) but is absent from `launchctl list`;
+  `pgrep -fl "kage serve"` empty; `curl http://127.0.0.1:11435/` → **HTTP 000**. Only
+  `dev.kage.away.watchdog` and `dev.kage.quota.ping` are loaded. **This is a regression from a
+  verified-working state** — Cycle 74 installed this job on 2026-09-18 and proved `KeepAlive`
+  by `kill -9`-ing the managed PID and watching launchd restore service. Direct cause of the
+  audit log being silent for 8 days (last record `2026-09-19T12:36:44`), and the cockpit is
+  currently unreachable. **Nothing in Cycle 78 is measurable until this is back** — a logging
+  change cannot be verified against zero traffic.
+- [ ] **The Gemini quota check has been failing every poll since at least 2026-09-02.**
+  **2,512** identical records: `no Gemini CLI OAuth token — install gemini-cli and run
+  'gemini-cli auth login'`, up to **752 in a single day**. By provider: gemini 2,512, claude
+  212 (claude splits `network:` 158, `HTTP 401` 27, `HTTP 429` 27). A permanently-broken
+  integration polled on a timer for three weeks, unnoticed — visible now only because it is
+  73% of the file. That is the argument for the whole cycle in one line.
+- [ ] **Monitor is not running and never produced its logs.** Three Monitor plists exist in
+  `~/.config/kage/`, none are loaded, and **no `observations-*.jsonl` exists anywhere on
+  disk**. `CLAUDE.md` names that file as a real Monitor output, so one of the log surfaces
+  this project believes it has is not currently a log surface at all.
+
+### The measurements
+
+```
+  records ......................................  3,459   (612,308 bytes)
+  span .........................................  2026-06-10 -> 2026-09-19
+  quota_check ..................................  3,422   98.9%
+  FAILING quota_check ..........................  2,724   78.8%
+  distinct days carrying any record ............     10   (in 3.5 months)
+  audit types defined in src/kage/ .............     21
+  audit types ever observed ....................      5
+  audit types that have NEVER fired ............     16
+
+  field coverage:  ts 100.0% | outcome 99.5% | provider 99.5% | type 99.4%
+                   reason 78.8% | identity 0.4% | severity 0% | component 0%
+```
+
+**Flooded and starved simultaneously**: 73% is one repeated string, while `identity` is on
+0.4% of records and 16 of 21 types have never been written. Two of the never-fired types
+(`inbound_injection_flagged`, `arm_blocked`) are **security** events, and a security type
+with zero records is today indistinguishable from one that is never reached.
+
+### Three structural findings
+
+- [ ] **F1 — no record constructor; 77 call sites hand-build a dict.** Brace-matched
+  enumeration: **77** `_write_audit(` sites, **55** pass `type`, **18** pass `identity`. So 22
+  omit the discriminator and 59 omit identity — the 0.4% coverage is a *consequence* of having
+  no chokepoint, not an oversight at 59 separate places. Same shape Cycle 28.1 fixed with
+  `resolve_write_identity()`; the fix pattern is established and needs no inventing. Top
+  sites: `arms.py` 17, `scout.py` 11, `webapi.py` 9, `cli/commands/ask.py` 7. Note
+  `serve.py`'s `serve_request_failed` builds its dict *outside* any `_write_audit(...)` span,
+  so the type vocabulary cannot be enumerated by one grep today.
+- [ ] **F2 — the discriminator field is inconsistent; `outcome` does double duty.**
+  `dispatched` is an **`outcome`**, not a `type` — there is no `"type": "dispatched"` anywhere
+  in `src/kage/`. Writers: `ask.py:144` (`dispatched`), `ask.py:288`
+  (`dispatched_fallback`), `mcp_server.py:200` (`dispatched_mcp_session`); read back at
+  `webapi.py:991`. So `quota_check` discriminates on `type` while dispatch records
+  discriminate on `outcome`, and `outcome` carries both a status (`ok`/`error`) and a kind
+  (`dispatched_mcp`). Every consumer of this log is therefore a bespoke script.
+- [ ] **F3 — four incompatible formats, and no severity axis anywhere.** JSONL (audit;
+  `privacy_queue.jsonl` holds **1** record, from 2026-08-22, a `test@example.com`), three
+  independently-implemented `<ISO8601> <prose>` text writers (`away/watchdog.log` 445 lines,
+  `travelmode/watchdog.log` 32, `quota-ping.log` 3), markdown+YAML frontmatter (90
+  `kage-corrections` notes), and SQLite (`session_turns`, `approval_queue`). Nothing carries a
+  severity, so a permanently-broken integration and a routine success are structurally
+  identical records — which is exactly how the Gemini failure survived three weeks.
+
+### BUILD ORDER — the dependency chain, for when backlog-clearing starts
+
+The order is load-bearing. Two later items get *harder* if an earlier one is skipped.
+
+```
+  S0  restore `kage serve`            PREREQUISITE -- nothing below is measurable
+       |                              without a live writer
+       v
+  S1  one audit_record() constructor  THE ENABLER: 77 sites -> 1 seam, zero behavior change
+       |
+       +--------------------+
+       v                    v
+  S2  add dimensions    S4  collapse the flood   (independent of S3, can run parallel)
+      severity/component     ~73% of the file
+      identity by default
+       |                    |
+       v                    |
+  S3  un-overload `outcome` |    <- DECISION (D2), not locked; breaking read change
+       |                    |
+       +---------+----------+
+                 v
+            S5  derived SQLite view   (JSONL stays source of truth)
+                 |
+       +---------+---------+-------------------+
+       v                   v                   v
+  B3 decision       per-skill correction   skill-on/off
+  capture           rates join             harness
+```
+
+- **S1 before S2** — S2 is only cheap because a constructor exists; without it, S2 is "ask 77
+  sites nicely." S1's review **must independently re-run the 77-site enumeration** per the
+  INVARIANT ENUMERATION RULE; Cycle 28 undercounted 4 sites as 2 and 2 broke, and the table
+  above is the author's own extraction, re-derived by nobody.
+- **S1 before B3** — B3 built first adds a **78th** hand-rolled dict; built after S1+S2 it is
+  a field list. B3 independently confirmed this investigation's count: exactly **one**
+  `auto_downrouted_local` record exists, ever, carrying no question, band, or confidence.
+- **S5 before the three dependents** — per-skill correction rates are already recorded in this
+  file as "a join, not a system," and `get_correction_rates()` as "an analysis layer already
+  built and currently starved of data." S5 *is* that join. The skill-on/skill-off harness (the
+  only causal instrument in the workflow-memory literature) needs to query paired runs.
+- **Independent, and should go before all of it because it is one line:** the routing entry's
+  **B1** (`_triage_simple` runs at Ollama default sampling, `router.py:85-90`, no `options`
+  dict). No dependency either direction.
+
+### Open decisions — none locked
+
+D1 `severity` enum (is `security` its own level, or folded into `error`?) · D2 move
+`dispatched*` from `outcome` to `type`, leave and document, or normalize at the **reader**
+(third option, avoids the breaking write change) · D3 dedup at write time (lossy, smaller) or
+read time (lossless, free) — *recommend read-time; the file is only 612KB* · D4 derived table
+full-rebuild vs incremental cursor · D5 rotation (none today: no rotation, no cursor, no size
+bound) · D6 does the constructor make `identity` mandatory — *recommend constructor-filled
+from active context plus a distinct `identity: "n/a"`, so "missing" and "not applicable" stop
+being the same value* · D7 do the three plain-text watchdog writers converge onto this
+(deliberately **not** bundled into the slices).
+
+### Corrections to this investigation's own first draft
+
+Kept because the pattern repeats one already logged this week, not because the numbers matter.
+Claimed → actual: **41→55** sites pass `type`; **18→21** types in code; **12→16** never fired;
+**91→90** corrections notes. **Pattern:** a substring test against a doubled-quote literal
+(`'"type"' in span`) silently excludes the single-quoted half of a Python codebase and reports
+a confident undercount — use a regex covering both quote styles, or the count is a floor
+presented as a total. Same family as the `^def (get|list)_` anchoring error that missed
+`async def get_today()`, the most composite endpoint in the cockpit.
+
+**Latent, not live (marked as such deliberately):** `audit.jsonl` mixes `+05:30` (24 records)
+and `-04:00` (3,435). Lexicographic order is **not** guaranteed to equal chronological order;
+checked, and today they *do* agree purely because every `+05:30` record predates every
+`-04:00` one. One future record at a different offset breaks any string-sorted reader.
+Upgrade path: normalize to UTC in the S1 constructor, keep the local offset in its own field.
+
+---
+
 ## Found 2026-09-22 — Travel Mode's fallback fired FOR REAL, unattended, at the university
 
 *The live test that had been blocked since Cycle 72 shipped. Not staged: Travel Mode was
@@ -559,7 +710,24 @@ why it was left.*
 counted, and each claim below was checked against the code or `git log`. Parked here by
 Chirag's call — none of this is planned work yet, it is recorded so the return trip is cheap.*
 
-### C59 — Stage 59 of Cycle 59 is ALREADY SHIPPED; its pitch still says "not started"
+### C59 — UPDATE 2026-09-27: Stage 59.1 now shipped too, and its own pitch was caught embellishing
+
+*Everything below this line was true as of 2026-09-18. Since then: Stage 59.1 (D4/D5/D6) shipped
+2026-09-27, per the real 7-step gate this time, not the shortcut a self-authored plan first
+proposed — an independent cold review rejected that shortcut and caught the pitch doc itself
+contradicting its own claimed test counts ("40 committed cases" vs "35 total cases" for the same
+run) — fabricated narrative, not a lost artifact, confirmed by `grep`-checking the shield/shelf
+mechanism was genuinely absent from `cockpit.html` until applied that day. Real numbers this time:
+18 new test cases (one real transcription bug caught — dropped tuple-grouping parens, logged to
+`kage-corrections`), all 5 previously-failing cases confirmed failing against the OLD code in the
+documented way BEFORE the fix, then 40/40 passing after, 1595/1600 full suite passing with zero
+regressions, and a mandatory security cold review (XSS-adjacent, innerHTML-bound) finding no
+escape-invariant bypass and one bounded, low-severity content-integrity limitation (a shield-token
+restore that matches by pattern, not by binding to its origin call — named, not fixed, in the
+cycle doc). Full account: `docs/cycle-59-cockpit-markdown-correctness.md`'s status line. Stage
+59.2 (nested lists, `<hr>`, blockquote) and 59.3 (tables) remain genuinely unbuilt.*
+
+### C59 (as found 2026-09-18) — Stage 59 of Cycle 59 is ALREADY SHIPPED; its pitch still says "not started"
 
 `docs/cycle-59-cockpit-markdown-correctness.md` reads `**PITCH v1**, not started` and is
 **wrong**. Stage 59 (RC-1 → D1/D2/D3/D9, fence correctness) is live on `main`, landed

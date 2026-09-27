@@ -1,0 +1,1056 @@
+{
+  "golden_set_size": 9,
+  "runs_per_question": 3,
+  "summary": {
+    "qwen3": {
+      "n_calls": 27,
+      "parse_failures": 0,
+      "parse_failure_rate": 0.0,
+      "avg_latency_ms": 287.4,
+      "p95_latency_ms": 246.0,
+      "band_agreement_rate": 0.667,
+      "boundary_2v3_agreement": 0.25
+    },
+    "jev": {
+      "n_calls": 27,
+      "parse_failures": 0,
+      "parse_failure_rate": 0.0,
+      "avg_latency_ms": 438.2,
+      "p95_latency_ms": 661.1,
+      "band_agreement_rate": 0.667,
+      "boundary_2v3_agreement": 0.25
+    }
+  },
+  "raw": {
+    "qwen3": [
+      {
+        "latency_ms": 4392.302790998656,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "What is the capital of France?",
+        "expected_band": 1,
+        "run": 0
+      },
+      {
+        "latency_ms": 78.79349999711849,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "What is the capital of France?",
+        "expected_band": 1,
+        "run": 1
+      },
+      {
+        "latency_ms": 73.33108400052879,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "What is the capital of France?",
+        "expected_band": 1,
+        "run": 2
+      },
+      {
+        "latency_ms": 245.44012500700774,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "Is Python case-sensitive?",
+        "expected_band": 1,
+        "run": 0
+      },
+      {
+        "latency_ms": 78.64454200171167,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "Is Python case-sensitive?",
+        "expected_band": 1,
+        "run": 1
+      },
+      {
+        "latency_ms": 73.37216599989915,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "Is Python case-sensitive?",
+        "expected_band": 1,
+        "run": 2
+      },
+      {
+        "latency_ms": 241.90295900189085,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "What year did World War 2 end?",
+        "expected_band": 1,
+        "run": 0
+      },
+      {
+        "latency_ms": 77.48300000093877,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "What year did World War 2 end?",
+        "expected_band": 1,
+        "run": 1
+      },
+      {
+        "latency_ms": 72.48587500362191,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": "1",
+        "confidence": null,
+        "question": "What year did World War 2 end?",
+        "expected_band": 1,
+        "run": 2
+      },
+      {
+        "latency_ms": 243.0154579997179,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "Summarize the tradeoffs between REST and GraphQL APIs.",
+        "expected_band": 2,
+        "run": 0
+      },
+      {
+        "latency_ms": 77.01424999686424,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "Summarize the tradeoffs between REST and GraphQL APIs.",
+        "expected_band": 2,
+        "run": 1
+      },
+      {
+        "latency_ms": 73.76737499726005,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "Summarize the tradeoffs between REST and GraphQL APIs.",
+        "expected_band": 2,
+        "run": 2
+      },
+      {
+        "latency_ms": 243.89112499920884,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "Explain how a hash table resolves key collisions.",
+        "expected_band": 2,
+        "run": 0
+      },
+      {
+        "latency_ms": 80.65641600114759,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "Explain how a hash table resolves key collisions.",
+        "expected_band": 2,
+        "run": 1
+      },
+      {
+        "latency_ms": 73.38700000400422,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "Explain how a hash table resolves key collisions.",
+        "expected_band": 2,
+        "run": 2
+      },
+      {
+        "latency_ms": 304.6784170001047,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "What's the difference between a process and a thread?",
+        "expected_band": 3,
+        "run": 0
+      },
+      {
+        "latency_ms": 72.65854199795285,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "What's the difference between a process and a thread?",
+        "expected_band": 3,
+        "run": 1
+      },
+      {
+        "latency_ms": 72.2046670052805,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": "3",
+        "confidence": null,
+        "question": "What's the difference between a process and a thread?",
+        "expected_band": 3,
+        "run": 2
+      },
+      {
+        "latency_ms": 246.01000000257045,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Compare eventual consistency and strong consistency for a distributed cache, with a concrete failure scenario for each.",
+        "expected_band": 3,
+        "run": 0
+      },
+      {
+        "latency_ms": 77.91225000255508,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Compare eventual consistency and strong consistency for a distributed cache, with a concrete failure scenario for each.",
+        "expected_band": 3,
+        "run": 1
+      },
+      {
+        "latency_ms": 72.57958399713971,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Compare eventual consistency and strong consistency for a distributed cache, with a concrete failure scenario for each.",
+        "expected_band": 3,
+        "run": 2
+      },
+      {
+        "latency_ms": 245.76066600275226,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Design a distributed consensus algorithm that tolerates Byzantine faults with minimal message complexity, and justify the complexity bound.",
+        "expected_band": 5,
+        "run": 0
+      },
+      {
+        "latency_ms": 77.17166700604139,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Design a distributed consensus algorithm that tolerates Byzantine faults with minimal message complexity, and justify the complexity bound.",
+        "expected_band": 5,
+        "run": 1
+      },
+      {
+        "latency_ms": 72.65462500072317,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Design a distributed consensus algorithm that tolerates Byzantine faults with minimal message complexity, and justify the complexity bound.",
+        "expected_band": 5,
+        "run": 2
+      },
+      {
+        "latency_ms": 242.13504200452007,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Prove that the halting problem is undecidable using a diagonalization argument.",
+        "expected_band": 5,
+        "run": 0
+      },
+      {
+        "latency_ms": 78.46020899887662,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Prove that the halting problem is undecidable using a diagonalization argument.",
+        "expected_band": 5,
+        "run": 1
+      },
+      {
+        "latency_ms": 73.11233299697051,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": "5",
+        "confidence": null,
+        "question": "Prove that the halting problem is undecidable using a diagonalization argument.",
+        "expected_band": 5,
+        "run": 2
+      }
+    ],
+    "jev": [
+      {
+        "latency_ms": 323.41570800053887,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "What is the capital of France?",
+        "expected_band": 1,
+        "run": 0
+      },
+      {
+        "latency_ms": 268.793374998495,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "What is the capital of France?",
+        "expected_band": 1,
+        "run": 1
+      },
+      {
+        "latency_ms": 471.52804199868115,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "What is the capital of France?",
+        "expected_band": 1,
+        "run": 2
+      },
+      {
+        "latency_ms": 238.7607500058948,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "Is Python case-sensitive?",
+        "expected_band": 1,
+        "run": 0
+      },
+      {
+        "latency_ms": 594.9554170001647,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "Is Python case-sensitive?",
+        "expected_band": 1,
+        "run": 1
+      },
+      {
+        "latency_ms": 412.4694170022849,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "Is Python case-sensitive?",
+        "expected_band": 1,
+        "run": 2
+      },
+      {
+        "latency_ms": 285.37187500478467,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "What year did World War 2 end?",
+        "expected_band": 1,
+        "run": 0
+      },
+      {
+        "latency_ms": 252.09958299819846,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "What year did World War 2 end?",
+        "expected_band": 1,
+        "run": 1
+      },
+      {
+        "latency_ms": 253.7998330008122,
+        "parsed": 1,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 0,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 1,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0
+          },
+          "confidence": 1
+        },
+        "confidence": 1,
+        "question": "What year did World War 2 end?",
+        "expected_band": 1,
+        "run": 2
+      },
+      {
+        "latency_ms": 1270.7250000021304,
+        "parsed": 4,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.93,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.06,
+            "3": 0.94,
+            "4": 0
+          },
+          "confidence": 0.94
+        },
+        "confidence": 0.94,
+        "question": "Summarize the tradeoffs between REST and GraphQL APIs.",
+        "expected_band": 2,
+        "run": 0
+      },
+      {
+        "latency_ms": 236.31062500498956,
+        "parsed": 4,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.93,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.06,
+            "3": 0.9400000000000001,
+            "4": 0
+          },
+          "confidence": 0.94
+        },
+        "confidence": 0.94,
+        "question": "Summarize the tradeoffs between REST and GraphQL APIs.",
+        "expected_band": 2,
+        "run": 1
+      },
+      {
+        "latency_ms": 267.75916699989466,
+        "parsed": 4,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.93,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.06,
+            "3": 0.94,
+            "4": 0
+          },
+          "confidence": 0.94
+        },
+        "confidence": 0.94,
+        "question": "Summarize the tradeoffs between REST and GraphQL APIs.",
+        "expected_band": 2,
+        "run": 2
+      },
+      {
+        "latency_ms": 292.09645799710415,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 1.62,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0.01,
+            "1": 0.4,
+            "2": 0.55,
+            "3": 0.04,
+            "4": 0
+          },
+          "confidence": 0.62
+        },
+        "confidence": 0.62,
+        "question": "Explain how a hash table resolves key collisions.",
+        "expected_band": 2,
+        "run": 0
+      },
+      {
+        "latency_ms": 382.39304200396873,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 1.59,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0.01,
+            "1": 0.43,
+            "2": 0.53,
+            "3": 0.03,
+            "4": 0
+          },
+          "confidence": 0.6
+        },
+        "confidence": 0.6,
+        "question": "Explain how a hash table resolves key collisions.",
+        "expected_band": 2,
+        "run": 1
+      },
+      {
+        "latency_ms": 742.8115000002435,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 1.62,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0.01,
+            "1": 0.4,
+            "2": 0.55,
+            "3": 0.04,
+            "4": 0
+          },
+          "confidence": 0.62
+        },
+        "confidence": 0.62,
+        "question": "Explain how a hash table resolves key collisions.",
+        "expected_band": 2,
+        "run": 2
+      },
+      {
+        "latency_ms": 441.84862499969313,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.11,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0.01,
+            "1": 0.34,
+            "2": 0.2,
+            "3": 0.45,
+            "4": 0
+          },
+          "confidence": 0.26
+        },
+        "confidence": 0.26,
+        "question": "What's the difference between a process and a thread?",
+        "expected_band": 3,
+        "run": 0
+      },
+      {
+        "latency_ms": 514.4909170048777,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.15,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0.33,
+            "2": 0.18,
+            "3": 0.49,
+            "4": 0
+          },
+          "confidence": 0.29
+        },
+        "confidence": 0.29,
+        "question": "What's the difference between a process and a thread?",
+        "expected_band": 3,
+        "run": 1
+      },
+      {
+        "latency_ms": 374.7687919967575,
+        "parsed": 3,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.07,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0.01,
+            "1": 0.35,
+            "2": 0.2,
+            "3": 0.44,
+            "4": 0
+          },
+          "confidence": 0.23
+        },
+        "confidence": 0.23,
+        "question": "What's the difference between a process and a thread?",
+        "expected_band": 3,
+        "run": 2
+      },
+      {
+        "latency_ms": 449.54791600321187,
+        "parsed": 4,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.88,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.12,
+            "3": 0.88,
+            "4": 0
+          },
+          "confidence": 0.9
+        },
+        "confidence": 0.9,
+        "question": "Compare eventual consistency and strong consistency for a distributed cache, with a concrete failure scenario for each.",
+        "expected_band": 3,
+        "run": 0
+      },
+      {
+        "latency_ms": 302.9091670032358,
+        "parsed": 4,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.88,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.12,
+            "3": 0.88,
+            "4": 0
+          },
+          "confidence": 0.9
+        },
+        "confidence": 0.9,
+        "question": "Compare eventual consistency and strong consistency for a distributed cache, with a concrete failure scenario for each.",
+        "expected_band": 3,
+        "run": 1
+      },
+      {
+        "latency_ms": 523.2726250033011,
+        "parsed": 4,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 2.87,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.12,
+            "3": 0.88,
+            "4": 0
+          },
+          "confidence": 0.89
+        },
+        "confidence": 0.89,
+        "question": "Compare eventual consistency and strong consistency for a distributed cache, with a concrete failure scenario for each.",
+        "expected_band": 3,
+        "run": 2
+      },
+      {
+        "latency_ms": 306.78354199335445,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 3.94,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+            "3": 0.06,
+            "4": 0.94
+          },
+          "confidence": 0.95
+        },
+        "confidence": 0.95,
+        "question": "Design a distributed consensus algorithm that tolerates Byzantine faults with minimal message complexity, and justify the complexity bound.",
+        "expected_band": 5,
+        "run": 0
+      },
+      {
+        "latency_ms": 611.1802500017802,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 3.93,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+            "3": 0.06,
+            "4": 0.9400000000000001
+          },
+          "confidence": 0.94
+        },
+        "confidence": 0.94,
+        "question": "Design a distributed consensus algorithm that tolerates Byzantine faults with minimal message complexity, and justify the complexity bound.",
+        "expected_band": 5,
+        "run": 1
+      },
+      {
+        "latency_ms": 459.1326250010752,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 3.94,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+            "3": 0.06,
+            "4": 0.94
+          },
+          "confidence": 0.95
+        },
+        "confidence": 0.95,
+        "question": "Design a distributed consensus algorithm that tolerates Byzantine faults with minimal message complexity, and justify the complexity bound.",
+        "expected_band": 5,
+        "run": 2
+      },
+      {
+        "latency_ms": 386.2975829979405,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 3.89,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.01,
+            "3": 0.09,
+            "4": 0.9
+          },
+          "confidence": 0.91
+        },
+        "confidence": 0.91,
+        "question": "Prove that the halting problem is undecidable using a diagonalization argument.",
+        "expected_band": 5,
+        "run": 0
+      },
+      {
+        "latency_ms": 506.307999996352,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 3.9,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.01,
+            "3": 0.08,
+            "4": 0.91
+          },
+          "confidence": 0.92
+        },
+        "confidence": 0.92,
+        "question": "Prove that the halting problem is undecidable using a diagonalization argument.",
+        "expected_band": 5,
+        "run": 1
+      },
+      {
+        "latency_ms": 661.0991250054212,
+        "parsed": 5,
+        "parse_ok": true,
+        "raw": {
+          "type": "score",
+          "score": 3.91,
+          "legend": {
+            "0": "Trivial factual lookup, one fact, no reasoning",
+            "1": "Simple, single-step reasoning or a short definition",
+            "2": "Moderate reasoning, a few connected steps",
+            "3": "Substantial multi-step reasoning or comparison",
+            "4": "Deep, complex multi-step reasoning or proof"
+          },
+          "probabilities": {
+            "0": 0,
+            "1": 0,
+            "2": 0.01,
+            "3": 0.08,
+            "4": 0.91
+          },
+          "confidence": 0.92
+        },
+        "confidence": 0.92,
+        "question": "Prove that the halting problem is undecidable using a diagonalization argument.",
+        "expected_band": 5,
+        "run": 2
+      }
+    ]
+  }
+}

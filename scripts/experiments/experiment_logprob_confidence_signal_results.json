@@ -1,0 +1,647 @@
+{
+  "summary": {
+    "confidence_split": 0.9,
+    "high_conf": {
+      "n": 21,
+      "models_unanimous_pct": 23.8,
+      "matches_my_label_pct": 52.4
+    },
+    "low_conf": {
+      "n": 9,
+      "models_unanimous_pct": 11.1,
+      "matches_my_label_pct": 33.3
+    }
+  },
+  "rows": [
+    {
+      "question": "Compare optimistic and pessimistic locking for a database, with a scenario where each fails.",
+      "confidence": 0.39517959388792784,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.2737,
+        "4": 0.3311,
+        "5": 0.3952
+      },
+      "my_label": 3,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 4,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Explain the CAP theorem and give a real system that chooses each side of the tradeoff.",
+      "confidence": 0.5252024239745648,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.186,
+        "4": 0.2888,
+        "5": 0.5252
+      },
+      "my_label": 3,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 3,
+        "fm": 3
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "What is a race condition in concurrent programming?",
+      "confidence": 0.5395898525203068,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0001,
+        "2": 0.4603,
+        "3": 0.5396,
+        "4": 0.0001,
+        "5": 0.0
+      },
+      "my_label": 2,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 2,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 3
+    },
+    {
+      "question": "Explain how a Paxos-based system reaches consensus despite a minority of nodes failing, including the two phases.",
+      "confidence": 0.6786899696116285,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.1696,
+        "4": 0.1517,
+        "5": 0.6787
+      },
+      "my_label": 4,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 3,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 3
+    },
+    {
+      "question": "How many continents are there?",
+      "confidence": 0.6798771522183971,
+      "predicted_band": 4,
+      "dist": {
+        "1": 0.1044,
+        "2": 0.0069,
+        "3": 0.2073,
+        "4": 0.6799,
+        "5": 0.0016
+      },
+      "my_label": 1,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 4,
+        "jev": 1,
+        "fm": 2
+      },
+      "unanimous": false,
+      "distinct_model_answers": 3
+    },
+    {
+      "question": "What's the difference between a process and a thread, and when would you pick one over the other?",
+      "confidence": 0.7688850553395447,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.7689,
+        "4": 0.1411,
+        "5": 0.09
+      },
+      "my_label": 3,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 4,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Describe what a Bloom filter is used for.",
+      "confidence": 0.7994351106324641,
+      "predicted_band": 2,
+      "dist": {
+        "1": 0.0,
+        "2": 0.7994,
+        "3": 0.2006,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "my_label": 2,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 2,
+        "jev": 2,
+        "fm": 2
+      },
+      "unanimous": true,
+      "distinct_model_answers": 1
+    },
+    {
+      "question": "What does the acronym CIDR stand for and what does it do?",
+      "confidence": 0.8108774748973353,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.1891,
+        "3": 0.8109,
+        "4": 0.0001,
+        "5": 0.0
+      },
+      "my_label": 2,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 2,
+        "fm": 2
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Explain how garbage collection generational hypothesis works and why it speeds up collection.",
+      "confidence": 0.8292650550757731,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.8293,
+        "4": 0.1609,
+        "5": 0.0099
+      },
+      "my_label": 3,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 3,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Summarize the tradeoffs between REST and GraphQL APIs.",
+      "confidence": 0.9094815879927272,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.9095,
+        "4": 0.0349,
+        "5": 0.0557
+      },
+      "my_label": 2,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 4,
+        "fm": 3
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Walk through how TLS 1.3's handshake reduces round trips compared to TLS 1.2.",
+      "confidence": 0.9640356621495078,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.964,
+        "4": 0.0334,
+        "5": 0.0025
+      },
+      "my_label": 3,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 4,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Explain the difference between TCP and UDP in one paragraph.",
+      "confidence": 0.9836060640669705,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0164,
+        "3": 0.9836,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "my_label": 2,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 3,
+        "fm": 2
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Explain what idempotency means for an HTTP endpoint.",
+      "confidence": 0.9902284523086905,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0094,
+        "3": 0.9902,
+        "4": 0.0004,
+        "5": 0.0
+      },
+      "my_label": 2,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 2,
+        "fm": 3
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Compare eventual consistency and strong consistency for a distributed cache, with a concrete failure scenario for each.",
+      "confidence": 0.9968098066966252,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0032,
+        "5": 0.9968
+      },
+      "my_label": 3,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 4,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "What's the difference between == and === in JavaScript?",
+      "confidence": 0.9975634135766619,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0006,
+        "3": 0.9976,
+        "4": 0.0017,
+        "5": 0.0001
+      },
+      "my_label": 2,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 2,
+        "fm": 3
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Explain how a B-tree index speeds up range queries versus a hash index, with a concrete example.",
+      "confidence": 0.9980885310283113,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.9981,
+        "4": 0.0019,
+        "5": 0.0001
+      },
+      "my_label": 3,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 4,
+        "fm": 3
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "What year did World War 2 end?",
+      "confidence": 0.9993897218947009,
+      "predicted_band": 1,
+      "dist": {
+        "1": 0.9994,
+        "2": 0.0006,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "my_label": 1,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 1,
+        "jev": 1,
+        "fm": 2
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Derive the time complexity of the Ford-Fulkerson max-flow algorithm and explain why it can be exponential with irrational capacities.",
+      "confidence": 0.9995255796310155,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0004,
+        "5": 0.9995
+      },
+      "my_label": 5,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 4,
+        "fm": 5
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Design a rate limiter for an API and explain the tradeoffs of token bucket vs sliding window.",
+      "confidence": 0.9996754471629443,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0003,
+        "5": 0.9997
+      },
+      "my_label": 3,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 4,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Explain how a hash table resolves key collisions.",
+      "confidence": 0.9997576753194979,
+      "predicted_band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0001,
+        "3": 0.9998,
+        "4": 0.0002,
+        "5": 0.0
+      },
+      "my_label": 2,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 3,
+        "jev": 3,
+        "fm": 4
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Prove that P is closed under union, intersection, and complement, from first principles.",
+      "confidence": 0.99998836257195,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "my_label": 5,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 4,
+        "fm": 5
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Explain how a JIT compiler's inline caching optimizes polymorphic method dispatch, with the deoptimization path.",
+      "confidence": 0.9999914343198363,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "my_label": 4,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 4,
+        "fm": 5
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Design a deduplication system for a stream processor that must handle at-least-once delivery with exactly-once semantics.",
+      "confidence": 0.9999988590868782,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "my_label": 4,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 4,
+        "fm": 5
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Is Python case-sensitive?",
+      "confidence": 0.9999996770959472,
+      "predicted_band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "my_label": 1,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 1,
+        "jev": 1,
+        "fm": 2
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    },
+    {
+      "question": "Design a schema and indexing strategy for a system that must answer 'nearest 10 restaurants' queries at 100k QPS with sub-50ms latency.",
+      "confidence": 0.9999999383838661,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "my_label": 4,
+      "matches_label": false,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 5,
+        "fm": 5
+      },
+      "unanimous": true,
+      "distinct_model_answers": 1
+    },
+    {
+      "question": "Prove that the halting problem is undecidable using a diagonalization argument.",
+      "confidence": 0.999999977511057,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "my_label": 5,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 5,
+        "fm": 5
+      },
+      "unanimous": true,
+      "distinct_model_answers": 1
+    },
+    {
+      "question": "Prove that no comparison-based sorting algorithm can beat O(n log n) worst-case time.",
+      "confidence": 0.9999999838813605,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "my_label": 5,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 5,
+        "fm": 5
+      },
+      "unanimous": true,
+      "distinct_model_answers": 1
+    },
+    {
+      "question": "Design a distributed consensus algorithm that tolerates Byzantine faults with minimal message complexity, and justify the complexity bound.",
+      "confidence": 0.9999999977914551,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "my_label": 5,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 5,
+        "fm": 5
+      },
+      "unanimous": true,
+      "distinct_model_answers": 1
+    },
+    {
+      "question": "Design and prove correctness of a lock-free concurrent queue using compare-and-swap, including the ABA problem's resolution.",
+      "confidence": 0.9999999996613456,
+      "predicted_band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "my_label": 5,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 5,
+        "jev": 5,
+        "fm": 5
+      },
+      "unanimous": true,
+      "distinct_model_answers": 1
+    },
+    {
+      "question": "What is the capital of France?",
+      "confidence": 0.9999999999638878,
+      "predicted_band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "my_label": 1,
+      "matches_label": true,
+      "model_answers": {
+        "qwen3": 1,
+        "jev": 1,
+        "fm": 2
+      },
+      "unanimous": false,
+      "distinct_model_answers": 2
+    }
+  ]
+}

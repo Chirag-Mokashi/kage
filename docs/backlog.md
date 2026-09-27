@@ -12,6 +12,375 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Found 2026-09-27 — routing-confidence investigation: 3 buildable items, 5 dead ends not to re-derive
+
+*Began as "should kage adopt Jev (TypeSafe's non-generative decision model)," became "can kage
+get a calibrated decision signal locally at all." ~5,000 real model calls across 11 throwaway
+scripts in `scripts/experiments/` (each with a `_results.json` beside it). **Zero `src/kage/`
+changes.** The investigation reversed itself four times and one adversarial subagent cold
+review killed five of its claims — so the dead-end list below is the more valuable half of
+this entry. Every number here was computed, not recalled.*
+
+### Buildable — ranked by evidence strength
+
+- [ ] **B1 (one line): `_triage_simple` is non-deterministic in production.** `router.py:85-90`
+  sends `{"model","prompt","stream","think"}` with **no `options` dict at all**, so it runs at
+  Ollama's default sampling. Measured against the real function, 30 trials each:
+  `"implement a function that reverses a string"` routed local **10/30**;
+  `"compare a cat and a dog as a pet"` **28/30**; `"compare a list and a tuple in Python"`
+  **1/30**. Same string, different destination, run to run. Fix is `"options": {"temperature": 0}`.
+  Nothing else in this entry should be built before this.
+- [ ] **B2: the `chat` fall-through answers hard questions locally, unlogged.** `_classify`
+  (`router.py:37`) is a keyword matcher; a meaning-preserving rephrase moves **5 of 30**
+  paraphrase groups to a different task class. 2 of those 5 are harmless
+  (`code`↔`reasoning` both resolve to `claude-opus`), but **3 fall to `chat`** → `_candidates`
+  returns `[]` → `ask.py:54` falls through both branches → **answered by the local 14B with no
+  triage and no audit record**. Worst real case:
+  `"implement a SAT solver with CDCL"` (`code`) vs `"write a SAT solver using CDCL"` (`chat`) —
+  the keyword list has `write a function`/`write a script`/`write a class`, not
+  `write a <anything else>`. Not "a different provider" — *no* provider.
+- [ ] **B3: decision capture is the blocker behind every learning idea.** `ask.py:59-66` writes
+  `auto_downrouted_local` **only on the local branch**; the cloud branch sets `cloud=True` and
+  later emits a generic `"dispatched"` (`ask.py:144`) with no triage marker, indistinguishable
+  from an explicit `--cloud`. Real `~/.kage/audit.jsonl` contains **exactly one**
+  `auto_downrouted_local` record, ever, and it carries no question, no band, no confidence. A
+  calibration set from it today is n=1 with zero features, truncated on the dependent variable.
+  Existing records **cannot** be back-filled — the values were never captured. If built, log
+  P(local), `task_class`, and the threshold in force; the band adds nothing over P(local).
+- [ ] **B4 (research, biggest lever found): is kage over-escalating?** Local answers were judged
+  adequate **79/90 (88%)** — including **13/15 on "hard" reasoning** — while the same sample
+  routes **86.5%** of eligible questions to cloud. Do not act on this yet: the judge was
+  FoundationModels, a *smaller* model grading a larger one, validated only on easy cases, so
+  BAD labels are probably systematically missing at the hard end. Needs a stronger judge first.
+
+### Dead ends — answered, with the reason, so they don't get re-opened
+
+- [x] **Adopt Jev for triage — NO.** 3,000+ calls. Loses on latency (**480.5ms** avg vs Qwen3's
+  **79.6ms**), is **not deterministic** despite being marketed as a decision model (10% flip
+  rate, 3/30 questions; 5/990 parse failures), and requires the network. Wins decisively on
+  *concurrent throughput* only (90-127 rps at a 150-simultaneous burst vs Qwen3's flat ceiling
+  of ~14.6 rps, zero failures either side) — a workload kage does not have. Its one honest
+  advantage was accuracy (**55.9%** band agreement vs Qwen3 46.7%, FM 40.0%) but that was
+  scored against hand-written labels that later proved unreliable, see the methodology note.
+- [x] **Fine-tune a local "Jev-like" decision model — NO, already tried.** Cycle 65 ran a real
+  14B QLoRA: **+28.4pp in-distribution, zero on the target category.** Toolchain
+  (QLoRA→GGUF→Ollama) is proven end to end; the blocker was the *training-data source*, and B3
+  shows it has not moved.
+- [x] **Route on a confidence signal — NO, both flavours failed the only honest test.** Scored
+  against real judged outcomes ("was the local answer BAD"): verbalized band **AUC 0.667**,
+  verbalized −P(local) **0.643**, answer-perplexity `frac_uncertain` **0.554**,
+  −`mean_logprob` **0.555**. 0.5 is a coin flip. Perplexity is indistinguishable from chance.
+  Scope was never large anyway: only **⅓ of questions are eligible** for triage at all
+  (`_local_eligible` gates on `code`/`reasoning`, `router.py:54`) and just **6/89** of those
+  are borderline — ~7% of a third.
+- [x] **Raise `auto_triage_max_simple` 2→3 — NO.** It looked attractive because it tripled local
+  routing (13.5%→43.8%), but that figure describes a hand-built sample that was 100% eligible
+  and ⅓ hard *by construction*, not traffic. And paraphrase-induced route instability **grows
+  with the threshold**: 1/25 groups flip at `max_simple=1`, 3/25 at 2, **5/25 (20%) at 3**.
+- [x] **Use Ollama's `format=` schema-constrained decoding to batch triage fields — NO.**
+  Measured **slower**, not faster: one 4-field schema call **1250.4ms** vs four sequential
+  free-text calls **565ms**. (Reverses an earlier claim made in this same investigation. The
+  single-field case remains untested.)
+
+### Verified facts worth keeping
+
+- [x] **Ollama 0.34.2 exposes `logprobs`/`top_logprobs`** on `/api/generate`, per-token across a
+  full answer, and **returned logprobs are pre-temperature** — `t=1.0`, `t=2.0` and no-options
+  are byte-identical. So measurements taken at `temperature: 0` do describe production. No
+  truncation bias either: all 90 saved distributions have exactly 5 keys summing to 1.0000.
+- [x] **P(local) — probability mass on bands ≤ threshold — is a well-calibrated predictor of
+  what production actually does.** Mean absolute error **0.0477** across 15 questions × 30 real
+  `_triage_simple` calls, and **0/6** saturated controls flipped. It predicts kage's own routing
+  accurately; it does **not** predict correctness (that's the 0.643 above).
+- [x] **FoundationModels is unblocked** (`sudo fm license` agreed 2026-09-23). ~**243ms**/call,
+  **0/990** parse failures, and **fully deterministic with `--greedy`** (0.0 flip rate vs 0.3
+  at default sampling). `fm respond` also has `--schema` and `--tool`, unexplored.
+- [x] **FM-as-judge is a viable cheap cross-family label source** — 10/10 on a validation set
+  including four subtly-wrong answers (backwards mutability claim, `return n * 2` for a parity
+  check, `max(xs[:-1])` off-by-one). **Must be validated per domain**, not once on easy cases;
+  see B4 for why that caveat is load-bearing.
+
+### Methodology note — the mistake that produced three wrong conclusions
+
+- [x] **Scoring a signal against labels of the same construct rigs the test.** P(local) is
+  derived from the model's own difficulty rating; the labels it was first scored against were
+  hand-written *difficulty* labels. It returned **AUC 1.000** (hard-vs-simple) and **0.982**
+  (medium-vs-simple) — and **0.643** against real outcomes. That gap *is* the artifact. A
+  perfect AUC should be read as a bug in the experiment, not a win. Recorded in memory as
+  [[feedback_proxy_target_must_not_share_construct]]; sibling of
+  [[feedback_validate_the_instrument_before_diagnosing]] — that one is about the instrument,
+  this one is about the target.
+
+---
+
+## Found 2026-09-22 — Travel Mode's fallback fired FOR REAL, unattended, at the university
+
+*The live test that had been blocked since Cycle 72 shipped. Not staged: Travel Mode was
+switched on before leaving, the Mac hit a genuine outage on campus, and the watchdog acted on
+its own. Log read directly from `~/.kage/state/travelmode/watchdog.log`, not recalled.*
+
+```
+17:32:03  Travel Mode activated
+18:01:45  probe failed (consecutive=2) -> joining fallback network: Pixel
+18:02:25  fallback join to Pixel did not restore internet
+          ... 5 attempts total, each re-probed, each honestly reported failed ...
+18:12:46  fallback join succeeded -- now on Pixel
+18:30:22  probe failed (consecutive=1)        <- still intermittent AFTER the join
+```
+
+- [x] **The re-probe design is validated in the field.** Five consecutive joins reported
+  *"did not restore internet."* `networksetup -setairportnetwork` prints failure and exits 0
+  regardless — so an implementation that trusted its exit code would have claimed success five
+  times and stopped trying. **This is the single design decision Cycle 72 was least able to
+  prove by selfcheck, and it is now proven by a real outage.** Same family as
+  [[feedback_validate_the_instrument_before_diagnosing]]: the tool lies, the re-probe catches it.
+- [x] **SHARPENED the same day, and this is the stronger claim: `networksetup
+  -setairportnetwork` is unreliable in BOTH directions, not just one.** The known behaviour was
+  "prints failure and exits 0 regardless." At 20:59, rejoining the home SSID from the hotspot,
+  it printed the opposite error — twice:
+  ```
+  Failed to join network <HOME_SSID>.
+  Error: -3900  The operation couldn't be completed. tmpErr
+  ```
+  **The join had in fact succeeded.** The immediate re-probe read `SSID: <HOME_SSID>`,
+  `IP: 192.0.2.10`, 0% packet loss. So the command emits failure text on success *and*
+  success-shaped exit codes on failure — **its output is uncorrelated with reality in either
+  direction, and the re-probe is the only trustworthy signal.** Anyone tempted to "improve"
+  the watchdog by parsing this command's stderr for error strings would be building on sand;
+  the current design (ignore output entirely, re-probe the network) is correct and should not
+  be softened.
+- [ ] **NEW behavioural finding, unobtainable from selfchecks: the join needed SIX attempts
+  across ~11 minutes.** Nobody knew a successful fallback would take that long or that many
+  tries. The current retry loop happens to survive it, but the *cause* is unknown — candidates
+  are Pixel hotspot wake latency, DHCP lease timing, or the phone's radio still settling.
+  Worth identifying, because an 11-minute recovery is a very different product than the
+  "joins the hotspot" the cycle doc describes, and any future timeout/backoff tuning would be
+  guessing without it.
+- [ ] **The join succeeded and connectivity was still intermittent afterwards**
+  (`18:30:22 probe failed`). So "on the hotspot" is not the same as "online." The log ends
+  there only because Travel Mode was switched off manually at 20:59 on returning to the desk.
+- [ ] **`net-guard` was NOT INSTALLED during the event** — confirmed live (`net-guard: NOT
+  INSTALLED`). This is the sharp one: `scripts/net-guard.sh` exists **specifically** because
+  Cycle 72's originating failure was at a university class and *"what the Mac did during the
+  class cannot be recovered after the fact — the failure left no record of its own."* The
+  recorder built for this exact scenario was switched off during a rerun of that exact
+  scenario. The watchdog's own log saved the day here; net-guard would have added the
+  per-probe SSID/gateway detail that would answer the six-attempt question above.
+- [x] **GOTCHA, and kage already gets it right: `networksetup -getairportnetwork en0` returns
+  "You are not associated with an AirPort network" while genuinely associated and online**
+  (observed on `NUwave-guest`, with a working default route and 16ms pings). The reliable read
+  is `ioreg -l -n AirPortDriver | grep IO80211SSID`, which returned `NUwave-guest` correctly.
+  **Both `away-mode.sh:51` and `net-guard.sh:10` already use the `ioreg` method** — verified,
+  not assumed. So no kage code is affected; the false reading came from an ad-hoc diagnostic.
+  Recorded so nobody "fixes" a script toward the broken tool later. Belongs in
+  `docs/device-vivobook-connectivity.md`'s sibling for this Mac, whenever that exists.
+- [ ] **Cycle 72's known problem #2 was live the whole time and is still unfixed.** On campus
+  the Mac sat at `10.101.146.143`, and on the hotspot at `172.21.82.229`; `authorized_keys`
+  accepts only `from="192.0.2.0/24"`, so the phone button/tile could not reach the Mac in
+  either state — i.e. **remote control is unavailable exactly when the fallback matters most**,
+  which is what Slice 2 exists to fix and why it is still deliberately held (security-critical,
+  touches `from=`). Second real-world confirmation, after the 2026-09-16 guest-Wi-Fi case.
+- [ ] **The return trip is manual by design and that cost real cellular data.** Back at the
+  desk, the Mac stayed on the Pixel hotspot with home Wi-Fi in range and would not return on
+  its own. Deliberate (only one network was in range when Slice 1 was built), but now that a
+  real round trip has happened it is worth deciding whether "prefer a known-good home SSID
+  when it reappears" is Slice 5 or stays manual forever.
+
+---
+
+## Idea 2026-09-22 — the cockpit as an ever-changing widget hub, and the widget-generation pipeline behind it (not planned)
+
+*Chirag's framing: instead of one monolithic cockpit, design small windows — widgets that
+dock into the cockpit magnetically and pop out when wanted — so only what's needed right now
+stays open. **The stated payoff is not the UI**: it is that once the widget contract exists,
+generating widgets becomes a pipeline agents can run, and he can focus elsewhere. That
+reframe is what makes this worth recording — a cockpit redesign alone would fail
+[[feedback_ux_is_not_differentiator]]; a generation pipeline is core engine mechanics.
+Web research run 2026-09-21/22, sources in-line below. **Nothing decided, nothing sized —
+the one cheap measurement that would size it has not been run.***
+
+### Mechanism research — what's ruled in and out, with reasons
+
+- [x] **Document Picture-in-Picture is ruled OUT as the hub mechanism.** It pops arbitrary
+  DOM into an always-on-top window and is now in Chromium *and* Firefox 151 — but it permits
+  **exactly one PiP window globally**, across all pages and extensions; opening a second
+  closes the first. Platform-level, inherited from OS PiP behaviour. Still viable for one
+  narrow thing: a single "pin this panel while I work" affordance. Not the architecture.
+- [ ] **Dockview** (`dockview.dev`) is literally this vision off the shelf — zero-dependency,
+  MIT, with tabs, groups, splitviews, floating panels **and popout windows** (drag out to an
+  OS window, drag back, re-dock). **The tension:** it's a TypeScript engine assuming a build
+  step, and `cockpit.html` is deliberately one hand-rolled file with no npm/bundler. Adopting
+  it means kage grows a frontend toolchain — a far bigger commitment than the feature alone
+  justifies.
+- [ ] **Gridstack.js** is the ponytail-shaped alternative: ~10KB min+gzip, zero deps, pure
+  vanilla JS, MIT, purpose-built for widget grids with drag/resize/**layout persistence**,
+  drops in via one `<script>` tag. Does in-grid magnetic snapping; does **not** do
+  pop-out-to-OS-window. The real fork is this vs. Dockview, and it is a toolchain decision
+  disguised as a library decision.
+- [x] **Don't lean on macOS for the "magnetic" feel.** Apple's native tiling is the weak link
+  — slower snap response than Windows 11, visible margins, no clean centre when tiling four
+  on an ultrawide, which is why Rectangle/Magnet still exist. A design where widgets are OS
+  windows and macOS supplies the snapping inherits that sluggishness *and* behaves
+  differently on the Vivobook (Windows 11 snapping is better). **In-app docking performs
+  identically on both machines and depends on no OS behaviour** — that argues for the
+  cockpit owning its own grid, with OS windows as an escape hatch, not the foundation.
+- [x] **Window Management API** (`getScreenDetails()`, precise multi-screen placement) is
+  Chromium-only and explicitly **not Baseline** — Firefox/Safari absent, popup blockers still
+  apply, needs a user gesture. Fine in practice (both surfaces are Chrome/Edge), but it is a
+  Chromium-only nicety, never something to build the contract on.
+- [x] **Precedent gotcha worth stealing from VS Code:** its floating editor windows behave
+  exactly as described (drag tab out → floats; drag to the main window's edge → snaps back),
+  and its known failure is that **aux-window layout is not preserved across restart** —
+  floated windows return as tabs. If layout persistence matters, that is the part everyone
+  gets wrong.
+
+### The keystone, if this is ever built
+
+- [ ] **Make `reaches_network` a REQUIRED, fail-closed field in the widget manifest** — no
+  default, missing field means the widget refuses to register. A widget would be roughly
+  `{id, endpoint, reaches_network, render}`, registered through a **closed** dispatch dict,
+  the pattern Cycle 61's `_VIEW_HANDLERS` already set (never `getattr`, never
+  string-to-attribute — that was a security decision). This single requirement does three
+  things at once: it solves Cycle 76's D6 problem *structurally* instead of case-by-case; it
+  applies Cycle 75's own hard-won lesson (default to `unknown`, **never** to `local`) at the
+  registry level; and it makes it impossible for an **agent-generated** widget to lie by
+  omission — a forgotten field yields a widget that doesn't run, not one that silently claims
+  your data stayed home.
+- [ ] **Agent-generated widgets are a new trust boundary, and it must be designed in from the
+  start.** A widget is code rendered inside the cockpit, and the cockpit can reach
+  `POST /v1/agent` — which is precisely why Cycle 48 added the CSP. So the pipeline needs a
+  schema each generated widget validates against plus an approval step before it goes live.
+  Same HITL shape kage already uses everywhere, so not new machinery — but retrofitting it
+  after the first agent writes a working widget is the wrong order.
+- [x] **Naive `?widget=<name>` + CSS-hiding is the trap, not the shortcut — CONCLUSION HOLDS,
+  BUT THE STATED MECHANISM WAS WRONG TWICE. Corrected 2026-09-24 by independent
+  re-derivation.** The record of both errors is kept deliberately, because the second one is
+  the instructive one:
+  - *v1 (wrong):* "`fetchAll()` polls every 60s, so every widget window polls **everything** —
+    N× full poll load." Taken from CLAUDE.md's phrasing, never checked against the code.
+  - *v2 (also wrong, in the opposite direction):* "`fetchAll()` only fetches 4 quota endpoints,
+    so the trap is much **smaller** than stated." True about `fetchAll`, false as a conclusion.
+  - *v3 (verified):* **every panel is a bare IIFE that fetches unconditionally at parse time,
+    with no visibility gate.** Hiding all but one panel with CSS therefore saves **zero**
+    network: **18 fetches still fire at load** (moving-line 834, providers 1169, warm+today
+    via `apply()` 1343, `fetchAll`×4, openrouter 1543, claude-usage 1624, status 1654, monitor
+    digest/activity/observations 1683/1691/1707, scout 1845, wall-integrity 1879, queue 2264,
+    learn 2362, status+sparkline 2848/2867), plus all 3 persistent timers. Only
+    doctor/audit/sessions are click-deferred. **Real per-page fixed cost: 18 requests + 3
+    timers.** So the trap is real and larger than v2 claimed, for a reason neither v1 nor v2
+    identified.
+  - **The durable lesson:** v2 "corrected" v1 by checking one function and generalising from
+    it. Checking the *named* thing and inferring the rest is the same failure as not checking
+    at all — it just feels rigorous. Cf.
+    [[feedback_validate_the_instrument_before_diagnosing]] and
+    [[feedback_repo_history_claims_are_computed]].
+- [ ] **PREREQUISITE SLICE, independently valuable: panels need lazy / visibility-gated init.**
+  Because panels self-fetch at parse, *any* widget scheme inherits the full 18-request cost
+  until this changes. Gating panel init on visibility is worth doing on its own merits (faster
+  cockpit load, less `kage serve` load, fewer redundant calls — `/kage/status` and
+  `/kage/openrouter-usage` are each fetched **twice** by unrelated panels today) and is a hard
+  precondition for widgets being cheap. Do this before choosing any layout library.
+
+### The sizing measurement — RUN 2026-09-24, independently re-derived
+
+*First pass was done by the session itself and got 4 of 6 counts wrong; the numbers below are
+a subagent's independent re-derivation, which re-ran every grep rather than trusting the
+first pass. Treat the first-pass numbers as void.*
+
+- [x] **Backend: 22 read functions** (`^(async )?def (get|list)_`), 21 of them actually
+  fetched by the cockpit — near 1:1, so the backend genuinely is close to
+  one-endpoint-per-concern. *(The first pass said 21, missing `async def get_today()` at
+  `webapi.py:938` because the regex was anchored on `^def ` — and the missed one turned out
+  to be the **most composite endpoint in the cockpit**.)* Total distinct URLs including
+  writes: **35**, not the 25 a literal-string grep reports (9 POSTs go through variable URLs).
+- [x] **"Panels share no composite reads" was FALSE. Four real composites:**
+  - **`/kage/today` feeds 4 surfaces** — `morning-brief`, `today-events`, `todo-list`, and it
+    calls `window.refreshTodayCount()` which counts `#today-events .tev` **DOM nodes** to set
+    a *topbar* counter. Data → DOM → a different panel.
+  - **`/kage/queue` writes ~10 element ids across 3 surfaces** — drawer body, topbar
+    `qbadge`, and the `wq-*` summary. The file's own comment says the counts are DOM-derived
+    **on purpose** so they cannot disagree; splitting it re-opens the bug that comment guards.
+  - **`/kage/status` is fetched twice** by two unrelated panels (monitor toggle 1654, footer
+    vitals 2848); **`/kage/openrouter-usage` is fetched twice** (fetchAll 1434, standalone
+    1543).
+  - **Inverse composite:** the model-limits panel needs **4 endpoints merged** via
+    `build_quota_map`.
+- [x] **Frontend structure:** 54 `function name(` declarations / **52 unique names** (first
+  pass said 43), 26 distinct `innerHTML` targets (first pass said ~20), 89 `getElementById`
+  calls. Typical panel pattern **confirmed**: `fetch → string-concat HTML → assign to a
+  hardcoded id`, with the element captured in IIFE closure scope rather than passed in.
+- [x] **The transform is mechanical for ~two-thirds of panels and a genuine design problem
+  for the rest — and the hard ones are hard for a reason no `render(data)` refactor touches:
+  shared mutable identity state and cross-panel DOM writes.**
+  - *Mechanical (single endpoint → single container, no outside state):* monitor activity
+    (1691), monitor observations (1707), cloud sparkline (2867), openrouter line (1543),
+    monitor digest strip (1683), wall-integrity (1861). For these, `render(data) -> element`
+    is close to a rename.
+  - *Already nearly there:* the **Scout drawer (1724-1846)** already separates `fetchScout()`
+    from `render(d)` — the one panel that shows the target shape.
+  - *Genuinely hard:* the **context IIFE (1195-1344)** is the worst — `ID`/`curId`/`curProj`
+    are module-scope mutable state, `apply()` fans out to three renderers and mutates
+    `document.documentElement` CSS vars and `body` classes, and `renderTodayLive`'s
+    stale-response guard (`if (identity !== curId) return`) *depends* on that shared variable.
+    Also hard: **queue** (2143, the deliberate DOM-derived counts above), **claude-usage**
+    (1570, re-renders on a `kage:win` CustomEvent dispatched by the *model-limits* panel — its
+    input control lives in another widget), **model-limits** (1347, 190 lines, four kinds of
+    module state, two post-render DOM re-query passes), and **today** (1251, inseparable from
+    the context IIFE and writes a counter into a different panel).
+- [ ] **Therefore the real first decision is not a library — it is: where does identity/project
+  state live once panels are independent?** Every hard panel above traces back to that one
+  question, and it is the same axis as kage's identity wall (Cycles 61/66 already had to
+  answer a version of it for screen-context reads). Settle it before any widget boundary is
+  drawn; a layout library chosen first would simply encode the wrong answer.
+
+### Rollout discipline — Chirag's staging, recorded 2026-09-25
+
+*His framing, and the ordering is deliberate: the first widget is built **the normal way, by
+hand, end to end**, specifically so the process is understood before anything is automated.
+That first pass is a **recorded session** — not a script to replay literally, but the
+reference for what clarifying, checking and approving actually look like in this pipeline.*
+
+- [ ] **Stage 1 — one widget, fully manual.** Built through the normal 7-step gate, nothing
+  automated. Purpose is to learn the testing process, not to ship a widget fast. Pick
+  something **small but genuinely essential** — the point is that it earns its place, so the
+  exercise isn't throwaway.
+- [ ] **Stage 2 — 2-3 manual test runs**, only after Chirag explicitly says go ahead. These
+  establish what "normal" looks like: how many corrections, which failure modes, how long.
+- [ ] **Stage 3 — automate ONE widget at a time.** Never a batch. Each automated run is
+  compared against the Stage 2 baseline.
+- [ ] **Stage 4 — a queue of widgets actually wanted**, worked through one at a time, with the
+  workflow adjusted from what Stages 2-3 taught.
+
+**The second purpose, which is arguably the bigger one: this pipeline is a measurement
+instrument.** Chirag's stated intent is to learn, quickly and concretely, what local (Qwen3
+14B) can really do, where Claude's limits bite, and how Opus behaves — *"a check on
+everything."* The widget pipeline is a good instrument for that precisely because each unit
+is small, self-contained, and objectively gradeable (does it parse, is it idempotent, does it
+escape, does it invent fields).
+
+- [ ] **RECOMMENDATION on when to design the measurement side — capture now, analyse later,
+  and the reason is not enthusiasm: the manual runs are the only chance to record the
+  baseline.** Stages 1-2 *are* the control group. If instrumentation is added after them,
+  automated runs get compared against nothing, and the most valuable comparison in the whole
+  exercise is gone. So record minimally from the very first manual widget (the dispatch text,
+  the raw output, each correction and why, wall-clock, which model) and defer *all* analysis.
+  This is [[feedback_future_proof_decisions]] applied literally — leave the seam, don't build
+  the reporting.
+- [ ] **Do NOT build a new measurement store — the instrument already exists.**
+  `kage remember --project kage-corrections` is already the mandated log for every cloud
+  correction of local output, `kage learn` already distils it via ProTeGi, and
+  `claude_usage.get_correction_rates()` (Cycle 67) already computes per-model correction
+  rates with an `insufficient_data` floor. A widget pipeline that writes its corrections into
+  that existing log feeds an analysis layer that is **already built and currently starved of
+  data**. That is the cheapest possible version of "draw as much information as possible from
+  it," and it needs no new schema.
+- [ ] **Open, deliberately not decided:** whether widget-pipeline corrections should be
+  tagged distinctly within `kage-corrections` (e.g. a sub-project) so widget-generation
+  reliability can be measured separately from general code-generation reliability. Cheap to
+  add at the start, expensive to backfill. Worth deciding before Stage 1, not after.
+
+---
+
 ## Found 2026-09-20 — arm identity/permission enforcement gets rebuilt per-arm, or skipped, every time
 
 *Found while cold-reviewing `docs/cycle-76-vivobook-arm.md` (round 2). Confirmed by reading
@@ -155,12 +524,16 @@ why it was left.*
   block, so a directive *appended* to the file is silently scoped to administrators only — the
   edit must be made **in place, above** that block. Key auth from the Mac is already proven
   working, and Chirag sits at the machine, so a mistake is recoverable.
-- [ ] **Travel Mode's network join has never run for real.** Cycle 72 Slice 1 is verified by
+- [x] ~~**Travel Mode's network join has never run for real.**~~ **RAN FOR REAL 2026-09-22 —
+  see the dedicated entry at the top of this file for the log and the three findings.** The
+  fallback fired unattended at a Northeastern campus session, attempted the Pixel join **six
+  times across ~11 minutes**, correctly reported the first five as *"did not restore
+  internet"*, and succeeded on the sixth. The re-probe design is now **validated in the field,
+  not just by selfcheck**: `networksetup -setairportnetwork` returned success-shaped output on
+  every one of those five failures, so a version trusting its exit code would have declared
+  victory five times. Original note kept below for the record. Cycle 72 Slice 1 was verified by
   selfcheck only (13/13, including both join-outcome branches via a call-counting fake `ping`).
-  A live test needs two networks in range and the deciding session had one. Until then, the
-  *mechanism* is proven and the *behaviour against real hardware* is not — the distinction
-  matters here because `networksetup -setairportnetwork` is known to print failure and exit 0
-  regardless, which is why the watchdog re-probes rather than trusting it.
+  A live test needed two networks in range and the deciding session had one.
 - [ ] **Cycle 72 Slices 2, 3 and 4 are not started.** Slice 2 (making the phone button work off
   home Wi-Fi) is **security-critical** — it touches `authorized_keys`/`from=` — and was
   explicitly held until Slice 1 is proven live. Slice 3 needs a phone-side setting change

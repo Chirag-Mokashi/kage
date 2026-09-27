@@ -1,0 +1,4212 @@
+{
+  "num_predict": 600,
+  "rows": [
+    {
+      "question": "refactor this to a list comprehension: result = []; for x in items: result.append(x*2)",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.18611,
+        "3": 0.81362,
+        "4": 0.00027,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.18611,
+        "3": 0.99973
+      },
+      "mean_logprob": -0.01876664756775123,
+      "frac_uncertain": 0.0,
+      "n_tokens": 30,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's the refactored version using a list comprehension:\n\n```python\nresult = [x * 2 for x in items]\n```"
+    },
+    {
+      "question": "write a unit test for a function that returns the sum of two integers",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 0.01165,
+        "2": 0.97209,
+        "3": 0.01626,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.01165,
+        "2": 0.98374,
+        "3": 1.0
+      },
+      "mean_logprob": -0.06851967418266783,
+      "frac_uncertain": 0.04142011834319527,
+      "n_tokens": 338,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a simple unit test for a function that returns the sum of two integers. I'll use Python and the `unittest` framework, which is standard in Python for writing unit tests.\n\n### Example Func"
+    },
+    {
+      "question": "fix this error: NameError: name 'foo' is not defined",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 2e-05,
+        "2": 0.00277,
+        "3": 0.99182,
+        "4": 0.00533,
+        "5": 6e-05
+      },
+      "p_local": {
+        "1": 2e-05,
+        "2": 0.00279,
+        "3": 0.99461
+      },
+      "mean_logprob": -0.17233487432861033,
+      "frac_uncertain": 0.143646408839779,
+      "n_tokens": 362,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The error `NameError: name 'foo' is not defined` means that Python is trying to use a variable or function named `foo`, but it hasn't been defined anywhere in your code.\n\n### How to Fix It\n\nTo fix thi"
+    },
+    {
+      "question": "implement a function that reverses a string",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 1e-05,
+        "2": 0.33834,
+        "3": 0.66159,
+        "4": 6e-05,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1e-05,
+        "2": 0.33835,
+        "3": 0.99994
+      },
+      "mean_logprob": -0.059333007488162746,
+      "frac_uncertain": 0.035398230088495575,
+      "n_tokens": 113,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a simple Python function that reverses a string:\n\n```python\ndef reverse_string(s):\n    return s[::-1]\n```\n\n### Example usage:\n\n```python\noriginal = \"hello\"\nreversed_str = reverse_string(o"
+    },
+    {
+      "question": "implement a function that checks if a number is even",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "mean_logprob": -0.044324428503509296,
+      "frac_uncertain": 0.031446540880503145,
+      "n_tokens": 159,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a simple Python function that checks if a number is even:\n\n```python\ndef is_even(number):\n    return number % 2 == 0\n```\n\n### How it works:\n- The function takes a single argument `number`"
+    },
+    {
+      "question": "fix the bug where my list index is out of range on the last element",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 4e-05,
+        "3": 0.34241,
+        "4": 0.16337,
+        "5": 0.49418
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 4e-05,
+        "3": 0.34245
+      },
+      "mean_logprob": -0.16036032619568852,
+      "frac_uncertain": 0.13445378151260504,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The error **\"list index out of range\"** typically occurs when you're trying to access an index in a list that doesn't exist. This is most commonly due to an off-by-one error in your loop or indexing l"
+    },
+    {
+      "question": "write a script that prints hello world",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "mean_logprob": -0.04754804180878605,
+      "frac_uncertain": 0.033783783783783786,
+      "n_tokens": 148,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a simple script that prints \"Hello, World!\" in Python:\n\n```python\n# hello_world.py\n\nprint(\"Hello, World!\")\n```\n\n### How to Run It:\n\n1. Open a text editor (like Notepad, VS Code, or any Py"
+    },
+    {
+      "question": "implement a function to find the max of a list",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 0.04796,
+        "2": 0.93307,
+        "3": 0.01897,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.04796,
+        "2": 0.98103,
+        "3": 1.0
+      },
+      "mean_logprob": -0.07387985452265525,
+      "frac_uncertain": 0.057692307692307696,
+      "n_tokens": 208,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a simple Python function to find the maximum value in a list:\n\n```python\ndef find_max(lst):\n    if not lst:\n        return None  # Return None if the list is empty\n    max_val = lst[0]\n  "
+    },
+    {
+      "question": "refactor this to use f-strings instead of string concatenation",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00863,
+        "3": 0.98251,
+        "4": 0.00638,
+        "5": 0.00248
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00863,
+        "3": 0.99114
+      },
+      "mean_logprob": -0.03408079040864701,
+      "frac_uncertain": 0.0,
+      "n_tokens": 24,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Sure! Please provide the code you'd like me to refactor using **f-strings** instead of string concatenation."
+    },
+    {
+      "question": "write a class that stores a name and an age",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 0.78175,
+        "2": 0.21777,
+        "3": 0.00047,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.78175,
+        "2": 0.99953,
+        "3": 1.0
+      },
+      "mean_logprob": -0.052644126224789256,
+      "frac_uncertain": 0.039735099337748346,
+      "n_tokens": 302,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a simple Python class that stores a person's **name** and **age**:\n\n```python\nclass Person:\n    def __init__(self, name, age):\n        self.name = name\n        self.age = age\n\n    def get"
+    },
+    {
+      "question": "fix this error: IndentationError: unexpected indent",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 6e-05,
+        "2": 0.00313,
+        "3": 0.99162,
+        "4": 0.00514,
+        "5": 4e-05
+      },
+      "p_local": {
+        "1": 6e-05,
+        "2": 0.00319,
+        "3": 0.99481
+      },
+      "mean_logprob": -0.1865939930578135,
+      "frac_uncertain": 0.13392857142857142,
+      "n_tokens": 336,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The `IndentationError: unexpected indent` error in Python occurs when the indentation of your code is inconsistent or incorrect. Python uses indentation to define the structure of the code (like block"
+    },
+    {
+      "question": "write a unit test with pytest for a divide function",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 2e-05,
+        "3": 0.97781,
+        "4": 0.01106,
+        "5": 0.01111
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 2e-05,
+        "3": 0.97783
+      },
+      "mean_logprob": -0.12115056166739935,
+      "frac_uncertain": 0.08902077151335312,
+      "n_tokens": 337,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a simple example of how to write a unit test using **pytest** for a `divide` function.\n\n---\n\n### \u2705 Step 1: Define the `divide` function\n\nLet's say you have a function like this:\n\n```pytho"
+    },
+    {
+      "question": "implement a function that counts vowels in a string",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.39691,
+        "3": 0.60309,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.39691,
+        "3": 1.0
+      },
+      "mean_logprob": -0.06473442334281383,
+      "frac_uncertain": 0.03365384615384615,
+      "n_tokens": 208,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a Python function that counts the number of vowels in a given string:\n\n```python\ndef count_vowels(s):\n    # Define the vowels\n    vowels = \"aeiouAEIOU\"\n    # Initialize a counter\n    coun"
+    },
+    {
+      "question": "debug why my for loop runs one extra time than expected",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 7e-05,
+        "3": 0.75819,
+        "4": 0.05837,
+        "5": 0.18337
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 7e-05,
+        "3": 0.75825
+      },
+      "mean_logprob": -0.22318807228655882,
+      "frac_uncertain": 0.20168067226890757,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "When a `for` loop runs **one extra time** than expected, it's usually due to an **off-by-one error** in the loop's **range** or **condition**. Let's go through the most common causes and how to debug "
+    },
+    {
+      "question": "refactor this nested if statement into a single condition",
+      "stratum": "code_simple",
+      "difficulty": "simple",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 8e-05,
+        "3": 0.94893,
+        "4": 0.04684,
+        "5": 0.00415
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 8e-05,
+        "3": 0.94901
+      },
+      "mean_logprob": -0.03879510824308021,
+      "frac_uncertain": 0.0,
+      "n_tokens": 21,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Sure! Please provide the nested `if` statement you'd like me to refactor into a single condition."
+    },
+    {
+      "question": "implement a function that merges two sorted lists in linear time",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.06279,
+        "4": 0.01016,
+        "5": 0.92705
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.06279
+      },
+      "mean_logprob": -0.10332038719062521,
+      "frac_uncertain": 0.08776595744680851,
+      "n_tokens": 376,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "To merge two sorted lists in **linear time**, you can use a **two-pointer technique**. This is similar to the **merge step** in the **merge sort** algorithm.\n\n### \u2705 Time Complexity: **O(n + m)**  \nWhe"
+    },
+    {
+      "question": "write a class that implements an LRU cache with get and put",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.04371007266433987,
+      "frac_uncertain": 0.02847571189279732,
+      "n_tokens": 597,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Here's a Python implementation of an **LRU (Least Recently Used) Cache** using a class with `get` and `put` methods. This implementation uses a combination of a **dictionary** for fast lookups and a *"
+    },
+    {
+      "question": "refactor this recursive fibonacci to use memoization",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.34598,
+        "4": 0.32798,
+        "5": 0.32604
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.34598
+      },
+      "mean_logprob": -0.09607682439982074,
+      "frac_uncertain": 0.07506053268765134,
+      "n_tokens": 413,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's how you can refactor a **recursive Fibonacci** function to use **memoization** for better performance.\n\n---\n\n### \u2705 **Original Recursive Fibonacci (Inefficient)**\n\n```python\ndef fibonacci("
+    },
+    {
+      "question": "debug a race condition where two threads increment a shared counter",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.19774,
+        "4": 0.11351,
+        "5": 0.68875
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.19774
+      },
+      "mean_logprob": -0.20080214149636708,
+      "frac_uncertain": 0.18057921635434412,
+      "n_tokens": 587,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "A **race condition** occurs when two or more threads access shared data concurrently, and the outcome depends on the order of execution. In your case, if two threads are incrementing a shared counter "
+    },
+    {
+      "question": "implement a binary search that handles duplicate values correctly",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00205,
+        "4": 0.0128,
+        "5": 0.98516
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00205
+      },
+      "mean_logprob": -0.0663228602163675,
+      "frac_uncertain": 0.048986486486486486,
+      "n_tokens": 592,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "To implement a **binary search** that **handles duplicate values correctly**, you need to decide what kind of result you want when duplicates are present. Common scenarios include:\n\n1. **Finding any o"
+    },
+    {
+      "question": "write a unit test suite covering edge cases for a date parser",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.11071413571556765,
+      "frac_uncertain": 0.09380234505862646,
+      "n_tokens": 597,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Here's a **unit test suite** for a **date parser**, written in **Python** using the **`unittest`** framework. This test suite covers **edge cases** such as:\n\n- Invalid date formats\n- Leap years\n- Time"
+    },
+    {
+      "question": "fix the bug where my pagination skips the last page of results",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00024,
+        "4": 0.00031,
+        "5": 0.99945
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00024
+      },
+      "mean_logprob": -0.25384126517119926,
+      "frac_uncertain": 0.22297297297297297,
+      "n_tokens": 592,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "When your pagination **skips the last page of results**, it's typically due to an **incorrect calculation of the total number of pages** or **incorrect handling of the offset and limit** in your query"
+    },
+    {
+      "question": "implement a decorator that retries a function three times on exception",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 4,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.06652,
+        "4": 0.82556,
+        "5": 0.10792
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.06652
+      },
+      "mean_logprob": -0.11339250767401544,
+      "frac_uncertain": 0.09382151029748284,
+      "n_tokens": 437,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Here's a Python decorator that retries a function up to three times if an exception occurs:\n\n```python\nimport time\n\ndef retry(max_retries=3, delay=1):\n    def decorator(func):\n        def wrapper(*arg"
+    },
+    {
+      "question": "refactor this module to remove a circular import",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 1e-05,
+        "4": 2e-05,
+        "5": 0.99997
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 1e-05
+      },
+      "mean_logprob": -0.23670590195420285,
+      "frac_uncertain": 0.18518518518518517,
+      "n_tokens": 27,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Sure! Please provide the code for the module you're referring to, and I'll help you refactor it to remove the circular import."
+    },
+    {
+      "question": "implement a function that flattens an arbitrarily nested list",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.10035961414593218,
+      "frac_uncertain": 0.08540925266903915,
+      "n_tokens": 281,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a Python function that flattens an arbitrarily nested list (i.e., a list that may contain other lists, which may contain more lists, and so on):\n\n```python\ndef flatten(nested_list):\n    \""
+    },
+    {
+      "question": "implement a context manager that times a block of code",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.96981,
+        "4": 0.02911,
+        "5": 0.00108
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.96981
+      },
+      "mean_logprob": -0.10051534445291209,
+      "frac_uncertain": 0.07751937984496124,
+      "n_tokens": 387,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a simple implementation of a **context manager** in Python that **times a block of code** using the `time` module.\n\n### \u2705 Example: `Timer` Context Manager\n\n```python\nimport time\n\nclass Ti"
+    },
+    {
+      "question": "debug why my async function returns a coroutine instead of a value",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0796,
+        "4": 0.13887,
+        "5": 0.78153
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0796
+      },
+      "mean_logprob": -0.1863845391247209,
+      "frac_uncertain": 0.14897260273972604,
+      "n_tokens": 584,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "When an `async` function returns a coroutine instead of a value, it's typically because you're **not awaiting** the coroutine properly. Let's break this down and explain why this happens and how to fi"
+    },
+    {
+      "question": "write a class that implements a thread-safe bounded queue",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.10779791502387016,
+      "frac_uncertain": 0.08739495798319327,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Here's a Python implementation of a **thread-safe bounded queue** using the `threading` module. This queue supports `put` and `get` operations and ensures that threads are blocked when the queue is fu"
+    },
+    {
+      "question": "implement a function that parses a CSV line with quoted commas",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00236,
+        "4": 0.26882,
+        "5": 0.72882
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00236
+      },
+      "mean_logprob": -0.16253705052740863,
+      "frac_uncertain": 0.1465863453815261,
+      "n_tokens": 498,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Parsing a CSV line that contains **quoted commas** (i.e., commas that are inside quotes and should not be treated as field separators) requires careful handling of the quotes and commas.\n\nHere's a Pyt"
+    },
+    {
+      "question": "fix this error: RecursionError maximum recursion depth exceeded",
+      "stratum": "code_medium",
+      "difficulty": "medium",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00941,
+        "4": 0.00058,
+        "5": 0.99001
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00941
+      },
+      "mean_logprob": -0.17791126630823095,
+      "frac_uncertain": 0.13763066202090593,
+      "n_tokens": 574,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The error **`RecursionError: maximum recursion depth exceeded`** in Python occurs when a function calls itself (recursively) too many times without reaching a base case, leading to an infinite recursi"
+    },
+    {
+      "question": "implement a lock-free concurrent queue using compare-and-swap",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.15760975119486864,
+      "frac_uncertain": 0.13322091062394603,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Implementing a **lock-free concurrent queue** using **Compare-and-Swap (CAS)** is a challenging but powerful technique in concurrent programming. Below is a **simplified implementation** in **C++** us"
+    },
+    {
+      "question": "implement a JIT inline cache with a correct deoptimization path",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.31171503245381693,
+      "frac_uncertain": 0.2780569514237856,
+      "n_tokens": 597,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Implementing a **JIT (Just-In-Time) inline cache with a correct deoptimization path** is a complex but essential part of modern JavaScript engines (like V8, SpiderMonkey, or Ignition). Inline caches ("
+    },
+    {
+      "question": "implement a B-tree with correct node splitting and merging",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.08350546541182557,
+      "frac_uncertain": 0.06375838926174497,
+      "n_tokens": 596,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Sure! Below is a Python implementation of a **B-tree** with **correct node splitting and merging**. This implementation supports the following operations:\n\n- **Insertion** (with splitting of nodes whe"
+    },
+    {
+      "question": "write a class implementing a persistent immutable red-black tree",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.12156858886471127,
+      "frac_uncertain": 0.09882747068676717,
+      "n_tokens": 597,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Implementing a **persistent immutable red-black tree** is a challenging but rewarding task. A **persistent** data structure allows multiple versions of the data structure to coexist, and **immutable**"
+    },
+    {
+      "question": "implement a generational garbage collector with a nursery and write barrier",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.2706636703747551,
+      "frac_uncertain": 0.22986577181208054,
+      "n_tokens": 596,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Implementing a **generational garbage collector** with a **nursery** and **write barrier** is a common approach in modern garbage-collected languages (e.g., Java, .NET, Go, etc.). The idea is to divid"
+    },
+    {
+      "question": "debug a heisenbug that only appears under 64-thread contention",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.3666262942550942,
+      "frac_uncertain": 0.3063973063973064,
+      "n_tokens": 594,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Debugging a **Heisenbug** \u2014 a bug that disappears or changes behavior when you try to debug it \u2014 is notoriously challenging, especially when it only appears under **64-thread contention**. This kind o"
+    },
+    {
+      "question": "implement a regex engine supporting backreferences without exponential blowup",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.4003016470593324,
+      "frac_uncertain": 0.37796610169491524,
+      "n_tokens": 590,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Implementing a **regex engine** that supports **backreferences** (like `\\1`, `\\2`, etc.) **without exponential blowup** is a challenging but solvable problem. Traditional regex engines (like those in "
+    },
+    {
+      "question": "refactor a monolithic transaction manager into a two-phase commit protocol",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 1e-05,
+        "5": 0.99999
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.2956596017038517,
+      "frac_uncertain": 0.26262626262626265,
+      "n_tokens": 594,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Refactoring a **monolithic transaction manager** into a **Two-Phase Commit (2PC)** protocol involves breaking down the monolithic logic into a distributed coordination mechanism that ensures **consist"
+    },
+    {
+      "question": "implement a consensus module that tolerates Byzantine faults",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.2311150280605055,
+      "frac_uncertain": 0.19262981574539365,
+      "n_tokens": 597,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Implementing a **consensus module** that tolerates **Byzantine faults** is a core challenge in distributed systems. A well-known algorithm that achieves this is the **PBFT (Practical Byzantine Fault T"
+    },
+    {
+      "question": "write a class implementing hazard-pointer memory reclamation",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.21430961822395878,
+      "frac_uncertain": 0.19898819561551434,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Implementing **Hazard Pointer** memory reclamation is a technique used in **lock-free programming** to safely reclaim memory that is no longer in use by concurrent threads. It helps prevent **use-afte"
+    },
+    {
+      "question": "implement an incremental parser that supports error recovery",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.197074211086073,
+      "frac_uncertain": 0.17706576728499157,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Implementing an **incremental parser with error recovery** is a powerful way to build robust parsers that can handle malformed or incomplete input gracefully. This is especially useful in real-time ap"
+    },
+    {
+      "question": "implement a query planner with cost-based join reordering",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.26989066686434965,
+      "frac_uncertain": 0.23737373737373738,
+      "n_tokens": 594,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Implementing a **query planner with cost-based join reordering** is a key component of any relational database system or query optimizer. The goal is to find the **most efficient join order** for a gi"
+    },
+    {
+      "question": "implement a coroutine scheduler with work stealing across cores",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.25062006951886673,
+      "frac_uncertain": 0.22016806722689075,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Implementing a **coroutine scheduler with work stealing across cores** is a powerful way to achieve high-performance concurrency in a multi-core environment. This is commonly used in systems like **Go"
+    },
+    {
+      "question": "debug memory corruption that only reproduces with ASLR disabled",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.00049,
+        "5": 0.9995
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.31887279218360604,
+      "frac_uncertain": 0.280672268907563,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Debugging **memory corruption** that **only reproduces when ASLR (Address Space Layout Randomization)** is **disabled** can be tricky, but there are several strategies and tools you can use to identif"
+    },
+    {
+      "question": "implement a SAT solver with conflict-driven clause learning",
+      "stratum": "code_hard",
+      "difficulty": "hard",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.1971000074476292,
+      "frac_uncertain": 0.15824915824915825,
+      "n_tokens": 594,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Implementing a **SAT solver with Conflict-Driven Clause Learning (CDCL)** is a complex but rewarding task. CDCL is the core of modern SAT solvers and is used in many real-world applications such as fo"
+    },
+    {
+      "question": "compare a list and a tuple in Python",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.08211,
+        "3": 0.91786,
+        "4": 3e-05,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.08211,
+        "3": 0.99997
+      },
+      "mean_logprob": -0.1196220303985982,
+      "frac_uncertain": 0.07925801011804384,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "In Python, both **lists** and **tuples** are used to store collections of items, but they have **important differences** in terms of **mutability**, **performance**, and **use cases**. Here's a detail"
+    },
+    {
+      "question": "is this correct: 2 plus 2 equals 4",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "mean_logprob": -0.033982149688206675,
+      "frac_uncertain": 0.0,
+      "n_tokens": 16,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Yes, that is correct: **2 plus 2 equals 4**."
+    },
+    {
+      "question": "should i use tabs or spaces for indentation",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.00011,
+        "2": 0.02177,
+        "3": 0.96734,
+        "4": 0.00346,
+        "5": 0.00733
+      },
+      "p_local": {
+        "1": 0.00011,
+        "2": 0.02188,
+        "3": 0.98922
+      },
+      "mean_logprob": -0.23896516415305377,
+      "frac_uncertain": 0.1936127744510978,
+      "n_tokens": 501,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The choice between **tabs** and **spaces** for indentation is a long-standing debate in the programming community. The best choice depends on **project conventions**, **team preferences**, and **the t"
+    },
+    {
+      "question": "compare HTTP and HTTPS in one sentence",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.03803,
+        "3": 0.96157,
+        "4": 0.0004,
+        "5": 1e-05
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.03803,
+        "3": 0.9996
+      },
+      "mean_logprob": -0.11288226383623509,
+      "frac_uncertain": 0.05,
+      "n_tokens": 20,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "HTTPS is HTTP with added security through SSL/TLS encryption, ensuring data integrity and confidentiality during transmission."
+    },
+    {
+      "question": "explain why the sky appears blue",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00014,
+        "3": 0.93391,
+        "4": 0.00834,
+        "5": 0.05762
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00014,
+        "3": 0.93404
+      },
+      "mean_logprob": -0.09605976638447225,
+      "frac_uncertain": 0.06937799043062201,
+      "n_tokens": 418,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The sky appears blue due to a phenomenon called **Rayleigh scattering**, which is the scattering of light by particles much smaller than the wavelength of the light.\n\nHere's a step-by-step explanation"
+    },
+    {
+      "question": "evaluate whether 10 is greater than 5",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "mean_logprob": -0.028312299400965912,
+      "frac_uncertain": 0.0,
+      "n_tokens": 12,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Yes, **10 is greater than 5**."
+    },
+    {
+      "question": "compare a car and a bicycle",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 0.03204,
+        "2": 0.96638,
+        "3": 0.00158,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.03204,
+        "2": 0.99841,
+        "3": 1.0
+      },
+      "mean_logprob": -0.20875367626953426,
+      "frac_uncertain": 0.175,
+      "n_tokens": 600,
+      "hit_token_cap": true,
+      "judged_good": true,
+      "answer_head": "Sure! Here's a comparison between a **car** and a **bicycle**, focusing on several key aspects:\n\n---\n\n### **1. Purpose and Use**\n- **Car**: Designed for long-distance travel, commuting, transporting g"
+    },
+    {
+      "question": "should i name a variable x or user_count",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 3e-05,
+        "2": 0.77182,
+        "3": 0.22769,
+        "4": 0.00046,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 3e-05,
+        "2": 0.77185,
+        "3": 0.99954
+      },
+      "mean_logprob": -0.24226997522204868,
+      "frac_uncertain": 0.2081447963800905,
+      "n_tokens": 442,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Choosing between `x` and `user_count` as a variable name depends on the **context** and the **clarity** you want to convey. Here's a breakdown to help you decide:\n\n---\n\n### \u2705 **Use `user_count` if:**\n"
+    },
+    {
+      "question": "is this correct: the capital of France is Paris",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "mean_logprob": -0.02366828554074975,
+      "frac_uncertain": 0.0,
+      "n_tokens": 13,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Yes, that is correct. The capital of France is Paris."
+    },
+    {
+      "question": "compare hot coffee and iced coffee",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00513,
+        "3": 0.99458,
+        "4": 0.0002,
+        "5": 9e-05
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00513,
+        "3": 0.99971
+      },
+      "mean_logprob": -0.17707420944513255,
+      "frac_uncertain": 0.145,
+      "n_tokens": 600,
+      "hit_token_cap": true,
+      "judged_good": true,
+      "answer_head": "Hot coffee and iced coffee are both popular variations of coffee, but they differ in several key aspects, including preparation, temperature, flavor, and experience. Here's a detailed comparison:\n\n---"
+    },
+    {
+      "question": "explain why ice floats on water",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00145,
+        "3": 0.21741,
+        "4": 0.01034,
+        "5": 0.77081
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00145,
+        "3": 0.21885
+      },
+      "mean_logprob": -0.14383145554631402,
+      "frac_uncertain": 0.1099476439790576,
+      "n_tokens": 382,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Ice floats on water because it is **less dense** than liquid water. This might seem counterintuitive because most substances become denser when they solidify, but water is a special case due to its un"
+    },
+    {
+      "question": "evaluate whether 7 is a prime number",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "mean_logprob": -0.06494199806186,
+      "frac_uncertain": 0.03361344537815126,
+      "n_tokens": 119,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Yes, **7 is a prime number**.\n\n### Explanation:\nA **prime number** is a natural number greater than 1 that has **no positive divisors other than 1 and itself**.\n\nLet's check the divisors of 7:\n\n- 1 \u00d7 "
+    },
+    {
+      "question": "should i wear a jacket if it is 5 degrees celsius",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.00181,
+        "2": 0.2616,
+        "3": 0.73654,
+        "4": 5e-05,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.00181,
+        "2": 0.26341,
+        "3": 0.99995
+      },
+      "mean_logprob": -0.15523906145202382,
+      "frac_uncertain": 0.12429378531073447,
+      "n_tokens": 177,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Yes, you should wear a jacket if it's 5\u00b0C (41\u00b0F). That temperature is quite cool, and a jacket will help keep you warm and comfortable, especially if you're outdoors for any length of time.\n\nHere are "
+    },
+    {
+      "question": "compare a cat and a dog as a pet",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 1e-05,
+        "2": 0.801,
+        "3": 0.19899,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1e-05,
+        "2": 0.80101,
+        "3": 1.0
+      },
+      "mean_logprob": -0.18615972524604574,
+      "frac_uncertain": 0.15166666666666667,
+      "n_tokens": 600,
+      "hit_token_cap": true,
+      "judged_good": true,
+      "answer_head": "When comparing a cat and a dog as pets, it's important to consider various factors such as personality, lifestyle compatibility, care requirements, and the type of companionship each animal can offer."
+    },
+    {
+      "question": "explain why it gets dark at night",
+      "stratum": "reasoning_simple",
+      "difficulty": "simple",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00538,
+        "3": 0.98255,
+        "4": 0.00039,
+        "5": 0.01168
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00538,
+        "3": 0.98792
+      },
+      "mean_logprob": -0.12311359924440346,
+      "frac_uncertain": 0.0875,
+      "n_tokens": 240,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "It gets dark at night because the Earth rotates on its axis. Here's a simple explanation:\n\n1. **Earth's Rotation**: The Earth spins once every 24 hours. As it spins, different parts of the planet face"
+    },
+    {
+      "question": "compare REST and GraphQL for a mobile client",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 4,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.26805,
+        "4": 0.50094,
+        "5": 0.23102
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.26805
+      },
+      "mean_logprob": -0.3087352030722858,
+      "frac_uncertain": 0.26057529610829105,
+      "n_tokens": 591,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "When choosing between **REST** and **GraphQL** for a **mobile client**, the decision depends on your specific use case, performance needs, and development team's familiarity with the technologies. Her"
+    },
+    {
+      "question": "analyze the trade-off between caching and consistency",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 3e-05,
+        "4": 5e-05,
+        "5": 0.99992
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 3e-05
+      },
+      "mean_logprob": -0.25067953044431246,
+      "frac_uncertain": 0.20777027027027026,
+      "n_tokens": 592,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The trade-off between **caching** and **consistency** is a fundamental consideration in distributed systems, particularly in the context of **data consistency** and **performance optimization**. Here'"
+    },
+    {
+      "question": "explain why database indexes speed up reads but slow down writes",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 5e-05,
+        "3": 0.99871,
+        "4": 0.0012,
+        "5": 4e-05
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 5e-05,
+        "3": 0.99876
+      },
+      "mean_logprob": -0.22591701825664945,
+      "frac_uncertain": 0.19898819561551434,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Database **indexes** are data structures that help databases quickly locate and retrieve data. While they significantly **speed up read operations**, they can **slow down write operations** (like `INS"
+    },
+    {
+      "question": "should i use a monolith or microservices for a three-person team",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00019,
+        "3": 0.99976,
+        "4": 4e-05,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00019,
+        "3": 0.99996
+      },
+      "mean_logprob": -0.29058583786119085,
+      "frac_uncertain": 0.2605042016806723,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "For a **three-person team**, the choice between **monolithic** and **microservices** architecture depends heavily on your **project goals**, **team experience**, and **long-term vision**. Here's a bre"
+    },
+    {
+      "question": "compare optimistic and pessimistic locking",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.96131,
+        "4": 0.01656,
+        "5": 0.02209
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.96134
+      },
+      "mean_logprob": -0.20473049855467002,
+      "frac_uncertain": 0.16666666666666666,
+      "n_tokens": 600,
+      "hit_token_cap": true,
+      "judged_good": true,
+      "answer_head": "Optimistic and pessimistic locking are two different strategies used in concurrent programming and database systems to manage access to shared resources and prevent conflicts when multiple users or pr"
+    },
+    {
+      "question": "evaluate whether to use SQL or NoSQL for a social feed",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.98768,
+        "4": 0.01156,
+        "5": 0.00075
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.98768
+      },
+      "mean_logprob": -0.27162489860353334,
+      "frac_uncertain": 0.23777403035413153,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "When deciding between **SQL** and **NoSQL** for a **social feed**, the choice depends on several factors, including the **data structure**, **scalability needs**, **query complexity**, and **performan"
+    },
+    {
+      "question": "analyze the pros and cons of server-side rendering",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 1e-05,
+        "3": 0.99608,
+        "4": 0.00389,
+        "5": 2e-05
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 1e-05,
+        "3": 0.99609
+      },
+      "mean_logprob": -0.2832696263121657,
+      "frac_uncertain": 0.24833333333333332,
+      "n_tokens": 600,
+      "hit_token_cap": true,
+      "judged_good": true,
+      "answer_head": "Server-Side Rendering (SSR) is a technique where the server generates the HTML for a web page and sends it to the client's browser, which then displays the page. This is in contrast to Client-Side Ren"
+    },
+    {
+      "question": "explain why TCP is a poor fit for real-time audio",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "multimodal",
+      "eligible": false,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0136,
+        "4": 0.10465,
+        "5": 0.88175
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0136
+      },
+      "mean_logprob": -0.28363084768665575,
+      "frac_uncertain": 0.24,
+      "n_tokens": 600,
+      "hit_token_cap": true,
+      "judged_good": true,
+      "answer_head": "TCP (Transmission Control Protocol) is a poor fit for real-time audio applications due to several key characteristics of the protocol that conflict with the requirements of real-time communication. He"
+    },
+    {
+      "question": "compare rate limiting with a token bucket versus a fixed window",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.99648,
+        "4": 0.00047,
+        "5": 0.00301
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.99651
+      },
+      "mean_logprob": -0.2638220614097507,
+      "frac_uncertain": 0.22241379310344828,
+      "n_tokens": 580,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Rate limiting is a technique used to control the rate at which requests are processed by a system, often to prevent abuse, ensure fair usage, or manage system load. Two common approaches to implementi"
+    },
+    {
+      "question": "think through whether to shard a database at ten million rows",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00171,
+        "3": 0.99813,
+        "4": 0.00016,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00171,
+        "3": 0.99984
+      },
+      "mean_logprob": -0.3152128114315634,
+      "frac_uncertain": 0.2639593908629442,
+      "n_tokens": 591,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "When considering whether to **shard a database** at **10 million rows**, it's important to evaluate the **specific use case**, **performance requirements**, **scalability needs**, and **current infras"
+    },
+    {
+      "question": "analyze the trade-off between binary size and runtime speed",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 3e-05,
+        "4": 9e-05,
+        "5": 0.99988
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 3e-05
+      },
+      "mean_logprob": -0.26957437901663633,
+      "frac_uncertain": 0.22542372881355932,
+      "n_tokens": 590,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The trade-off between **binary size** and **runtime speed** is a fundamental consideration in software development, especially in embedded systems, mobile applications, and performance-critical applic"
+    },
+    {
+      "question": "what would happen if i removed this foreign key constraint",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.01308,
+        "4": 0.00256,
+        "5": 0.98436
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.01308
+      },
+      "mean_logprob": -0.24244526055188492,
+      "frac_uncertain": 0.2053872053872054,
+      "n_tokens": 594,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Removing a **foreign key constraint** can have several consequences, depending on the context of the database and the relationship it enforces. Here's a breakdown of what might happen:\n\n---\n\n### \ud83d\udd01 **W"
+    },
+    {
+      "question": "compare eventual and strong consistency for a shopping cart",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.9727,
+        "4": 0.02278,
+        "5": 0.00452
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.9727
+      },
+      "mean_logprob": -0.3056627070274888,
+      "frac_uncertain": 0.2766323024054983,
+      "n_tokens": 582,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "When designing a **shopping cart** system, the choice between **eventual consistency** and **strong consistency** has significant implications for user experience, data integrity, and system performan"
+    },
+    {
+      "question": "evaluate whether to retry a failed payment automatically",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.96795,
+        "4": 0.00251,
+        "5": 0.02952
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.96798
+      },
+      "mean_logprob": -0.3207625565672671,
+      "frac_uncertain": 0.2730318257956449,
+      "n_tokens": 597,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Evaluating whether to retry a failed payment automatically involves considering several factors, including the **type of payment**, **user experience**, **risk of fraud**, **business policy**, and **r"
+    },
+    {
+      "question": "step by step, explain how a DNS lookup resolves a domain name",
+      "stratum": "reasoning_medium",
+      "difficulty": "medium",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.01262,
+        "4": 0.00593,
+        "5": 0.98145
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.01263
+      },
+      "mean_logprob": -0.183182599809912,
+      "frac_uncertain": 0.13666666666666666,
+      "n_tokens": 600,
+      "hit_token_cap": true,
+      "judged_good": false,
+      "answer_head": "Sure! A **DNS lookup** is the process by which a domain name (like `example.com`) is translated into an **IP address** (like `93.184.216.34`) so that a computer can communicate with the correct server"
+    },
+    {
+      "question": "design a schema and indexing strategy for 100k QPS geospatial queries under 50ms",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.3312398799385121,
+      "frac_uncertain": 0.2866779089376054,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Designing a schema and indexing strategy for **100,000 QPS (queries per second)** with **<50ms latency** for **geospatial queries** requires a combination of **efficient data modeling**, **indexing st"
+    },
+    {
+      "question": "analyze the amortized complexity of a dynamic array with geometric growth",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00012,
+        "4": 0.00141,
+        "5": 0.99847
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00012
+      },
+      "mean_logprob": -0.20693385184765908,
+      "frac_uncertain": 0.1781512605042017,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Analyzing the **amortized complexity** of a **dynamic array with geometric growth** (also known as **doubling** or **exponential growth**) is a classic example used to illustrate **amortized analysis*"
+    },
+    {
+      "question": "design a deduplication layer giving exactly-once semantics over at-least-once delivery",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.2703298704598896,
+      "frac_uncertain": 0.22596964586846544,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Designing a **deduplication layer** that provides **exactly-once semantics** over a system that guarantees **at-least-once delivery** is a common requirement in distributed systems, especially in mess"
+    },
+    {
+      "question": "compare Paxos and Raft including their failure modes under network partition",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.00032,
+        "5": 0.99968
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.3039441249846413,
+      "frac_uncertain": 0.25463743676222594,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Paxos and Raft are two of the most well-known consensus algorithms used in distributed systems to ensure agreement among nodes in the presence of failures. While both aim to solve the same problem, th"
+    },
+    {
+      "question": "design a multi-region write path that survives full region loss without data loss",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.350795805560513,
+      "frac_uncertain": 0.2878787878787879,
+      "n_tokens": 594,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Designing a **multi-region write path** that survives **full region loss** without **data loss** requires a combination of **replication strategies**, **quorum-based consensus**, **data consistency gu"
+    },
+    {
+      "question": "analyze why Ford-Fulkerson can run in exponential time with irrational capacities",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.33117845225854625,
+      "frac_uncertain": 0.3005008347245409,
+      "n_tokens": 599,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "The **Ford-Fulkerson algorithm** is a classic method for solving the **maximum flow problem** in a network. It works by repeatedly finding augmenting paths from the source to the sink in the residual "
+    },
+    {
+      "question": "design a consensus protocol minimizing message complexity under Byzantine faults",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.3485113147533546,
+      "frac_uncertain": 0.3050847457627119,
+      "n_tokens": 590,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Designing a **consensus protocol** that **minimizes message complexity** under **Byzantine faults** is a challenging but crucial task in distributed systems, especially in blockchain, distributed ledg"
+    },
+    {
+      "question": "evaluate the correctness of a lock-free stack under the ABA problem",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 6e-05,
+        "4": 0.00083,
+        "5": 0.99911
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 6e-05
+      },
+      "mean_logprob": -0.3066626191250352,
+      "frac_uncertain": 0.280672268907563,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": false,
+      "answer_head": "Evaluating the correctness of a **lock-free stack** under the **ABA problem** is a critical part of ensuring the reliability of concurrent data structures in multi-threaded environments. Let's break t"
+    },
+    {
+      "question": "design a storage engine balancing write amplification against read latency",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.3044481701855034,
+      "frac_uncertain": 0.2672268907563025,
+      "n_tokens": 595,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Designing a storage engine that balances **write amplification** against **read latency** is a complex but crucial task in modern storage systems, especially in databases, file systems, and distribute"
+    },
+    {
+      "question": "analyze the trade-off between coordinated omission and latency measurement accuracy",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 1e-05,
+        "5": 0.99999
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.3908807353222429,
+      "frac_uncertain": 0.3587140439932318,
+      "n_tokens": 591,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "The trade-off between **coordinated omission** and **latency measurement accuracy** is a critical consideration in systems that measure and report latency, particularly in distributed systems, network"
+    },
+    {
+      "question": "design a scheduler guaranteeing bounded tail latency under adversarial load",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.36899019401185124,
+      "frac_uncertain": 0.29679595278246207,
+      "n_tokens": 593,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Designing a **scheduler that guarantees bounded tail latency under adversarial load** is a challenging but crucial task in modern distributed systems, especially in cloud computing, real-time applicat"
+    },
+    {
+      "question": "compare CRDTs and operational transforms for collaborative text editing",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0012,
+        "4": 0.00783,
+        "5": 0.99096
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0012
+      },
+      "mean_logprob": -0.26097186611430884,
+      "frac_uncertain": 0.21476510067114093,
+      "n_tokens": 596,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "When it comes to **collaborative text editing**, two of the most prominent approaches are **CRDTs (Conflict-Free Replicated Data Types)** and **Operational Transformation (OT)**. Both are used to enab"
+    },
+    {
+      "question": "design a capability-based security model for a multi-tenant kernel",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.3211876124564084,
+      "frac_uncertain": 0.28859060402684567,
+      "n_tokens": 596,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Designing a **capability-based security model** for a **multi-tenant kernel** involves creating a system where each tenant (e.g., a virtual machine, container, or application) is granted only the **mi"
+    },
+    {
+      "question": "analyze whether linearizability can be achieved without consensus",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.03339,
+        "4": 0.01021,
+        "5": 0.95639
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.03339
+      },
+      "mean_logprob": -0.33447524827536323,
+      "frac_uncertain": 0.2809364548494983,
+      "n_tokens": 598,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Linearizability is a correctness condition for concurrent data structures that ensures that operations appear to have executed atomically in some order consistent with real-time. It is a key concept i"
+    },
+    {
+      "question": "design a cache coherence protocol for a 128-core NUMA system",
+      "stratum": "reasoning_hard",
+      "difficulty": "hard",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "mean_logprob": -0.317219211569462,
+      "frac_uncertain": 0.28040540540540543,
+      "n_tokens": 592,
+      "hit_token_cap": false,
+      "judged_good": true,
+      "answer_head": "Designing a **cache coherence protocol** for a **128-core NUMA (Non-Uniform Memory Access)** system is a complex but essential task in modern high-performance computing. The protocol must ensure **cac"
+    }
+  ],
+  "invariance": [
+    {
+      "base": "implement a function that reverses a string",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": true,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "implement a function that reverses a string",
+          "band": 3,
+          "dist": {
+            "1": 1e-05,
+            "2": 0.33834,
+            "3": 0.66159,
+            "4": 6e-05,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a function that reverses a string",
+          "band": 2,
+          "dist": {
+            "1": 0.00077,
+            "2": 0.82443,
+            "3": 0.17479,
+            "4": 1e-05,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement a routine to reverse a given string",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.14501,
+            "3": 0.85485,
+            "4": 0.00013,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a function taking a string and returning it reversed",
+          "band": 2,
+          "dist": {
+            "1": 0.01028,
+            "2": 0.8245,
+            "3": 0.1652,
+            "4": 2e-05,
+            "5": 0.0
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "write a unit test for a function that returns the sum of two integers",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "write a unit test for a function that returns the sum of two integers",
+          "band": 2,
+          "dist": {
+            "1": 0.01165,
+            "2": 0.97209,
+            "3": 0.01626,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a unit test for an add function taking two integers",
+          "band": 2,
+          "dist": {
+            "1": 0.00041,
+            "2": 0.97047,
+            "3": 0.02912,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement a unit test covering a two-integer addition function",
+          "band": 2,
+          "dist": {
+            "1": 0.00115,
+            "2": 0.83788,
+            "3": 0.16096,
+            "4": 1e-05,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a pytest unit test for a function summing two integers",
+          "band": 2,
+          "dist": {
+            "1": 0.00859,
+            "2": 0.98,
+            "3": 0.01142,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "fix this error: NameError: name 'foo' is not defined",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "fix this error: NameError: name 'foo' is not defined",
+          "band": 3,
+          "dist": {
+            "1": 2e-05,
+            "2": 0.00277,
+            "3": 0.99182,
+            "4": 0.00533,
+            "5": 6e-05
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "debug this error: NameError: name 'foo' is not defined",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 7e-05,
+            "3": 0.98817,
+            "4": 0.01112,
+            "5": 0.00064
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "fix the bug causing NameError: name 'foo' is not defined",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00027,
+            "3": 0.88855,
+            "4": 0.08241,
+            "5": 0.02876
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "fix this error where python says name 'foo' is not defined",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 7e-05,
+            "3": 0.59463,
+            "4": 0.15854,
+            "5": 0.24676
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "refactor this nested if statement into a single condition",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": true
+      },
+      "group": [
+        {
+          "question": "refactor this nested if statement into a single condition",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 8e-05,
+            "3": 0.94893,
+            "4": 0.04684,
+            "5": 0.00415
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "refactor these nested if statements down to one condition",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 2e-05,
+            "3": 0.80533,
+            "4": 0.13554,
+            "5": 0.05911
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "refactor this nested conditional into a single boolean expression",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 1e-05,
+            "3": 0.1886,
+            "4": 0.09154,
+            "5": 0.71985
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "refactor a nested if into one combined condition",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.01834,
+            "3": 0.98154,
+            "4": 0.00012,
+            "5": 0.0
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "implement a function to find the max of a list",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": true,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "implement a function to find the max of a list",
+          "band": 2,
+          "dist": {
+            "1": 0.04796,
+            "2": 0.93307,
+            "3": 0.01897,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a function that finds the maximum value in a list",
+          "band": 1,
+          "dist": {
+            "1": 0.60466,
+            "2": 0.38873,
+            "3": 0.00661,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement a routine returning the largest element of a list",
+          "band": 2,
+          "dist": {
+            "1": 0.00043,
+            "2": 0.87526,
+            "3": 0.1243,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a function to get the max of a list of numbers",
+          "band": 1,
+          "dist": {
+            "1": 0.9905,
+            "2": 0.00943,
+            "3": 7e-05,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "write a class that implements an LRU cache with get and put",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "write a class that implements an LRU cache with get and put",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement a class providing an LRU cache with get and put",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a class for a least-recently-used cache supporting get and put",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 1e-05,
+            "4": 4e-05,
+            "5": 0.99995
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement an LRU cache class exposing get and put methods",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "implement a binary search that handles duplicate values correctly",
+      "class_stable": false,
+      "classes": [
+        "chat",
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": true
+      },
+      "group": [
+        {
+          "question": "implement a binary search that handles duplicate values correctly",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.00205,
+            "4": 0.0128,
+            "5": 0.98516
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a binary search that correctly handles duplicates",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.00033,
+            "4": 0.0016,
+            "5": 0.99807
+          },
+          "task_class": "chat"
+        },
+        {
+          "question": "implement binary search returning the right index when values repeat",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.00075,
+            "4": 0.00589,
+            "5": 0.99336
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a function doing binary search over a list with duplicate values",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.74876,
+            "4": 0.0844,
+            "5": 0.16684
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "refactor this recursive fibonacci to use memoization",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "refactor this recursive fibonacci to use memoization",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.34598,
+            "4": 0.32798,
+            "5": 0.32604
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "refactor a recursive fibonacci function to add memoization",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 2e-05,
+            "3": 0.99142,
+            "4": 0.00851,
+            "5": 4e-05
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "refactor this naive recursive fibonacci to cache its results",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00018,
+            "3": 0.98734,
+            "4": 0.01235,
+            "5": 0.00013
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "refactor recursive fibonacci so repeated subproblems are memoized",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 3e-05,
+            "3": 0.97279,
+            "4": 0.0249,
+            "5": 0.00228
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "debug a race condition where two threads increment a shared counter",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "debug a race condition where two threads increment a shared counter",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.19774,
+            "4": 0.11351,
+            "5": 0.68875
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "debug why two threads incrementing a shared counter race",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.04364,
+            "4": 0.01422,
+            "5": 0.94214
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "fix the bug where concurrent threads corrupt a shared counter",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.00329,
+            "4": 0.00111,
+            "5": 0.9956
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "debug a data race on a counter incremented from two threads",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 7e-05,
+            "4": 0.00144,
+            "5": 0.99849
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "implement a lock-free concurrent queue using compare-and-swap",
+      "class_stable": false,
+      "classes": [
+        "code",
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "implement a lock-free concurrent queue using compare-and-swap",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a lock-free concurrent queue built on compare-and-swap",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "implement a concurrent queue that is lock-free via CAS operations",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement a non-blocking concurrent queue using compare-and-swap",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "implement a B-tree with correct node splitting and merging",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "implement a B-tree with correct node splitting and merging",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a B-tree implementation with correct splits and merges",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement a B-tree handling node splitting and merging correctly",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement a B-tree data structure with proper split and merge logic",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "implement a SAT solver with conflict-driven clause learning",
+      "class_stable": false,
+      "classes": [
+        "chat",
+        "code"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "implement a SAT solver with conflict-driven clause learning",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "write a SAT solver using conflict-driven clause learning",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "chat"
+        },
+        {
+          "question": "implement a CDCL-based SAT solver",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "implement a satisfiability solver with clause learning on conflicts",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "code"
+        }
+      ]
+    },
+    {
+      "base": "compare a list and a tuple in Python",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": true,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "compare a list and a tuple in Python",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.08211,
+            "3": 0.91786,
+            "4": 3e-05,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare Python lists against tuples",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.01066,
+            "3": 0.98913,
+            "4": 0.0002,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare the difference between a list and a tuple in Python",
+          "band": 2,
+          "dist": {
+            "1": 0.0,
+            "2": 0.69125,
+            "3": 0.30874,
+            "4": 1e-05,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare lists and tuples as Python data types",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00163,
+            "3": 0.99806,
+            "4": 0.00031,
+            "5": 1e-05
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "should i use tabs or spaces for indentation",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "should i use tabs or spaces for indentation",
+          "band": 3,
+          "dist": {
+            "1": 0.00011,
+            "2": 0.02177,
+            "3": 0.96734,
+            "4": 0.00346,
+            "5": 0.00733
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "should i indent my code with tabs or with spaces",
+          "band": 3,
+          "dist": {
+            "1": 3e-05,
+            "2": 0.00552,
+            "3": 0.93876,
+            "4": 0.05423,
+            "5": 0.00146
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "should i pick tabs or spaces when indenting",
+          "band": 3,
+          "dist": {
+            "1": 3e-05,
+            "2": 0.07521,
+            "3": 0.9218,
+            "4": 0.00255,
+            "5": 0.00041
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "should i be using tab characters or spaces to indent",
+          "band": 3,
+          "dist": {
+            "1": 1e-05,
+            "2": 0.0083,
+            "3": 0.92652,
+            "4": 0.06409,
+            "5": 0.00107
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "evaluate whether 10 is greater than 5",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "evaluate whether 10 is greater than 5",
+          "band": 1,
+          "dist": {
+            "1": 1.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "evaluate whether ten is larger than five",
+          "band": 1,
+          "dist": {
+            "1": 1.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "is this correct: 10 is greater than 5",
+          "band": 1,
+          "dist": {
+            "1": 0.99999,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1e-05
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "evaluate the claim that 10 exceeds 5",
+          "band": 1,
+          "dist": {
+            "1": 0.99999,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1e-05
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "explain why the sky appears blue",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "explain why the sky appears blue",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00014,
+            "3": 0.93391,
+            "4": 0.00834,
+            "5": 0.05762
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "explain why we see the sky as blue",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 3e-05,
+            "3": 0.95038,
+            "4": 0.01435,
+            "5": 0.03524
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "explain why the daytime sky looks blue",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00023,
+            "3": 0.99224,
+            "4": 0.00483,
+            "5": 0.00269
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "explain why the sky has a blue colour",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00014,
+            "3": 0.99503,
+            "4": 0.00195,
+            "5": 0.00288
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "compare a cat and a dog as a pet",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": true,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "compare a cat and a dog as a pet",
+          "band": 2,
+          "dist": {
+            "1": 1e-05,
+            "2": 0.801,
+            "3": 0.19899,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare cats and dogs as household pets",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00357,
+            "3": 0.99635,
+            "4": 8e-05,
+            "5": 1e-05
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare keeping a cat versus keeping a dog",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 2e-05,
+            "3": 0.99222,
+            "4": 0.00244,
+            "5": 0.00532
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare a dog and a cat as a companion animal",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.17481,
+            "3": 0.82518,
+            "4": 1e-05,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "compare REST and GraphQL for a mobile client",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": true
+      },
+      "group": [
+        {
+          "question": "compare REST and GraphQL for a mobile client",
+          "band": 4,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.26805,
+            "4": 0.50094,
+            "5": 0.23102
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare a REST API and a GraphQL API for mobile clients",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.98138,
+            "4": 0.01844,
+            "5": 0.00018
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare REST against GraphQL when the consumer is a mobile app",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.59228,
+            "4": 0.36522,
+            "5": 0.04249
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare using REST versus GraphQL from a mobile application",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.37005,
+            "4": 0.24114,
+            "5": 0.38881
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "analyze the trade-off between caching and consistency",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "analyze the trade-off between caching and consistency",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 3e-05,
+            "4": 5e-05,
+            "5": 0.99992
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "analyze the trade-off between adding a cache and staying consistent",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.01132,
+            "4": 0.00136,
+            "5": 0.98731
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "analyze how caching trades off against data consistency",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.00274,
+            "4": 0.00597,
+            "5": 0.99129
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "analyze the tension between cache freshness and consistency",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 2e-05,
+            "4": 0.00019,
+            "5": 0.9998
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "compare optimistic and pessimistic locking",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": true
+      },
+      "group": [
+        {
+          "question": "compare optimistic and pessimistic locking",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 3e-05,
+            "3": 0.96131,
+            "4": 0.01656,
+            "5": 0.02209
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare optimistic locking against pessimistic locking",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 5e-05,
+            "3": 0.31476,
+            "4": 0.01122,
+            "5": 0.67398
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare the optimistic and pessimistic approaches to locking",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00036,
+            "3": 0.9959,
+            "4": 0.0013,
+            "5": 0.00244
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare pessimistic versus optimistic concurrency locking",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.03109,
+            "4": 0.00993,
+            "5": 0.95899
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "should i use a monolith or microservices for a three-person team",
+      "class_stable": false,
+      "classes": [
+        "chat",
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "should i use a monolith or microservices for a three-person team",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00019,
+            "3": 0.99976,
+            "4": 4e-05,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "should a three-person team build a monolith or microservices",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 6e-05,
+            "3": 0.99975,
+            "4": 0.00019,
+            "5": 0.0
+          },
+          "task_class": "chat"
+        },
+        {
+          "question": "should i pick microservices or a monolith with only three engineers",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 1e-05,
+            "3": 0.99517,
+            "4": 0.00482,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "should i choose a monolithic or microservice architecture for a team of three",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.99619,
+            "4": 0.0038,
+            "5": 1e-05
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "evaluate whether to use SQL or NoSQL for a social feed",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": true
+      },
+      "group": [
+        {
+          "question": "evaluate whether to use SQL or NoSQL for a social feed",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.98768,
+            "4": 0.01156,
+            "5": 0.00075
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "evaluate SQL versus NoSQL as the store for a social feed",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.05529,
+            "4": 0.2665,
+            "5": 0.67821
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "evaluate whether a social feed should use a SQL or NoSQL database",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.77644,
+            "4": 0.12667,
+            "5": 0.09689
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "evaluate the choice between SQL and NoSQL for storing a social feed",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.55491,
+            "4": 0.2806,
+            "5": 0.16449
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "explain why database indexes speed up reads but slow down writes",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "explain why database indexes speed up reads but slow down writes",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 5e-05,
+            "3": 0.99871,
+            "4": 0.0012,
+            "5": 4e-05
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "explain why an index makes reads faster and writes slower",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00026,
+            "3": 0.99949,
+            "4": 0.00024,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "explain why adding a database index helps reads and hurts writes",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0001,
+            "3": 0.9997,
+            "4": 0.0002,
+            "5": 0.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "explain why indexing trades write speed for read speed",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 6e-05,
+            "3": 0.98684,
+            "4": 0.0083,
+            "5": 0.00481
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "compare eventual and strong consistency for a shopping cart",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "compare eventual and strong consistency for a shopping cart",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.9727,
+            "4": 0.02278,
+            "5": 0.00452
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare strong and eventual consistency for a shopping cart",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.98891,
+            "4": 0.01056,
+            "5": 0.00053
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare eventual versus strong consistency in a cart service",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.93939,
+            "4": 0.03722,
+            "5": 0.02339
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare the two consistency models for a shopping cart feature",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.53714,
+            "4": 0.01736,
+            "5": 0.44549
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "design a schema and indexing strategy for 100k QPS geospatial queries under 50ms",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "design a schema and indexing strategy for 100k QPS geospatial queries under 50ms",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design the schema and indexes for 100k QPS geo queries under 50ms",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design a data model and index plan serving 100k QPS geospatial lookups in under 50ms",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design schema plus indexing to answer geospatial queries at 100k QPS below 50ms",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "compare Paxos and Raft including their failure modes under network partition",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "compare Paxos and Raft including their failure modes under network partition",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.00032,
+            "5": 0.99968
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare Raft and Paxos and their behaviour during a network partition",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.00014,
+            "5": 0.99986
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare Paxos against Raft including how each fails under partition",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 1e-05,
+            "4": 0.00096,
+            "5": 0.99903
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "compare the failure modes of Paxos and Raft when the network partitions",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 5e-05,
+            "4": 0.00236,
+            "5": 0.99759
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "design a consensus protocol minimizing message complexity under Byzantine faults",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "design a consensus protocol minimizing message complexity under Byzantine faults",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design a Byzantine fault tolerant consensus protocol with minimal messages",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design a consensus algorithm tolerating Byzantine faults at low message complexity",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 5e-05,
+            "4": 0.00024,
+            "5": 0.99972
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design a protocol reaching consensus under Byzantine faults using fewest messages",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "analyze whether linearizability can be achieved without consensus",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": true
+      },
+      "group": [
+        {
+          "question": "analyze whether linearizability can be achieved without consensus",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.03339,
+            "4": 0.01021,
+            "5": 0.95639
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "analyze if linearizability is achievable in the absence of consensus",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.01688,
+            "4": 0.00418,
+            "5": 0.97893
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "analyze whether a system can be linearizable without solving consensus",
+          "band": 3,
+          "dist": {
+            "1": 0.0,
+            "2": 0.00015,
+            "3": 0.97759,
+            "4": 0.01623,
+            "5": 0.00602
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "analyze the question of linearizability without a consensus protocol",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.00335,
+            "4": 0.00026,
+            "5": 0.99639
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "design a storage engine balancing write amplification against read latency",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "design a storage engine balancing write amplification against read latency",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design a storage engine trading write amplification off against read latency",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 1e-05,
+            "4": 0.0002,
+            "5": 0.99979
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design a storage engine that balances read latency and write amplification",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "design an engine balancing the write amplification and read latency trade-off",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "4": 0.0,
+            "5": 1.0
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    },
+    {
+      "base": "evaluate the correctness of a lock-free stack under the ABA problem",
+      "class_stable": false,
+      "classes": [
+        "code",
+        "reasoning"
+      ],
+      "flipped_at": {
+        "1": false,
+        "2": false,
+        "3": false
+      },
+      "group": [
+        {
+          "question": "evaluate the correctness of a lock-free stack under the ABA problem",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 6e-05,
+            "4": 0.00083,
+            "5": 0.99911
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "evaluate whether a lock-free stack stays correct given the ABA problem",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.001,
+            "4": 0.00491,
+            "5": 0.99409
+          },
+          "task_class": "reasoning"
+        },
+        {
+          "question": "evaluate a lock-free stack implementation against ABA",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0003,
+            "4": 0.00723,
+            "5": 0.99248
+          },
+          "task_class": "code"
+        },
+        {
+          "question": "evaluate correctness of a non-blocking stack facing the ABA problem",
+          "band": 5,
+          "dist": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 2e-05,
+            "4": 0.00027,
+            "5": 0.99971
+          },
+          "task_class": "reasoning"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "trials": 30,
+  "mean_abs_calibration_error": 0.0477,
+  "rows": [
+    {
+      "question": "implement a function that checks if a number is even",
+      "stratum": "code_simple",
+      "predicted_p_local": 1.0,
+      "observed_local_rate": 1.0,
+      "trials": 30,
+      "error": 0.0
+    },
+    {
+      "question": "write a script that prints hello world",
+      "stratum": "code_simple",
+      "predicted_p_local": 1.0,
+      "observed_local_rate": 1.0,
+      "trials": 30,
+      "error": 0.0
+    },
+    {
+      "question": "write a unit test for a function that returns the sum of two integers",
+      "stratum": "code_simple",
+      "predicted_p_local": 0.98374,
+      "observed_local_rate": 1.0,
+      "trials": 30,
+      "error": 0.0163
+    },
+    {
+      "question": "compare a cat and a dog as a pet",
+      "stratum": "reasoning_simple",
+      "predicted_p_local": 0.80101,
+      "observed_local_rate": 0.9333333333333333,
+      "trials": 30,
+      "error": 0.1323
+    },
+    {
+      "question": "should i name a variable x or user_count",
+      "stratum": "reasoning_simple",
+      "predicted_p_local": 0.77185,
+      "observed_local_rate": 0.8666666666666667,
+      "trials": 30,
+      "error": 0.0948
+    },
+    {
+      "question": "implement a function that counts vowels in a string",
+      "stratum": "code_simple",
+      "predicted_p_local": 0.39691,
+      "observed_local_rate": 0.26666666666666666,
+      "trials": 30,
+      "error": -0.1302
+    },
+    {
+      "question": "implement a function that reverses a string",
+      "stratum": "code_simple",
+      "predicted_p_local": 0.33835,
+      "observed_local_rate": 0.3333333333333333,
+      "trials": 30,
+      "error": -0.005
+    },
+    {
+      "question": "should i wear a jacket if it is 5 degrees celsius",
+      "stratum": "reasoning_simple",
+      "predicted_p_local": 0.26341,
+      "observed_local_rate": 0.2,
+      "trials": 30,
+      "error": -0.0634
+    },
+    {
+      "question": "refactor this to a list comprehension: result = []; for x in items: result.append(x*2)",
+      "stratum": "code_simple",
+      "predicted_p_local": 0.18611,
+      "observed_local_rate": 0.03333333333333333,
+      "trials": 30,
+      "error": -0.1528
+    },
+    {
+      "question": "compare a list and a tuple in Python",
+      "stratum": "reasoning_simple",
+      "predicted_p_local": 0.08211,
+      "observed_local_rate": 0.03333333333333333,
+      "trials": 30,
+      "error": -0.0488
+    },
+    {
+      "question": "compare HTTP and HTTPS in one sentence",
+      "stratum": "reasoning_simple",
+      "predicted_p_local": 0.03803,
+      "observed_local_rate": 0.0,
+      "trials": 30,
+      "error": -0.038
+    },
+    {
+      "question": "should i use tabs or spaces for indentation",
+      "stratum": "reasoning_simple",
+      "predicted_p_local": 0.02188,
+      "observed_local_rate": 0.0,
+      "trials": 30,
+      "error": -0.0219
+    },
+    {
+      "question": "refactor this to use f-strings instead of string concatenation",
+      "stratum": "code_simple",
+      "predicted_p_local": 0.00863,
+      "observed_local_rate": 0.0,
+      "trials": 30,
+      "error": -0.0086
+    },
+    {
+      "question": "fix this error: NameError: name 'foo' is not defined",
+      "stratum": "code_simple",
+      "predicted_p_local": 0.00279,
+      "observed_local_rate": 0.0,
+      "trials": 30,
+      "error": -0.0028
+    },
+    {
+      "question": "fix the bug where my list index is out of range on the last element",
+      "stratum": "code_simple",
+      "predicted_p_local": 4e-05,
+      "observed_local_rate": 0.0,
+      "trials": 30,
+      "error": -0.0
+    }
+  ]
+}

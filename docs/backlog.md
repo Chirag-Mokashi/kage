@@ -12,6 +12,78 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## `arm_reaches_network` is fail-OPEN for any arm absent from config (found 2026-09-28)
+
+**Confirmed live 2026-09-28**, while cold-reviewing `cycle-80`. `~/.kage/config.json` has **no
+`arms` key at all** on this machine, and `arms.arm_reaches_network` (`arms.py:319`) reads the
+transport from that config:
+
+```
+config arms key: ABSENT
+  arm_reaches_network('browser'  ) -> False      <- 'browser' IS in _EGRESSING_TRANSPORTS
+  arm_reaches_network('websearch') -> False
+  arm_reaches_network('calendar' ) -> False
+  arm_reaches_network('gmail'    ) -> False
+  arm_reaches_network('totally_made_up') -> False
+```
+
+`register_arm` stores `_TRANSPORT_HANDLERS[transport] = handler` — **transport → handler, never
+arm → transport** — so the real registered transport (`shell`, `browser`, …) is not readable by
+that function. Every lookup falls through to the literal `arm.get('transport', 'stdio')`
+default, and `stdio` is not in `_EGRESSING_TRANSPORTS`, so the answer is always `False`,
+including for an arm name that does not exist.
+
+**Why it matters:** Cycle 49 built this function precisely so a receipt stops claiming
+*"nothing left your machine"* on a turn where a network arm ran. With no `arms` config, the
+browser and websearch arms both report as local.
+
+**Why no test caught it:** every test mocks it —
+`grep -rn "arm_reaches_network" tests/` returns only
+`monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda ...)` in `test_engine.py`
+(5×) and `test_stream.py` (1×). Nothing exercises the real function against real config. This
+is the REAL-SCHEMA TEST RULE failure mode exactly: *"Monkeypatches can't catch schema drift."*
+
+**Not yet established:** whether the browser/websearch arms are usable *at all* with an empty
+`arms` config — if they cannot run, the receipt is never wrong in practice and this is latent
+rather than live. **Check that before sizing a fix.**
+
+**Also to fix:** `.claude/skills/cockpit-ui/SKILL.md` §5.5 and
+`docs/cycle-80-w2v1-cockpit-orbit.md` §4.5 both assert the function "stays fail-closed."
+Corrected 2026-09-28.
+
+
+## Found 2026-09-27 — W1 (todo list) is design-complete and has nowhere to live
+
+A full design pass produced a finished, verified widget spec —
+[docs/cycle-79-w1v1-todo-list.md](cycle-79-w1v1-todo-list.md), first row in the new
+[docs/widget-registry.md](widget-registry.md) — and in closing it out, two gaps this repo
+already knew about (below) turned from abstract to blocking. Recorded here rather than
+re-opened as a new thread, since both are already tracked:
+
+- **Where does it mount?** The "Idea 2026-09-22 — the cockpit as an ever-changing widget
+  hub" entry immediately below this one is still exactly where it was left: *"nothing
+  decided, nothing sized."* W1 is the first widget with a real, finished design that idea
+  would need to actually host. This entry does not resolve Dockview vs. Gridstack vs. a
+  hand-rolled grid — it just means that question is no longer hypothetical. The smaller,
+  faster path stays available regardless: a plain rail slot at the measured 204px/27.43px
+  left-rail budget the pitch already computed, no hub required.
+- **Does it need a drawer?** Chirag asked for one directly — *"we need a drawer as well,
+  where we can pull up things from"* — while flagging both this and the cockpit-doc gap as
+  known, deliberately deferred work, not a request to build either right now. Two are
+  already shipped and working: the Scout digest drawer (Cycle 45.3) and the Queue drawer
+  (see this file's sizing-measurement section below, "drawer body, topbar `qbadge`, and
+  the `wq-*` summary"). If W1's compact rail view ever needs a full/expanded view, reusing
+  that pattern is almost certainly the smaller lift over inventing a new mechanism — but
+  whether W1 needs one at all is genuinely open; the mockup's tap-a-day reveal may already
+  be enough.
+
+Not touched by this entry: the fourth "Other" zone for undated items was discussed as
+design intent but never actually built or rendered anywhere in the W1 mockup (pitch §5.3),
+and the ack action's persisted "last acknowledged day" state (pitch §5.4) — both logged in
+the pitch itself, not duplicated here.
+
+---
+
 ## Found 2026-09-27 — routing-confidence investigation: 3 buildable items, 5 dead ends not to re-derive
 
 *Began as "should kage adopt Jev (TypeSafe's non-generative decision model)," became "can kage

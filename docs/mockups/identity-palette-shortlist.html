@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identity Palette Shortlist</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890; --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72),0 7px 16px -8px rgba(0,0,0,.5);
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --good:#5fb3a3;
+    --lock-burner:#d1554f; --lock-family:#b6917d;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1200px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 22px; max-width:70ch; }
+  code,.m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  .locked { display:flex; flex-wrap:wrap; gap:16px; align-items:center; margin:0 0 22px;
+            padding:11px 13px; border:1px solid var(--rim); border-left:2px solid var(--good);
+            border-radius:3px; background:var(--glass); }
+  .locked .lb { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--good); }
+  .lk { display:flex; align-items:center; gap:7px; }
+  .lk i { width:22px; height:14px; border-radius:2px; display:block; }
+  .lk span { font-family:var(--mono); font-size:11px; color:var(--ink-2); }
+  .lk em { font-style:normal; color:var(--faint); font-size:10px; }
+
+  .finding { border:1px solid var(--rim); border-left:2px solid var(--warn); background:var(--glass);
+             border-radius:3px; padding:11px 13px; margin:0 0 26px; max-width:78ch; }
+  .finding b { color:var(--warn); }
+  .finding p { margin:0; color:var(--ink-2); font-size:12.5px; }
+  .finding p+p { margin-top:6px; }
+  .finding .m { color:var(--ink); }
+
+  h2 { font-size:14.5px; margin:30px 0 4px; color:var(--accent); font-weight:600; }
+  h2:first-of-type { margin-top:0; }
+  .h2d { color:var(--muted); font-size:12px; margin:0 0 14px; max-width:74ch; }
+
+  /* candidate strip */
+  .cands { display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); gap:10px; }
+  .cd { border:1px solid var(--rim); border-radius:3px; background:var(--glass-2); padding:9px 10px; }
+  .cd .bigsw { height:34px; border-radius:2px; margin-bottom:7px; }
+  .cd .fam { font-family:var(--mono); font-size:9.5px; letter-spacing:.09em; text-transform:uppercase;
+             color:var(--ink-2); display:block; }
+  .cd .hxv { font-family:var(--mono); font-size:11px; color:var(--ink); display:block; margin-top:1px; }
+  .cd .st { font-family:var(--mono); font-size:9.5px; color:var(--muted); display:block; margin-top:3px; }
+  .cd .st b { color:var(--good); font-weight:600; }
+  .cd.top { border-left:2px solid var(--good); }
+
+  /* assembled combos */
+  .combos { display:grid; grid-template-columns:repeat(auto-fill,minmax(285px,1fr)); gap:16px; }
+  .cb { border:1px solid var(--rim); border-radius:4px; background:var(--glass-2);
+        box-shadow:var(--shadow); padding:12px 13px; }
+  .cb.win { border-left:2px solid var(--good); }
+  .cbh { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .cbk { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); }
+  .cbn { font-size:13.5px; font-weight:600; }
+  .cbs { font-family:var(--mono); font-size:9.5px; color:var(--muted); margin-left:auto; }
+  .quad { display:flex; gap:4px; margin-bottom:9px; }
+  .quad i { flex:1; height:22px; border-radius:2px; display:block; }
+  .demo { background:var(--glass); border:1px solid var(--rim); border-radius:3px; padding:7px 8px; }
+  .r { display:flex; gap:7px; align-items:baseline; padding:2px 0; }
+  .r i { width:7px; height:7px; border-radius:50%; margin-top:4px; flex:0 0 auto; }
+  .r .t { flex:1; font-size:12px; color:var(--ink); }
+  .r .k { font-family:var(--mono); font-size:10px; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .r .k.late { color:var(--ink); font-weight:600; }
+  .r.dn .t { color:var(--faint); text-decoration:line-through; }
+  .cbnote { color:var(--muted); font-size:11.5px; margin:8px 0 0; }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:4px; }
+  th { text-align:left; font-family:var(--mono); font-size:9.5px; letter-spacing:.09em; text-transform:uppercase;
+       color:var(--faint); font-weight:400; border-bottom:1px solid var(--edge-2); padding:5px 8px 5px 0; }
+  td { padding:5px 8px 5px 0; border-bottom:1px solid var(--edge-2); }
+  td.n { font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right; }
+  td.sw i { width:20px; height:12px; border-radius:2px; display:inline-block; vertical-align:middle; }
+  .pill { font-family:var(--mono); font-size:9.5px; padding:1px 5px; border-radius:2px;
+          border:1px solid var(--edge-2); color:var(--muted); }
+  .pill.g { color:var(--good); border-color:var(--good); }
+  .pill.r { color:var(--alert); border-color:var(--alert); }
+  .pill.w { color:var(--warn); border-color:var(--warn); }
+
+  .sec { margin-top:34px; border-top:1px solid var(--edge-2); padding-top:18px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  .meth { color:var(--muted); font-size:11.5px; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Identity Palette Shortlist</h1>
+  <p class="sub">Burner and family are locked to your picks. This page searches the rest of the colour
+  space for the two remaining slots — school and personal — and scores every candidate against the
+  locked pair, the cockpit's semantic colours, and colour-vision deficiency.</p>
+
+  <div class="locked">
+    <span class="lb">Locked</span>
+    <span class="lk"><i style="background:var(--lock-burner)"></i><span>burner #d1554f</span><em>· Muted-sumi brick</em></span>
+    <span class="lk"><i style="background:var(--lock-family)"></i><span>family #b6917d</span><em>· current tan</em></span>
+    <span class="lk" style="margin-left:auto"><em>they separate cleanly from each other: 80.3 normal · 58.3 deutan · 73.4 protan</em></span>
+  </div>
+
+  <div class="finding">
+    <p><b>This resolves your school question: amber is not available.</b> Locking two warm colours
+    spends the warm half of the wheel. Together with <span class="m">--warn #d1a04f</span> gold and
+    <span class="m">--alert #d16058</span> salmon, the amber, gold, orange, olive and red-rose families
+    have <b>zero</b> candidates that clear the separation floor — an amber school would sit on top of
+    family-tan, especially once colour-vision deficiency flattens both to olive.</p>
+    <p>So your teal instinct for school was right; it just needed a cleaner teal. Everything viable
+    below is cool, which also means <b>school and personal are drawn from the same pool</b> — the only
+    rule is that whichever two you pick must also separate from each other.</p>
+  </div>
+
+  <h2>The candidates — one per hue family</h2>
+  <p class="h2d">Best representative of each surviving family, from a 559-colour sweep. "Separation" is
+  the worst-case distance to burner, family, <code>--warn</code> and <code>--alert</code> across normal,
+  deuteranopia and protanopia vision — higher is better, and anything here beats the current palette's
+  22.6 by a wide margin.</p>
+
+  <div class="cands">
+    <div class="cd top"><div class="bigsw" style="background:#7ccde8"></div>
+      <span class="fam">Cyan</span><span class="hxv">#7ccde8</span>
+      <span class="st">10.95:1 · sep <b>116.5</b></span></div>
+    <div class="cd top"><div class="bigsw" style="background:#7c7ce8"></div>
+      <span class="fam">Indigo</span><span class="hxv">#7c7ce8</span>
+      <span class="st">5.50:1 · sep <b>113.1</b></span></div>
+    <div class="cd top"><div class="bigsw" style="background:#7c85e8"></div>
+      <span class="fam">Blue</span><span class="hxv">#7c85e8</span>
+      <span class="st">5.94:1 · sep <b>110.0</b></span></div>
+    <div class="cd top"><div class="bigsw" style="background:#a97ce8"></div>
+      <span class="fam">Violet</span><span class="hxv">#a97ce8</span>
+      <span class="st">6.27:1 · sep <b>109.8</b></span></div>
+    <div class="cd"><div class="bigsw" style="background:#e87ce8"></div>
+      <span class="fam">Rose-pink</span><span class="hxv">#e87ce8</span>
+      <span class="st">7.90:1 · sep <b>106.6</b></span></div>
+    <div class="cd"><div class="bigsw" style="background:#68d3ca"></div>
+      <span class="fam">Mint-teal</span><span class="hxv">#68d3ca</span>
+      <span class="st">10.95:1 · sep <b>91.2</b></span></div>
+    <div class="cd"><div class="bigsw" style="background:#97cdb2"></div>
+      <span class="fam">Green</span><span class="hxv">#97cdb2</span>
+      <span class="st">10.89:1 · sep <b>73.1</b></span></div>
+    <div class="cd"><div class="bigsw" style="background:#3bcfdc"></div>
+      <span class="fam">Cyan · vivid</span><span class="hxv">#3bcfdc</span>
+      <span class="st">10.38:1 · sep <b>~112</b></span></div>
+  </div>
+
+  <h2>Assembled — five complete palettes</h2>
+  <p class="h2d">Each uses your locked burner and family, with a verified school/personal pair. The
+  swatch strip runs personal · school · family · burner; the list below it shows the palette doing its
+  actual job, with urgency carried by the number rather than the hue.</p>
+
+  <div class="combos">
+
+    <div class="cb win">
+      <div class="cbh"><span class="cbk">P1</span><span class="cbn">Mint &amp; Blue</span><span class="cbs">pair 85.9</span></div>
+      <div class="quad"><i style="background:#7c85e8"></i><i style="background:#68d3ca"></i><i style="background:#b6917d"></i><i style="background:#d1554f"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:#68d3ca"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:#68d3ca"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:#b6917d"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#7c85e8"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:#d1554f"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="cbnote">school <code>#68d3ca</code> · personal <code>#7c85e8</code> — brightest school
+      slot, which suits the identity that actually has deadlines.</p>
+    </div>
+
+    <div class="cb win">
+      <div class="cbh"><span class="cbk">P2</span><span class="cbn">Cyan &amp; Indigo</span><span class="cbs">pair 79.2</span></div>
+      <div class="quad"><i style="background:#8e7ce8"></i><i style="background:#7ccde8"></i><i style="background:#b6917d"></i><i style="background:#d1554f"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:#7ccde8"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:#7ccde8"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:#b6917d"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#8e7ce8"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:#d1554f"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="cbnote">school <code>#7ccde8</code> · personal <code>#8e7ce8</code> — no teal at all,
+      if the old teal still bothers you. Sky-blue reads cooler and more neutral.</p>
+    </div>
+
+    <div class="cb">
+      <div class="cbh"><span class="cbk">P3</span><span class="cbn">Vivid Cyan &amp; Violet</span><span class="cbs">pair 81.5</span></div>
+      <div class="quad"><i style="background:#9e68d3"></i><i style="background:#3bcfdc"></i><i style="background:#b6917d"></i><i style="background:#d1554f"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:#3bcfdc"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:#3bcfdc"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:#b6917d"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#9e68d3"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:#d1554f"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="cbnote">school <code>#3bcfdc</code> · personal <code>#9e68d3</code> — the boldest set.
+      Most distinct at a glance, least in keeping with kage's quiet character.</p>
+    </div>
+
+    <div class="cb">
+      <div class="cbh"><span class="cbk">P4</span><span class="cbn">Sage &amp; Indigo</span><span class="cbs">pair 96.5</span></div>
+      <div class="quad"><i style="background:#7c7ce8"></i><i style="background:#97cdbb"></i><i style="background:#b6917d"></i><i style="background:#d1554f"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:#97cdbb"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:#97cdbb"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:#b6917d"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#7c7ce8"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:#d1554f"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="cbnote">school <code>#97cdbb</code> · personal <code>#7c7ce8</code> — <b>highest pair
+      separation of all five (96.5)</b>. Sage is the closest here to the old teal, softened.</p>
+    </div>
+
+    <div class="cb">
+      <div class="cbh"><span class="cbk">P5</span><span class="cbn">Cyan &amp; Rose</span><span class="cbs">pair ~90</span></div>
+      <div class="quad"><i style="background:#e87ce8"></i><i style="background:#7ccde8"></i><i style="background:#b6917d"></i><i style="background:#d1554f"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:#7ccde8"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:#7ccde8"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:#b6917d"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#e87ce8"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:#d1554f"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="cbnote">school <code>#7ccde8</code> · personal <code>#e87ce8</code> — the only option
+      that puts a warm-ish hue back in, on the personal slot. Rose sits far from brick, but it is the
+      loudest colour on the page for the identity you see most.</p>
+    </div>
+
+  </div>
+
+  <div class="sec">
+    <h2>The one problem your burner choice creates</h2>
+    <p class="h2d">Brick <code>#d1554f</code> is <b>14.2</b> away from the cockpit's
+    <code>--alert #d16058</code> — close enough that a burner row and an error would read the same. It
+    is solvable, but the warm half being crowded means none of the fixes is free:</p>
+    <table>
+      <tr><th>Fix</th><th class="sw">colour</th><th class="n">vs burner</th><th class="n">vs warn</th><th>read</th></tr>
+      <tr><td>Move alert to magenta</td><td class="sw"><i style="background:#e85ebc"></i></td><td class="n">109.3</td><td class="n">129.5</td><td><span class="pill g">safest</span> unconventional for an error</td></tr>
+      <tr><td>Move alert to orange</td><td class="sw"><i style="background:#e07b28"></i></td><td class="n">56.5</td><td class="n">55.8</td><td><span class="pill w">tight</span> now crowds <code>--warn</code></td></tr>
+      <tr><td>Keep alert as-is</td><td class="sw"><i style="background:#d16058"></i></td><td class="n">14.2</td><td class="n">80.2</td><td><span class="pill r">collides</span></td></tr>
+    </table>
+    <p class="meth"><b>My recommendation: don't fix it with hue at all.</b> Urgency already moved off
+    colour onto the countdown number, so <code>--alert</code> no longer has to carry meaning by itself
+    in the widget. Let alert keep its hue and distinguish it by <i>role</i> — alert appears as text or a
+    border, identity only ever as a dot or tag. Two colours can be close when they never occupy the same
+    slot. Cheaper than repainting a token referenced across the whole cockpit, and it keeps your burner
+    exactly as you chose it.</p>
+  </div>
+
+  <div class="sec">
+    <h2>Recommendation</h2>
+    <ul>
+      <li><b>P1 — Mint &amp; Blue</b> (school <code>#68d3ca</code>, personal <code>#7c85e8</code>).
+      Strong pair separation, and it puts the brightest colour and highest contrast on school — the
+      identity that actually carries deadlines. Personal-blue recedes appropriately for the one you see
+      constantly.</li>
+      <li><b>P4 if you want maximum safety</b> — 96.5 pair separation, the highest measured, and sage
+      is a gentler descendant of the teal you already know.</li>
+      <li><b>P2 if teal is out entirely</b> — sky-blue and indigo, no green-blue anywhere.</li>
+      <li><b>Still worth adding regardless of pick:</b> the letter tag (<span class="m">S / P / F / B</span>)
+      from render 18. Every option here is colour-only, so one character of width buys a fallback for
+      anyone who cannot separate two hues — including you, on a bad monitor.</li>
+    </ul>
+    <p class="meth">Method: 559-colour HSL sweep filtered to 5–11:1 contrast on <code>#0b0c0f</code>,
+    scored on worst-case Euclidean RGB distance to burner, family, <code>--warn</code> and
+    <code>--alert</code> across normal vision plus Viénot-1999 deuteranopia and protanopia simulation,
+    then paired with a minimum 55° hue split and 60-point mutual separation. Distance is a ranking
+    proxy, not a perceptual metric — trust the ordering, not the absolute numbers.</p>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal Blues</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890; --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72),0 7px 16px -8px rgba(0,0,0,.5);
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --good:#5fb3a3;
+    --sage:#97cdbb; --tan:#b6917d; --brick:#d1554f;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1180px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 20px; max-width:72ch; }
+  code,.m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  .locked { display:flex; flex-wrap:wrap; gap:15px; align-items:center; margin:0 0 20px;
+            padding:10px 13px; border:1px solid var(--rim); border-left:2px solid var(--good);
+            border-radius:3px; background:var(--glass); }
+  .locked .lb { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em;
+                text-transform:uppercase; color:var(--good); }
+  .lk { display:flex; align-items:center; gap:6px; }
+  .lk i { width:20px; height:13px; border-radius:2px; display:block; }
+  .lk span { font-family:var(--mono); font-size:10.5px; color:var(--ink-2); }
+
+  .finding { border:1px solid var(--rim); border-left:2px solid var(--warn); background:var(--glass);
+             border-radius:3px; padding:11px 13px; margin:0 0 26px; max-width:80ch; }
+  .finding b { color:var(--warn); }
+  .finding p { margin:0; color:var(--ink-2); font-size:12.5px; }
+  .finding p+p { margin-top:6px; }
+  .finding .m { color:var(--ink); }
+
+  h2 { font-size:14.5px; margin:28px 0 3px; color:var(--accent); font-weight:600; }
+  h2:first-of-type { margin-top:0; }
+  .h2d { color:var(--muted); font-size:12px; margin:0 0 14px; max-width:76ch; }
+
+  .opts { display:grid; grid-template-columns:repeat(auto-fill,minmax(272px,1fr)); gap:15px; }
+  .o { border:1px solid var(--rim); border-radius:4px; background:var(--glass-2);
+       box-shadow:var(--shadow); padding:11px 12px; }
+  .o.win { border-left:2px solid var(--good); }
+  .oh { display:flex; align-items:baseline; gap:7px; margin-bottom:2px; }
+  .ok { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); }
+  .on { font-size:13px; font-weight:600; }
+  .ohx { font-family:var(--mono); font-size:11px; color:var(--ink-2); margin-left:auto; }
+  .ostat { font-family:var(--mono); font-size:9.5px; color:var(--muted); margin-bottom:8px; display:block; }
+  .ostat b { color:var(--good); font-weight:600; }
+  .ostat .warnv { color:var(--warn); font-weight:600; }
+  .quad { display:flex; gap:3px; margin-bottom:8px; }
+  .quad i { flex:1; height:20px; border-radius:2px; display:block; }
+  .demo { background:var(--glass); border:1px solid var(--rim); border-radius:3px; padding:7px 8px; }
+  .r { display:flex; gap:7px; align-items:baseline; padding:2px 0; }
+  .r i { width:7px; height:7px; border-radius:50%; margin-top:4px; flex:0 0 auto; }
+  .r .t { flex:1; font-size:12px; color:var(--ink); }
+  .r .k { font-family:var(--mono); font-size:10px; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .r .k.late { color:var(--ink); font-weight:600; }
+  .r.dn .t { color:var(--faint); text-decoration:line-through; }
+  .onote { color:var(--muted); font-size:11.5px; margin:8px 0 0; }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:4px; }
+  th { text-align:left; font-family:var(--mono); font-size:9.5px; letter-spacing:.09em; text-transform:uppercase;
+       color:var(--faint); font-weight:400; border-bottom:1px solid var(--edge-2); padding:5px 8px 5px 0; }
+  td { padding:5px 8px 5px 0; border-bottom:1px solid var(--edge-2); }
+  td.n { font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right; }
+  td.sw i { width:20px; height:12px; border-radius:2px; display:inline-block; vertical-align:middle; }
+  tr.hi td { color:var(--ink); }
+  .pill { font-family:var(--mono); font-size:9.5px; padding:1px 5px; border-radius:2px;
+          border:1px solid var(--edge-2); color:var(--muted); }
+  .pill.g { color:var(--good); border-color:var(--good); }
+  .pill.w { color:var(--warn); border-color:var(--warn); }
+
+  .sec { margin-top:32px; border-top:1px solid var(--edge-2); padding-top:18px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  .meth { color:var(--muted); font-size:11.5px; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Personal Blues</h1>
+  <p class="sub">Nine blues for the personal slot, with school, family and burner locked. Every one is
+  measured against the other three identities, the cockpit's semantic colours, <i>and</i>
+  <code>--accent</code> — the interface's own slate-blue, which is the constraint that actually binds here.</p>
+
+  <div class="locked">
+    <span class="lb">Locked</span>
+    <span class="lk"><i style="background:var(--sage)"></i><span>school #97cdbb sage</span></span>
+    <span class="lk"><i style="background:var(--tan)"></i><span>family #b6917d tan</span></span>
+    <span class="lk"><i style="background:var(--brick)"></i><span>burner #d1554f brick</span></span>
+  </div>
+
+  <div class="finding">
+    <p><b>The catch: kage's own UI accent is already a muted slate-blue</b>
+    (<span class="m">--accent #9aa1c4</span>). So a <i>quiet</i> personal-blue competes with the
+    interface chrome, while a <i>saturated</i> one stands clear of it. That is the whole trade on this
+    page — muted options top out around <span class="m">53</span> separation, saturated ones reach
+    <span class="m">87</span>.</p>
+    <p>Worth knowing before you decide it matters: personal today is
+    <span class="m">#8d94b0</span>, only <span class="m">27.2</span> from <code>--accent</code> — they
+    are effectively the same colour, deliberately, since personal is the default identity. And the
+    current palette's worst identity pair is <span class="m">22.6</span>. So
+    <b>even the most muted blue here, at 53, is 2.4× better separated than what ships today.</b>
+    "Muted" does not mean "unsafe" — it means less headroom, not none.</p>
+  </div>
+
+  <h2>Saturated — clearly distinct from the interface</h2>
+  <p class="h2d">These stand apart from <code>--accent</code> and from sage under every vision type. The
+  cost is that they are brighter than kage's usual restraint, and all sit near 5:1 on the dark ground.</p>
+
+  <div class="opts">
+
+    <div class="o win">
+      <div class="oh"><span class="ok">B1</span><span class="on">Periwinkle</span><span class="ohx">#6971fb</span></div>
+      <span class="ostat">4.99:1 dark · 3.29:1 light · sep <b>87.4</b> · vs sage 129.5</span>
+      <div class="quad"><i style="background:#6971fb"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#6971fb"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote"><b>Highest separation of all nine.</b> A true blue-violet that no other token
+      comes near.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">B2</span><span class="on">Sky</span><span class="ohx">#4b77fa</span></div>
+      <span class="ostat">4.95:1 dark · 3.31:1 light · sep <b>83.5</b> · vs sage <b>132.7</b></span>
+      <div class="quad"><i style="background:#4b77fa"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#4b77fa"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">The most unmistakably "blue" blue, and the furthest of any from sage.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">B3</span><span class="on">Indigo</span><span class="ohx">#7869fb</span></div>
+      <span class="ostat">4.85:1 dark · 3.38:1 light · sep <b>85.5</b> · vs sage 130.7</span>
+      <div class="quad"><i style="background:#7869fb"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#7869fb"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">Leans violet. Lowest dark contrast here, and it starts encroaching on
+      <code>--accent-2</code>.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">B4</span><span class="on">Azure</span><span class="ohx">#2e7ff9</span></div>
+      <span class="ostat">5.14:1 dark · 3.19:1 light · sep <b>76.5</b> · vs sage 128.5</span>
+      <div class="quad"><i style="background:#2e7ff9"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#2e7ff9"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">Best dark contrast of the saturated four, but reads as a generic web-link blue.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">B5</span><span class="on">Pale sky</span><span class="ohx">#87c7fb</span></div>
+      <span class="ostat"><b>10.80:1</b> dark · <span class="warnv">1.52:1 light</span> · sep 64.8 · vs sage 65.0</span>
+      <div class="quad"><i style="background:#87c7fb"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#87c7fb"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">Brightest on sumi-ink by far, but <b>1.52:1 in the light theme</b> — nearly
+      invisible there — and pale blue collapses toward sage under deuteranopia (65.0, the weakest here).</p>
+    </div>
+
+  </div>
+
+  <h2>Muted — fits kage's character, competes with the chrome</h2>
+  <p class="h2d">Quieter and more in keeping with sumi-ink-and-moonlight. Each of these is limited by
+  <code>--accent</code> rather than by any identity — and each is still roughly twice as well separated
+  as the palette shipping today.</p>
+
+  <div class="opts">
+
+    <div class="o win">
+      <div class="oh"><span class="ok">B6</span><span class="on">Muted periwinkle</span><span class="ohx">#6d7dce</span></div>
+      <span class="ostat">5.10:1 dark · 3.22:1 light · sep <b>53.3</b> · vs --accent 54.7</span>
+      <div class="quad"><i style="background:#6d7dce"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#6d7dce"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote"><b>Best of both.</b> Unmistakably blue, clearly deeper than the chrome, and it
+      belongs beside sage and tan rather than shouting over them.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">B7</span><span class="on">Steel</span><span class="ohx">#6f82a8</span></div>
+      <span class="ostat">5.06:1 dark · 3.24:1 light · sep <b>53.1</b> · vs --accent 55.6</span>
+      <div class="quad"><i style="background:#6f82a8"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#6f82a8"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">The quietest option, closest to the mood of the current slate — but it is the one
+      most likely to read as "just the UI colour."</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">B8</span><span class="on">Denim</span><span class="ohx">#5e84ba</span></div>
+      <span class="ostat">5.11:1 dark · 3.21:1 light · sep <b>46.3</b> · vs --accent 53.3</span>
+      <div class="quad"><i style="background:#5e84ba"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#5e84ba"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">Warmer, softer blue. Pleasant, but the weakest separation on the page.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">B9</span><span class="on">Slate-violet</span><span class="ohx">#777dc4</span></div>
+      <span class="ostat">5.14:1 dark · 3.19:1 light · sep <b>50.2</b> · vs --accent 50.2</span>
+      <div class="quad"><i style="background:#777dc4"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#777dc4"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">A middle path between B6 and the current slate. Closest relative of what ships today.</p>
+    </div>
+
+  </div>
+
+  <div class="sec">
+    <h2>Grey for unassigned — and the bug it fixes</h2>
+    <p class="h2d">Recommended: <code>#828890</code> — a true neutral, 5.47:1 on dark, 3.00:1 on light,
+    and at least 54 from every identity and from the chrome's own greys.</p>
+    <div class="opts" style="grid-template-columns:repeat(auto-fill,minmax(272px,1fr))">
+      <div class="o win">
+        <div class="oh"><span class="ok">G</span><span class="on">Unassigned</span><span class="ohx">#828890</span></div>
+        <span class="ostat">5.47:1 dark · 3.00:1 light · vs sage 84 · tan 56 · brick 114 · --accent 62</span>
+        <div class="quad"><i style="background:#6d7dce"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i><i style="background:#828890"></i></div>
+        <div class="demo">
+          <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+          <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+          <div class="r"><i style="background:#6d7dce"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+          <div class="r"><i style="background:#828890"></i><span class="t">Clean up scratch notes</span><span class="k">—</span></div>
+          <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+        </div>
+        <p class="onote">Grey now means one specific thing: <b>no identity assigned</b>. It stops being
+        the colour of a real account, which is what makes the fix below possible.</p>
+      </div>
+      <div class="o" style="border-left:2px solid var(--warn)">
+        <div class="oh"><span class="on">The bug this closes</span></div>
+        <p class="onote" style="margin-top:4px">The cockpit registers
+        <code>@property --accent</code> with <code>initial-value: #8d94b0</code> — and personal's accent
+        today is <b>also</b> <code>#8d94b0</code>. Distance: <b>0.0</b>, byte-identical.</p>
+        <p class="onote">So any widget that renders before identity resolves — a popped-out window, a
+        cold load, a failed lookup — <b>silently renders as personal</b>. It does not look broken. It
+        looks like your personal account.</p>
+        <p class="onote">Point the <code>@property</code> default at
+        <span class="m">#828890</span> instead and the failure mode becomes honest: an unresolved widget
+        says <i>unassigned</i>, never a real identity. With personal at
+        <code>#6d7dce</code> the default now sits <b>49.5</b> away from it, so the two can never be
+        confused.</p>
+        <p class="onote">This is Cycle 75's own rule applied to colour: <b>default to unknown, never to
+        a real value</b> — the same reason <code>X-Kage-Client</code> defaults to <code>"unknown"</code>
+        and never to <code>"local"</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>All nine, side by side</h2>
+    <table>
+      <tr><th></th><th></th><th>name</th><th class="n">dark</th><th class="n">light</th>
+          <th class="n">sep</th><th class="n">vs sage<br>deutan</th><th></th></tr>
+      <tr class="hi"><td class="sw"><i style="background:#6d7dce"></i></td><td><code>#6d7dce</code></td><td>Muted periwinkle</td><td class="n">5.10</td><td class="n">3.22</td><td class="n">53.3</td><td class="n">—</td><td><span class="pill g">recommended</span></td></tr>
+      <tr class="hi"><td class="sw"><i style="background:#6971fb"></i></td><td><code>#6971fb</code></td><td>Periwinkle</td><td class="n">4.99</td><td class="n">3.29</td><td class="n">87.4</td><td class="n">129.5</td><td><span class="pill g">max separation</span></td></tr>
+      <tr><td class="sw"><i style="background:#7869fb"></i></td><td><code>#7869fb</code></td><td>Indigo</td><td class="n">4.85</td><td class="n">3.38</td><td class="n">85.5</td><td class="n">130.7</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#4b77fa"></i></td><td><code>#4b77fa</code></td><td>Sky</td><td class="n">4.95</td><td class="n">3.31</td><td class="n">83.5</td><td class="n">132.7</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#2e7ff9"></i></td><td><code>#2e7ff9</code></td><td>Azure</td><td class="n">5.14</td><td class="n">3.19</td><td class="n">76.5</td><td class="n">128.5</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#87c7fb"></i></td><td><code>#87c7fb</code></td><td>Pale sky</td><td class="n">10.80</td><td class="n">1.52</td><td class="n">64.8</td><td class="n">65.0</td><td><span class="pill w">fails light theme</span></td></tr>
+      <tr><td class="sw"><i style="background:#6f82a8"></i></td><td><code>#6f82a8</code></td><td>Steel</td><td class="n">5.06</td><td class="n">3.24</td><td class="n">53.1</td><td class="n">—</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#777dc4"></i></td><td><code>#777dc4</code></td><td>Slate-violet</td><td class="n">5.14</td><td class="n">3.19</td><td class="n">50.2</td><td class="n">—</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#5e84ba"></i></td><td><code>#5e84ba</code></td><td>Denim</td><td class="n">5.11</td><td class="n">3.21</td><td class="n">46.3</td><td class="n">—</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#8d94b0"></i></td><td><code>#8d94b0</code></td><td>current slate</td><td class="n">6.52</td><td class="n">2.52</td><td class="n">—</td><td class="n">64.8</td><td><span class="pill">baseline</span></td></tr>
+    </table>
+  </div>
+
+  <div class="sec">
+    <h2>Recommendation</h2>
+    <ul>
+      <li><b>B6 — muted periwinkle <code>#6d7dce</code>.</b> It reads unmistakably as blue, sits clearly
+      deeper and cooler than the chrome, and belongs next to sage and tan instead of shouting over them.
+      Its 53.3 is less headroom than B1's 87.4, but it is still <b>2.4× the separation of the palette you
+      have now</b> — and the palette you have now has never actually caused you a problem.</li>
+      <li><b>B1 — periwinkle <code>#6971fb</code></b> if you would rather buy maximum safety. Highest
+      separation of the nine, nothing else in the cockpit is near it. It is simply louder than kage
+      usually is.</li>
+      <li><b>Not B5.</b> Pale sky is seductive on the dark ground at 10.80:1 and then collapses to
+      1.52:1 in the light theme — effectively invisible — and it is also the closest of the nine to sage
+      under deuteranopia. The one option here that looks best and measures worst.</li>
+    </ul>
+
+    <h2>Two follow-ons once you pick</h2>
+    <ul>
+      <li><b>Light-theme twins are still needed.</b> Every candidate lands near 3.2:1 against
+      <code>#e9ebf1</code>, which only just clears the 3:1 non-text floor. The cockpit already keeps a
+      separate light-theme accent set, so the winner needs a darkened sibling — that is a second hex per
+      identity, not a reuse.</li>
+      <li><b>Personal is no longer the default colour, and that is a real change.</b> Today personal and
+      <code>--accent</code> are the same by design — the registered <code>@property --accent</code>
+      initial-value is literally <code>#8d94b0</code>. Giving personal its own blue means a widget that
+      renders before identity resolves will show the chrome's slate rather than personal's blue, so
+      "unstyled" and "personal" stop being indistinguishable. That is an improvement for honesty, and it
+      is worth knowing it changes a pop-out default we already found this session.</li>
+    </ul>
+    <p class="meth">Method: hue 195–270 swept at six saturations and six lightnesses, filtered to
+    4.8–11.5:1 on <code>#0b0c0f</code>, scored on worst-case distance to sage, tan, brick,
+    <code>--warn</code>, <code>--alert</code> and <code>--accent</code> across normal vision plus
+    Viénot-1999 deuteranopia and protanopia. 52 candidates cleared a 60-point floor; the muted tier is
+    shown at a relaxed 45 because <code>--accent</code> — not any identity — is what limits it. Distance
+    ranks options; it is not a perceptual metric.</p>
+  </div>
+
+</div>
+</body>
+</html>

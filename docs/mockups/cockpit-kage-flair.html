@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit and Spine</title>
+<style>
+  :root{
+    --bg:#0a0b0e; --panel:#0f1116; --ink:#d2d4dd; --ink-2:#9ea2b2;
+    --muted:#61657a; --faint:#464a5c; --edge:#22242e;
+    --accent:#9aa1c4;                 /* moonlight slate -- the cold edge of a shadow */
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f; --id-none:#828890;
+    --ok:#7fae8a; --no:#c4695f;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --jp: "Hiragino Mincho ProN","Yu Mincho","Songti SC",serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+       font-size:14px;line-height:1.55;padding-block:32px;padding-left:20px;padding-right:20px}
+  .wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+  h1{font-size:26px;margin:0;letter-spacing:-.3px;font-weight:620}
+  .axis{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+        color:var(--accent);margin:0 0 7px}
+  .lede{margin:0;color:var(--ink-2);max-width:70ch}
+  .lede b{color:var(--ink);font-weight:600}
+  h2{font-size:12px;font-family:var(--mono);letter-spacing:1.7px;text-transform:uppercase;
+     color:var(--muted);margin:0;padding-bottom:8px;border-bottom:1px solid var(--edge)}
+  section{display:flex;flex-direction:column;gap:14px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(408px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:6px;padding:13px;
+        display:flex;flex-direction:column;gap:9px}
+  .card.pick{border-color:color-mix(in srgb,var(--accent) 48%,var(--edge))}
+  .chd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .cid{font-family:var(--mono);font-size:11px;letter-spacing:1.3px;color:var(--accent)}
+  .cnm{font-size:14px;font-weight:620}
+  .st{font-family:var(--mono);font-size:8px;letter-spacing:1px;text-transform:uppercase;
+      color:var(--faint);margin-left:auto}
+  .note{margin:0;font-size:12px;color:var(--muted)}
+  .note b{color:var(--ink-2);font-weight:600}
+
+  /* ================= ink-wash ground ================= */
+  .canvas{position:relative;width:100%;aspect-ratio:16/10;border-radius:4px;overflow:hidden;
+          border:1px solid rgba(255,255,255,.06);isolation:isolate;background:#07080a}
+  /* layered sumi washes -- mist, a suggested ridge, and a pooled bottom edge */
+  .canvas .wash{position:absolute;inset:0;z-index:0;
+    background:
+      radial-gradient(70% 46% at 22% 26%, rgba(150,163,190,.16) 0%, rgba(150,163,190,0) 72%),
+      radial-gradient(56% 38% at 74% 16%, rgba(122,138,168,.13) 0%, rgba(122,138,168,0) 70%),
+      radial-gradient(90% 52% at 50% 96%, rgba(10,12,16,.92) 0%, rgba(10,12,16,0) 68%),
+      radial-gradient(120% 74% at 8% 88%, rgba(126,140,166,.10) 0%, rgba(126,140,166,0) 60%),
+      linear-gradient(168deg,#12161c 0%,#0c0f14 52%,#07080a 100%);
+  }
+  /* a dry-brush ridge: hairlines that fade at both ends, like a sumi stroke */
+  .canvas .ridge{position:absolute;left:-4%;right:-4%;z-index:0;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(164,176,200,.16) 22%,rgba(164,176,200,.05) 62%,transparent);}
+  /* 影 -- kage. the project's own name, set in the negative space */
+  .kanji{position:absolute;z-index:0;font-family:var(--jp);color:rgba(190,201,224,.045);
+         line-height:.82;user-select:none;pointer-events:none}
+  .layer{position:absolute;inset:0;z-index:1}
+
+  /* ================= widget material ================= */
+  .w{position:absolute;border-radius:7px;padding:6px 7px;
+     background:rgba(15,19,25,.40);border:1px solid rgba(255,255,255,.07);
+     backdrop-filter:blur(10px) saturate(112%);-webkit-backdrop-filter:blur(10px) saturate(112%);
+     box-shadow:0 5px 16px rgba(0,0,0,.34);
+     display:flex;flex-direction:column;gap:3px;overflow:hidden}
+  .w.dim{opacity:.34}
+  .w .wt{font-family:var(--mono);font-size:5.5px;letter-spacing:.9px;text-transform:uppercase;
+         color:rgba(230,234,242,.5);display:flex;align-items:center;gap:3px}
+  .ln{height:2px;border-radius:1px;background:rgba(220,228,240,.24)}
+
+  /* anchor: no container, type on the ground */
+  .anchor{position:absolute;display:flex;flex-direction:column;
+          text-shadow:0 2px 14px rgba(0,0,0,.6)}
+  .anchor .t{font-weight:200;letter-spacing:-2px;line-height:.9;
+             color:rgba(246,248,252,.95);font-variant-numeric:tabular-nums}
+  .anchor .d{font-family:var(--mono);letter-spacing:1.5px;text-transform:uppercase;
+             color:rgba(228,234,245,.6)}
+  .anchor .idline{font-family:var(--mono);letter-spacing:.8px;color:rgba(228,234,245,.42);
+                  display:flex;align-items:center;gap:4px}
+
+  /* hanko -- the seal carries the ACTIVE identity's colour, so it is information, not ornament */
+  .seal{border-radius:2px;display:grid;place-items:center;font-family:var(--jp);
+        color:rgba(8,10,13,.82);flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.25) inset}
+  /* pulse -- "invisible diligence": kage is awake, and says so with one slow breath */
+  .pulse{border-radius:50%;background:var(--accent);flex:none;
+         animation:breathe 3.6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.22;transform:scale(.82)}50%{opacity:.9;transform:scale(1)}}
+  @media (prefers-reduced-motion:reduce){.pulse{animation:none;opacity:.6}}
+  /* moon -- a thin cold arc, the accent's namesake */
+  .moon{position:absolute;border-radius:50%;border:1px solid rgba(154,161,196,.10);
+        border-right-color:transparent;border-bottom-color:transparent;
+        transform:rotate(38deg);z-index:0;pointer-events:none}
+
+  .slot{position:absolute;border-radius:7px;border:1px dashed rgba(200,212,230,.16);
+        display:grid;place-items:center;color:rgba(200,212,230,.22);
+        font-family:var(--mono);font-size:9px;font-weight:300}
+  .slot.hint{border-color:color-mix(in srgb,var(--accent) 32%,transparent);
+             color:color-mix(in srgb,var(--accent) 56%,transparent)}
+
+  /* widget innards */
+  .ring{border-radius:50%;display:grid;place-items:center;flex:none}
+  .ring i{border-radius:50%;background:rgba(12,15,20,.92);display:block}
+  .pips{display:flex;gap:2px}.pips i{width:4px;height:4px;border-radius:50%;display:block}
+  .spark{display:flex;align-items:flex-end;gap:1.5px;height:13px}
+  .spark i{flex:1;background:rgba(154,161,196,.5);border-radius:.5px;display:block}
+  .bars{display:flex;flex-direction:column;gap:2.5px}
+  .bars i{height:2.5px;border-radius:2px;background:rgba(220,228,240,.18);display:block;position:relative}
+  .bars i::after{content:"";position:absolute;inset:0;width:var(--v,50%);border-radius:2px;background:var(--c)}
+  .wk{display:flex;gap:2px}
+  .wk i{flex:1;height:5px;border-radius:1px;background:rgba(220,228,240,.13);display:block}
+  .dots{display:flex;gap:2.5px}.dots i{width:3.5px;height:3.5px;border-radius:50%;display:block}
+  .big{font-weight:250;letter-spacing:-.6px;line-height:1;color:rgba(246,248,252,.9);
+       font-variant-numeric:tabular-nums}
+
+  /* ================= flair kit strip ================= */
+  .kit{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+  .ki{background:#07080a;border:1px solid var(--edge);border-radius:5px;padding:11px;
+      display:flex;flex-direction:column;gap:7px;min-height:104px;position:relative;overflow:hidden}
+  .ki .kt{font-family:var(--mono);font-size:8px;letter-spacing:1px;text-transform:uppercase;
+          color:var(--accent);position:relative;z-index:2}
+  .ki .kb{flex:1;display:flex;align-items:center;justify-content:center;position:relative;z-index:2}
+  .ki .kd{font-size:10.5px;color:var(--muted);position:relative;z-index:2;line-height:1.4}
+
+  footer{color:var(--faint);font-size:11.5px;border-top:1px solid var(--edge);padding-top:15px;
+         max-width:76ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="axis">Axis — how Orbit and Spine behave as they fill and as you work</p>
+    <h1>Orbit and Spine</h1>
+    <p class="lede">The two contenders, each in <b>three real states</b>: day one, lived-in, and
+    mid-task. Position isn't the question here — <b>behaviour over time is</b>. Flair is drawn
+    from what's already in kage's own tokens (<code>--bg</code> is literally
+    <em>sumi-ink</em>; <code>--accent</code> is <em>"moonlight slate — the cold edge of a
+    shadow"</em>), so it reads as the project rather than as decoration.</p>
+  </header>
+
+  <section>
+    <h2>The flair kit — each piece separable, keep or drop individually</h2>
+    <div class="kit" id="kit"></div>
+  </section>
+
+  <section>
+    <h2>Orbit · O1–O3</h2>
+    <div class="grid" id="orbit"></div>
+  </section>
+
+  <section>
+    <h2>Spine · S1–S3</h2>
+    <div class="grid" id="spine"></div>
+  </section>
+
+  <footer>
+    Grounds are layered CSS washes standing in for a real sumi-e asset — the ink would be a
+    kage-served file, forced by the CSP (<code>default-src 'self'</code>), which also means it
+    can differ per identity. The pulse honours <code>prefers-reduced-motion</code>. Glass uses
+    <code>backdrop-filter</code>; it's GPU work and wants measuring against a populated
+    cockpit before it's committed to.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function e(t,c,x){var n=document.createElement(t); if(c)n.className=c; if(x!=null)n.textContent=x; return n;}
+  function css(n,s){n.style.cssText+=s; return n;}
+  var HUE=["var(--id-personal)","var(--id-school)","var(--id-family)","var(--id-burner)"];
+
+  function ring(px){
+    var r=e("div","ring");
+    css(r,"width:"+px+"px;height:"+px+"px;background:conic-gradient(var(--id-personal) 0 140deg,var(--id-school) 140deg 250deg,var(--id-family) 250deg 315deg,var(--id-burner) 315deg 360deg);");
+    var i=e("i"); css(i,"width:"+(px-6)+"px;height:"+(px-6)+"px;"); r.appendChild(i); return r;
+  }
+  function spark(n){var s=e("div","spark"),h=[40,62,35,78,52,88,46,70,58,92,44,66];
+    for(var i=0;i<n;i++){var b=e("i");css(b,"height:"+h[i%h.length]+"%;");s.appendChild(b);} return s;}
+  function bars(v){var w=e("div","bars");v.forEach(function(x,i){var b=e("i");
+    css(b,"--v:"+x+"%;--c:"+(i===0?"rgba(209,85,79,.78)":"rgba(154,161,196,.66)")+";");w.appendChild(b);});return w;}
+  function week(){var w=e("div","wk");for(var i=0;i<7;i++){var d=e("i");
+    if(i===0)css(d,"background:var(--id-personal);");if(i===2)css(d,"background:var(--id-school);");
+    if(i===4)css(d,"background:var(--id-family);");w.appendChild(d);}return w;}
+  function dots(){var w=e("div","dots");["var(--ok)","var(--ok)","var(--no)","rgba(200,212,230,.2)"]
+    .forEach(function(c){var d=e("i");css(d,"background:"+c+";");w.appendChild(d);});return w;}
+  function pips(){var w=e("div","pips");[0,0,1,3].forEach(function(k){var d=e("i");
+    css(d,"background:"+HUE[k]+";");w.appendChild(d);});return w;}
+  function lns(p,a){a.forEach(function(x){var l=e("div","ln");css(l,"width:"+x+";");p.appendChild(l);});}
+
+  function seal(px,hue){
+    var s=e("div","seal",'影');
+    css(s,"width:"+px+"px;height:"+px+"px;font-size:"+(px*0.66)+"px;background:"+(hue||"var(--id-personal)")+";");
+    return s;
+  }
+  function pulse(px){var p=e("div","pulse");css(p,"width:"+px+"px;height:"+px+"px;");return p;}
+
+  function widget(kind,pos,title,dim){
+    var w=e("div","w"+(dim?" dim":"")); css(w,pos);
+    var t=e("div","wt"); t.appendChild(document.createTextNode(title||kind.toUpperCase()));
+    w.appendChild(t);
+    if(kind==="todo"){var r=e("div");css(r,"display:flex;gap:5px;align-items:center;");
+      r.appendChild(ring(18));var c=e("div");css(c,"flex:1;display:flex;flex-direction:column;gap:2.5px;");
+      lns(c,["84%","62%","72%"]);r.appendChild(c);w.appendChild(r);w.appendChild(week());}
+    else if(kind==="graph"){w.appendChild(spark(12));}
+    else if(kind==="quota"){w.appendChild(bars([87,28,54]));}
+    else if(kind==="arms"){w.appendChild(dots());lns(w,["70%","48%"]);}
+    else if(kind==="stat"){var b=e("div","big","3");css(b,"font-size:19px;");w.appendChild(b);w.appendChild(pips());}
+    else if(kind==="list"){lns(w,["88%","70%","78%","56%"]);}
+    else if(kind==="week"){w.appendChild(week());lns(w,["58%"]);}
+    return w;
+  }
+  function slot(pos,hint){var s=e("div","slot"+(hint?" hint":""),"+");css(s,pos);return s;}
+
+  function ground(o){
+    o=o||{};
+    var f=document.createDocumentFragment();
+    f.appendChild(e("div","wash"));
+    var r1=e("div","ridge"); css(r1,"top:"+(o.ridge||58)+"%;"); f.appendChild(r1);
+    var r2=e("div","ridge"); css(r2,"top:"+((o.ridge||58)+9)+"%;opacity:.55;"); f.appendChild(r2);
+    var k=e("div","kanji",'影');
+    css(k,"font-size:"+(o.kanji||190)+"px;"+(o.kanjiPos||"right:-3%;bottom:-24%;"));
+    f.appendChild(k);
+    var m=e("div","moon");
+    css(m,"width:"+(o.moon||86)+"px;height:"+(o.moon||86)+"px;"+(o.moonPos||"right:7%;top:8%;"));
+    f.appendChild(m);
+    return f;
+  }
+  function anchorEl(pos,tsize,o){
+    o=o||{};
+    var a=e("div","anchor"); css(a,pos);
+    var t=e("div","t","7:55"); css(t,"font-size:"+tsize+"px;"); a.appendChild(t);
+    var d=e("div","d","sun 28 sep"); css(d,"font-size:"+Math.max(5.5,tsize*0.145)+"px;"); a.appendChild(d);
+    var il=e("div","idline"); css(il,"font-size:"+Math.max(5,tsize*0.12)+"px;margin-top:"+(tsize*0.1)+"px;");
+    il.appendChild(seal(Math.max(8,tsize*0.2)));
+    il.appendChild(document.createTextNode(o.id||"personal · kage"));
+    il.appendChild(pulse(Math.max(3,tsize*0.055)));
+    a.appendChild(il);
+    return a;
+  }
+
+  // ================= flair kit =================
+  var KIT=[
+    {t:"sumi ground", d:"Layered ink washes with a dry-brush ridge. Negative space is the point, not a gap to fill.",
+     b:function(){var d=e("div");css(d,"width:100%;height:46px;border-radius:3px;position:relative;overflow:hidden;background:#07080a;");
+       var w=e("div","wash");css(w,"position:absolute;inset:0;");d.appendChild(w);
+       var r=e("div","ridge");css(r,"top:62%;");d.appendChild(r);return d;}},
+    {t:"影 kanji", d:"kage — shadow. The project's own name, set faint in the empty half of the canvas.",
+     b:function(){var d=e("div");css(d,"font-family:var(--jp);font-size:40px;color:rgba(190,201,224,.16);line-height:1;");
+       d.textContent='影';return d;}},
+    {t:"identity seal", d:"A hanko carrying the <em>active</em> identity's colour — so it's information, not ornament. Azure here = personal.",
+     b:function(){var d=e("div");css(d,"display:flex;gap:6px;");
+       [0,1,2,3].forEach(function(k){d.appendChild(seal(17,HUE[k]));});return d;}},
+    {t:"the pulse", d:"One slow breath = kage is awake. “Invisible diligence” made visible with the least possible ink.",
+     b:function(){var d=e("div");css(d,"display:flex;align-items:center;gap:7px;");
+       d.appendChild(pulse(8));var l=e("span");css(l,"font-family:var(--mono);font-size:8px;color:var(--muted);");
+       l.textContent="awake";d.appendChild(l);return d;}},
+    {t:"moonlight arc", d:"A cold thin arc — the accent token is literally named <em>moonlight slate</em>.",
+     b:function(){var d=e("div");css(d,"position:relative;width:52px;height:52px;");
+       var m=e("div","moon");css(m,"width:50px;height:50px;position:absolute;inset:0;border-color:rgba(154,161,196,.5);border-right-color:transparent;border-bottom-color:transparent;");
+       d.appendChild(m);return d;}},
+    {t:"okiro", d:"起きろ — the real trigger word. Doubles as the wake affordance instead of a generic search box.",
+     b:function(){var d=e("div");css(d,"display:flex;flex-direction:column;align-items:center;gap:3px;");
+       var j=e("div");css(j,"font-family:var(--jp);font-size:15px;color:rgba(228,234,245,.66);");j.textContent='起きろ';
+       var l=e("div");css(l,"font-family:var(--mono);font-size:7.5px;letter-spacing:1.6px;color:var(--accent);");l.textContent="OKIRO";
+       d.appendChild(j);d.appendChild(l);return d;}}
+  ];
+  var kit=document.getElementById("kit");
+  KIT.forEach(function(k){
+    var d=e("div","ki");
+    d.appendChild(e("div","kt",k.t));
+    var b=e("div","kb"); b.appendChild(k.b()); d.appendChild(b);
+    var dd=e("div","kd"); dd.innerHTML=k.d; d.appendChild(dd);
+    kit.appendChild(d);
+  });
+
+  // ================= the six states =================
+  var STATES=[
+    { host:"orbit", id:"O1", name:"Orbit · day one", state:"install", pick:true,
+      note:"The anchor, one widget, and a great deal of ink. <b>This is what a fresh kage looks like</b> — and it should look finished, not empty.",
+      build:function(){
+        var L=e("div","layer");
+        L.appendChild(anchorEl("left:50%;top:41%;transform:translate(-50%,-50%);align-items:center;text-align:center;",46));
+        L.appendChild(widget("todo","left:5%;top:9%;width:26%;height:29%;"));
+        L.appendChild(slot("right:6%;top:12%;width:22%;height:22%;",1));
+        L.appendChild(slot("left:50%;bottom:7%;transform:translateX(-50%);width:19%;height:14%;"));
+        return L;
+      }},
+    { host:"orbit", id:"O2", name:"Orbit · lived-in", state:"6 widgets",
+      note:"Anchor shrinks as the orbit fills but never loses the centre. Widgets keep a clear ring of breathing room around it — the ink still shows through.",
+      build:function(){
+        var L=e("div","layer");
+        L.appendChild(anchorEl("left:50%;top:44%;transform:translate(-50%,-50%);align-items:center;text-align:center;",33));
+        L.appendChild(widget("todo","left:4%;top:7%;width:24%;height:28%;"));
+        L.appendChild(widget("graph","right:4%;top:8%;width:22%;height:20%;","audit"));
+        L.appendChild(widget("quota","right:4%;top:33%;width:22%;height:20%;","limits"));
+        L.appendChild(widget("arms","left:4%;bottom:7%;width:21%;height:19%;"));
+        L.appendChild(widget("stat","right:5%;bottom:7%;width:18%;height:22%;","today"));
+        L.appendChild(widget("week","left:31%;bottom:6%;width:23%;height:14%;","week"));
+        return L;
+      }},
+    { host:"orbit", id:"O3", name:"Orbit · mid-task", state:"one summoned",
+      note:"You summon one thing; it takes the centre and <b>the anchor steps aside</b> rather than being covered. Everything else dims but stays where it was, so nothing has to be re-found.",
+      build:function(){
+        var L=e("div","layer");
+        L.appendChild(anchorEl("left:5%;top:7%;",17));
+        var big=e("div","w"); css(big,"left:22%;top:16%;width:56%;height:68%;padding:9px 10px;");
+        var t=e("div","wt"); t.appendChild(document.createTextNode("TODO · TODAY")); big.appendChild(t);
+        var r=e("div"); css(r,"display:flex;gap:9px;align-items:center;margin:3px 0 5px;");
+        r.appendChild(ring(30));
+        var c=e("div"); css(c,"flex:1;display:flex;flex-direction:column;gap:4px;");
+        lns(c,["90%","74%","82%","60%"]); r.appendChild(c); big.appendChild(r);
+        big.appendChild(week());
+        var c2=e("div"); css(c2,"display:flex;flex-direction:column;gap:3.5px;margin-top:5px;");
+        lns(c2,["86%","68%","76%","54%","64%"]); big.appendChild(c2);
+        L.appendChild(big);
+        L.appendChild(widget("graph","right:4%;top:9%;width:15%;height:15%;","audit",1));
+        L.appendChild(widget("arms","left:4%;bottom:8%;width:15%;height:15%;",null,1));
+        L.appendChild(widget("quota","right:4%;bottom:8%;width:15%;height:15%;","limits",1));
+        return L;
+      }},
+
+    { host:"spine", id:"S1", name:"Spine · day one", state:"install",
+      note:"Essentials stack down the left and never move. The field beside them starts almost bare — one widget and two latch points.",
+      build:function(){
+        var L=e("div","layer");
+        L.appendChild(anchorEl("left:6%;top:11%;",31));
+        L.appendChild(widget("arms","left:6%;bottom:9%;width:20%;height:17%;"));
+        L.appendChild(widget("todo","left:33%;top:11%;width:30%;height:33%;"));
+        L.appendChild(slot("right:6%;top:11%;width:25%;height:33%;",1));
+        L.appendChild(slot("left:33%;bottom:9%;width:30%;height:30%;"));
+        return L;
+      }},
+    { host:"spine", id:"S2", name:"Spine · lived-in", state:"6 widgets",
+      note:"The spine is a permanent, predictable column; the field fills up around it. <b>Closest to what the rails already do</b>, so the cheapest of the six to actually reach.",
+      build:function(){
+        var L=e("div","layer");
+        L.appendChild(anchorEl("left:6%;top:9%;",27));
+        L.appendChild(widget("stat","left:6%;top:43%;width:19%;height:20%;","today"));
+        L.appendChild(widget("arms","left:6%;bottom:8%;width:19%;height:17%;"));
+        L.appendChild(widget("todo","left:30%;top:9%;width:31%;height:35%;"));
+        L.appendChild(widget("graph","right:5%;top:9%;width:28%;height:22%;","spend"));
+        L.appendChild(widget("quota","right:5%;top:35%;width:28%;height:20%;","limits"));
+        L.appendChild(widget("list","left:30%;bottom:8%;width:31%;height:30%;","queue"));
+        L.appendChild(slot("right:5%;bottom:8%;width:28%;height:30%;",1));
+        return L;
+      }},
+    { host:"spine", id:"S3", name:"Spine · mid-task", state:"field focused",
+      note:"The spine holds while the whole field collapses into one working surface with a composer. <b>Nothing essential ever moves or gets covered</b> — that's the spine's whole argument.",
+      build:function(){
+        var L=e("div","layer");
+        L.appendChild(anchorEl("left:6%;top:9%;",22));
+        L.appendChild(widget("stat","left:6%;top:38%;width:17%;height:18%;","today"));
+        L.appendChild(widget("arms","left:6%;bottom:8%;width:17%;height:15%;"));
+        var big=e("div","w"); css(big,"left:28%;top:8%;width:66%;height:84%;padding:9px 10px;");
+        var t=e("div","wt"); t.appendChild(document.createTextNode("CHAT · LOCAL"));
+        var pl=pulse(4); t.appendChild(pl); big.appendChild(t);
+        var th=e("div"); css(th,"flex:1;display:flex;flex-direction:column;gap:5px;margin:4px 0;");
+        [["78%","flex-start"],["56%","flex-end"],["84%","flex-start"],["48%","flex-end"],["70%","flex-start"]]
+          .forEach(function(p){var b=e("div");
+            css(b,"height:11px;width:"+p[0]+";align-self:"+p[1]+";border-radius:3px;background:rgba(220,228,240,.09);");
+            th.appendChild(b);});
+        big.appendChild(th);
+        var comp=e("div"); css(comp,"height:15px;border:1px solid rgba(255,255,255,.1);border-radius:4px;display:flex;align-items:center;padding:0 5px;gap:4px;");
+        var ok=e("span"); css(ok,"font-family:var(--jp);font-size:8px;color:rgba(228,234,245,.42);");ok.textContent='起きろ';
+        comp.appendChild(ok); big.appendChild(comp);
+        L.appendChild(big);
+        return L;
+      }}
+  ];
+
+  ["orbit","spine"].forEach(function(host){
+    var g=document.getElementById(host);
+    STATES.filter(function(s){return s.host===host;}).forEach(function(s){
+      var card=e("div","card"+(s.pick?" pick":""));
+      var hd=e("div","chd");
+      hd.appendChild(e("span","cid",s.id));
+      hd.appendChild(e("span","cnm",s.name));
+      hd.appendChild(e("span","st",s.state));
+      card.appendChild(hd);
+      var cv=e("div","canvas");
+      cv.appendChild(ground(host==="orbit"
+        ? {ridge:60,kanji:172,kanjiPos:"right:-2%;bottom:-19%;",moonPos:"left:7%;top:60%;",moon:62}
+        : {ridge:56,kanji:170,kanjiPos:"right:-2%;bottom:-20%;",moonPos:"left:27%;top:56%;",moon:66}));
+      cv.appendChild(s.build());
+      card.appendChild(cv);
+      var n=e("p","note"); n.innerHTML=s.note; card.appendChild(n);
+      g.appendChild(card);
+    });
+  });
+})();
+</script>
+</body>
+</html>

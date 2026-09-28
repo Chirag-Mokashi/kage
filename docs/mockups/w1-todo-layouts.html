@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W1 Todo Layouts</title>
+<style>
+  /* Tokens lifted verbatim from src/kage/static/cockpit.html — the cockpit's own
+     design system, not a new one. */
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890;
+    --alert:#d16058; --alert-dim:rgba(209,96,88,.14); --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72), 0 7px 16px -8px rgba(0,0,0,.5);
+    --glow:rgba(150,157,196,.13);
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ok:#5fb3a3;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --alert-dim:rgba(192,80,59,.12); --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72); --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --glow:rgba(83,90,128,.12); --ok:#3f8579;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --alert-dim:rgba(192,80,59,.12); --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72); --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --glow:rgba(83,90,128,.12); --ok:#3f8579;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+    background:var(--bg); color:var(--ink); font-family:var(--sans);
+    font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width:1280px; margin:0 auto; }
+  h1 { font-size:19px; font-weight:600; letter-spacing:-.01em; margin:0 0 4px; text-wrap:balance; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 6px; max-width:64ch; }
+  .note { color:var(--muted); font-size:12px; margin:0 0 24px; max-width:64ch; }
+  .note code, .constraint code { font-family:var(--mono); color:var(--accent); font-size:11.5px; }
+
+  .constraint {
+    border:1px solid var(--rim); border-left:2px solid var(--accent);
+    background:var(--glass); border-radius:3px; padding:11px 13px; margin:0 0 30px; max-width:74ch;
+  }
+  .constraint b { color:var(--accent); font-weight:600; }
+  .constraint p { margin:0; color:var(--ink-2); font-size:12.5px; }
+  .constraint p + p { margin-top:6px; }
+  .num { font-family:var(--mono); font-variant-numeric:tabular-nums; color:var(--ink); }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,300px)); gap:26px 24px; justify-content:start; }
+  .cell { display:flex; flex-direction:column; gap:8px; width:300px; }
+  .cap { display:flex; flex-direction:column; gap:1px; }
+  .cap .vk { font-family:var(--mono); font-size:9.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .cap .vn { font-size:13px; font-weight:600; color:var(--ink); }
+  .cap .vd { font-size:11.5px; color:var(--muted); line-height:1.45; }
+
+  /* ---------- shared widget primitives ---------- */
+  .rail { padding:12px; border:1px dashed var(--edge-2); border-radius:4px; }
+  .card {
+    background:var(--glass-2); border:1px solid var(--rim); border-top-color:var(--rim-top);
+    border-radius:4px; box-shadow:var(--shadow); padding:10px 11px;
+  }
+  .hd { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+        margin-bottom:9px; border-bottom:1px solid var(--edge-2); padding-bottom:7px; }
+  .ttl { font-family:var(--mono); font-size:10.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .cnt { font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums; color:var(--muted); white-space:nowrap; }
+
+  .it { display:flex; gap:7px; align-items:baseline; padding:2.5px 0; }
+  .bx { flex:0 0 auto; width:10px; height:10px; margin-top:3px; border-radius:2px; border:1px solid var(--muted); }
+  .tx { flex:1 1 auto; overflow-wrap:anywhere; color:var(--ink); font-size:13px; }
+  .wh { flex:0 0 auto; font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums; color:var(--muted); white-space:nowrap; }
+  .done .bx { border-color:var(--accent-2); background:var(--accent-2); }
+  .done .tx { color:var(--faint); text-decoration:line-through; }
+  .od { color:var(--alert); } .td { color:var(--warn); }
+
+  .grp { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+         color:var(--faint); margin:9px 0 4px; display:flex; align-items:center; gap:6px; }
+  .grp:first-child { margin-top:0; }
+  .grp::after { content:""; flex:1; height:1px; background:var(--edge-2); }
+
+  .chip { flex:0 0 auto; font-family:var(--mono); font-size:9.5px; letter-spacing:.06em; text-transform:uppercase;
+          padding:1px 5px; border-radius:2px; border:1px solid var(--edge-2); color:var(--muted); white-space:nowrap; }
+  .chip.od { color:var(--alert); border-color:var(--alert); background:var(--alert-dim); }
+  .chip.td { color:var(--warn); border-color:var(--warn); }
+
+  /* ---------- C: day rail ---------- */
+  .day { display:flex; align-items:baseline; gap:7px; margin:10px 0 3px; font-family:var(--mono);
+         font-size:10px; letter-spacing:.07em; text-transform:uppercase; }
+  .day:first-child { margin-top:0; }
+  .day .d { color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .day .m { color:var(--faint); font-size:9.5px; }
+  .day::after { content:""; flex:1; height:1px; background:var(--edge-2); }
+  .dbody { border-left:1px solid var(--edge-2); margin-left:1px; padding-left:8px; }
+
+  /* ---------- 1: timeline spine ---------- */
+  .spine { position:relative; padding-left:16px; }
+  .spine::before { content:""; position:absolute; left:4px; top:5px; bottom:5px; width:1px; background:var(--edge-2); }
+  .sp { position:relative; padding:4px 0; }
+  .sp::before { content:""; position:absolute; left:-15px; top:9px; width:7px; height:7px; border-radius:50%;
+                background:var(--bg); border:1px solid var(--muted); }
+  .sp.od::before { border-color:var(--alert); background:var(--alert); }
+  .sp.td::before { border-color:var(--warn); background:var(--warn); }
+  .sp.done::before { border-color:var(--accent-2); background:var(--accent-2); }
+  .sp .sd { font-family:var(--mono); font-size:9.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--faint); }
+  .sp .st { font-size:13px; color:var(--ink); }
+  .sp.done .st { color:var(--faint); text-decoration:line-through; }
+
+  /* ---------- 2: severity stripe ---------- */
+  .stripe { display:flex; gap:0; margin-bottom:5px; border:1px solid var(--rim); border-radius:3px; overflow:hidden; background:var(--glass); }
+  .stripe .bar { flex:0 0 3px; background:var(--muted); }
+  .stripe.od .bar { background:var(--alert); } .stripe.td .bar { background:var(--warn); }
+  .stripe.done .bar { background:var(--accent-2); }
+  .stripe .in { flex:1; padding:6px 8px; display:flex; flex-direction:column; gap:1px; }
+  .stripe .in .t1 { font-size:12.5px; color:var(--ink); }
+  .stripe.done .in .t1 { color:var(--faint); text-decoration:line-through; }
+  .stripe .in .t2 { font-family:var(--mono); font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+
+  /* ---------- 3: deadline progress ---------- */
+  .pg { padding:5px 0; }
+  .pg .r1 { display:flex; justify-content:space-between; gap:7px; align-items:baseline; }
+  .pg .r1 .t1 { font-size:12.5px; color:var(--ink); }
+  .pg.done .r1 .t1 { color:var(--faint); text-decoration:line-through; }
+  .pg .track { height:2px; background:var(--edge-2); border-radius:1px; margin-top:5px; overflow:hidden; }
+  .pg .fill { height:100%; background:var(--accent-2); }
+  .pg.od .fill { background:var(--alert); } .pg.td .fill { background:var(--warn); }
+
+  /* ---------- 4: numbered queue ---------- */
+  .nq { display:flex; gap:9px; align-items:baseline; padding:3.5px 0; }
+  .nq .n { flex:0 0 auto; font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+           color:var(--accent); letter-spacing:.04em; }
+  .nq.done .n { color:var(--faint); }
+  .nq .t1 { flex:1; font-size:13px; color:var(--ink); overflow-wrap:anywhere; }
+  .nq.done .t1 { color:var(--faint); text-decoration:line-through; }
+
+  /* ---------- 5: compact table ---------- */
+  table.tb { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.tb td { padding:3.5px 0; border-bottom:1px solid var(--edge-2); vertical-align:baseline; }
+  table.tb tr:last-child td { border-bottom:0; }
+  table.tb td.dt { text-align:right; font-family:var(--mono); font-size:10.5px;
+                   font-variant-numeric:tabular-nums; color:var(--muted); white-space:nowrap; padding-left:8px; }
+  table.tb tr.done td.nm { color:var(--faint); text-decoration:line-through; }
+
+  /* ---------- 6: bento tiles ---------- */
+  .bento { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .tile { border:1px solid var(--rim); border-radius:3px; background:var(--glass); padding:7px 8px;
+          display:flex; flex-direction:column; gap:4px; min-height:56px; }
+  .tile .tt { font-size:12px; color:var(--ink); line-height:1.35; overflow-wrap:anywhere; }
+  .tile .tm { font-family:var(--mono); font-size:9px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:auto; }
+  .tile.od { border-color:var(--alert); background:var(--alert-dim); } .tile.od .tm { color:var(--alert); }
+  .tile.td .tm { color:var(--warn); }
+  .tile.done .tt { color:var(--faint); text-decoration:line-through; }
+
+  /* ---------- 7: countdown mono ---------- */
+  .cd { display:flex; gap:9px; align-items:baseline; padding:3px 0; font-family:var(--mono); }
+  .cd .k { flex:0 0 42px; font-size:11px; font-variant-numeric:tabular-nums; text-align:right; color:var(--ink-2); }
+  .cd.od .k { color:var(--alert); } .cd.td .k { color:var(--warn); } .cd.done .k { color:var(--faint); }
+  .cd .t1 { flex:1; font-family:var(--sans); font-size:12.5px; color:var(--ink); overflow-wrap:anywhere; }
+  .cd.done .t1 { color:var(--faint); text-decoration:line-through; }
+
+  /* ---------- 8: progress ring ---------- */
+  .ring { display:flex; align-items:center; gap:4px; }
+  .ring svg { display:block; }
+  .ring .rl { font-family:var(--mono); font-size:10px; font-variant-numeric:tabular-nums; color:var(--muted); }
+
+  /* ---------- 9: inbox triage ---------- */
+  .ib { display:flex; gap:8px; align-items:baseline; padding:4px 0; border-bottom:1px solid var(--edge-2); }
+  .ib:last-child { border-bottom:0; }
+  .ib .dot { flex:0 0 auto; width:5px; height:5px; border-radius:50%; background:var(--accent); margin-top:6px; }
+  .ib.done .dot { background:transparent; border:1px solid var(--faint); }
+  .ib .t1 { flex:1; font-size:12.5px; font-weight:500; color:var(--ink); overflow-wrap:anywhere; }
+  .ib.done .t1 { font-weight:400; color:var(--faint); }
+  .ib .t2 { flex:0 0 auto; font-family:var(--mono); font-size:9.5px; color:var(--muted); white-space:nowrap; }
+
+  /* ---------- 10: kanban mini ---------- */
+  .kb { display:flex; flex-direction:column; gap:8px; }
+  .kcol .kh { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+              color:var(--faint); display:flex; justify-content:space-between; margin-bottom:4px; }
+  .kcol.now .kh { color:var(--alert); }
+  .kcard { border:1px solid var(--rim); border-radius:3px; background:var(--glass); padding:5px 7px;
+           font-size:12px; color:var(--ink); margin-bottom:4px; overflow-wrap:anywhere; }
+
+  /* ---------- 11: day tabs ---------- */
+  .tabs { display:flex; gap:2px; margin-bottom:8px; border-bottom:1px solid var(--edge-2); }
+  .tab { font-family:var(--mono); font-size:9.5px; letter-spacing:.06em; text-transform:uppercase;
+         padding:3px 6px; color:var(--muted); border-bottom:2px solid transparent; white-space:nowrap; }
+  .tab.on { color:var(--accent); border-bottom-color:var(--accent); }
+  .tab.alert { color:var(--alert); }
+
+  /* ---------- 12: tag prefixed ---------- */
+  .tg { display:flex; gap:6px; align-items:baseline; padding:3px 0; }
+  .tg .tag { flex:0 0 auto; font-family:var(--mono); font-size:9px; letter-spacing:.06em;
+             color:var(--accent-2); text-transform:uppercase; }
+  .tg .t1 { flex:1; font-size:12.5px; color:var(--ink); overflow-wrap:anywhere; }
+  .tg.done .t1 { color:var(--faint); text-decoration:line-through; }
+  .tg .t2 { font-family:var(--mono); font-size:10px; color:var(--muted); white-space:nowrap; }
+
+  /* ---------- 13: minimal ghost ---------- */
+  .gh { padding:3px 0; font-size:13px; color:var(--ink-2); display:flex; gap:7px; }
+  .gh .lead { color:var(--faint); }
+  .gh.od { color:var(--alert); } .gh.td { color:var(--ink); }
+  .gh.done { color:var(--faint); text-decoration:line-through; }
+
+  /* ---------- 14: heat column ---------- */
+  .ht { display:flex; gap:8px; align-items:baseline; padding:3px 0; }
+  .ht .sq { flex:0 0 auto; width:9px; height:9px; border-radius:1px; margin-top:4px; }
+  .ht .t1 { flex:1; font-size:12.5px; color:var(--ink); overflow-wrap:anywhere; }
+  .ht.done .t1 { color:var(--faint); text-decoration:line-through; }
+  .heat-legend { display:flex; align-items:center; gap:4px; margin-top:9px;
+                 padding-top:7px; border-top:1px solid var(--edge-2);
+                 font-family:var(--mono); font-size:9px; text-transform:uppercase;
+                 letter-spacing:.07em; color:var(--faint); }
+  .heat-legend i { width:9px; height:9px; border-radius:1px; display:block; }
+
+  /* ---------- 15: accordion ---------- */
+  .acc { border-bottom:1px solid var(--edge-2); }
+  .acc:last-child { border-bottom:0; }
+  .acch { display:flex; justify-content:space-between; align-items:center; padding:6px 0;
+          font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-2); }
+  .acch .ar { color:var(--faint); font-size:9px; }
+  .acch.od { color:var(--alert); }
+  .accb { padding-bottom:6px; }
+
+  .verdict { margin-top:40px; border-top:1px solid var(--edge-2); padding-top:20px; }
+  .verdict h2 { font-size:14px; margin:0 0 10px; color:var(--accent); font-weight:600; }
+  .verdict h2 + h2 { margin-top:22px; }
+  .verdict ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .verdict li { margin-bottom:7px; }
+  .verdict b { color:var(--ink); font-weight:600; }
+  .verdict code { font-family:var(--mono); font-size:12px; color:var(--accent); }
+  @media (max-width:680px) {
+    .grid { grid-template-columns:1fr; }
+    .cell, .rail { width:100%; max-width:300px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>W1 Todo Layouts</h1>
+  <p class="sub">Eighteen candidate layouts for the to-do widget, drawn with the cockpit's own
+  tokens and rendered at the real rail width.</p>
+  <p class="note">The same six sample items appear in every variant so the comparison is fair —
+  one overdue, one due today, two upcoming, one undated, one done. Sample content, not your real
+  list. Tokens taken verbatim from <code>src/kage/static/cockpit.html</code>.</p>
+
+  <div class="constraint">
+    <p><b>The constraint that decides this.</b> The cockpit body is
+    <span class="num">grid-template-columns: 256px 1fr 300px</span> and <span class="num">.rail</span>
+    adds <span class="num">12px</span> padding — so a widget gets <span class="num">~232px</span>
+    of content in the left rail, <span class="num">~276px</span> in the right, and
+    <span class="num">220px</span> once the viewport drops below <span class="num">1120px</span>.</p>
+    <p>Every variant below is at true right-rail width. Anything that needs more room is not a
+    rail widget but a centre-panel widget — a different decision. The dashed border marks the rail.</p>
+  </div>
+
+  <div class="grid">
+
+    <!-- ============ A ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">A</span><span class="vn">Urgency groups</span>
+      <span class="vd">Triage first. Tallest of the set.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">2 due · 5 open</span></div>
+        <div class="grp od">Overdue</div>
+        <div class="it"><span class="bx"></span><span class="tx">Submit course registration form</span><span class="wh od">Sep 26</span></div>
+        <div class="grp td">Today</div>
+        <div class="it"><span class="bx"></span><span class="tx">Finish the data-structures assignment</span><span class="wh td">Sep 27</span></div>
+        <div class="grp">This week</div>
+        <div class="it"><span class="bx"></span><span class="tx">Read the Dockview docs</span><span class="wh">Oct 1</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Email advisor about electives</span><span class="wh">Oct 3</span></div>
+        <div class="grp">No date</div>
+        <div class="it"><span class="bx"></span><span class="tx">Clean up scratch notes folder</span></div>
+        <div class="it done"><span class="bx"></span><span class="tx">Bring kage serve back up</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ B ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">B</span><span class="vn">Flat list, status chips</span>
+      <span class="vd">Densest of the originals. Fits the 232px rail too.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">2 due · 5 open</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Submit course registration form</span><span class="chip od">Late</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Finish the data-structures assignment</span><span class="chip td">Today</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Read the Dockview docs</span><span class="chip">Wed 1</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Email advisor about electives</span><span class="chip">Fri 3</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Clean up scratch notes folder</span><span class="chip">—</span></div>
+        <div class="it done"><span class="bx"></span><span class="tx">Bring kage serve back up</span><span class="chip">Done</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ C ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">C</span><span class="vn">Day rail</span>
+      <span class="vd">Calendar-shaped. Sets up W3's event join.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">Sat 27 Sep</span></div>
+        <div class="day od"><span class="d">Fri 26</span><span class="m">overdue</span></div>
+        <div class="dbody"><div class="it"><span class="bx"></span><span class="tx">Submit course registration form</span></div></div>
+        <div class="day td"><span class="d">Sat 27</span><span class="m">today</span></div>
+        <div class="dbody"><div class="it"><span class="bx"></span><span class="tx">Finish the data-structures assignment</span></div></div>
+        <div class="day"><span class="d">Wed 1</span><span class="m">Oct</span></div>
+        <div class="dbody">
+          <div class="it"><span class="bx"></span><span class="tx">Read the Dockview docs</span></div>
+          <div class="it"><span class="bx"></span><span class="tx">Email advisor re: electives</span></div>
+        </div>
+        <div class="day"><span class="d">Undated</span></div>
+        <div class="dbody"><div class="it"><span class="bx"></span><span class="tx">Clean up scratch notes folder</span></div></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 1 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">1</span><span class="vn">Timeline spine</span>
+      <span class="vd">Dot per item on a vertical thread. Reads as sequence.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">6 items</span></div>
+        <div class="spine">
+          <div class="sp od"><div class="sd">Fri 26 · overdue</div><div class="st">Submit course registration form</div></div>
+          <div class="sp td"><div class="sd">Sat 27 · today</div><div class="st">Finish the data-structures assignment</div></div>
+          <div class="sp"><div class="sd">Wed 1 Oct</div><div class="st">Read the Dockview docs</div></div>
+          <div class="sp"><div class="sd">Fri 3 Oct</div><div class="st">Email advisor about electives</div></div>
+          <div class="sp"><div class="sd">No date</div><div class="st">Clean up scratch notes folder</div></div>
+          <div class="sp done"><div class="sd">Done</div><div class="st">Bring kage serve back up</div></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ============ 2 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">2</span><span class="vn">Severity stripe cards</span>
+      <span class="vd">Mini-card each, colour bar on the left edge.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">2 due</span></div>
+        <div class="stripe od"><span class="bar"></span><span class="in"><span class="t1">Submit course registration form</span><span class="t2">Overdue · Sep 26</span></span></div>
+        <div class="stripe td"><span class="bar"></span><span class="in"><span class="t1">Finish the data-structures assignment</span><span class="t2">Today</span></span></div>
+        <div class="stripe"><span class="bar"></span><span class="in"><span class="t1">Read the Dockview docs</span><span class="t2">Wed 1 Oct</span></span></div>
+        <div class="stripe"><span class="bar"></span><span class="in"><span class="t1">Email advisor about electives</span><span class="t2">Fri 3 Oct</span></span></div>
+        <div class="stripe"><span class="bar"></span><span class="in"><span class="t1">Clean up scratch notes folder</span><span class="t2">No date</span></span></div>
+        <div class="stripe done"><span class="bar"></span><span class="in"><span class="t1">Bring kage serve back up</span><span class="t2">Done</span></span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 3 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">3</span><span class="vn">Deadline progress</span>
+      <span class="vd">Bar shows elapsed time toward the due date.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">2 due</span></div>
+        <div class="pg od"><div class="r1"><span class="t1">Submit registration form</span><span class="wh od">+1d late</span></div><div class="track"><div class="fill" style="width:100%"></div></div></div>
+        <div class="pg td"><div class="r1"><span class="t1">Finish DS assignment</span><span class="wh td">today</span></div><div class="track"><div class="fill" style="width:94%"></div></div></div>
+        <div class="pg"><div class="r1"><span class="t1">Read the Dockview docs</span><span class="wh">4d</span></div><div class="track"><div class="fill" style="width:46%"></div></div></div>
+        <div class="pg"><div class="r1"><span class="t1">Email advisor re: electives</span><span class="wh">6d</span></div><div class="track"><div class="fill" style="width:28%"></div></div></div>
+        <div class="pg"><div class="r1"><span class="t1">Clean up scratch notes</span><span class="wh">—</span></div><div class="track"></div></div>
+        <div class="pg done"><div class="r1"><span class="t1">Bring kage serve back up</span><span class="wh">done</span></div><div class="track"><div class="fill" style="width:100%;background:var(--accent-2)"></div></div></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 4 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">4</span><span class="vn">Numbered priority queue</span>
+      <span class="vd">Order is the information. No dates at all.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">Next up</span><span class="cnt">5 open</span></div>
+        <div class="nq"><span class="n">01</span><span class="t1">Submit course registration form</span></div>
+        <div class="nq"><span class="n">02</span><span class="t1">Finish the data-structures assignment</span></div>
+        <div class="nq"><span class="n">03</span><span class="t1">Read the Dockview docs</span></div>
+        <div class="nq"><span class="n">04</span><span class="t1">Email advisor about electives</span></div>
+        <div class="nq"><span class="n">05</span><span class="t1">Clean up scratch notes folder</span></div>
+        <div class="nq done"><span class="n">✓</span><span class="t1">Bring kage serve back up</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 5 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">5</span><span class="vn">Compact table</span>
+      <span class="vd">Rule per row, right-aligned dates. Most data-dense.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">6 items</span></div>
+        <table class="tb">
+          <tr><td class="nm">Submit course registration form</td><td class="dt od">Sep 26</td></tr>
+          <tr><td class="nm">Finish the data-structures assignment</td><td class="dt td">Sep 27</td></tr>
+          <tr><td class="nm">Read the Dockview docs</td><td class="dt">Oct 01</td></tr>
+          <tr><td class="nm">Email advisor about electives</td><td class="dt">Oct 03</td></tr>
+          <tr><td class="nm">Clean up scratch notes folder</td><td class="dt">—</td></tr>
+          <tr class="done"><td class="nm">Bring kage serve back up</td><td class="dt">done</td></tr>
+        </table>
+      </div></div>
+    </div>
+
+    <!-- ============ 6 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">6</span><span class="vn">Bento tiles</span>
+      <span class="vd">Two-up grid. Overdue tile tints its whole surface.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">2 due</span></div>
+        <div class="bento">
+          <div class="tile od"><span class="tt">Submit course registration form</span><span class="tm">Overdue</span></div>
+          <div class="tile td"><span class="tt">Finish the DS assignment</span><span class="tm">Today</span></div>
+          <div class="tile"><span class="tt">Read the Dockview docs</span><span class="tm">Wed 1</span></div>
+          <div class="tile"><span class="tt">Email advisor re: electives</span><span class="tm">Fri 3</span></div>
+          <div class="tile"><span class="tt">Clean up scratch notes</span><span class="tm">No date</span></div>
+          <div class="tile done"><span class="tt">Bring kage serve up</span><span class="tm">Done</span></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ============ 7 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">7</span><span class="vn">Countdown column</span>
+      <span class="vd">Mono days-remaining gutter. Terminal-flavoured.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">2 due</span></div>
+        <div class="cd od"><span class="k">-1d</span><span class="t1">Submit course registration form</span></div>
+        <div class="cd td"><span class="k">0d</span><span class="t1">Finish the data-structures assignment</span></div>
+        <div class="cd"><span class="k">+4d</span><span class="t1">Read the Dockview docs</span></div>
+        <div class="cd"><span class="k">+6d</span><span class="t1">Email advisor about electives</span></div>
+        <div class="cd"><span class="k">—</span><span class="t1">Clean up scratch notes folder</span></div>
+        <div class="cd done"><span class="k">✓</span><span class="t1">Bring kage serve back up</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 8 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">8</span><span class="vn">Progress ring header</span>
+      <span class="vd">Donut in the header carries done-vs-total.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span>
+          <span class="ring">
+            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+              <circle cx="11" cy="11" r="8.5" fill="none" stroke="var(--edge-2)" stroke-width="3"/>
+              <circle cx="11" cy="11" r="8.5" fill="none" stroke="var(--accent)" stroke-width="3"
+                      stroke-dasharray="53.4" stroke-dashoffset="44.5" stroke-linecap="round"
+                      transform="rotate(-90 11 11)"/>
+            </svg><span class="rl">1/6</span>
+          </span>
+        </div>
+        <div class="it"><span class="bx"></span><span class="tx">Submit course registration form</span><span class="wh od">Sep 26</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Finish the data-structures assignment</span><span class="wh td">Sep 27</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Read the Dockview docs</span><span class="wh">Oct 1</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Email advisor about electives</span><span class="wh">Oct 3</span></div>
+        <div class="it"><span class="bx"></span><span class="tx">Clean up scratch notes folder</span></div>
+        <div class="it done"><span class="bx"></span><span class="tx">Bring kage serve back up</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 9 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">9</span><span class="vn">Inbox triage</span>
+      <span class="vd">Mail-list idiom: bold is open, dot is unread.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">5 open</span></div>
+        <div class="ib"><span class="dot"></span><span class="t1">Submit course registration form</span><span class="t2 od">Late</span></div>
+        <div class="ib"><span class="dot"></span><span class="t1">Finish the data-structures assignment</span><span class="t2 td">Today</span></div>
+        <div class="ib"><span class="dot"></span><span class="t1">Read the Dockview docs</span><span class="t2">Wed</span></div>
+        <div class="ib"><span class="dot"></span><span class="t1">Email advisor about electives</span><span class="t2">Fri</span></div>
+        <div class="ib"><span class="dot"></span><span class="t1">Clean up scratch notes folder</span><span class="t2">—</span></div>
+        <div class="ib done"><span class="dot"></span><span class="t1">Bring kage serve back up</span><span class="t2">✓</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 10 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">10</span><span class="vn">Kanban mini</span>
+      <span class="vd">Now / Next / Later, stacked because the rail is narrow.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">5 open</span></div>
+        <div class="kb">
+          <div class="kcol now"><div class="kh"><span>Now</span><span>2</span></div>
+            <div class="kcard">Submit course registration form</div>
+            <div class="kcard">Finish the data-structures assignment</div></div>
+          <div class="kcol"><div class="kh"><span>Next</span><span>2</span></div>
+            <div class="kcard">Read the Dockview docs</div>
+            <div class="kcard">Email advisor about electives</div></div>
+          <div class="kcol"><div class="kh"><span>Later</span><span>1</span></div>
+            <div class="kcard">Clean up scratch notes folder</div></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ============ 11 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">11</span><span class="vn">Day tabs</span>
+      <span class="vd">Pick a day, see only its items. Shortest at rest.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">Sat 27</span></div>
+        <div class="tabs">
+          <span class="tab alert">26·1</span><span class="tab on">27·1</span>
+          <span class="tab">28</span><span class="tab">29</span>
+          <span class="tab">1·2</span><span class="tab">—·1</span>
+        </div>
+        <div class="it"><span class="bx"></span><span class="tx">Finish the data-structures assignment</span><span class="wh td">today</span></div>
+        <div class="grp">Also overdue</div>
+        <div class="it"><span class="bx"></span><span class="tx">Submit course registration form</span><span class="wh od">Sep 26</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 12 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">12</span><span class="vn">Project-tagged</span>
+      <span class="vd">Mono tag from kage's own project axis.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">5 open</span></div>
+        <div class="tg"><span class="tag">SCHOOL</span><span class="t1">Submit registration form</span><span class="t2 od">26</span></div>
+        <div class="tg"><span class="tag">SCHOOL</span><span class="t1">Finish DS assignment</span><span class="t2 td">27</span></div>
+        <div class="tg"><span class="tag">KAGE</span><span class="t1">Read the Dockview docs</span><span class="t2">01</span></div>
+        <div class="tg"><span class="tag">SCHOOL</span><span class="t1">Email advisor re: electives</span><span class="t2">03</span></div>
+        <div class="tg"><span class="tag">KAGE</span><span class="t1">Clean up scratch notes</span><span class="t2">—</span></div>
+        <div class="tg done"><span class="tag">KAGE</span><span class="t1">Bring kage serve back up</span><span class="t2">✓</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 13 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">13</span><span class="vn">Minimal ghost</span>
+      <span class="vd">No boxes, no chrome. Colour is the only signal.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">5</span></div>
+        <div class="gh od"><span class="lead">—</span><span>Submit course registration form</span></div>
+        <div class="gh td"><span class="lead">—</span><span>Finish the data-structures assignment</span></div>
+        <div class="gh"><span class="lead">—</span><span>Read the Dockview docs</span></div>
+        <div class="gh"><span class="lead">—</span><span>Email advisor about electives</span></div>
+        <div class="gh"><span class="lead">—</span><span>Clean up scratch notes folder</span></div>
+        <div class="gh done"><span class="lead">—</span><span>Bring kage serve back up</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 14 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">14</span><span class="vn">Heat column</span>
+      <span class="vd">One square per item, shaded by days remaining.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">5 open</span></div>
+        <div class="ht"><span class="sq" style="background:var(--alert)"></span><span class="t1">Submit course registration form</span></div>
+        <div class="ht"><span class="sq" style="background:var(--warn)"></span><span class="t1">Finish the data-structures assignment</span></div>
+        <div class="ht"><span class="sq" style="background:var(--accent)"></span><span class="t1">Read the Dockview docs</span></div>
+        <div class="ht"><span class="sq" style="background:var(--accent-2)"></span><span class="t1">Email advisor about electives</span></div>
+        <div class="ht"><span class="sq" style="background:var(--edge-2)"></span><span class="t1">Clean up scratch notes folder</span></div>
+        <div class="ht done"><span class="sq" style="background:var(--faint)"></span><span class="t1">Bring kage serve back up</span></div>
+        <div class="heat-legend"><span>late</span><i style="background:var(--alert)"></i><i style="background:var(--warn)"></i><i style="background:var(--accent)"></i><i style="background:var(--accent-2)"></i><i style="background:var(--edge-2)"></i><span>none</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 15 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">15</span><span class="vn">Accordion groups</span>
+      <span class="vd">Collapsed by default except what's live. Scales to 50 items.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="cnt">5 open</span></div>
+        <div class="acc"><div class="acch od"><span>Overdue · 1</span><span class="ar">▾</span></div>
+          <div class="accb"><div class="it"><span class="bx"></span><span class="tx">Submit course registration form</span><span class="wh od">Sep 26</span></div></div></div>
+        <div class="acc"><div class="acch"><span>Today · 1</span><span class="ar">▾</span></div>
+          <div class="accb"><div class="it"><span class="bx"></span><span class="tx">Finish the data-structures assignment</span></div></div></div>
+        <div class="acc"><div class="acch"><span>This week · 2</span><span class="ar">▸</span></div></div>
+        <div class="acc"><div class="acch"><span>No date · 1</span><span class="ar">▸</span></div></div>
+        <div class="acc"><div class="acch"><span>Done · 1</span><span class="ar">▸</span></div></div>
+      </div></div>
+    </div>
+
+  </div>
+
+  <div class="verdict">
+    <h2>Shortlist</h2>
+    <ul>
+      <li><b>7 — countdown column.</b> The mono <code>-1d / 0d / +4d</code> gutter is the most
+      information per pixel of anything here, needs no group headers, fits the 232px rail, and
+      matches kage's terminal character better than any chip or badge. Overdue reads as a negative
+      number, which needs no colour to be understood — colour becomes reinforcement rather than
+      the only signal.</li>
+      <li><b>15 — accordion groups.</b> The only variant that stays usable at 50 items. Everything
+      else here degrades as the list grows; this one degrades into a summary, which is the correct
+      failure mode.</li>
+      <li><b>2 — severity stripe.</b> Best pure scannability, and the left bar is the cheapest
+      possible severity encoding. Costs the most vertical space per item.</li>
+      <li><b>5 — compact table.</b> Densest, and the right-aligned <code>tabular-nums</code> date
+      column is genuinely easier to scan than any inline date. Feels least like the rest of the
+      cockpit.</li>
+    </ul>
+    <h2>Worth knowing before you pick</h2>
+    <ul>
+      <li><b>Every variant consumes an identical payload</b>, so this choice does not touch
+      <b>W1-S1</b>, the backend slice. It is purely <b>W1-S2</b>, the render — which also means
+      switching later is cheap, and is the argument for picking the simple one now.</li>
+      <li><b>4 (numbered queue) and 11 (day tabs) change the data contract.</b> 4 needs an explicit
+      ordering field that the markdown format has no syntax for; 11 needs interaction state. Both
+      are v2 ideas, not v1.</li>
+      <li><b>12 (project-tagged) is nearly free</b> — kage already partitions memory by project, so
+      the tag is an existing axis rather than new data. Worth folding into whichever layout wins.</li>
+      <li><b>13 (minimal ghost) fails accessibility</b> as drawn: colour is the only thing
+      distinguishing overdue from normal. It would need a glyph or weight change to ship.</li>
+      <li><b>6 (bento) and 10 (kanban) are the weakest fit for a 276px rail</b> — both want
+      horizontal room they do not have. They would work as centre-panel or popped-out widgets.</li>
+    </ul>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week Calendar Forms</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890; --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72),0 7px 16px -8px rgba(0,0,0,.5);
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --good:#5fb3a3;
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f;   --id-none:#828890;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c; --id-burner:#a83f3a; --id-none:#5f646d;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+      --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c; --id-burner:#a83f3a; --id-none:#5f646d;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1260px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 6px; max-width:76ch; }
+  .try { color:var(--good); font-size:12.5px; margin:0 0 18px; }
+  code,.m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:13px; align-items:center; margin:0 0 22px;
+            padding:9px 12px; border:1px solid var(--rim); border-radius:3px; background:var(--glass); }
+  .lg { display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:10.5px; color:var(--ink-2); }
+  .lg i { width:9px; height:9px; border-radius:50%; display:block; }
+  .lg em { font-style:normal; color:var(--faint); font-size:9.5px; }
+
+  .data { border:1px solid var(--rim); border-left:2px solid var(--accent); background:var(--glass);
+          border-radius:3px; padding:10px 12px; margin:0 0 24px; max-width:84ch;
+          font-family:var(--mono); font-size:11px; color:var(--ink-2); line-height:1.7; }
+  .data b { color:var(--accent); font-weight:600; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,300px)); gap:26px 24px; justify-content:start; }
+  .cell { display:flex; flex-direction:column; gap:8px; width:300px; }
+  .cap .vk { font-family:var(--mono); font-size:9.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .cap .vn { font-size:13px; font-weight:600; display:block; }
+  .cap .vd { font-size:11.5px; color:var(--muted); line-height:1.45; display:block; }
+
+  .rail { padding:12px; border:1px dashed var(--edge-2); border-radius:4px; }
+  .card { background:var(--glass-2); border:1px solid var(--rim); border-top-color:var(--rim-top);
+          border-radius:4px; box-shadow:var(--shadow); padding:10px 11px; }
+  .hd { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+        margin-bottom:8px; border-bottom:1px solid var(--edge-2); padding-bottom:6px; }
+  .ttl { font-family:var(--mono); font-size:10.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .dte { font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+         letter-spacing:.05em; text-transform:uppercase; color:var(--ink-2); }
+  .zone { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin:9px 0 4px; display:flex; align-items:center; gap:6px; }
+  .zone:first-child { margin-top:0; }
+  .zone::after { content:""; flex:1; height:1px; background:var(--edge-2); }
+  .zone b { color:var(--ink-2); font-weight:400; }
+
+  .r { display:flex; gap:7px; align-items:baseline; padding:3px 0; cursor:pointer; border-radius:2px; }
+  .r:hover { background:rgba(255,255,255,.035); }
+  .r .bx { flex:0 0 auto; width:11px; height:11px; margin-top:3px; border-radius:2px;
+           border:1px solid var(--muted); position:relative; }
+  .r .tx { flex:1 1 auto; overflow-wrap:anywhere; color:var(--ink); font-size:12.5px; }
+  .r .kd { flex:0 0 auto; font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+           color:var(--muted); }
+  .r.dn .bx { background:var(--accent-2); border-color:var(--accent-2); }
+  .r.dn .bx::after { content:"✓"; position:absolute; inset:0; font-size:8px; line-height:9px;
+                     text-align:center; color:var(--bg); font-weight:700; }
+  .r.dn .tx { color:var(--faint); text-decoration:line-through; }
+  .bang { color:var(--ink); font-weight:700; font-family:var(--mono); font-size:11px; }
+  .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; margin-top:4px; }
+  .ip{background:var(--id-personal)} .is{background:var(--id-school)} .if{background:var(--id-family)}
+  .ib{background:var(--id-burner)}   .ig{background:var(--id-none)}
+  .bp{background:var(--id-personal)} /* aliases for inline use */
+
+  /* ---- calendar shell ---- */
+  .week { margin-top:10px; padding-top:8px; border-top:1px solid var(--edge-2); }
+  .wlab { font-family:var(--mono); font-size:9px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin-bottom:6px; display:flex; justify-content:space-between; }
+  .wlab em { font-style:normal; color:var(--accent-2); }
+  .strip { display:flex; gap:3px; }
+  .sc { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0;
+        cursor:pointer; border-radius:2px; padding:2px 0 1px; transition:background .12s; }
+  .sc:hover { background:rgba(255,255,255,.05); }
+  .sc.sel { background:rgba(255,255,255,.085); }
+  .sc .sl { font-family:var(--mono); font-size:8.5px; color:var(--faint); font-variant-numeric:tabular-nums; }
+  .sc.sel .sl { color:var(--ink); }
+  .bay { min-height:23px; display:flex; align-items:flex-end; justify-content:center; width:100%; }
+  .clear { width:6px; height:1px; background:var(--edge-2); display:block; margin-bottom:11px; }
+
+  /* C1 bubbles */
+  .c1 { display:flex; flex-wrap:wrap; gap:1.5px; justify-content:center; align-items:center; align-content:center; height:100%; }
+  .c1 b { width:10px; height:10px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+          font-family:var(--mono); font-size:6.5px; font-weight:700; color:var(--bg); line-height:1; }
+
+  /* C2 grid cells */
+  .c2strip { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .c2 { border:1px solid var(--edge-2); border-radius:2px; padding:3px 2px 2px; min-height:34px;
+        display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; transition:all .12s; }
+  .c2:hover { border-color:var(--accent-2); }
+  .c2.sel { border-color:var(--accent); background:rgba(255,255,255,.05); }
+  .c2.today { border-color:var(--accent-2); }
+  .c2 .n { font-family:var(--mono); font-size:8.5px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .c2 .pp { display:flex; flex-wrap:wrap; gap:1.5px; justify-content:center; }
+  .c2 .pp i { width:4px; height:4px; border-radius:50%; display:block; }
+  .c2 .zz { color:var(--faint); font-size:8px; }
+
+  /* C3 heat blocks */
+  .c3strip { display:flex; gap:2px; }
+  .c3 { flex:1; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; }
+  .c3 .blk { width:100%; height:22px; border-radius:2px; display:flex; align-items:center; justify-content:center;
+             font-family:var(--mono); font-size:9px; font-weight:700; color:var(--bg); transition:filter .12s; }
+  .c3:hover .blk { filter:brightness(1.25); }
+  .c3 .blk.z { background:var(--edge-2); color:var(--faint); font-weight:400; }
+  .c3 .n { font-family:var(--mono); font-size:8.5px; color:var(--faint); font-variant-numeric:tabular-nums; }
+
+  /* C4 column chart */
+  .c4strip { display:flex; gap:3px; align-items:flex-end; }
+  .c4 { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; min-width:0; }
+  .c4 .col { width:100%; height:30px; display:flex; flex-direction:column; justify-content:flex-end; gap:1px; }
+  .c4 .col i { width:100%; border-radius:1px; display:block; }
+  .c4 .col .base { height:1px; background:var(--edge-2); }
+  .c4 .n { font-family:var(--mono); font-size:8.5px; color:var(--faint); font-variant-numeric:tabular-nums; }
+  .c4:hover .col i:not(.base) { filter:brightness(1.25); }
+
+  /* C5 contribution squares */
+  .c5strip { display:flex; gap:3px; align-items:flex-end; }
+  .c5 { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; min-width:0; }
+  .c5 .sq { display:flex; flex-direction:column-reverse; gap:1.5px; min-height:24px; justify-content:flex-start; }
+  .c5 .sq i { width:9px; height:5px; border-radius:1px; display:block; }
+  .c5 .sq .z { width:9px; height:1px; background:var(--edge-2); }
+  .c5 .n { font-family:var(--mono); font-size:8.5px; color:var(--faint); font-variant-numeric:tabular-nums; }
+
+  /* C6 agenda rows */
+  .c6 { display:flex; flex-direction:column; gap:1px; }
+  .c6 .row { display:flex; gap:6px; align-items:center; padding:2.5px 3px; border-radius:2px;
+             cursor:pointer; transition:background .12s; }
+  .c6 .row:hover { background:rgba(255,255,255,.04); }
+  .c6 .row .d { font-family:var(--mono); font-size:9px; color:var(--ink-2); width:38px;
+                flex:0 0 auto; text-transform:uppercase; letter-spacing:.04em; }
+  .c6 .row .pp { display:flex; gap:2px; flex:0 0 auto; }
+  .c6 .row .pp i { width:5px; height:5px; border-radius:50%; display:block; }
+  .c6 .row .lb { flex:1; font-size:11.5px; color:var(--ink-2); overflow:hidden;
+                 text-overflow:ellipsis; white-space:nowrap; }
+  .c6 .row .ct { font-family:var(--mono); font-size:9px; color:var(--faint); }
+  .c6 .row.free .lb { color:var(--faint); font-style:italic; }
+
+  /* C7 underline marks */
+  .c7strip { display:flex; gap:3px; }
+  .c7 { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; min-width:0; }
+  .c7 .num { font-family:var(--mono); font-size:11px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .c7.today .num { color:var(--accent); font-weight:700; }
+  .c7 .ul { display:flex; gap:1px; width:100%; height:3px; }
+  .c7 .ul i { flex:1; border-radius:1px; display:block; }
+  .c7 .ul .z { background:var(--edge-2); }
+  .c7:hover .num { color:var(--ink); }
+
+  /* day detail */
+  .daydetail { display:none; margin-top:8px; padding:7px 8px; border:1px solid var(--rim);
+               border-left:2px solid var(--accent); border-radius:2px; background:var(--glass); }
+  .daydetail.open { display:block; animation:fade .2s ease; }
+  @keyframes fade { from{opacity:0} to{opacity:1} }
+  .ddh { font-family:var(--mono); font-size:9px; letter-spacing:.08em; text-transform:uppercase;
+         color:var(--accent); margin-bottom:4px; display:flex; justify-content:space-between; }
+  .ddh .cl { color:var(--faint); cursor:pointer; }
+  .ddempty { font-size:11.5px; color:var(--faint); font-style:italic; }
+
+  .verdict { font-family:var(--mono); font-size:9.5px; margin-top:9px; color:var(--muted); line-height:1.55; }
+  .verdict b.g{color:var(--good)} .verdict b.r{color:var(--alert)} .verdict b.w{color:var(--warn)}
+
+  .sec { margin-top:38px; border-top:1px solid var(--edge-2); padding-top:20px; }
+  .sec h3 { font-size:14px; margin:0 0 10px; color:var(--accent); font-weight:600; }
+  .sec h3+h3 { margin-top:22px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  @media (max-width:680px){ .grid{grid-template-columns:1fr} .cell,.rail{width:100%;max-width:300px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Week Calendar Forms</h1>
+  <p class="sub">Seven different calendar treatments, not seven dot styles. Calendar stays at the bottom.
+  Same list above and same week data in every one, so only the calendar form varies.</p>
+  <p class="try">Tap any day in any calendar to see what is on it.</p>
+
+  <div class="legend">
+    <span class="lg"><i class="ip"></i>personal</span>
+    <span class="lg"><i class="is"></i>school</span>
+    <span class="lg"><i class="if"></i>family</span>
+    <span class="lg"><i class="ib"></i>burner</span>
+    <span class="lg"><i class="ig"></i>unassigned</span>
+  </div>
+
+  <div class="data">
+    <b>The week, identical in all seven:</b><br>
+    Sun 28 — family ×1 &nbsp;·&nbsp; Mon 29 — clear &nbsp;·&nbsp; Tue 30 — personal ×1 &nbsp;·&nbsp;
+    Wed 1 — school ×2, unassigned ×1 &nbsp;·&nbsp; Thu 2 — clear &nbsp;·&nbsp;
+    Fri 3 — school ×1, personal ×1 &nbsp;·&nbsp; Sat 4 — clear
+  </div>
+
+  <div class="grid">
+
+    <!-- ========== C1 bubbles ========== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">C1</span><span class="vn">Bubbles</span>
+      <span class="vd">What you have seen. Disc per identity, count inside.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Start now</div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="strip" data-cal>
+            <span class="sc" data-day="Sun 28"><span class="bay"><span class="c1"><b class="if">1</b></span></span><span class="sl">28</span></span>
+            <span class="sc" data-day="Mon 29"><span class="bay"><span class="clear"></span></span><span class="sl">29</span></span>
+            <span class="sc" data-day="Tue 30"><span class="bay"><span class="c1"><b class="ip">1</b></span></span><span class="sl">30</span></span>
+            <span class="sc" data-day="Wed 1 Oct"><span class="bay"><span class="c1"><b class="is">2</b><b class="ig">1</b></span></span><span class="sl">1</span></span>
+            <span class="sc" data-day="Thu 2 Oct"><span class="bay"><span class="clear"></span></span><span class="sl">2</span></span>
+            <span class="sc" data-day="Fri 3 Oct"><span class="bay"><span class="c1"><b class="is">1</b><b class="ip">1</b></span></span><span class="sl">3</span></span>
+            <span class="sc" data-day="Sat 4 Oct"><span class="bay"><span class="clear"></span></span><span class="sl">4</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict">Exact per-identity counts. Wraps past 3 identities.</div>
+      </div></div>
+    </div>
+
+    <!-- ========== C2 grid cells ========== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">C2</span><span class="vn">Grid cells</span>
+      <span class="vd">Bordered boxes — reads as an actual calendar rather than a chart.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Start now</div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="c2strip" data-cal>
+            <span class="c2" data-day="Sun 28"><span class="n">28</span><span class="pp"><i class="if"></i></span></span>
+            <span class="c2" data-day="Mon 29"><span class="n">29</span><span class="zz">·</span></span>
+            <span class="c2" data-day="Tue 30"><span class="n">30</span><span class="pp"><i class="ip"></i></span></span>
+            <span class="c2" data-day="Wed 1 Oct"><span class="n">1</span><span class="pp"><i class="is"></i><i class="is"></i><i class="ig"></i></span></span>
+            <span class="c2" data-day="Thu 2 Oct"><span class="n">2</span><span class="zz">·</span></span>
+            <span class="c2" data-day="Fri 3 Oct"><span class="n">3</span><span class="pp"><i class="is"></i><i class="ip"></i></span></span>
+            <span class="c2" data-day="Sat 4 Oct"><span class="n">4</span><span class="zz">·</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict">Most calendar-like. One pip per item, so it has the old overflow limit at ~6.</div>
+      </div></div>
+    </div>
+
+    <!-- ========== C3 heat blocks ========== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">C3</span><span class="vn">Heat blocks</span>
+      <span class="vd">Solid cell per day, tinted by the busiest identity, count reversed out.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Start now</div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="c3strip" data-cal>
+            <span class="c3" data-day="Sun 28"><span class="blk" style="background:var(--id-family);opacity:.55">1</span><span class="n">28</span></span>
+            <span class="c3" data-day="Mon 29"><span class="blk z">·</span><span class="n">29</span></span>
+            <span class="c3" data-day="Tue 30"><span class="blk" style="background:var(--id-personal);opacity:.55">1</span><span class="n">30</span></span>
+            <span class="c3" data-day="Wed 1 Oct"><span class="blk" style="background:var(--id-school)">3</span><span class="n">1</span></span>
+            <span class="c3" data-day="Thu 2 Oct"><span class="blk z">·</span><span class="n">2</span></span>
+            <span class="c3" data-day="Fri 3 Oct"><span class="blk" style="background:var(--id-school);opacity:.8">2</span><span class="n">3</span></span>
+            <span class="c3" data-day="Sat 4 Oct"><span class="blk z">·</span><span class="n">4</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="w">Boldest and clearest at a glance</b> — but one hue per day discards the mix.</div>
+      </div></div>
+    </div>
+
+    <!-- ========== C4 column chart ========== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">C4</span><span class="vn">Column chart</span>
+      <span class="vd">Stacked bars — height is load, segments are identities.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Start now</div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="c4strip" data-cal>
+            <span class="c4" data-day="Sun 28"><span class="col"><i class="if" style="height:8px"></i></span><span class="n">28</span></span>
+            <span class="c4" data-day="Mon 29"><span class="col"><i class="base"></i></span><span class="n">29</span></span>
+            <span class="c4" data-day="Tue 30"><span class="col"><i class="ip" style="height:8px"></i></span><span class="n">30</span></span>
+            <span class="c4" data-day="Wed 1 Oct"><span class="col"><i class="ig" style="height:8px"></i><i class="is" style="height:17px"></i></span><span class="n">1</span></span>
+            <span class="c4" data-day="Thu 2 Oct"><span class="col"><i class="base"></i></span><span class="n">2</span></span>
+            <span class="c4" data-day="Fri 3 Oct"><span class="col"><i class="ip" style="height:8px"></i><i class="is" style="height:8px"></i></span><span class="n">3</span></span>
+            <span class="c4" data-day="Sat 4 Oct"><span class="col"><i class="base"></i></span><span class="n">4</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="g">Scales to any count</b> and keeps the mix. Loses exact numbers.</div>
+      </div></div>
+    </div>
+
+    <!-- ========== C5 contribution squares ========== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">C5</span><span class="vn">Stacked squares</span>
+      <span class="vd">One square per item, stacked up the column. Countable by eye.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Start now</div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="c5strip" data-cal>
+            <span class="c5" data-day="Sun 28"><span class="sq"><i class="if"></i></span><span class="n">28</span></span>
+            <span class="c5" data-day="Mon 29"><span class="sq"><i class="z"></i></span><span class="n">29</span></span>
+            <span class="c5" data-day="Tue 30"><span class="sq"><i class="ip"></i></span><span class="n">30</span></span>
+            <span class="c5" data-day="Wed 1 Oct"><span class="sq"><i class="is"></i><i class="is"></i><i class="ig"></i></span><span class="n">1</span></span>
+            <span class="c5" data-day="Thu 2 Oct"><span class="sq"><i class="z"></i></span><span class="n">2</span></span>
+            <span class="c5" data-day="Fri 3 Oct"><span class="sq"><i class="is"></i><i class="ip"></i></span><span class="n">3</span></span>
+            <span class="c5" data-day="Sat 4 Oct"><span class="sq"><i class="z"></i></span><span class="n">4</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="w">Countable and shows the mix</b>, but a 10-item day is a tower.</div>
+      </div></div>
+    </div>
+
+    <!-- ========== C6 agenda rows ========== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">C6</span><span class="vn">Agenda rows</span>
+      <span class="vd">Not a strip at all. Only days that have something, with real titles.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>Ahead</span><em>tap a day</em></div>
+          <div class="c6" data-cal>
+            <span class="row" data-day="Sun 28"><span class="d">Sun 28</span><span class="pp"><i class="if"></i></span><span class="lb">Call about the weekend</span></span>
+            <span class="row" data-day="Tue 30"><span class="d">Tue 30</span><span class="pp"><i class="ip"></i></span><span class="lb">Pay the phone bill</span></span>
+            <span class="row" data-day="Wed 1 Oct"><span class="d">Wed 1</span><span class="pp"><i class="is"></i><i class="ig"></i></span><span class="lb">CS5610 milestone</span><span class="ct">+2</span></span>
+            <span class="row" data-day="Fri 3 Oct"><span class="d">Fri 3</span><span class="pp"><i class="is"></i><i class="ip"></i></span><span class="lb">Email advisor</span><span class="ct">+1</span></span>
+            <span class="row free" data-day="Mon 29"><span class="d">Mon · Thu</span><span class="pp"></span><span class="lb">clear</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="g">The only one that shows what the thing IS</b> without tapping. Costs the most height, and empty days collapse away.</div>
+      </div></div>
+    </div>
+
+    <!-- ========== C7 underline marks ========== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">C7</span><span class="vn">Underline marks</span>
+      <span class="vd">Day numbers with a split rule beneath. Quietest possible calendar.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Start now</div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="c7strip" data-cal>
+            <span class="c7" data-day="Sun 28"><span class="num">28</span><span class="ul"><i class="if"></i></span></span>
+            <span class="c7" data-day="Mon 29"><span class="num">29</span><span class="ul"><i class="z"></i></span></span>
+            <span class="c7" data-day="Tue 30"><span class="num">30</span><span class="ul"><i class="ip"></i></span></span>
+            <span class="c7" data-day="Wed 1 Oct"><span class="num">1</span><span class="ul"><i class="is" style="flex:2"></i><i class="ig"></i></span></span>
+            <span class="c7" data-day="Thu 2 Oct"><span class="num">2</span><span class="ul"><i class="z"></i></span></span>
+            <span class="c7" data-day="Fri 3 Oct"><span class="num">3</span><span class="ul"><i class="is"></i><i class="ip"></i></span></span>
+            <span class="c7" data-day="Sat 4 Oct"><span class="num">4</span><span class="ul"><i class="z"></i></span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="g">Smallest footprint by far.</b> Shows the mix as proportion, no counts at all.</div>
+      </div></div>
+    </div>
+
+  </div>
+
+  <div class="sec">
+    <h3>Recommendation</h3>
+    <ul>
+      <li><b>C7 — underline marks</b> is the one I would build. It is the smallest calendar here by a
+      wide margin, which matters because the calendar is the fourth thing in a widget that already has
+      four zones. It still answers <i>whose</i> day it is via proportion, the day numbers are full-size
+      and legible rather than 6.5px, and tapping supplies the exact detail anyway — so the strip does not
+      need to carry counts it cannot show well at this width.</li>
+      <li><b>C6 — agenda rows is the strongest alternative, and it is a different idea.</b> It is the only
+      form that tells you <i>what the thing actually is</i> without tapping. If the real job is "do not
+      let a submission sneak up on me," reading "Wed 1 · CS5610 milestone" beats any abstraction. It costs
+      the most height and empty days vanish, which is either honest compression or lost context depending
+      on your taste.</li>
+      <li><b>C3 — heat blocks is the most striking</b> and the most seductive. Watch for the flaw: one hue
+      per day means a Wednesday split 2 school / 1 unassigned renders as pure sage. Same "dominant" lie
+      flagged before, now in a prettier form.</li>
+      <li><b>C2 — grid cells reads most like a calendar</b>, which is worth something on familiarity
+      alone. But it went back to one pip per <i>item</i>, so it reinherits the overflow ceiling you caught
+      — a six-item day breaks it.</li>
+      <li><b>C4 and C5 are chart-shaped.</b> C4 scales indefinitely and keeps the mix but loses exact
+      numbers; C5 stays countable but a ten-item day becomes a tower that blows out the widget's height.</li>
+    </ul>
+
+    <h3>The real fork</h3>
+    <ul>
+      <li><b>Abstract (C1, C3, C4, C5, C7) versus concrete (C6, C2).</b> Everything abstract asks you to
+      tap before you know anything actionable. C6 tells you immediately and spends height to do it. That
+      is not a visual preference — it decides whether the calendar is a <i>summary</i> or a
+      <i>second list</i>.</li>
+      <li><b>If it is a second list, question whether it is a calendar at all.</b> C6 is essentially the
+      agenda thread from render F5 relocated to the bottom. Worth knowing before choosing, because the two
+      would then overlap.</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+  var DAYS = {
+    'Sun 28':    [['if','Call about the weekend plan','+1d']],
+    'Mon 29':    [],
+    'Tue 30':    [['ip','Pay the phone bill','+3d']],
+    'Wed 1 Oct': [['is','CS5610 project milestone','+4d'],['is','Quiz 3 — graphs','+4d'],['ig','Reply to the housing email','+4d']],
+    'Thu 2 Oct': [],
+    'Fri 3 Oct': [['is','Email advisor about electives','+6d'],['ip','Read the Dockview docs','+6d']],
+    'Sat 4 Oct': []
+  };
+  function esc(s){ return s.replace(/[&<>"]/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];}); }
+
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('.cl')) {
+      var dd = e.target.closest('[data-detail]');
+      dd.classList.remove('open');
+      dd.closest('.week').querySelectorAll('[data-day]').forEach(function(d){ d.classList.remove('sel'); });
+      return;
+    }
+    var day = e.target.closest('[data-day]');
+    if (day) {
+      var week = day.closest('.week');
+      var detail = week.querySelector('[data-detail]');
+      var label = day.getAttribute('data-day');
+      var was = day.classList.contains('sel');
+      week.querySelectorAll('[data-day]').forEach(function(d){ d.classList.remove('sel'); });
+      if (was) { detail.classList.remove('open'); return; }
+      day.classList.add('sel');
+      var items = DAYS[label] || [];
+      var html = '<div class="ddh"><span>' + esc(label) + '</span><span class="cl">close</span></div>';
+      if (!items.length) html += '<div class="ddempty">Nothing due this day.</div>';
+      else items.forEach(function (it) {
+        html += '<div class="r"><span class="dot ' + it[0] + '"></span><span class="tx">' +
+                esc(it[1]) + '</span><span class="kd">' + esc(it[2]) + '</span><span class="bx"></span></div>';
+      });
+      detail.innerHTML = html;
+      detail.classList.add('open');
+      return;
+    }
+    var row = e.target.closest('.r');
+    if (row && row.querySelector('.bx')) row.classList.toggle('dn');
+  });
+</script>
+</body>
+</html>

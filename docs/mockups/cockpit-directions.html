@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five Cockpits</title>
+<style>
+  :root{
+    --bg:#0b0c0f; --panel:#101219; --ink:#d0d2dc; --ink-2:#9ea2b2;
+    --muted:#616576; --faint:#474b5e; --edge:#24262f; --accent:#9aa1c4;
+    --ok:#7fae8a; --no:#c4695f;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+       font-size:14px;line-height:1.55;padding-block:32px;padding-left:20px;padding-right:20px}
+  .wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+
+  h1{font-size:25px;margin:0;letter-spacing:-.2px;font-weight:620;text-wrap:balance}
+  .axis{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+        color:var(--accent);margin:0 0 7px}
+  .lede{margin:0;color:var(--ink-2);max-width:68ch}
+  .lede b{color:var(--ink);font-weight:600}
+
+  h2{font-size:12px;font-family:var(--mono);letter-spacing:1.7px;text-transform:uppercase;
+     color:var(--muted);margin:0;padding-bottom:8px;border-bottom:1px solid var(--edge)}
+  section{display:flex;flex-direction:column;gap:14px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(286px,1fr));gap:13px}
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:5px;
+        padding:11px;display:flex;flex-direction:column;gap:7px}
+  .card.pick{border-color:color-mix(in srgb,var(--accent) 50%,var(--edge))}
+  .chd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .cid{font-family:var(--mono);font-size:11px;letter-spacing:1.3px;color:var(--accent)}
+  .cnm{font-size:13.5px;font-weight:620;color:var(--ink)}
+  .tag{font-family:var(--mono);font-size:8px;letter-spacing:1px;text-transform:uppercase;
+       padding:2px 6px;border-radius:2px;margin-left:auto;
+       background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+  .explores{font-family:var(--mono);font-size:8.5px;letter-spacing:.9px;text-transform:uppercase;
+            color:var(--faint)}
+  .note{margin:0;font-size:11.5px;color:var(--muted)}
+  .note b{color:var(--ink-2);font-weight:600}
+  ul.pts{margin:0;padding-left:15px;font-size:11.5px;color:var(--muted);display:flex;
+         flex-direction:column;gap:3px}
+  ul.pts b{color:var(--ink-2);font-weight:600}
+  .cost{font-family:var(--mono);font-size:10.5px;display:flex;gap:6px;align-items:flex-start}
+  .cost .m{white-space:nowrap}
+  .cost.lo .m{color:var(--ok)} .cost.hi .m{color:var(--no)} .cost.mid .m{color:var(--accent)}
+  .cost span:last-child{font-family:var(--sans);font-size:11px;color:var(--muted)}
+
+  /* ---------- miniature frame ---------- */
+  .mini{width:100%;aspect-ratio:16/10;border-radius:3px;overflow:hidden;cursor:pointer;
+        display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.07);
+        transition:transform .14s ease, box-shadow .14s ease}
+  .mini:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  .mini:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .row{display:flex;flex:1;min-height:0}
+  .bar{display:flex;align-items:center;gap:3px;padding:0 5px;flex:none}
+  .ln{height:2px;border-radius:1px;background:currentColor;opacity:.32}
+  .lbl{font-family:var(--mono);letter-spacing:.4px;white-space:nowrap}
+  .dot{width:3px;height:3px;border-radius:50%;flex:none}
+
+  /* K1 rails — kage sumi-ink */
+  .k1{background:#0b0c0f;color:#d0d2dc}
+  .k1 .top{height:13px;border-bottom:1px solid #1c1e26;font-size:5px;color:#9aa1c4}
+  .k1 .rail{width:64px;border-right:1px solid #1c1e26;padding:4px;display:flex;
+            flex-direction:column;gap:4px}
+  .k1 .railR{width:58px;border-right:0;border-left:1px solid #1c1e26}
+  .k1 .ctr{flex:1;display:flex;flex-direction:column;padding:5px;gap:4px}
+  .k1 .w{background:#101219;border:1px solid #1c1e26;border-radius:2px;padding:3px;
+         display:flex;flex-direction:column;gap:2px}
+  .k1 .bub{height:9px;border-radius:2px;background:#151823}
+  .k1 .comp{height:13px;border:1px solid #232631;border-radius:2px;margin-top:auto}
+  .k1 .foot{height:9px;border-top:1px solid #1c1e26;font-size:4.5px;color:#474b5e}
+
+  /* K2 deck — instrument panel */
+  .k2{background:#070a12;color:#c3cbd8}
+  .k2 .top{height:13px;border-bottom:1px solid #121826;font-size:5px;color:#5b8fb0}
+  .k2 .body{flex:1;display:grid;grid-template-columns:repeat(3,1fr);
+            grid-template-rows:repeat(2,1fr);gap:3px;padding:4px}
+  .k2 .tile{background:#0c1220;border:1px solid #182234;border-radius:2px;padding:3px;
+            display:flex;flex-direction:column;gap:2px;position:relative}
+  .k2 .tile.acc{border-color:#2b4a63}
+  .k2 .grip{position:absolute;top:2px;right:3px;font-size:4px;color:#2b3a4d;letter-spacing:.5px}
+  .k2 .foot{height:10px;border-top:1px solid #121826;display:flex;align-items:center;
+            gap:3px;padding:0 5px}
+
+  /* K3 focus — drawer-centric, warm dark */
+  .k3{background:#0d0c0b;color:#dcd6cc}
+  .k3 .top{height:13px;font-size:5px;color:#c9a227;justify-content:space-between}
+  .k3 .stage{flex:1;display:flex;flex-direction:column;align-items:center;
+             justify-content:center;gap:5px;padding:0 24px}
+  .k3 .hero{height:13px;width:66%;border-radius:2px;background:#26221c}
+  .k3 .heroS{height:7px;width:44%;border-radius:2px;background:#1d1a15}
+  .k3 .drawer{height:26px;border-top:1px solid #241f19;background:#100e0c;
+              display:flex;flex-direction:column;gap:3px;padding:4px 6px}
+  .k3 .handle{width:22px;height:2px;border-radius:2px;background:#3a3129;align-self:center}
+  .k3 .drow{display:flex;gap:3px}
+  .k3 .dchip{flex:1;height:7px;border-radius:2px;background:#171410;border:1px solid #241f19}
+
+  /* K4 console — tmux / mono */
+  .k4{background:#08090a;color:#b9b2a2;font-family:var(--mono)}
+  .k4 .top{height:11px;border-bottom:1px solid #1a1a18;font-size:5px;color:#c8963e}
+  .k4 .body{flex:1;display:grid;grid-template-columns:1.25fr 1fr;
+            grid-template-rows:1fr 1fr;gap:1px;background:#1a1a18}
+  .k4 .pane{background:#08090a;padding:3px 4px;display:flex;flex-direction:column;gap:2px}
+  .k4 .pane.act{background:#0b0d0e;box-shadow:inset 0 0 0 1px #2a2318}
+  .k4 .ph{font-size:4.5px;color:#6b6152;letter-spacing:.6px}
+  .k4 .foot{height:9px;border-top:1px solid #1a1a18;display:flex;align-items:center;
+            padding:0 4px;font-size:4.5px;color:#4d4639;gap:4px}
+
+  /* K5 ambient — light, glanceable */
+  .k5{background:#eceae5;color:#1a1a18}
+  .k5 .stage{flex:1;display:flex;flex-direction:column;justify-content:center;
+             gap:6px;padding:0 16px}
+  .k5 .big{font-family:var(--sans);font-weight:660;letter-spacing:-.4px;line-height:1}
+  .k5 .rule{height:1px;background:#cfccc4}
+  .k5 .pips{display:flex;gap:3px}
+  .k5 .strip{display:flex;gap:2px;margin-top:auto;padding:0 16px 8px}
+  .k5 .sd{flex:1;height:9px;border-radius:1px;background:#dedbd4}
+
+  /* ---------- enlarge pane ---------- */
+  .detail{display:none;gap:18px;flex-wrap:wrap;align-items:flex-start;
+          background:var(--panel);border:1px solid var(--edge);border-radius:5px;padding:16px}
+  .detail.on{display:flex}
+  .detail .big2{width:min(660px,100%)}
+  .detail .meta{flex:1;min-width:230px;display:flex;flex-direction:column;gap:9px}
+  .detail h3{margin:0;font-size:15px}
+  .kv{font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;gap:7px}
+  .kv b{color:var(--ink-2);font-weight:400;min-width:74px;display:inline-block}
+
+  .const{background:var(--panel);border:1px solid var(--edge);border-left:3px solid var(--ok);
+         border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+  .const p{margin:0;color:var(--ink-2);max-width:72ch;font-size:12.5px}
+  .const b{color:var(--ink)}
+  footer{color:var(--faint);font-size:11.5px;border-top:1px solid var(--edge);
+         padding-top:15px;max-width:74ch}
+  @media (prefers-reduced-motion:reduce){.mini{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="axis">Sweep — what shape is the cockpit</p>
+    <h1>Five Cockpits</h1>
+    <p class="lede">Five <b>architectures</b>, not five skins — each commits to a different
+    answer for what's primary, where state lives, and where a widget like W1 goes. Themed
+    differently so structure and mood read together. <b>This is a broad first sweep, so expect
+    to like parts of several</b> rather than pick one outright. Click any thumbnail to see it
+    larger.</p>
+  </header>
+
+  <section>
+    <h2>The five</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <div class="detail" id="detail"></div>
+
+  <section>
+    <h2>What does NOT change, in any of the five</h2>
+    <div class="const">
+      <p><b>This is the "reuse what we need without lowering the bar" list</b> — none of these
+      are up for renegotiation by a redesign, because each was earned by a real failure:</p>
+      <p>· <b>The CSP stays exactly as it is</b> — <code>default-src 'self'</code>, no external
+      scripts, <code>object-src 'none'</code>. It bounds the blast radius of any XSS on a page
+      that can reach <code>POST /v1/agent</code>. A layout library that needs a CDN tag is
+      disqualified by this, not by taste.</p>
+      <p>· <b>The identity wall and the masking receipt invariant stay</b> — local streams
+      live, cloud buffers-then-restores-then-emits once, so a masked token can never leak
+      mid-stream. That is architecture, not styling.</p>
+      <p>· <b>Escape-before-render stays</b> — <code>escapeHtml()</code> runs before any
+      markdown rule; a structurally-provable one-liner beats a large trusted allowlist.</p>
+      <p>· <b><code>reaches_network</code> becomes a required, fail-closed widget field</b> in
+      every one of these. Missing field ⇒ the widget refuses to register, rather than silently
+      claiming your data stayed home.</p>
+    </div>
+  </section>
+
+  <footer>
+    Thumbnails are structural, not pixel-accurate — text is drawn as rules at this size, with
+    only anchor labels set in real type. Every direction assumes the panel-decomposition work
+    the backlog already sized (<code>fetch</code> split from <code>render(data)</code>, and
+    visibility-gated init so panels stop firing 18 requests at parse time) — that work is a
+    precondition for all five, not a differentiator between them.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  function el(t, cls, txt){
+    var e=document.createElement(t);
+    if(cls) e.className=cls;
+    if(txt!=null) e.textContent=txt;
+    return e;
+  }
+  function lines(parent, specs, color){
+    specs.forEach(function(w){
+      var l=el("div","ln"); l.style.width=w; if(color) l.style.color=color;
+      parent.appendChild(l);
+    });
+  }
+
+  // ---------- the five miniature builders ----------
+  var BUILD = {
+
+    K1: function(){
+      var m=el("div","mini k1");
+      var top=el("div","bar top");
+      top.appendChild(el("span","lbl","KAGE"));
+      var sp=el("div"); sp.style.flex="1"; top.appendChild(sp);
+      top.appendChild(el("span","lbl","personal"));
+      m.appendChild(top);
+
+      var row=el("div","row");
+      var rail=el("div","rail");
+      var w1=el("div","w");
+      w1.appendChild(Object.assign(el("span","lbl"),{textContent:"TODO"},{}));
+      w1.lastChild.style.fontSize="4.5px"; w1.lastChild.style.color="#9aa1c4";
+      lines(w1,["82%","64%","74%"]);
+      var ring=el("div"); ring.style.cssText="display:flex;gap:2px;margin-top:2px";
+      ["#4c79bc","#97cdbb","#b6917d","#d1554f","#828890","#4c79bc","#97cdbb"].forEach(function(c){
+        var d=el("div"); d.style.cssText="flex:1;height:5px;border-radius:50%;background:"+c+";opacity:.85";
+        ring.appendChild(d);
+      });
+      w1.appendChild(ring);
+      rail.appendChild(w1);
+      var w2=el("div","w"); lines(w2,["70%","50%","62%"]); rail.appendChild(w2);
+      var w2b=el("div","w"); lines(w2b,["58%","68%"]); rail.appendChild(w2b);
+      row.appendChild(rail);
+
+      var ctr=el("div","ctr");
+      [0,1,2,3,4].forEach(function(i){
+        var b=el("div","bub"); b.style.width=(i%2? "58%":"78%");
+        b.style.alignSelf=(i%2?"flex-end":"flex-start"); ctr.appendChild(b);
+      });
+      ctr.appendChild(el("div","comp"));
+      row.appendChild(ctr);
+
+      var rr=el("div","rail railR");
+      var w3=el("div","w"); lines(w3,["76%","58%","66%"]); rr.appendChild(w3);
+      var w4=el("div","w"); lines(w4,["60%","72%","54%"]); rr.appendChild(w4);
+      var w5=el("div","w"); lines(w5,["68%","48%"]); rr.appendChild(w5);
+      row.appendChild(rr);
+      m.appendChild(row);
+
+      var f=el("div","bar foot"); f.appendChild(el("span","lbl","stayed local"));
+      m.appendChild(f);
+      return m;
+    },
+
+    K2: function(){
+      var m=el("div","mini k2");
+      var top=el("div","bar top");
+      top.appendChild(el("span","lbl","DECK"));
+      var sp=el("div"); sp.style.flex="1"; top.appendChild(sp);
+      top.appendChild(el("span","lbl","+ widget"));
+      m.appendChild(top);
+
+      var body=el("div","body");
+      var tiles=[
+        {n:"TODO", acc:true, ring:true},
+        {n:"QUOTA"}, {n:"CHAT"},
+        {n:"SCOUT"}, {n:"MONITOR"}, {n:"QUEUE"}
+      ];
+      tiles.forEach(function(t){
+        var d=el("div","tile"+(t.acc?" acc":""));
+        var h=el("span","lbl",t.n);
+        h.style.fontSize="4.5px"; h.style.color=t.acc?"#5b8fb0":"#3d4b5e";
+        d.appendChild(h);
+        d.appendChild(Object.assign(el("span","grip","⠿"),{}));
+        if(t.ring){
+          var r=el("div"); r.style.cssText="display:flex;gap:1.5px;margin-top:1px";
+          ["#4c79bc","#97cdbb","#b6917d","#d1554f"].forEach(function(c){
+            var s=el("div"); s.style.cssText="flex:1;height:4px;border-radius:1px;background:"+c;
+            r.appendChild(s);
+          });
+          d.appendChild(r);
+        }
+        lines(d,["78%","56%"]);
+        body.appendChild(d);
+      });
+      m.appendChild(body);
+
+      var f=el("div","bar foot");
+      ["#7fae8a","#7fae8a","#c4695f","#3d4b5e"].forEach(function(c){
+        var dd=el("div","dot"); dd.style.background=c; f.appendChild(dd);
+      });
+      var l=el("span","lbl","arms"); l.style.fontSize="4.5px"; l.style.color="#2b3a4d";
+      f.appendChild(l);
+      m.appendChild(f);
+      return m;
+    },
+
+    K3: function(){
+      var m=el("div","mini k3");
+      var top=el("div","bar top");
+      top.appendChild(el("span","lbl","⌘K"));
+      var sp=el("div"); sp.style.flex="1"; top.appendChild(sp);
+      top.appendChild(el("span","lbl","personal"));
+      m.appendChild(top);
+
+      var st=el("div","stage");
+      var cap=el("span","lbl","TODO \u00b7 today");
+      cap.style.cssText="font-size:5px;color:#c9a227;opacity:.85;margin-bottom:1px";
+      st.appendChild(cap);
+      st.appendChild(el("div","hero"));
+      st.appendChild(el("div","heroS"));
+      st.appendChild(el("div","heroS"));
+      var r=el("div"); r.style.cssText="display:flex;gap:3px;margin-top:3px";
+      ["#4c79bc","#97cdbb","#b6917d"].forEach(function(c){
+        var d=el("div"); d.style.cssText="width:14px;height:3px;border-radius:2px;background:"+c+";opacity:.8";
+        r.appendChild(d);
+      });
+      st.appendChild(r);
+      m.appendChild(st);
+
+      var dr=el("div","drawer");
+      dr.appendChild(el("div","handle"));
+      var row=el("div","drow");
+      for(var i=0;i<5;i++) row.appendChild(el("div","dchip"));
+      dr.appendChild(row);
+      var row2=el("div","drow");
+      for(var j=0;j<5;j++) row2.appendChild(el("div","dchip"));
+      dr.appendChild(row2);
+      m.appendChild(dr);
+      return m;
+    },
+
+    K4: function(){
+      var m=el("div","mini k4");
+      var top=el("div","bar top");
+      top.appendChild(el("span","lbl","kage ▸ personal ▸ kage"));
+      m.appendChild(top);
+
+      var body=el("div","body");
+      var panes=[
+        {h:"> ask", act:true, w:["88%","72%","80%","54%","76%","62%","84%"]},
+        {h:"TODO", w:["76%","64%","70%","58%","66%"], ring:true},
+        {h:"AUDIT", w:["82%","58%","68%","74%","52%","64%"]},
+        {h:"ARMS", w:["60%","46%","56%","42%"], dots:true}
+      ];
+      panes.forEach(function(p){
+        var d=el("div","pane"+(p.act?" act":""));
+        d.appendChild(el("div","ph",p.h));
+        lines(d,p.w);
+        if(p.ring){
+          var r=el("div"); r.style.cssText="display:flex;gap:2px;margin-top:2px";
+          ["#4c79bc","#97cdbb","#d1554f"].forEach(function(c){
+            var s=el("div"); s.style.cssText="width:8px;height:3px;background:"+c;
+            r.appendChild(s);
+          });
+          d.appendChild(r);
+        }
+        if(p.dots){
+          var dr=el("div"); dr.style.cssText="display:flex;gap:2px;margin-top:2px";
+          ["#7fae8a","#7fae8a","#c4695f"].forEach(function(c){
+            var s=el("div","dot"); s.style.background=c; dr.appendChild(s);
+          });
+          d.appendChild(dr);
+        }
+        body.appendChild(d);
+      });
+      m.appendChild(body);
+
+      var f=el("div","foot");
+      f.appendChild(el("span",null,"[1]chat [2]todo [3]audit"));
+      var sp=el("div"); sp.style.flex="1"; f.appendChild(sp);
+      f.appendChild(el("span",null,"local"));
+      m.appendChild(f);
+      return m;
+    },
+
+    K5: function(){
+      var m=el("div","mini k5");
+      var st=el("div","stage");
+      var b=el("div","big","3 today"); b.style.fontSize="19px"; st.appendChild(b);
+      var pips=el("div","pips");
+      ["#4c79bc","#4c79bc","#97cdbb","#dedbd4"].forEach(function(c){
+        var d=el("div"); d.style.cssText="width:7px;height:7px;border-radius:50%;background:"+c;
+        pips.appendChild(d);
+      });
+      st.appendChild(pips);
+      st.appendChild(el("div","rule"));
+      var nx=el("div"); nx.style.cssText="display:flex;justify-content:space-between;font-size:6px;color:#55534d";
+      nx.appendChild(el("span",null,"next · Assignment 3"));
+      nx.appendChild(el("span",null,"2d"));
+      st.appendChild(nx);
+      m.appendChild(st);
+
+      var strip=el("div","strip");
+      for(var i=0;i<7;i++){
+        var s=el("div","sd");
+        if(i===0) s.style.background="#4c79bc";
+        if(i===2) s.style.background="#97cdbb";
+        if(i===4) s.style.background="#b6917d";
+        strip.appendChild(s);
+      }
+      m.appendChild(strip);
+      return m;
+    }
+  };
+
+  // ---------- the five concepts ----------
+  var CONCEPTS = [
+    {
+      id:"K1", name:"Rails", explores:"refine what exists",
+      short:"Three columns, chat centre. W1 docks into the left rail.", pick:true,
+      note:"Today's shape, kept — three columns, chat centre, widgets dock into the rails. W1 takes a left-rail slot at the 204px budget already measured.",
+      pts:[
+        "<b>Primary:</b> conversation. Everything else is peripheral vision.",
+        "<b>State:</b> stays where it is — one context owner, panels read from it.",
+        "<b>W1 lives</b> in the left rail, no new machinery needed."
+      ],
+      cost:["lo","cheapest","Reuses every pattern that works today. The internals still need the fetch/render split, but nothing about the shape has to be relearned."],
+      tradeoff:"Doesn't answer the pop-out/docking ambition at all — it's a refinement, not the widget hub."
+    },
+    {
+      id:"K2", name:"Deck", explores:"the widget hub, realised",
+      short:"No privileged centre — every panel is a draggable tile with a manifest.",
+      note:"No privileged centre. Every panel — including chat — is a tile with a manifest, draggable, resizable, poppable. This is the Sept-22 hub vision built.",
+      pts:[
+        "<b>Primary:</b> nothing. Composition is the point.",
+        "<b>State:</b> must be extracted first — tiles can't share <code>curId</code> by closure.",
+        "<b>W1 is just a tile</b>, indistinguishable from any agent-generated one."
+      ],
+      cost:["hi","most work","Needs the identity/project state question answered before a single boundary is drawn, plus a grid engine that survives the CSP."],
+      tradeoff:"Highest ceiling and the only one that makes an agent-generated widget pipeline natural — but it's the one that can encode the wrong answer if state is settled late."
+    },
+    {
+      id:"K3", name:"Focus", explores:"drawer as the architecture",
+      short:"One thing at a time; everything else in a pull-up drawer + ⌘K.",
+      note:"One thing on screen at a time. Everything else lives in a pull-up drawer and a ⌘K palette. The drawer isn't a feature here — it's the navigation model.",
+      pts:[
+        "<b>Primary:</b> whatever you summoned. Singular by design.",
+        "<b>State:</b> naturally simple — one active surface owns it.",
+        "<b>W1 is</b> a drawer tenant, summoned rather than always-on."
+      ],
+      cost:["mid","medium","The drawer pattern already ships twice (Scout, Queue), so this is extending proven code rather than inventing."],
+      tradeoff:"Directly answers 'we need a drawer' — but glanceability drops hard. You must ask before you can see."
+    },
+    {
+      id:"K4", name:"Console", explores:"keyboard-first, panes not panels",
+      short:"tmux-shaped split panes, monospace, numbered keys to jump.",
+      note:"tmux-shaped. Split panes, monospace throughout, numbered keys to jump. Leans all the way into kage being infrastructure rather than an app.",
+      pts:[
+        "<b>Primary:</b> the keyboard. Mouse optional everywhere.",
+        "<b>State:</b> per-pane, explicit — panes don't reach into each other.",
+        "<b>W1 is</b> a pane you bind to a key."
+      ],
+      cost:["mid","medium","Layout is cheap (CSS grid, no library). The cost is rewriting every panel's presentation to mono and dense."],
+      tradeoff:"Fastest to operate once learned, and the most 'invisible'. But it's the least legible at a glance to anyone who hasn't learned it — including you on a bad day."
+    },
+    {
+      id:"K5", name:"Ambient", explores:"awareness over control, literally",
+      short:"A 2-second glance surface. Not where you work — where you look.",
+      note:"A 2-second surface. Huge type, almost no chrome, light theme. Not where you work — where you look to know whether you need to.",
+      pts:[
+        "<b>Primary:</b> a single number and what's next.",
+        "<b>State:</b> read-only by construction — nothing to own.",
+        "<b>W1 is</b> essentially the whole screen here."
+      ],
+      cost:["lo","cheap","Small surface, few elements, no interaction model to design."],
+      tradeoff:"Can't be the only cockpit — there's nowhere to actually do anything. Strongest as a <em>second</em> surface (the lid-closed/phone case), not a replacement."
+    }
+  ];
+
+  var grid=document.getElementById("grid");
+  var detail=document.getElementById("detail");
+
+  CONCEPTS.forEach(function(c){
+    var card=el("div","card"+(c.pick?" pick":""));
+    var hd=el("div","chd");
+    hd.appendChild(el("span","cid",c.id));
+    hd.appendChild(el("span","cnm",c.name));
+    if(c.pick) hd.appendChild(el("span","tag","start here"));
+    card.appendChild(hd);
+    card.appendChild(el("div","explores","explores · "+c.explores));
+
+    var mini=BUILD[c.id]();
+    mini.tabIndex=0;
+    mini.setAttribute("role","button");
+    mini.setAttribute("aria-label",c.id+" "+c.name+" — click to enlarge");
+    function open(){ showDetail(c); }
+    mini.addEventListener("click",open);
+    mini.addEventListener("keydown",function(e){
+      if(e.key==="Enter"||e.key===" "){ e.preventDefault(); open(); }
+    });
+    card.appendChild(mini);
+
+    // compact card: one line + cost. Full detail lives in the enlarge pane, so more
+    // thumbnails fit on screen at once -- which is the whole point of this sweep.
+    var p=el("p","note"); p.innerHTML=c.short; card.appendChild(p);
+
+    var cost=el("div","cost "+c.cost[0]);
+    cost.appendChild(el("span","m",c.cost[1]));
+    cost.appendChild(el("span",null,"· click to expand"));
+    card.appendChild(cost);
+
+    grid.appendChild(card);
+  });
+
+  function showDetail(c){
+    detail.textContent="";
+    detail.classList.add("on");
+    var big=el("div","big2");
+    var m=BUILD[c.id]();
+    m.style.cursor="default";
+    m.style.pointerEvents="none";
+    big.appendChild(m);
+    detail.appendChild(big);
+
+    var meta=el("div","meta");
+    meta.appendChild(el("h3",null,c.id+" · "+c.name));
+    var kv1=el("div","kv"); kv1.innerHTML="<b>explores</b>"+c.explores; meta.appendChild(kv1);
+    var kv2=el("div","kv"); kv2.innerHTML="<b>cost</b>"+c.cost[1]; meta.appendChild(kv2);
+    var p=el("p","note"); p.innerHTML="<b>Trade-off:</b> "+c.tradeoff; meta.appendChild(p);
+    var ul=el("ul","pts");
+    c.pts.forEach(function(x){ var li=el("li"); li.innerHTML=x; ul.appendChild(li); });
+    meta.appendChild(ul);
+    detail.appendChild(meta);
+    detail.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+})();
+</script>
+</body>
+</html>

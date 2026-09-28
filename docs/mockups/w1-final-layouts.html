@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W1 Final Layouts</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890; --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72),0 7px 16px -8px rgba(0,0,0,.5);
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --good:#5fb3a3;
+    /* FINAL identity palette */
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f;   --id-none:#828890;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c;
+    --id-burner:#a83f3a;   --id-none:#5f646d;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+      --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c;
+      --id-burner:#a83f3a;   --id-none:#5f646d;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1260px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 6px; max-width:72ch; }
+  .try { color:var(--good); font-size:12.5px; margin:0 0 18px; }
+  code,.m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:13px; align-items:center; margin:0 0 24px;
+            padding:9px 12px; border:1px solid var(--rim); border-radius:3px; background:var(--glass); }
+  .lg { display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:10.5px; color:var(--ink-2); }
+  .lg i { width:9px; height:9px; border-radius:50%; display:block; }
+  .lg em { font-style:normal; color:var(--faint); font-size:9.5px; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,300px)); gap:26px 24px; justify-content:start; }
+  .cell { display:flex; flex-direction:column; gap:8px; width:300px; }
+  .cap { display:flex; flex-direction:column; gap:1px; }
+  .cap .vk { font-family:var(--mono); font-size:9.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .cap .vn { font-size:13px; font-weight:600; }
+  .cap .vd { font-size:11.5px; color:var(--muted); line-height:1.45; }
+
+  .rail { padding:12px; border:1px dashed var(--edge-2); border-radius:4px; }
+  .card { background:var(--glass-2); border:1px solid var(--rim); border-top-color:var(--rim-top);
+          border-radius:4px; box-shadow:var(--shadow); padding:10px 11px; }
+  .hd { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+        margin-bottom:8px; border-bottom:1px solid var(--edge-2); padding-bottom:6px; }
+  .ttl { font-family:var(--mono); font-size:10.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .dte { font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+         letter-spacing:.05em; text-transform:uppercase; color:var(--ink-2); white-space:nowrap; }
+
+  .newday { display:flex; align-items:center; gap:7px; margin-bottom:8px; padding:5px 7px;
+            border:1px solid var(--rim); border-left:2px solid var(--accent); border-radius:2px;
+            background:var(--glass); font-family:var(--mono); font-size:9.5px;
+            letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); }
+  .newday b { color:var(--accent); font-weight:600; }
+  .newday .ack { margin-left:auto; color:var(--faint); border:1px solid var(--edge-2);
+                 border-radius:2px; padding:0 4px; cursor:pointer; }
+  .newday .ack:hover { color:var(--accent); border-color:var(--accent); }
+
+  .zone { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin:10px 0 4px; display:flex; align-items:center; gap:6px; }
+  .zone:first-child { margin-top:0; }
+  .zone::after { content:""; flex:1; height:1px; background:var(--edge-2); }
+  .zone b { color:var(--ink-2); font-weight:400; }
+
+  /* ---- rows: clickable ---- */
+  .r { display:flex; gap:7px; align-items:baseline; padding:3px 0; cursor:pointer;
+       border-radius:2px; transition:background .12s; }
+  .r:hover { background:rgba(255,255,255,.035); }
+  .r .bx { flex:0 0 auto; width:11px; height:11px; margin-top:3px; border-radius:2px;
+           border:1px solid var(--muted); position:relative; transition:all .12s; }
+  .r:hover .bx { border-color:var(--accent); }
+  .r .tx { flex:1 1 auto; overflow-wrap:anywhere; color:var(--ink); font-size:12.5px; }
+  .r .kd { flex:0 0 auto; font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+           color:var(--muted); white-space:nowrap; }
+  .r .kd.late { color:var(--ink); font-weight:600; }
+  .r.dn .bx { background:var(--accent-2); border-color:var(--accent-2); }
+  .r.dn .bx::after { content:"✓"; position:absolute; inset:0; font-size:8px; line-height:9px;
+                     text-align:center; color:var(--bg); font-weight:700; }
+  .r.dn .tx { color:var(--faint); text-decoration:line-through; }
+  .r.dn .kd { color:var(--faint); }
+  .r.soon .tx { color:var(--ink-2); }
+  .r.hide { display:none; }
+  .bang { color:var(--ink); font-weight:700; font-family:var(--mono); font-size:11px; }
+
+  .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; margin-top:4px; box-sizing:border-box; }
+  .bar { flex:0 0 3px; align-self:stretch; border-radius:1px; min-height:15px; }
+  .tag { flex:0 0 auto; font-family:var(--mono); font-size:9px; font-weight:600; width:11px; text-align:center; }
+  .ip{background:var(--id-personal)} .is{background:var(--id-school)} .if{background:var(--id-family)}
+  .ib{background:var(--id-burner)}   .ig{background:var(--id-none)}
+  .cp{color:var(--id-personal)} .cs{color:var(--id-school)} .cf{color:var(--id-family)}
+  .cb{color:var(--id-burner)}   .cg{color:var(--id-none)}
+  /* hollow = read-only identity */
+  .ho { background:transparent !important; border:2px solid; }
+  .ho.if { border-color:var(--id-family); } .ho.ib { border-color:var(--id-burner); }
+
+  /* ---- day strip ---- */
+  .strip { display:flex; gap:3px; margin-top:9px; padding-top:8px; border-top:1px solid var(--edge-2); }
+  .strip.top { margin-top:0; padding-top:0; border-top:0; margin-bottom:9px;
+               padding-bottom:8px; border-bottom:1px solid var(--edge-2); }
+  .sc { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+        cursor:pointer; padding:2px 0; border-radius:2px; transition:background .12s; }
+  .sc:hover { background:rgba(255,255,255,.04); }
+  .sc.sel { background:rgba(255,255,255,.07); }
+  .sc .sl { font-family:var(--mono); font-size:8.5px; letter-spacing:.04em;
+            text-transform:uppercase; color:var(--faint); }
+  .sc.sel .sl, .sc.today .sl { color:var(--ink-2); }
+  .sc .pips { display:flex; gap:2px; height:12px; align-items:center; justify-content:center; }
+  .sc .pips i { width:5px; height:5px; border-radius:50%; display:block; }
+  .sc .pips .none { width:4px; height:1px; border-radius:0; background:var(--edge-2); }
+  .sc.today { border-bottom:1px solid var(--accent); }
+
+  .stripbar { display:flex; gap:3px; margin-top:9px; padding-top:8px; border-top:1px solid var(--edge-2); }
+  .sb2 { flex:1; display:flex; flex-direction:column; gap:3px; align-items:center; }
+  .sb2 .sl { font-family:var(--mono); font-size:8.5px; text-transform:uppercase; color:var(--faint); }
+  .sb2 .col { width:100%; display:flex; flex-direction:column; gap:1px; }
+  .sb2 .col i { height:4px; border-radius:1px; display:block; }
+  .sb2 .col .none { background:var(--edge-2); height:1px; margin-top:1px; }
+
+  /* agenda style */
+  .ag { border-left:1px solid var(--edge-2); margin-left:3px; padding-left:9px; }
+  .agd { display:flex; align-items:baseline; gap:6px; margin:8px 0 2px; font-family:var(--mono);
+         font-size:9.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-2); position:relative; }
+  .agd:first-child { margin-top:0; }
+  .agd::before { content:""; position:absolute; left:-13px; top:5px; width:5px; height:5px;
+                 border-radius:50%; background:var(--edge-2); }
+  .agd.td::before { background:var(--accent); }
+  .agd .mm { color:var(--faint); font-size:9px; }
+
+  .foot { font-family:var(--mono); font-size:9px; letter-spacing:.05em; text-transform:uppercase;
+          color:var(--faint); margin-top:9px; padding-top:7px; border-top:1px solid var(--edge-2);
+          display:flex; justify-content:space-between; }
+
+  .sec { margin-top:38px; border-top:1px solid var(--edge-2); padding-top:20px; }
+  .sec h2 { font-size:14px; margin:0 0 10px; color:var(--accent); font-weight:600; }
+  .sec h2+h2 { margin-top:22px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  @media (max-width:680px){ .grid{grid-template-columns:1fr} .cell,.rail{width:100%;max-width:300px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>W1 Final Layouts</h1>
+  <p class="sub">Six layouts on the finished palette, each combining what you picked: the day strip from
+  20, click-to-check from 19, strikethrough for done, and 17's "coming up" zone. No underlines.</p>
+  <p class="try">Click any row to check it off. Click a day in a strip to filter. Click <span class="m">ack</span> to roll the day over.</p>
+
+  <div class="legend">
+    <span class="lg"><i class="ip"></i>personal <em>· dusty azure #4c79bc</em></span>
+    <span class="lg"><i class="is"></i>school <em>· sage #97cdbb</em></span>
+    <span class="lg"><i class="if"></i>family <em>· tan #b6917d</em></span>
+    <span class="lg"><i class="ib"></i>burner <em>· brick #d1554f</em></span>
+    <span class="lg"><i class="ig"></i>unassigned <em>· grey #828890</em></span>
+    <span class="lg" style="margin-left:auto"><em>urgency = the number, never the hue</em></span>
+  </div>
+
+  <div class="grid">
+
+    <!-- ============ F1 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">F1</span><span class="vn">Two zones + strip</span>
+      <span class="vd">17 and 20 combined. Strip at the bottom shows what is pending per day, by identity.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="newday">New day · <b>1 carried</b><span class="ack">ack</span></div>
+        <div class="zone">Today <b>· 3</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot if"></span><span class="tx">Call about the weekend</span><span class="kd">+1d</span><span class="bx"></span></div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="strip">
+          <span class="sc"><span class="sl">Sun</span><span class="pips"><i class="none"></i></span></span>
+          <span class="sc"><span class="sl">Mon</span><span class="pips"><i class="ip"></i></span></span>
+          <span class="sc"><span class="sl">Tue</span><span class="pips"><i class="none"></i></span></span>
+          <span class="sc"><span class="sl">Wed</span><span class="pips"><i class="is"></i><i class="ig"></i></span></span>
+          <span class="sc"><span class="sl">Thu</span><span class="pips"><i class="none"></i></span></span>
+          <span class="sc"><span class="sl">Fri</span><span class="pips"><i class="ip"></i></span></span>
+          <span class="sc"><span class="sl">Sat</span><span class="pips"><i class="none"></i></span></span>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ============ F2 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">F2</span><span class="vn">Strip as navigation</span>
+      <span class="vd">Strip on top, and it drives the list. Click a day to see only that day.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="strip top">
+          <span class="sc"><span class="sl">Fri</span><span class="pips"><i class="is"></i></span></span>
+          <span class="sc today sel"><span class="sl">Sat</span><span class="pips"><i class="is"></i><i class="if"></i></span></span>
+          <span class="sc"><span class="sl">Sun</span><span class="pips"><i class="none"></i></span></span>
+          <span class="sc"><span class="sl">Mon</span><span class="pips"><i class="ip"></i></span></span>
+          <span class="sc"><span class="sl">Tue</span><span class="pips"><i class="none"></i></span></span>
+          <span class="sc"><span class="sl">Wed</span><span class="pips"><i class="is"></i><i class="ig"></i></span></span>
+          <span class="sc"><span class="sl">Thu</span><span class="pips"><i class="none"></i></span></span>
+        </div>
+        <div class="r"><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot if"></span><span class="tx">Call about the weekend</span><span class="kd">+1d</span><span class="bx"></span></div>
+        <div class="zone">Coming up</div>
+        <div class="r soon"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ F3 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">F3</span><span class="vn">Stacked load strip</span>
+      <span class="vd">Strip becomes a small bar chart — height is how loaded the day is, colour is whose.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="newday">New day · <b>1 carried</b><span class="ack">ack</span></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot if"></span><span class="tx">Call about the weekend</span><span class="kd">+1d</span><span class="bx"></span></div>
+        <div class="r soon"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="stripbar">
+          <span class="sb2"><span class="col"><i class="none"></i></span><span class="sl">Sun</span></span>
+          <span class="sb2"><span class="col"><i class="ip"></i></span><span class="sl">Mon</span></span>
+          <span class="sb2"><span class="col"><i class="none"></i></span><span class="sl">Tue</span></span>
+          <span class="sb2"><span class="col"><i class="is"></i><i class="is"></i><i class="ig"></i></span><span class="sl">Wed</span></span>
+          <span class="sb2"><span class="col"><i class="none"></i></span><span class="sl">Thu</span></span>
+          <span class="sb2"><span class="col"><i class="ip"></i></span><span class="sl">Fri</span></span>
+          <span class="sb2"><span class="col"><i class="none"></i></span><span class="sl">Sat</span></span>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ============ F4 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">F4</span><span class="vn">Minimal + strip</span>
+      <span class="vd">No zone headers at all. Shortest of the six; the strip carries the horizon.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot if"></span><span class="tx">Call about the weekend</span><span class="kd">+1d</span><span class="bx"></span></div>
+        <div class="r soon"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="r soon"><span class="dot ip"></span><span class="tx">Read the Dockview docs</span><span class="kd">+6d</span><span class="bx"></span></div>
+        <div class="r soon"><span class="dot ig"></span><span class="tx">Clean up scratch notes</span><span class="kd">—</span><span class="bx"></span></div>
+        <div class="r dn"><span class="dot ip"></span><span class="tx">Bring kage serve back up</span><span class="kd">✓</span><span class="bx"></span></div>
+        <div class="strip">
+          <span class="sc"><span class="sl">Sun</span><span class="pips"><i class="none"></i></span></span>
+          <span class="sc"><span class="sl">Mon</span><span class="pips"><i class="ip"></i></span></span>
+          <span class="sc"><span class="sl">Tue</span><span class="pips"><i class="none"></i></span></span>
+          <span class="sc"><span class="sl">Wed</span><span class="pips"><i class="is"></i><i class="ig"></i></span></span>
+          <span class="sc"><span class="sl">Thu</span><span class="pips"><i class="none"></i></span></span>
+          <span class="sc"><span class="sl">Fri</span><span class="pips"><i class="ip"></i></span></span>
+          <span class="sc"><span class="sl">Sat</span><span class="pips"><i class="none"></i></span></span>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ============ F5 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">F5</span><span class="vn">Agenda thread</span>
+      <span class="vd">Days on a thread instead of a strip. Most calendar-like, best fit for W3's events.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="newday">New day · <b>1 carried</b><span class="ack">ack</span></div>
+        <div class="ag">
+          <div class="agd td"><span>Today</span><span class="mm">Sat 27</span></div>
+          <div class="r"><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+          <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+          <div class="agd"><span>Sun 28</span></div>
+          <div class="r"><span class="dot if"></span><span class="tx">Call about the weekend</span><span class="kd">+1d</span><span class="bx"></span></div>
+          <div class="agd"><span>Wed 1</span><span class="mm">Oct</span></div>
+          <div class="r soon"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+          <div class="agd"><span>Undated</span></div>
+          <div class="r soon"><span class="dot ig"></span><span class="tx">Clean up scratch notes</span><span class="kd">—</span><span class="bx"></span></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ============ F6 ============ -->
+    <div class="cell">
+      <div class="cap"><span class="vk">F6</span><span class="vn">Hollow = read-only</span>
+      <span class="vd">F1 plus the second channel: family and burner render hollow, because they are <code>ro: true</code>.</span></div>
+      <div class="rail"><div class="card">
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="newday">New day · <b>1 carried</b><span class="ack">ack</span></div>
+        <div class="zone">Today <b>· 3</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="r"><span class="dot ho if"></span><span class="tx">Call about the weekend</span><span class="kd">+1d</span></div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="zone">Other <b>· 2</b></div>
+        <div class="r soon"><span class="dot ip"></span><span class="tx">Read the Dockview docs</span><span class="kd">+6d</span><span class="bx"></span></div>
+        <div class="r soon"><span class="dot ho ib"></span><span class="tx">Clear the burner inbox</span><span class="kd">—</span></div>
+        <div class="foot"><span>hollow = read-only</span><span>no checkbox</span></div>
+      </div></div>
+    </div>
+
+  </div>
+
+  <div class="sec">
+    <h2>Recommendation</h2>
+    <ul>
+      <li><b>F1 — two zones + strip.</b> It carries every requirement without inventing anything: today
+      is the checklist, "coming up" is a named home for the milestone, the strip answers <i>what</i> is
+      pending on each day rather than just how many, and the day only rolls over when you press
+      <span class="m">ack</span>. It is also the tallest, which is the honest cost.</li>
+      <li><b>F4 if short matters more than structure.</b> Same data, no headers, everything visible at
+      once. The milestone loses its dedicated slot and survives on the <code>!</code> plus
+      <code>+4d</code> alone.</li>
+      <li><b>F5 is the best long-term shape.</b> An agenda thread takes calendar events with no redesign
+      at all — a W3 event simply becomes another row under its day heading. Worth choosing now if the
+      calendar join is certain, since converting F1 to F5 later is a full render rewrite.</li>
+      <li><b>F6's hollow dot is worth stealing regardless of layout.</b> <code>family</code> and
+      <code>burner</code> are <code>ro: true</code>, so their rows cannot be checked off — the hollow
+      marker and missing checkbox say so structurally rather than by failing when clicked.</li>
+    </ul>
+
+    <h2>What the strip taught me</h2>
+    <ul>
+      <li><b>Identity pips beat a count.</b> "Wed · 2" tells you nothing actionable; two sage dots tell
+      you Wednesday is a school day. This is the change you asked for and it costs nothing.</li>
+      <li><b>F3's stacked bar is the densest but the most fragile.</b> It reads well at three items and
+      badly at ten — the column either overflows or needs a cap, and a capped bar silently lies.</li>
+      <li><b>The strip must not be the only route to a day.</b> In F2 the list is filtered by selection,
+      so an unclicked day's items are invisible — fine when you remember the strip is there, bad on a
+      cold morning. F1 keeps the strip as a summary and never hides anything.</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+  document.addEventListener('click', function (e) {
+    var row = e.target.closest('.r');
+    if (row && row.querySelector('.bx')) { row.classList.toggle('dn'); return; }
+
+    var day = e.target.closest('.sc');
+    if (day) {
+      var strip = day.parentElement;
+      var wasSel = day.classList.contains('sel');
+      strip.querySelectorAll('.sc').forEach(function (d) { d.classList.remove('sel'); });
+      if (!wasSel) day.classList.add('sel');
+      return;
+    }
+
+    var ack = e.target.closest('.ack');
+    if (ack) {
+      var banner = ack.parentElement;
+      banner.style.transition = 'opacity .2s';
+      banner.style.opacity = '0';
+      setTimeout(function () { banner.style.display = 'none'; }, 200);
+    }
+  });
+</script>
+</body>
+</html>

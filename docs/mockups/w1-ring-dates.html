@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ring Date Options</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890; --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72),0 7px 16px -8px rgba(0,0,0,.5);
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --good:#5fb3a3;
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f;   --id-none:#828890;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c; --id-burner:#a83f3a; --id-none:#5f646d;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+      --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c; --id-burner:#a83f3a; --id-none:#5f646d;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1260px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 6px; max-width:78ch; }
+  .try { color:var(--good); font-size:12.5px; margin:0 0 18px; }
+  code,.m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  .note { border:1px solid var(--rim); border-left:2px solid var(--warn); background:var(--glass);
+          border-radius:3px; padding:11px 13px; margin:0 0 18px; max-width:84ch; }
+  .note b { color:var(--warn); }
+  .note p { margin:0; color:var(--ink-2); font-size:12.5px; }
+  .note p+p { margin-top:6px; }
+  .note .m { color:var(--ink); }
+
+  .ordermap { display:flex; align-items:center; gap:10px; margin:0 0 20px; padding:9px 12px;
+              border:1px solid var(--rim); border-radius:3px; background:var(--glass); flex-wrap:wrap; }
+  .ordermap .ol { font-family:var(--mono); font-size:9.5px; letter-spacing:.09em;
+                  text-transform:uppercase; color:var(--accent); }
+  .ordermap .seq { display:flex; align-items:center; gap:5px; font-family:var(--mono);
+                   font-size:10.5px; color:var(--ink-2); flex-wrap:wrap; }
+  .ordermap .seq i { width:8px; height:8px; border-radius:50%; display:block; }
+  .ordermap .seq span.arrow { color:var(--faint); }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,300px)); gap:26px 24px; justify-content:start; }
+  .cell { display:flex; flex-direction:column; gap:8px; width:300px; }
+  .cap .vk { font-family:var(--mono); font-size:9.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .cap .vn { font-size:13px; font-weight:600; display:block; }
+  .cap .vd { font-size:11.5px; color:var(--muted); line-height:1.45; display:block; }
+
+  .rail { padding:12px; border:1px dashed var(--edge-2); border-radius:4px; }
+  .card { background:var(--glass-2); border:1px solid var(--rim); border-top-color:var(--rim-top);
+          border-radius:4px; box-shadow:var(--shadow); padding:10px 11px; }
+  .zone { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin:9px 0 4px; display:flex; align-items:center; gap:6px; }
+  .zone:first-child { margin-top:0; }
+  .zone::after { content:""; flex:1; height:1px; background:var(--edge-2); }
+  .zone b { color:var(--ink-2); font-weight:400; }
+  .r { display:flex; gap:7px; align-items:baseline; padding:3px 0; cursor:pointer; border-radius:2px; }
+  .r:hover { background:rgba(255,255,255,.035); }
+  .r .bx { flex:0 0 auto; width:11px; height:11px; margin-top:3px; border-radius:2px;
+           border:1px solid var(--muted); position:relative; }
+  .r .tx { flex:1 1 auto; color:var(--ink); font-size:12.5px; overflow-wrap:anywhere; }
+  .r .kd { flex:0 0 auto; font-family:var(--mono); font-size:10.5px; color:var(--muted);
+           font-variant-numeric:tabular-nums; }
+  .r.dn .bx { background:var(--accent-2); border-color:var(--accent-2); }
+  .r.dn .bx::after { content:"✓"; position:absolute; inset:0; font-size:8px; line-height:9px;
+                     text-align:center; color:var(--bg); font-weight:700; }
+  .r.dn .tx { color:var(--faint); text-decoration:line-through; }
+  .bang { color:var(--ink); font-weight:700; font-family:var(--mono); font-size:11px; }
+  .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; margin-top:4px; }
+  .ip{background:var(--id-personal)} .is{background:var(--id-school)} .if{background:var(--id-family)}
+  .ib{background:var(--id-burner)}   .ig{background:var(--id-none)}
+
+  /* ---------- ring calendar: large + halo base ---------- */
+  .week { margin-top:10px; padding-top:9px; border-top:1px solid var(--edge-2); }
+  .wlab { font-family:var(--mono); font-size:9px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin-bottom:8px; display:flex; justify-content:space-between; }
+  .wlab em { font-style:normal; color:var(--accent-2); }
+  .rg { display:flex; gap:3px; }
+  .rgd { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+         cursor:pointer; min-width:0; border-radius:2px; padding:2px 0 2px; transition:background .12s; }
+  .rgd:hover { background:rgba(255,255,255,.05); }
+  .rgd.sel { background:rgba(255,255,255,.085); }
+
+  .ring { width:28px; height:28px; border-radius:50%; position:relative; flex:0 0 auto; }
+  .ring::after { content:attr(data-c); position:absolute; inset:7px; border-radius:50%;
+                 background:var(--glass-2); display:flex; align-items:center; justify-content:center;
+                 font-family:var(--mono); font-size:9px; font-weight:700; color:var(--ink-2); line-height:1; }
+  .ring.zero { background:transparent; border:1px solid var(--edge-2); }
+  .ring.zero::after { inset:6px; color:var(--faint); font-weight:400; }
+  .rgd.today .ring { box-shadow:0 0 0 1.5px var(--bg), 0 0 0 2.5px var(--accent); }
+
+  .dl  { font-family:var(--mono); font-size:8.5px; letter-spacing:.03em; text-transform:uppercase;
+         color:var(--faint); line-height:1.2; }
+  .dnum { font-family:var(--mono); font-size:9.5px; color:var(--ink-2); line-height:1.2;
+          font-variant-numeric:tabular-nums; }
+  .dnum .mo { color:var(--accent-2); font-size:7.5px; }
+  .rgd.today .dl, .rgd.today .dnum { color:var(--accent); font-weight:700; }
+  .rgd.sel .dl, .rgd.sel .dnum { color:var(--ink); }
+  .inline { font-family:var(--mono); font-size:8px; letter-spacing:.01em; text-transform:uppercase;
+            color:var(--faint); white-space:nowrap; line-height:1.2; }
+  .rgd.today .inline { color:var(--accent); font-weight:700; }
+
+  /* E2 — date inside, count below */
+  .ring.datein::after { content:attr(data-d); font-size:9.5px; color:var(--ink); font-weight:700; }
+  .ring.datein.zero::after { color:var(--faint); font-weight:400; }
+  .cbelow { font-family:var(--mono); font-size:8.5px; font-weight:700; color:var(--ink-2); line-height:1.2; }
+  .cbelow.z { color:var(--faint); font-weight:400; }
+
+  .daydetail { display:none; margin-top:9px; padding:7px 8px; border:1px solid var(--rim);
+               border-left:2px solid var(--accent); border-radius:2px; background:var(--glass); }
+  .daydetail.open { display:block; animation:fade .2s ease; }
+  @keyframes fade { from{opacity:0} to{opacity:1} }
+  .ddh { font-family:var(--mono); font-size:9px; letter-spacing:.08em; text-transform:uppercase;
+         color:var(--accent); margin-bottom:4px; display:flex; justify-content:space-between; }
+  .ddh .cl { color:var(--faint); cursor:pointer; }
+  .ddempty { font-size:11.5px; color:var(--faint); font-style:italic; }
+
+  .verdict { font-family:var(--mono); font-size:9.5px; margin-top:10px; color:var(--muted); line-height:1.55; }
+  .verdict b.g{color:var(--good)} .verdict b.r{color:var(--alert)} .verdict b.w{color:var(--warn)}
+
+  .sec { margin-top:38px; border-top:1px solid var(--edge-2); padding-top:20px; }
+  .sec h3 { font-size:14px; margin:0 0 10px; color:var(--accent); font-weight:600; }
+  .sec h3+h3 { margin-top:22px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  @media (max-width:680px){ .grid{grid-template-columns:1fr} .cell,.rail{width:100%;max-width:300px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Ring Date Options</h1>
+  <p class="sub">Large ring (28px) with the halo anchoring today, as asked — and five ways to carry the
+  date. Same list, same week, same fixed segment order in every one.</p>
+  <p class="try">Tap a day to see its items. Tap a row to check it off.</p>
+
+  <div class="note">
+    <p><b>Showing the date exposes a problem the day-name-only version hid.</b> A rolling week from today
+    crosses a month boundary — <span class="m">Sat 27 Sep → Fri 3 Oct</span> — so a bare
+    <span class="m">1</span> could be the 1st of any month. Every option below marks the crossing; the
+    day-name-only baseline (E5) sidesteps it by never showing a number, which is a real advantage of
+    <i>not</i> showing dates.</p>
+    <p>Vertical cost is the other trade. The 28px ring plus a day name plus a date is three stacked
+    elements in a widget already carrying four zones.</p>
+  </div>
+
+  <div class="ordermap">
+    <span class="ol">Fixed order from 12 o'clock</span>
+    <span class="seq">
+      <i style="background:var(--id-school)"></i>school <span class="arrow">→</span>
+      <i style="background:var(--id-personal)"></i>personal <span class="arrow">→</span>
+      <i style="background:var(--id-family)"></i>family <span class="arrow">→</span>
+      <i style="background:var(--id-burner)"></i>burner <span class="arrow">→</span>
+      <i style="background:var(--id-none)"></i>unassigned
+    </span>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== E1 day over date ===== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">E1</span><span class="vn">Day name, then date</span>
+      <span class="vd">Count in the ring · <code>SUN</code> above <code>28</code> below it.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="rg" data-cal>
+            <span class="rgd today" data-day="Sat 27 Sep"><span class="ring" data-c="2" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-none) 50% 100%)"></span><span class="dl">Sat</span><span class="dnum">27</span></span>
+            <span class="rgd" data-day="Sun 28 Sep"><span class="ring" data-c="1" style="background:var(--id-family)"></span><span class="dl">Sun</span><span class="dnum">28</span></span>
+            <span class="rgd" data-day="Mon 29 Sep"><span class="ring zero" data-c="·"></span><span class="dl">Mon</span><span class="dnum">29</span></span>
+            <span class="rgd" data-day="Tue 30 Sep"><span class="ring" data-c="1" style="background:var(--id-personal)"></span><span class="dl">Tue</span><span class="dnum">30</span></span>
+            <span class="rgd" data-day="Wed 1 Oct"><span class="ring" data-c="3" style="background:conic-gradient(var(--id-school) 0 66.7%, var(--id-none) 66.7% 100%)"></span><span class="dl">Wed</span><span class="dnum">1<span class="mo">oc</span></span></span>
+            <span class="rgd" data-day="Thu 2 Oct"><span class="ring zero" data-c="·"></span><span class="dl">Thu</span><span class="dnum">2</span></span>
+            <span class="rgd" data-day="Fri 3 Oct"><span class="ring" data-c="2" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-personal) 50% 100%)"></span><span class="dl">Fri</span><span class="dnum">3</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="g">Everything legible, nothing guessed.</b> Three stacked elements per day — the tallest calendar of the five.</div>
+      </div></div>
+    </div>
+
+    <!-- ===== E2 date inside, count below ===== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">E2</span><span class="vn">Date inside, count below</span>
+      <span class="vd">The swap: ring centre is the <b>date</b>, count moves underneath. Reads like a real calendar.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>Sep – Oct</span><em>tap a day</em></div>
+          <div class="rg" data-cal>
+            <span class="rgd today" data-day="Sat 27 Sep"><span class="ring datein" data-d="27" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-none) 50% 100%)"></span><span class="dl">Sat</span><span class="cbelow">2</span></span>
+            <span class="rgd" data-day="Sun 28 Sep"><span class="ring datein" data-d="28" style="background:var(--id-family)"></span><span class="dl">Sun</span><span class="cbelow">1</span></span>
+            <span class="rgd" data-day="Mon 29 Sep"><span class="ring datein zero" data-d="29"></span><span class="dl">Mon</span><span class="cbelow z">·</span></span>
+            <span class="rgd" data-day="Tue 30 Sep"><span class="ring datein" data-d="30" style="background:var(--id-personal)"></span><span class="dl">Tue</span><span class="cbelow">1</span></span>
+            <span class="rgd" data-day="Wed 1 Oct"><span class="ring datein" data-d="1" style="background:conic-gradient(var(--id-school) 0 66.7%, var(--id-none) 66.7% 100%)"></span><span class="dl">Wed</span><span class="cbelow">3</span></span>
+            <span class="rgd" data-day="Thu 2 Oct"><span class="ring datein zero" data-d="2"></span><span class="dl">Thu</span><span class="cbelow z">·</span></span>
+            <span class="rgd" data-day="Fri 3 Oct"><span class="ring datein" data-d="3" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-personal) 50% 100%)"></span><span class="dl">Fri</span><span class="cbelow">2</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="g">Most calendar-like of everything built so far.</b> Month handled once in the header, so no per-cell marker needed.</div>
+      </div></div>
+    </div>
+
+    <!-- ===== E3 inline ===== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">E3</span><span class="vn">Inline day and date</span>
+      <span class="vd">Count in the ring · <code>SUN 28</code> on one line beneath.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="rg" data-cal>
+            <span class="rgd today" data-day="Sat 27 Sep"><span class="ring" data-c="2" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-none) 50% 100%)"></span><span class="inline">Sat 27</span></span>
+            <span class="rgd" data-day="Sun 28 Sep"><span class="ring" data-c="1" style="background:var(--id-family)"></span><span class="inline">Sun 28</span></span>
+            <span class="rgd" data-day="Mon 29 Sep"><span class="ring zero" data-c="·"></span><span class="inline">Mon 29</span></span>
+            <span class="rgd" data-day="Tue 30 Sep"><span class="ring" data-c="1" style="background:var(--id-personal)"></span><span class="inline">Tue 30</span></span>
+            <span class="rgd" data-day="Wed 1 Oct"><span class="ring" data-c="3" style="background:conic-gradient(var(--id-school) 0 66.7%, var(--id-none) 66.7% 100%)"></span><span class="inline">Wed 1</span></span>
+            <span class="rgd" data-day="Thu 2 Oct"><span class="ring zero" data-c="·"></span><span class="inline">Thu 2</span></span>
+            <span class="rgd" data-day="Fri 3 Oct"><span class="ring" data-c="2" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-personal) 50% 100%)"></span><span class="inline">Fri 3</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="r">Shortest but it is too tight.</b> 6 characters at 8px in a 33.7px cell — set any smaller and it stops being readable.</div>
+      </div></div>
+    </div>
+
+    <!-- ===== E4 date only ===== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">E4</span><span class="vn">Date only, month on the 1st</span>
+      <span class="vd">Count in the ring · date beneath, no weekday at all.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="rg" data-cal>
+            <span class="rgd today" data-day="Sat 27 Sep"><span class="ring" data-c="2" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-none) 50% 100%)"></span><span class="dnum">27</span></span>
+            <span class="rgd" data-day="Sun 28 Sep"><span class="ring" data-c="1" style="background:var(--id-family)"></span><span class="dnum">28</span></span>
+            <span class="rgd" data-day="Mon 29 Sep"><span class="ring zero" data-c="·"></span><span class="dnum">29</span></span>
+            <span class="rgd" data-day="Tue 30 Sep"><span class="ring" data-c="1" style="background:var(--id-personal)"></span><span class="dnum">30</span></span>
+            <span class="rgd" data-day="Wed 1 Oct"><span class="ring" data-c="3" style="background:conic-gradient(var(--id-school) 0 66.7%, var(--id-none) 66.7% 100%)"></span><span class="dnum">1<span class="mo">oct</span></span></span>
+            <span class="rgd" data-day="Thu 2 Oct"><span class="ring zero" data-c="·"></span><span class="dnum">2</span></span>
+            <span class="rgd" data-day="Fri 3 Oct"><span class="ring" data-c="2" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-personal) 50% 100%)"></span><span class="dnum">3</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="w">Compact, but weekday is the thing you actually plan by.</b> "Wed" tells you more about your week than "1" does.</div>
+      </div></div>
+    </div>
+
+    <!-- ===== E5 baseline, no date ===== -->
+    <div class="cell">
+      <span class="cap"><span class="vk">E5</span><span class="vn">No date — the baseline</span>
+      <span class="vd">Day name only, for comparison. What you approved before asking about dates.</span></span>
+      <div class="rail"><div class="card">
+        <div class="zone">Today <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="rg" data-cal>
+            <span class="rgd today" data-day="Sat 27 Sep"><span class="ring" data-c="2" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-none) 50% 100%)"></span><span class="dl">Sat</span></span>
+            <span class="rgd" data-day="Sun 28 Sep"><span class="ring" data-c="1" style="background:var(--id-family)"></span><span class="dl">Sun</span></span>
+            <span class="rgd" data-day="Mon 29 Sep"><span class="ring zero" data-c="·"></span><span class="dl">Mon</span></span>
+            <span class="rgd" data-day="Tue 30 Sep"><span class="ring" data-c="1" style="background:var(--id-personal)"></span><span class="dl">Tue</span></span>
+            <span class="rgd" data-day="Wed 1 Oct"><span class="ring" data-c="3" style="background:conic-gradient(var(--id-school) 0 66.7%, var(--id-none) 66.7% 100%)"></span><span class="dl">Wed</span></span>
+            <span class="rgd" data-day="Thu 2 Oct"><span class="ring zero" data-c="·"></span><span class="dl">Thu</span></span>
+            <span class="rgd" data-day="Fri 3 Oct"><span class="ring" data-c="2" style="background:conic-gradient(var(--id-school) 0 50%, var(--id-personal) 50% 100%)"></span><span class="dl">Fri</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="verdict"><b class="g">Shortest, and no month ambiguity to solve</b> — because it never shows a number. Tapping supplies the exact date anyway.</div>
+      </div></div>
+    </div>
+
+  </div>
+
+  <div class="sec">
+    <h3>On whether to show the date at all</h3>
+    <ul>
+      <li><b>Yes, and E2 is the way — put the date in the ring and the count below it.</b> It is the only
+      option that gets <i>more</i> calendar-like without getting taller: the centre of the ring was already
+      reserved space, and a date is what a calendar cell normally holds. The count reads perfectly well as
+      a small number underneath, and the month is stated once in the header
+      (<span class="m">Sep – Oct</span>) instead of needing a marker in one cell.</li>
+      <li><b>E1 if you want both the count centred and the date visible.</b> Nothing is compromised, but it
+      is three stacked elements per day and the tallest calendar built so far — in a widget that already
+      has four zones plus a banner.</li>
+      <li><b>E5, no date, is a genuinely reasonable answer</b> and I would not argue hard against it. Its
+      real advantage is structural: with no number on screen there is no month ambiguity to solve, and the
+      exact date is one tap away. If the calendar's job is "which days are heavy," the weekday alone does
+      that.</li>
+      <li><b>Not E3.</b> <code>Sat 27</code> is six characters at 8px inside a 33.7px cell — it fits and
+      nothing more. Any narrower rail, or the 232px left rail, and it breaks.</li>
+      <li><b>Not E4.</b> Dropping the weekday loses the more useful half. You plan by "Wednesday," not by
+      "the 1st" — and it is the one option that still needs a per-cell month marker.</li>
+    </ul>
+
+    <h3>What showing dates revealed</h3>
+    <ul>
+      <li><b>The month boundary is a real case, not an edge case.</b> It happens every month, and a rolling
+      seven-day window crosses one roughly a quarter of the time. E5 avoids it by construction; every
+      other option has to handle it, and E2 handles it most cleanly by putting the range in the header.</li>
+      <li><b>It also settles the rolling-versus-aligned question.</b> All five start at today and roll
+      forward, which is only legible <i>because</i> the halo marks today — with an aligned week you would
+      not need the halo, but you would lose "the next seven days" as the framing.</li>
+    </ul>
+
+    <h3>Three decisions left before the pitch</h3>
+    <ul>
+      <li><b>Does the ring count remaining or all items?</b> Remaining means rings visibly shrink as you check off.</li>
+      <li><b>What "late" means for an undated item</b> — with no date it can never be pending-from-before.</li>
+      <li><b>The <code>ack</code> makes v1 not purely read-only</b> — last-acknowledged day is persisted
+      state, and this is the one with real architectural consequence.</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+  var DAYS = {
+    'Sat 27 Sep': [['is','Finish DS assignment','0d'],['ig','Reply to the housing email','−3d']],
+    'Sun 28 Sep': [['if','Call about the weekend plan','+1d']],
+    'Mon 29 Sep': [],
+    'Tue 30 Sep': [['ip','Pay the phone bill','+3d']],
+    'Wed 1 Oct':  [['is','CS5610 project milestone','+4d'],['is','Quiz 3 — graphs','+4d'],['ig','Reply to the housing email','+4d']],
+    'Thu 2 Oct':  [],
+    'Fri 3 Oct':  [['is','Email advisor about electives','+6d'],['ip','Read the Dockview docs','+6d']]
+  };
+  function esc(s){ return s.replace(/[&<>"]/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];}); }
+
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('.cl')) {
+      var dd = e.target.closest('[data-detail]');
+      dd.classList.remove('open');
+      dd.closest('.week').querySelectorAll('.rgd').forEach(function(d){ d.classList.remove('sel'); });
+      return;
+    }
+    var day = e.target.closest('.rgd');
+    if (day) {
+      var week = day.closest('.week');
+      var detail = week.querySelector('[data-detail]');
+      var label = day.getAttribute('data-day');
+      var was = day.classList.contains('sel');
+      week.querySelectorAll('.rgd').forEach(function(d){ d.classList.remove('sel'); });
+      if (was) { detail.classList.remove('open'); return; }
+      day.classList.add('sel');
+      var items = DAYS[label] || [];
+      var html = '<div class="ddh"><span>' + esc(label) + '</span><span class="cl">close</span></div>';
+      if (!items.length) html += '<div class="ddempty">Nothing due this day.</div>';
+      else items.forEach(function (it) {
+        html += '<div class="r"><span class="dot ' + it[0] + '"></span><span class="tx">' +
+                esc(it[1]) + '</span><span class="kd">' + esc(it[2]) + '</span><span class="bx"></span></div>';
+      });
+      detail.innerHTML = html;
+      detail.classList.add('open');
+      return;
+    }
+    var row = e.target.closest('.r');
+    if (row && row.querySelector('.bx')) row.classList.toggle('dn');
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kage mockups</title>
+<style>
+  :root{
+    --bg:#0a0b0e; --panel:#0f1116; --ink:#d2d4dd; --ink-2:#9ea2b2;
+    --muted:#61657a; --faint:#464a5c; --edge:#22242e; --accent:#9aa1c4;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;
+       line-height:1.55;padding:34px 20px}
+  .wrap{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+  h1{font-size:24px;margin:0;letter-spacing:-.3px;font-weight:620}
+  .axis{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+        color:var(--accent);margin:0 0 6px}
+  .lede{margin:0;color:var(--ink-2);max-width:72ch}
+  h2{font-size:11px;font-family:var(--mono);letter-spacing:1.7px;text-transform:uppercase;
+     color:var(--muted);margin:0;padding-bottom:7px;border-bottom:1px solid var(--edge)}
+  section{display:flex;flex-direction:column;gap:9px}
+  a.row{display:flex;align-items:baseline;gap:10px;text-decoration:none;padding:7px 10px;
+        border:1px solid var(--edge);border-radius:5px;background:var(--panel);color:var(--ink)}
+  a.row:hover{border-color:color-mix(in srgb,var(--accent) 46%,var(--edge))}
+  a.row.live{border-color:color-mix(in srgb,var(--accent) 55%,var(--edge))}
+  .nm{font-weight:600;font-size:13.5px}
+  .dc{color:var(--muted);font-size:12px}
+  .tag{font-family:var(--mono);font-size:8px;letter-spacing:1px;text-transform:uppercase;
+       margin-left:auto;color:var(--faint);flex:none}
+  .tag.pick{color:var(--accent)}
+  footer{color:var(--faint);font-size:11.5px;border-top:1px solid var(--edge);padding-top:14px;
+         max-width:74ch}
+  code{font-family:var(--mono);font-size:11.5px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="axis">localhost:8787 · docs/mockups</p>
+    <h1>kage mockups</h1>
+    <p class="lede">Every render built so far, newest first within each group. Nothing here is
+    shipped — the real cockpit is <code>src/kage/static/cockpit.html</code>, served by
+    <code>kage serve</code> on <code>:11435</code>. Start at
+    <b><a href="orbit-cockpit.html" style="color:var(--accent)">kage cockpit — Orbit</a></b>.</p>
+  </header>
+
+  <section>
+    <h2>Cockpit direction — the live thread</h2>
+    <a class="row live" href="orbit-cockpit.html"><span class="nm">kage cockpit — Orbit</span>
+      <span class="dc">the one to actually use · drawer, drag-to-pin, layout persists</span>
+      <span class="tag pick">live</span></a>
+    <a class="row" href="orbit-full.html"><span class="nm">Orbit — full screen</span>
+      <span class="dc">static full-scale render, no drawer</span>
+      <span class="tag">superseded</span></a>
+    <a class="row" href="orbit-boot-sequence.html"><span class="nm">Orbit — boot sequence</span>
+      <span class="dc">P1–P4, how the anchor recedes · P4 locked</span>
+      <span class="tag pick">decided</span></a>
+    <a class="row" href="cockpit-kage-flair.html"><span class="nm">Orbit and Spine</span>
+      <span class="dc">O1–O3 / S1–S3 + the separable flair kit</span>
+      <span class="tag">orbit won</span></a>
+    <a class="row" href="cockpit-dock-layouts.html"><span class="nm">Dock layouts</span>
+      <span class="dc">L1 Orbit · L2 Spine · L3 Latch · L4 Edge · L5 Anchor</span>
+      <span class="tag">narrowed</span></a>
+    <a class="row" href="cockpit-directions.html"><span class="nm">Cockpit directions</span>
+      <span class="dc">K1 Rails · K2 Deck · K3 Focus · K4 Console · K5 Ambient</span>
+      <span class="tag">round 1</span></a>
+  </section>
+
+  <section>
+    <h2>W1 — todo widget (design complete, not mounted)</h2>
+    <a class="row" href="w1-week-strip.html"><span class="nm">Week strip</span>
+      <span class="dc">G1 layout · H2 sizing · rolling window · the final audit</span>
+      <span class="tag pick">locked</span></a>
+    <a class="row" href="w1-ring-dates.html"><span class="nm">Ring dates</span>
+      <span class="dc">date inside the ring — the form that won</span><span class="tag">e-series</span></a>
+    <a class="row" href="w1-final-ring.html"><span class="nm">Final ring</span>
+      <span class="dc">segment geometry + counts-remaining</span><span class="tag">e-series</span></a>
+    <a class="row" href="w1-assembled.html"><span class="nm">Assembled</span>
+      <span class="dc">zones + strip together in one widget</span><span class="tag"></span></a>
+    <a class="row" href="w1-zones-and-strip.html"><span class="nm">Zones and strip</span>
+      <span class="dc">today / pending / other</span><span class="tag"></span></a>
+    <a class="row" href="w1-calendar-forms.html"><span class="nm">Calendar forms</span>
+      <span class="dc">D-series · how a week gets shown at all</span><span class="tag"></span></a>
+    <a class="row" href="w1-calendar-multiident.html"><span class="nm">Calendar · multi-identity</span>
+      <span class="dc">more than one identity on one day</span><span class="tag"></span></a>
+    <a class="row" href="w1-final-layouts.html"><span class="nm">Final layouts</span>
+      <span class="dc">widget-level composition</span><span class="tag"></span></a>
+    <a class="row" href="w1-todo-refined.html"><span class="nm">Todo refined</span>
+      <span class="dc">second pass</span><span class="tag"></span></a>
+    <a class="row" href="w1-todo-layouts.html"><span class="nm">Todo layouts</span>
+      <span class="dc">first pass</span><span class="tag">round 1</span></a>
+  </section>
+
+  <section>
+    <h2>Identity palette (locked)</h2>
+    <a class="row" href="identity-palette-shortlist.html"><span class="nm">Palette shortlist</span>
+      <span class="dc">contrast + CVD tables · the set that shipped</span>
+      <span class="tag pick">locked</span></a>
+    <a class="row" href="matte-azure.html"><span class="nm">Matte azure</span>
+      <span class="dc">personal's final blue</span><span class="tag"></span></a>
+    <a class="row" href="personal-blues.html"><span class="nm">Personal blues</span>
+      <span class="dc">the blue sweep</span><span class="tag"></span></a>
+    <a class="row" href="identity-palettes.html"><span class="nm">Identity palettes</span>
+      <span class="dc">five whole-palette candidates</span><span class="tag">round 1</span></a>
+  </section>
+
+  <footer>
+    Served by <code>python3 -m http.server 8787</code> out of <code>docs/mockups/</code> — static
+    files, no build step, deliberately matching <code>cockpit.html</code>'s own constraints. This
+    server has <b>no CSP</b>; the real cockpit does, so anything that loads a remote font or
+    library will work here and fail there. See the <code>cockpit-ui</code> skill.
+  </footer>
+</div>
+</body>
+</html>

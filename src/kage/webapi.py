@@ -924,11 +924,20 @@ def _read_morning_brief(identity: str) -> dict | None:
     todos = []
     non_todos = []
     for line in content.splitlines():
-        match = re.match(r"^\s*[-*] \[( |x|X)\] (.+)$", line)
+        match = re.match(r"^\s*[-*] \[( |x|X)\] (?:(\d{4}-\d{2}-\d{2})\s+(?=\S))?(.+)$", line)
         if match:
-            text = match.group(2).strip()
-            done = match.group(1) in ("x", "X")
-            todos.append({"text": text, "done": done, "source": "brief"})
+            mark = match.group(1)
+            date_str = match.group(2)
+            text = match.group(3).strip()
+            done = mark in ("x", "X")
+            date = None
+            if date_str:
+                try:
+                    _dt.date.fromisoformat(date_str)
+                    date = date_str
+                except ValueError:
+                    text = f"{date_str} {text}".strip()
+            todos.append({"text": text, "done": done, "date": date, "source": "brief"})
         else:
             non_todos.append(line)
     brief = "\n".join(non_todos).strip()

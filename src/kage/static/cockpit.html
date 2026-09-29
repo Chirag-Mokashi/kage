@@ -1285,7 +1285,7 @@
           d.todos.forEach(function (t) {
             var l = document.createElement('label'); l.className = 'todo';
             l.innerHTML = '<input type="checkbox"><span class="tx"></span><span class="src"></span>';
-            l.querySelector('.tx').textContent = t.text; l.querySelector('.src').textContent = t.source;
+            l.querySelector('.tx').textContent = t.date ? `${t.date} ${t.text}` : t.text; l.querySelector('.src').textContent = t.source;
             var cb = l.querySelector('input');
             cb.checked = !!t.done;
             cb.disabled = true;

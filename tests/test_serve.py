@@ -1138,3 +1138,64 @@ def test_serve_failure_logging_guard_does_not_break_client_response(live_server,
     assert exc_info.value.code == 502
     error_body = json.loads(exc_info.value.read().decode())
     assert "simulated provider failure" in error_body["error"]
+
+
+def test_serve_index_default_layout_serves_cockpit_html(live_server, monkeypatch, tmp_path):
+    """Proves default layout serves cockpit.html."""
+    (tmp_path / "cockpit.html").write_text("RAILS PAGE __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT PAGE __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    monkeypatch.setattr(serve._Handler, "cfg", {})
+    base_url, _ = live_server
+    response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+    body = response.read().decode()
+    assert response.getcode() == 200
+    assert "RAILS PAGE" in body
+    assert "ORBIT PAGE" not in body
+
+
+def test_serve_index_rails_layout_serves_cockpit_html(live_server, monkeypatch, tmp_path):
+    """Proves 'rails' layout serves cockpit.html."""
+    (tmp_path / "cockpit.html").write_text("RAILS PAGE __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT PAGE __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    monkeypatch.setattr(serve._Handler, "cfg", {"cockpit_layout": "rails"})
+    base_url, _ = live_server
+    response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+    body = response.read().decode()
+    assert response.getcode() == 200
+    assert "RAILS PAGE" in body
+    assert "ORBIT PAGE" not in body
+
+
+def test_serve_index_orbit_layout_serves_orbit_html(live_server, monkeypatch, tmp_path):
+    """Proves 'orbit' layout serves orbit.html with proper substitutions and headers."""
+    (tmp_path / "cockpit.html").write_text("RAILS PAGE __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT PAGE __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    monkeypatch.setattr(serve._Handler, "cfg", {"cockpit_layout": "orbit"})
+    base_url, _ = live_server
+    response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+    body = response.read().decode()
+    assert response.getcode() == 200
+    assert "ORBIT PAGE" in body
+    assert "RAILS PAGE" not in body
+    assert "__KAGE_TOKEN__" not in body
+    assert "testtoken123" in body
+    csp = response.headers.get("Content-Security-Policy", "")
+    assert "default-src 'self'" in csp
+    assert "object-src 'none'" in csp
+
+
+def test_serve_index_unknown_layout_falls_back_to_cockpit_html(live_server, monkeypatch, tmp_path):
+    """Proves unknown layout falls back to cockpit.html."""
+    (tmp_path / "cockpit.html").write_text("RAILS PAGE __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT PAGE __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    monkeypatch.setattr(serve._Handler, "cfg", {"cockpit_layout": "banana"})
+    base_url, _ = live_server
+    response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+    body = response.read().decode()
+    assert response.getcode() == 200
+    assert "RAILS PAGE" in body
+    assert "ORBIT PAGE" not in body

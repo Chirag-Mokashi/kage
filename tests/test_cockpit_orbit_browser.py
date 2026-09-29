@@ -1,0 +1,192 @@
+import datetime as dt
+import json
+import threading
+import time
+from http.server import ThreadingHTTPServer
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+from kage import serve
+
+
+@pytest.fixture
+def orbit_server():
+    """Serves the real orbit page over a real socket, using a threading server to avoid stalls."""
+    serve._Handler.cfg = {"cockpit_layout": "orbit"}
+    serve._Handler.token = "orbittoken123"
+    serve._Handler.destination = "ollama"
+    serve._Handler.start_time = time.monotonic()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), serve._Handler)
+    port = server.server_address[1]
+    serve._Handler.allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.shutdown()
+        thread.join(timeout=2)
+
+
+def test_orbit_boots_under_the_real_server_without_errors(orbit_server):
+    """Proves the orbit page boots without errors under the real server."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        errors = []
+        console_messages = []
+        page.on("pageerror", lambda error: errors.append(error))
+        page.on("console", lambda msg: console_messages.append(msg.text) if any(x in msg.text for x in ["Refused to", "Content Security Policy"]) else None)
+        page.goto(orbit_server)
+        page.wait_for_timeout(6000)
+        assert not errors, f"JavaScript errors: {errors}"
+        assert not console_messages, f"Console messages: {console_messages}"
+        assert page.evaluate("() => window.KAGE_TOKEN") == "orbittoken123"
+        assert page.evaluate("() => document.querySelectorAll('.field .w').length") == 1
+        browser.close()
+
+
+def test_orbit_every_latch_slot_sits_exactly_one_gutter_away(orbit_server):
+    """Proves every latch slot sits exactly one gutter away from the neighbour."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(orbit_server)
+        page.wait_for_timeout(6000)
+        result = page.evaluate(
+            """() => {
+                const K = window.__kage;
+                const rects = K.rects(null);
+                const neighbour = rects[0];
+                const pretend = { width: neighbour.width, height: neighbour.height };
+                const slots = K.latchSlots(pretend, [neighbour]);
+                const gutter = K.GUTTER;
+                const nonAdjacentCount = slots.reduce((count, slot) => {
+                    const rect = { left: slot.x, top: slot.y, width: pretend.width, height: pretend.height, right: slot.x + pretend.width, bottom: slot.y + pretend.height };
+                    return count + (K.adjacent(neighbour, rect) ? 0 : 1);
+                }, 0);
+                return { slotCount: slots.length, nonAdjacentCount, gutter };
+            }"""
+        )
+        assert result["slotCount"] > 0
+        assert result["nonAdjacentCount"] == 0, "Latch slots must be adjacent to the neighbour to prevent clipping."
+        assert result["gutter"] == 12
+        browser.close()
+
+
+def test_orbit_latch_hysteresis_holds_past_the_catch_radius(orbit_server):
+    """Proves latch hysteresis holds past the catch radius."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(orbit_server)
+        page.wait_for_timeout(6000)
+        result = page.evaluate(
+            """() => {
+                const K = window.__kage;
+                const rects = K.rects(null);
+                const neighbour = rects[0];
+                const gutter = K.GUTTER;
+                const pretend = (extra) => ({
+                    left: neighbour.right + gutter + extra,
+                    top: neighbour.top,
+                    width: neighbour.width,
+                    height: neighbour.height,
+                    right: neighbour.right + gutter + extra + neighbour.width,
+                    bottom: neighbour.top + neighbour.height
+                });
+                const getSlots = (extra) => K.latchSlots(pretend(extra), [neighbour]);
+                const pickSlot = (extra, slot) => K.pickSlot(pretend(extra), getSlots(extra), slot);
+                const acquired = pickSlot(5, null);
+                const holds = pickSlot(25, acquired) !== null;
+                const releases = pickSlot(80, acquired) === null;
+                const noColdGrab = pickSlot(25, null) === null;
+                return { acquired: acquired !== null, holds, releases, noColdGrab };
+            }"""
+        )
+        assert result["acquired"], "Latch must be acquired at 5 extra pixels."
+        assert result["holds"], "Latch must hold past the catch radius to prevent flickering."
+        assert result["releases"], "Latch must release at 80 extra pixels."
+        assert result["noColdGrab"], "Latch must not be cold grabbed at 25 extra pixels."
+
+
+def test_orbit_w1_renders_fetched_todos(orbit_server):
+    """Test that the w1b renders todos from the fetched payload."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.route("**/kage/today*", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({
+                "events": [], "todos": [{"text": "cold review the pitch", "done": False,
+                "date": None, "source": "brief"}, {"text": "5100 problem set", "done": True,
+                "date": None, "source": "brief"}], "todos_synthetic": False, "brief": None
+            })))
+        page.goto(orbit_server)
+        page.wait_for_timeout(6000)
+        assert page.evaluate("() => window.__kage.loadstate()") == "ok", "Load state should be ok after fetching data"
+        assert page.evaluate("() => window.__kage.todos().length") == 2, "Todo list should have 2 items"
+        assert page.evaluate("() => document.querySelectorAll('.w1b .item').length") == 2, "Two todo items should be rendered"
+        assert "cold review the pitch" in page.inner_text(".w1b .zone"), "Todo text should be present in the zone"
+        assert page.evaluate("() => document.querySelectorAll('.w1b .item.done').length") == 1, "One todo item should be marked as done"
+        assert page.inner_text(".wt .n") == "1 OPEN", "The open count should be 1"
+        browser.close()
+
+
+def test_orbit_w1_parses_dates_in_local_time_not_utc(orbit_server):
+    """Test that dates are parsed in local time, not UTC."""
+    tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.route("**/kage/today*", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({
+                "events": [], "todos": [{"text": "due tomorrow", "done": False,
+                "date": tomorrow, "source": "brief"}], "todos_synthetic": False, "brief": None
+            })))
+        page.goto(orbit_server)
+        page.wait_for_timeout(6000)
+        assert page.evaluate("() => window.__kage.bucket({date: " + json.dumps(tomorrow) + "})") == 1, "Tomorrow-dated task should be on strip day 1"
+        assert page.evaluate("() => window.__kage.week()[1].counts.personal") == 1, "Tomorrow-dated task should be counted on strip day 1"
+        assert page.evaluate("() => Object.keys(window.__kage.week()[0].counts).length") == 0, "Today's ring should be empty for tomorrow-dated task"
+        assert "pending" in page.text_content(".w1b .zone"), "Todo with tomorrow date should show as pending"
+        assert page.evaluate("() => document.querySelectorAll('.w1b .strip .cell').length") == 7, "There should be 7 cells in the strip"
+        browser.close()
+
+
+def test_orbit_w1_renders_untrusted_todo_text_inertly(orbit_server):
+    """Test that untrusted todo text is rendered inertly, not as HTML."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.route("**/kage/today*", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({
+                "events": [], "todos": [{"text": "<img src=x onerror=\"window.__xss=1\"> <b>bold</b>", "done": False,
+                "date": None, "source": "brief"}], "todos_synthetic": False, "brief": None
+            })))
+        errors = []
+        page.on("pageerror", lambda error: errors.append(error))
+        page.goto(orbit_server)
+        page.wait_for_timeout(6000)
+        assert len(errors) == 0, "No page errors should be triggered by inert text"
+        assert page.evaluate("() => window.__xss") is None, "XSS payload should not execute"
+        assert page.evaluate("() => document.querySelectorAll('.w1b img, .w1b b').length") == 0, "Markup should be rendered as text, not as elements"
+        assert "<img src=x" in page.inner_text(".w1b .item"), "Inert text should contain the original HTML as text"
+        browser.close()
+
+
+def test_orbit_w1_surfaces_an_overdue_task_on_today(orbit_server):
+    """That a task dated before today surfaces on today rather than disappearing from the strip."""
+    overdue = (dt.date.today() - dt.timedelta(days=3)).isoformat()
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.route("**/kage/today*", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"events": [], "todos": [{"text": "three days late", "done": False, "date": overdue, "source": "brief"}], "todos_synthetic": False, "brief": None})))
+        page.goto(orbit_server)
+        page.wait_for_timeout(6000)
+        assert page.evaluate("() => window.__kage.bucket({date: " + json.dumps(overdue) + "})") == 0, "a task dated in the past is still owed today, so it must land on strip day 0 rather than falling outside the visible week and vanishing"
+        assert page.evaluate("() => window.__kage.week()[0].counts.personal") == 1, "an overdue task must still be counted in today's ring"
+        assert "today" in page.text_content(".w1b .zone"), "an overdue task belongs to the today zone, not the pending zone"
+        assert "three days late" in page.text_content(".w1b .item")
+        browser.close()

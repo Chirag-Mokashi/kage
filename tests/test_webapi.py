@@ -1298,7 +1298,7 @@ def test_get_today_reads_morning_brief_todos_and_text(monkeypatch):
     (morning / "personal.md").write_text("# Morning brief\nAll checks green.\n- [ ] Tap away-on\n- [x] Dock the phone\n")
     result = asyncio.run(webapi.get_today("personal"))
     assert result["todos_synthetic"] is False
-    assert result["todos"] == [{"text": "Tap away-on", "done": False, "source": "brief"}, {"text": "Dock the phone", "done": True, "source": "brief"}]
+    assert result["todos"] == [{"text": "Tap away-on", "done": False, "date": None, "source": "brief"}, {"text": "Dock the phone", "done": True, "date": None, "source": "brief"}]
     assert result["brief"] == "# Morning brief\nAll checks green."
 
 def test_get_today_accepts_star_uppercase_and_indented_todos(monkeypatch):
@@ -1351,3 +1351,65 @@ def test_get_today_undecodable_brief_degrades_without_raising(monkeypatch):
     result = asyncio.run(webapi.get_today("personal"))
     assert result["todos_synthetic"] is True
     assert result["brief"] is None
+
+
+def test_get_today_parses_a_dated_entry(monkeypatch):
+    """Proves that a dated entry is parsed correctly."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [ ] 2026-09-30 ship the workbench\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "ship the workbench", "done": False, "date": "2026-09-30", "source": "brief"}]
+
+
+def test_get_today_treats_an_impossible_day_as_plain_text(monkeypatch):
+    """Proves that an impossible day is treated as plain text."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [ ] 2026-09-31 the ninth month has thirty days\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "2026-09-31 the ninth month has thirty days", "done": False, "date": None, "source": "brief"}]
+
+
+def test_get_today_entry_retains_original_text(monkeypatch):
+    """Confirms an entry containing only a date retains its original text without a day stamp."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [ ] 2026-09-30\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "2026-09-30", "done": False, "date": None, "source": "brief"}]
+    assert result["todos"][0]["text"] != ""
+
+
+def test_get_today_text_remains_unchanged_without_stamp(monkeypatch):
+    """Verifies the entry's text remains unchanged with no day stamp added."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [x] 2026 was a long year\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "2026 was a long year", "done": True, "date": None, "source": "brief"}]
+
+
+def test_get_today_stamp_followed_only_by_spaces_is_not_a_stamp(monkeypatch):
+    """Proves that a stamp followed by only whitespace is not split into a stamp and empty text."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [ ] 2026-09-30   \n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "2026-09-30", "done": False, "date": None, "source": "brief"}]
+    assert result["todos"][0]["text"].strip() != ""

@@ -897,8 +897,40 @@ weakest form of that.
   most two paths), no nested quantifiers over a shared class. And no text loss on an invalid
   date: `fromisoformat` raises and the prefix is put back.
 
-**Not verified, and flagged as such:** the DST boundary. A harness to run `buildWeek` across
-both 2026 Boston transitions and a leap boundary was written and **blocked before it ran**.
-`new Date(y, m, d + i)` is the correct calendar-arithmetic construction and `dayKey` compares
-local getters, so there is no *reason* to expect a defect — but it is unproven, and
-**2026-11-01 is five weeks out**. Recorded as an open boundary, not as a pass.
+**The DST boundary — was flagged unverified, now measured.** The review could not run its
+harness. It has since been run: `scripts/probes/probe_orbit_dst_window.js`, which **extracts
+the real functions out of `orbit.html`** rather than testing a retyped copy, discovers the
+actual transitions from the tz database instead of hardcoding them, freezes wall-clock `now`
+to every day from −8 to +1 around each one (so the transition lands at every position in the
+window), and checks each window against an independently computed, noon-anchored expectation.
+43 windows, ~1,247 assertions.
+
+**Result: clean in all 10 zones tried** — `America/New_York` (this machine), `America/Santiago`
+(inverted southern DST), `America/St_Johns` (−3:30), `UTC`, `Europe/Dublin`, `Asia/Kolkata`,
+`Australia/Lord_Howe` (a **30-minute** DST shift), `Pacific/Chatham` (+12:45), `Pacific/Apia`
+and `Antarctica/Troll`.
+
+**Two things about the probe matter more than the clean result.**
+
+First, it carries a **positive control**: it runs the same battery against a deliberately
+UTC-parsing `parseYMD` and refuses to report success unless that control *fails*. It fired
+with **817 failures** in every western zone. Without it, a clean run would prove only that
+the probe ran.
+
+Second — and this is the part worth keeping — **the first version of the control was wrong in
+a way that looked right.** In `UTC`, `Asia/Kolkata`, `Lord_Howe`, `Chatham` and `Apia` the
+control reported **zero** failures, and the probe correctly declared itself blind and refused
+to print a verdict. But "blind" was the wrong diagnosis: the UTC-parse bug can only manifest
+**west of Greenwich**, because `new Date("Y-M-D")` is UTC midnight, which at a negative offset
+lands on the *previous* local date and at a non-negative offset lands on the same one. The
+control was silent because the bug is *unreachable* there, not because the instrument was
+broken. Conflating those two would have left five zones — including the two with the most
+hostile offsets — permanently unchecked behind a scary-looking guard. The probe now
+distinguishes them by sign and checks the window arithmetic in eastern zones regardless,
+which is how `Lord_Howe`'s 30-minute shift got covered at all.
+
+> **An instrument reporting nothing has two causes — it cannot see, or there is nothing
+> there — and the fix is to name which, not to pick the safe-sounding one.** The sibling of
+> `[[feedback_validate_the_instrument_before_diagnosing]]`, running the other way: that rule
+> warns against trusting a null from an unvalidated probe; this one warns against discarding
+> a null from a valid one.

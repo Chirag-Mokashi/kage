@@ -175,6 +175,23 @@ CASES = [
     ("two adjacent italic spans are not merged", "*a* *b*", ["<em>a</em>", "<em>b</em>"], []),
     ("single-character italic content, both delimiters", "*a* and _b_", ["<em>a</em>", "<em>b</em>"], []),
     ("empty delimiters do not crash the renderer", "** ** and __ __", [], []),
+    ("59.2 nested ul sits inside the parent li, exact structure", "- a\\n  - x\\n- b", ["<ul><li>a<ul><li>x</li></ul></li><li>b</li></ul>"], []),
+    ("59.2 nested ol keeps parent-level numbering, exact structure", "1. a\\n   - x\\n2. b", ["<ol><li>a<ul><li>x</li></ul></li><li>b</li></ol>"], []),
+    ("59.2 three-level nesting generalizes", "- a\\n  - b\\n    - c", ["a", "b", "c"], []),
+    ("59.2 dedent below the outermost frame never underflows the stack", "  - a\\n- b", ["<ul><li>a</li><li>b</li></ul>"], []),
+    ("59.2 dedent across two levels returns to the outermost list, numbering intact", "1. a\\n  - b\\n    1. c\\n2. d", ["<ol><li>a<ul><li>b<ol><li>c</li></ol></li></ul></li><li>d</li></ol>"], []),
+    ("59.2 hr from dashes, no delimiter leak", "---", ["<hr>"], ["---"]),
+    ("59.2 hr from asterisks, no delimiter leak", "***", ["<hr>"], ["***"]),
+    ("59.2 hr from underscores, no delimiter leak", "___", ["<hr>"], ["___"]),
+    ("59.2 paragraph immediately followed by hr keeps source order", "some text\\n---", ["<p>some text</p><hr>"], []),
+    ("59.2 paragraph immediately followed by blockquote survives", "some text\\n> quoted", ["<p>some text</p><blockquote>quoted</blockquote>"], []),
+    ("59.2 heading immediately followed by blockquote survives", "## Note\\n> quoted", ["<h3>Note</h3><blockquote>quoted</blockquote>"], []),
+    ("59.2 marker-type change at equal depth makes two lists", "- a\\n1. b", ["<ul><li>a</li></ul>", "<ol><li>b</li></ol>"], []),
+    ("59.2 blockquote single line", "> quoted", ["<blockquote>quoted</blockquote>"], []),
+    ("59.2 blockquote multi-line merges, space-joined", "> a\\n> b", ["<blockquote>a b</blockquote>"], []),
+    ("59.2 blockquote still gets the inline phase", "> **bold** here", ["<strong>bold</strong>"], []),
+    ("59.2 blockquote XSS renders inert", "> <img src=x onerror=alert(1)>", ["&lt;img"], ["<img"]),
+    ("59.2 dedent to a depth never opened keeps all content", "- a\\n    - x\\n  - y", ["a", "x", "y"], []),
 ]
 
 

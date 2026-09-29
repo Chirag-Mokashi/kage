@@ -1,6 +1,8 @@
 # Cycle 59 — Cockpit markdown correctness: finishing what Cycle 55 started
 
-*Status: **Stages 59 and 59.1 SHIPPED, released as v0.70.1 (2026-09-27)** (59 landed 2026-08-12 under an unrelated commit message, `baa2081`; 59.1 landed 2026-09-27, `03f1205`). **Stages 59.2 and 59.3 remain PITCH, not started.***
+*Status: **Stages 59 and 59.1 SHIPPED, released as v0.70.1 (2026-09-27)** (59 landed 2026-08-12 under an unrelated commit message, `baa2081`; 59.1 landed 2026-09-27, `03f1205`). **Stage 59.2 EXECUTED 2026-09-28/29 — built, tested, and cleared by a consolidated pre-commit security cold review (§9.8d); not yet released.** **Stage 59.3 (tables) remains PITCH, not started.***
+
+*Stage 59.2 execution, real numbers: dispatched to local in four chunks under the 7-step gate (Phase C first, then Phase A + the Phase B skip, then CSS, then tests). **Local produced correct code on the first dispatch for all three code chunks** — Phase C came back semantically equivalent to the thrice-reviewed reference implementation on attempt one, and even improved on the spec by using `/^\s*/` in the indent helper where the spec said `/^[ \t]*/`, matching the existing `ul`/`ol` regexes that already use `\s*`. Every real defect this run was in **cloud's own test-tuple specs**, three of them the same root cause (explanatory annotations written inside a value field, which local correctly transcribed as the literal value); one test input was also mis-transcribed in a way that silently converted a discriminating case into a tautology, caught only by rebuilding the wrong implementation and confirming the case still killed it. Final: 57/57 renderer cases (40 pre-existing + 17 new), `ruff` clean, `node --check` clean, DoD-4 corpus sweep over the 140 tracked repo markdown files showing 0 exceptions / 0 bad-nesting markers / 131 documents intentionally changed and human-read. This stage's net change to the published AST test count is **0** — the 17 new cases are data rows in the existing `CASES` list, proven by a `git stash` A/B that showed byte-identical collected counts with and without this diff.*
 
 *This doc's own §3 Stage 59.1 code block previously carried two internally-contradictory claims of having "already" been run and tested — one line said "40 committed cases... zero failures," another said "35 total cases... zero failures," for the same claimed run. Both were fabricated narrative, not a lost execution log: `grep`-confirmed 2026-09-27 that the shield/shelf mechanism was not present anywhere in `cockpit.html` until applied that day, and the 18 new test cases did not exist in `tests/test_cockpit_render.py` until written that day either. The design itself (the regex logic, the flanking rules, the two named bug-fixes) held up and is now genuinely verified — but the "already tested" prose is left here uncorrected as a record of what was found, per this repo's own convention of naming a mistake rather than quietly fixing the trail. See `docs/backlog.md`'s 2026-09-27 entry and [[feedback_proxy_target_must_not_share_construct]]'s sibling lesson about trusting unverified prior-execution claims.*
 
@@ -13,6 +15,8 @@
 *Discipline: 7-step dev-workflow gate. Local (Qwen3) writes all code and tests; cloud plans and reviews.*
 
 *Provenance: every number in this pitch comes from a real run against the real, running `kage serve` on 2026-08-11, not from estimate or memory. Reproduce with the four scripts named in §1.3.*
+
+> **⚠ Provenance caveat added 2026-09-28 — §1.3's corpus no longer exists and its numbers are NOT reproducible.** The 99-document corpus those frequencies were measured against is gone: `~/.kage/indexes/kage.db` now holds 8 `session_turns` rows (2 assistant-role, >200 chars) and `~/.kage/scout` does not exist. §1.3's table is therefore **historical** — a true measurement of 2026-08-11 that cannot be re-run today. The scope decisions it justified (tables and checkboxes out, hr and nested lists in) **stand on the record they were made on** and are not reopened. Deliberately *not* done: re-deriving §1.3 against this repo's own tracked markdown. That is a different population — hand-and-cloud-written engineering docs, not local-model chat answers — and the mismatch is not subtle: the repo corpus reports task-list checkboxes at 17.6% and strikethrough at 11.5%, both of which §6 scoped out at 0.0%. Substituting it as a *scope* justification would reopen settled decisions on a population artifact. It is used for **regression diffing only** — see DoD criterion 4.
 
 ---
 
@@ -231,13 +235,172 @@ The flanking rules (both shown in the code block above) are one-line changes to 
 
 ### Stage 59.2 — block structure (RC-3 → D7, D8 for hr and blockquote)
 
-Two changes, both confined to Phase A's segment shape and Phase C's merge:
+Two changes, both confined to Phase A's segment shape and Phase C's merge. **This subsection got two independent cold reviews on 2026-09-28** (§9.8, §9.8b). The first read the plan and hand-traced it; the second **built six complete implementations and executed them**, and found that four of five deliberately-wrong implementations passed every test case the first review's corrections had produced — including one in which D7, this stage's entire reason for existing, was not fixed at all. Both reviews' findings are folded in below. The literal code blocks in this section exist **because** of that second review: prose alone demonstrably did not constrain the implementation.
 
 1. **Depth-aware lists.** Capture indentation width in the segment (`{type:'li-ul', depth, text}`). Phase C merges with an explicit depth stack: opening a new list when depth increases, closing when it decreases, appending when equal. Depth is computed as leading-whitespace width, with a tab counted as 4. Sub-lists nest **inside the parent `<li>`**, which is what stops the numbering restart.
 
    *Ponytail check:* a stack-based merge is ~15 lines and correct at arbitrary depth; special-casing two levels is fewer lines but breaks on the third. When two options are close in size, the edge-case-correct one wins — the same rule that picked the descending restore above.
 
-2. **Two new segment types.** `hr` for `/^\s*(-{3,}|\*{3,}|_{3,})\s*$/` (emitting `<hr>`, no inline phase), and `blockquote` for `/^\s*&gt; ?(.*)/` — note it must match the **escaped** form, since Phase A runs after `escapeHtml`, and a rule written against a raw `>` will silently never fire. Consecutive blockquote lines merge into one `<blockquote>`, and its text still goes through the inline phase.
+   **Resume, don't reopen (cold review 2026-09-28, blocker).** "Closing when it decreases" is underspecified in the original draft: returning to a shallower depth must **resume (append to) the list already open at that depth**, not close-and-reopen a fresh one at that level. A depth-tracking implementation that gets this wrong reproduces D7's exact symptom (numbering restarts) while still satisfying the plan's own literal wording — the reviewer built this exact wrong variant and confirmed it. This is why the stack holds not just depth but **(depth, type)** pairs — see the next point.
+
+   **Mixed type at equal depth (cold review 2026-09-28, locked, not left open).** A marker-type change (bullet → numbered, or vice versa) with **no** indentation change always closes the current list and opens a new one — the stack is keyed by `(depth, type)`, not depth alone. This isn't a new behavior being invented: Phase C's existing flat merge already breaks a run the moment `type` stops matching, so this is that same invariant extended to the nested case, not a separate design choice.
+
+   **Named, not fixed (minor) — and the mechanism first recorded here was wrong (§9.8b F7 corrected it by execution).** The spaced hr forms are not recognized as `<hr>`: `"- - -"` and `"* * *"` render as a one-item `<ul>` (`<li>- -</li>` / `<li>* *</li>`), and `"_ _ _"` falls through to `<p>`. **The reason is *not* chain ordering** — §9.8's original note claimed ul is checked first "regardless of where hr is inserted," which is false. Verified with the hr check placed *before* ul: `- - -` still renders as a list, because `/^\s*(-{3,}|\*{3,}|_{3,})\s*$/` **does not match the spaced form at all**. Chain position is irrelevant. This matters because a reader who believes the wrong mechanism might "fix" it by moving the hr check earlier, which would do nothing. Not corpus-observed (only the tight forms are in the frequency table), so all three are left as a known gap.
+
+   **Unmatched dedent, stated explicitly (§9.8b F3, blocker; shape corrected by §9.8c).** Returning to a depth at which *no list was ever opened* must **append to the nearest enclosing list**, never pop past the outermost frame. See the `stack.length > 1` floor in the Phase C block below.
+
+   **The crashing shape is "a run that STARTS indented and later dedents past its own first item"** — e.g. `"  - a\n- b"`. An earlier revision of this note described it as "items at depth 0, then 4, then 2", which is **wrong**: that shape does not underflow, because the bottom frame's depth is the *first* item's depth, so a dedent to 2 still finds a frame at 0 beneath it. §9.8c caught this by building the variant and running it — the mis-described shape passes, and a run starting at nonzero depth throws.
+
+2. **Two new segment types.** `hr` for `/^\s*(-{3,}|\*{3,}|_{3,})\s*$/` (emitting exactly `<hr>` — not `<hr/>`, not `<hr />`; the spelling is load-bearing because §4.2's assertions are exact contiguous strings), and `blockquote` for `/^\s*&gt; ?(.*)/` — note it must match the **escaped** form, since Phase A runs after `escapeHtml`, and a rule written against a raw `>` will silently never fire (confirmed against the real code: `escapeHtml` runs once before Phase A ever sees the text). Consecutive blockquote lines merge into one `<blockquote>`, **joined with a space** (matching the existing paragraph-accumulation convention already in Phase A, not a newline or `<br>`), and its text still goes through the inline phase.
+
+   **Chain position (§9.8b F8):** insert both as the **first two arms of the non-fence chain**, immediately before the `h3` check. Verified free of collision — no line matches both `hr` and `ul`/`ol`/`h3`/`h4`, and the fence branches run first, so neither construct can fire inside a fence. Inserted *after* the final paragraph `else`, they would be dead code.
+
+   **Flush before starting either new segment (blocker; same class as D9). For `blockquote` the failure is silent CONTENT DELETION, not reordering — §9.8's original framing of this was wrong and §9.8b corrected it by execution.** Before creating an `hr` **or** `blockquote` segment, flush any pending `currentSegment` unconditionally.
+   - For `hr` (a push-directly segment) a missing flush *reorders*: `"some text\n---"` → `<hr><p>some text</p>`, because the deferred paragraph lands after the hr at EOF-flush.
+   - For `blockquote` a missing flush **destroys the preceding block outright**, because blockquote accumulates into `currentSegment` and the existing Phase A pattern *overwrites* that slot without pushing. Measured against the real renderer:
+     ```
+     "some text\n> quoted"  ->  "<blockquote>quoted</blockquote>"   // "some text" GONE
+     "## Note\n> quoted"    ->  "<blockquote>quoted</blockquote>"   // heading GONE
+     "- item\n> quoted"     ->  "<blockquote>quoted</blockquote>"   // list item GONE
+     ```
+   This distinction is not cosmetic: an implementer told the symptom is "wrong order" reaches for a reordering fix, not a flush. A variant correct in every other respect but missing only the blockquote flush passed all 40 existing cases **and** all 10 cases §9.8 had specified, because not one of those cases put anything in front of a blockquote.
+
+   **Named, not chased (minor):** a nested blockquote (`> > quoted`) does not vanish, crash, or double-nest — the regex only consumes one leading `&gt;` (plus one optional space), so the second `&gt;` renders as literal text inside a single-level `<blockquote>`. This is the accepted fallback, not an accidentally-produced bug; not corpus-observed, so no dedicated handling is built for it.
+
+#### The literal code (§9.8b F4a — prose was measurably insufficient)
+
+Stage 59.1 carried its final Phase B code block verbatim, on a cold review's own recommendation. Stage 59.2 needs the same treatment for a strictly harder mechanism: §9.8b established by execution that three clauses of English produced four distinct wrong implementations that all passed the full suite. Every block below was executed against the real renderer extracted from `cockpit.html` and verified to pass all 40 existing cases plus the 6 discriminating cases in §4.2.
+
+**Phase A — the indent helper.** Declared *after* `const escaped = escapeHtml(raw);`, and using `.match()` rather than `.replace()`. Both constraints matter: DoD criterion 7's structural guard compares the first textual occurrence of `escapeHtml(` against the first `.replace(` anywhere in the extracted function, so a `.replace()`-based helper declared above that line fails a **security** assertion while being functionally identical and perfectly safe (§9.8b F5 — verified, a correct implementation failing DoD 7).
+
+```js
+    function _depth(l) {
+      const m = l.match(/^[ \t]*/)[0];
+      let d = 0;
+      for (const ch of m) d += (ch === '\t') ? 4 : 1;
+      return d;
+    }
+```
+
+**Phase A — the two new branches**, as the first two arms of the non-fence chain:
+
+```js
+        const hrMatch = line.match(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/);
+        const bqMatch = line.match(/^\s*&gt; ?(.*)/);
+        if (hrMatch) {
+          if (currentSegment) { segments.push(currentSegment); currentSegment = null; }
+          segments.push({ type: 'hr', text: '' });
+          currentSegmentText = '';
+        } else if (bqMatch) {
+          if (currentSegment && currentSegment.type === 'blockquote') {
+            currentSegment.text += ' ' + bqMatch[1];
+          } else {
+            if (currentSegment) { segments.push(currentSegment); }
+            currentSegment = { type: 'blockquote', text: bqMatch[1] };
+          }
+          currentSegmentText = '';
+        } else { /* ...existing h3 / h4 / ul / ol / blank / p chain, unchanged... */ }
+```
+
+**Phase A — depth capture on the two list branches.** The existing regexes are **not** changed (a pure addition, so the 40 existing cases cannot be affected); depth is computed separately from the raw line:
+
+```js
+              currentSegment = { type: 'li-ul', depth: _depth(line), text: ulMatch[1] };
+              /* and, on the ol branch: */
+                currentSegment = { type: 'li-ol', depth: _depth(line), text: olMatch[1] };
+```
+
+**Phase B — one line.** Add `hr` to the existing skip: `if (segment.type === 'fence' || segment.type === 'hr') return segment;`. This is **defence-in-depth, not a correctness requirement**, and the *reason* matters because §9.8b stated it wrongly (the same wrong-mechanism error as F7, caught by §9.8c F7): it is inert not because the inline rules can't match a delimiter run, but because **`hr` segments carry `text: ''`** — the delimiter string never reaches Phase B at all. Verified by removing the skip entirely: 0/148 corpus diff, 40/40 existing + 15/15 new, byte-identical output for `---`, `***`, `___`, `-----`, `*****`, `_____`, `  ---  `. Keep the guard; don't spend review attention on it, and don't "fix" it based on the wrong reason.
+
+**Phase C — the list merge.** Replaces both existing `li-ul`/`li-ol` branches (`cockpit.html:2108-2136`) with one combined branch calling this helper. The stack is **run-local by design**: any non-list segment ends the run and closes every open list, so an `hr` or `blockquote` between two same-depth items splits the list rather than leaving an unclosed `<ul>`. Hoisting the stack to function scope breaks exactly that.
+
+```js
+    function renderList(segs, start) {
+      // stack of {depth, tag}, innermost last
+      const stack = [];
+      let out = '';
+      let i = start;
+      while (i < segs.length && (segs[i].type === 'li-ul' || segs[i].type === 'li-ol')) {
+        const s = segs[i];
+        const tag = s.type === 'li-ul' ? 'ul' : 'ol';
+        if (stack.length === 0) {
+          stack.push({ depth: s.depth, tag });
+          out += '<' + tag + '>';
+        } else {
+          let top = stack[stack.length - 1];
+          if (s.depth > top.depth) {
+            stack.push({ depth: s.depth, tag });
+            out += '<' + tag + '>';
+          } else {
+            // Never pop the last frame. A dedent to a depth that was never opened
+            // appends to the nearest enclosing list instead of underflowing the stack.
+            while (stack.length > 1 && stack[stack.length - 1].depth > s.depth) {
+              out += '</li></' + stack.pop().tag + '>';
+            }
+            top = stack[stack.length - 1];
+            if (top.tag !== tag) {
+              out += '</li></' + stack.pop().tag + '>';
+              stack.push({ depth: s.depth, tag });
+              out += '<' + tag + '>';
+            } else {
+              out += '</li>';
+            }
+          }
+        }
+        // <li> is left OPEN so a deeper sub-list nests INSIDE it.
+        out += '<li>' + s.text;
+        i++;
+      }
+      while (stack.length) { out += '</li></' + stack.pop().tag + '>'; }
+      return { html: out, next: i };
+    }
+```
+
+**Phase C — the call site and the two new emit branches.** These were prose in an earlier revision and are literal here per §9.8c F4: `i = r.next - 1` is a genuine off-by-one trap (`i = r.next` silently skips the following segment), and all three are required for §4.2 to pass.
+
+```js
+        } else if (segment.type === 'li-ul' || segment.type === 'li-ol') {
+          const r = renderList(processedSegments, i);
+          result += r.html;
+          i = r.next - 1;
+        } else if (segment.type === 'hr') {
+          result += '<hr>';
+        } else if (segment.type === 'blockquote') {
+          result += '<blockquote>' + segment.text + '</blockquote>';
+        }
+```
+
+Three things in that block are load-bearing and were each the sole difference in a wrong-but-passing variant:
+
+- **`</li>` is emitted lazily.** `<li>a<ul>…</ul></li>` is only reachable if `<li>` is written with no closing tag and `</li>` is emitted later, by the next same-depth item or by the unwind. This means the existing `items.push('<li>' + text + '</li>')` shape **cannot be kept** — and a variant that kept it produced a sub-list as a *sibling* of `<li>` (invalid HTML: `<ol><li>a</li><ul>…</ul><li>b</li></ol>`), which passed all 50 cases because browsers do not reparent it and the numbering therefore *looks* right. Same "browser silently repairs it, no signal" class as D5.
+- **The dedent loop's `stack.length > 1` floor (§9.8b F3, blocker).** The literal reading of "closing when it decreases" is a strict-match pop, which **throws a TypeError** on real content. Verified against 148 tracked repo markdown files: 3 list runs crash a strict-match stack, and 4 whole documents throw. That traceback is not contained — `renderMarkdown` is called inside `replaceThinking`, whose caller catches and renders `"kage: something went wrong reaching the server — " + e.message`, so a client-side renderer crash destroys the answer **and points the next debugging session at `serve.py`**.
+- **Capturing `depth` and then ignoring it is the single most likely 14B output**, and it leaves D7 completely unfixed while passing every case §9.8 specified. §4.2's exact-structure assertions exist specifically to catch it.
+
+**Chunk seams — ORDER IS LOAD-BEARING, DO NOT REORDER (§9.8c Blocker 2).** The full stage is **102** changed renderer lines (Phase A: 26 added / 3 removed; Phase C: 45 added / 28 removed — an earlier "~70" estimate was low), plus 3 CSS lines plus 15 test tuples. Both code chunks sit comfortably under the ~110-150 output-line ceiling individually (29 and 73 diff lines), so the split is about *intermediate safety*, not size.
+
+Dispatch in this order:
+
+1. **Phase C first** — `renderList`, its call site, and the `hr`/`blockquote` emit branches.
+2. **Phase A second** — both new branches, `_depth`, depth capture, both flushes — plus the one-line Phase B skip.
+3. **CSS.**
+4. **The corpus differ** (DoD 4's instrument — see that criterion; it does not exist yet and nothing else builds it).
+5. **Tests, in two chunks.** Stage 59.1 needed 2 chunks for 18 cases and still returned a transcription bug, so do not batch them into one.
+
+**Why Phase C must come first, measured rather than argued.** An earlier revision of this plan specified Phase A first. That intermediate **silently destroys content**: Phase A starts producing `hr` and `blockquote` segments while Phase C still has no branch for them and no final `else`, so they are dropped on the floor.
+
+```
+input                         SHIPPED today                  AFTER PHASE-A-FIRST
+"---"                         <p>---</p>                      ""
+"> quoted"                    <p>&gt; quoted</p>              ""
+"a\n\n---\n\nb"               <p>a</p><p>---</p><p>b</p>      <p>a</p><p>b</p>
+"> q\n## H"                   <p>&gt; q</p><h3>H</h3>         <h3>H</h3>
+```
+
+That intermediate is **green on every gate this plan names** — 40/40 existing cases, DoD 4's sweep clean (0 throws, 0 `</li><ul>`, tags balanced), `node --check` passes — while rendering **136 of 148 corpus documents worse than the shipped renderer**. Since the dev-workflow gate runs tests after every chunk, it would commit as a passing step, directly violating this doc's own top-matter promise that each stage *"leaves the renderer strictly better than it found it."*
+
+Phase C first has the opposite property, and it was **verified, not assumed**: with `depth` still `undefined` on every segment, `undefined > undefined` is false, so every depth comparison fails and `renderList` degrades exactly to today's flat type-run behaviour, while the `hr`/`blockquote` emit branches sit dead until Phase A produces those types. Measured: **0 of 148 corpus documents differ** from the shipped renderer, 40/40 existing cases pass. A provably zero-behaviour-change intermediate.
+
+**Behaviours verified correct and previously unspecified (§9.8b F12), recorded so they are not re-litigated:** `hr`/`blockquote` between two same-depth list items correctly splits the list; blockquote XSS renders inert (`&lt;img`, escape-first intact); `> a\n\n> b` yields two separate blockquotes while `> a\n>\n> b` yields one with a double space (cosmetic, follows the space-join convention); tab indent counts as 4; `---` and `> q` inside a fence stay verbatim.
 
 CSS for `hr` and `blockquote` lands with this stage, not after it (§3.5).
 
@@ -253,10 +416,21 @@ Alignment markers are parsed but **not** rendered as alignment in v1 of this sta
 
 ### 3.5 CSS
 
-`.answer` currently styles `p/ul/ol/li/strong/code/pre/em/h3/h4` (`cockpit.html:341-343`) and nothing else. v3 confirmed the existing styles are sound: `<pre>` already has `overflow-x: auto`, no element overflows the 778px answer column, and heading sizes are visually distinct from body text. Each stage that emits a **new** element ships that element's CSS with it, so no stage ever lands an unstyled tag:
+`.answer` currently styles `p/ul/ol/li/strong/code/pre/em/h3/h4` (`cockpit.html:349-351` — the previously-cited `341-343` has drifted) and nothing else. v3 confirmed the existing styles are sound: `<pre>` already has `overflow-x: auto`, no element overflows the 778px answer column, and heading sizes are visually distinct from body text. Each stage that emits a **new** element ships that element's CSS with it, so no stage ever lands an unstyled tag:
 
-- 59.2 → `hr`, `blockquote`
+- 59.2 → `hr`, `blockquote`, **plus the nested-list margin fix below**
 - 59.3 → `table`, `thead`, `th`, `td`, plus the scroll wrapper
+
+**The "new element" rule structurally misses nested lists (§9.8b F10).** Nested lists emit no new tag, so they get no CSS budget under that rule — but they change the visual contract. The real rules are `.answer ul { margin: 0 0 11px; padding-left: 18px; }` and `.answer li { margin: 4px 0; }`, so a sub-list inside an `<li>` carries an 11px bottom margin *inside* its parent item, making the gap before the next parent item ~15px against ~8px between flat items. Cosmetic, but introduced by this stage, so it ships with it. (Note the block below uses `--ink-2`, not the `--faint` an earlier revision of this paragraph named — §9.8c F9.)
+
+```css
+  .answer hr { border: 0; border-top: 1px solid var(--edge-2); margin: 14px 0; }
+  .answer blockquote { margin: 0 0 11px; padding-left: 10px;
+                       border-left: 2px solid var(--edge-2); color: var(--ink-2); }
+  .answer li > ul, .answer li > ol { margin: 4px 0 0; }
+```
+
+`--edge-2` and `--ink-2` are both confirmed present and redefined in the light theme (`cockpit.html:11-15` dark, `:31`/`:38` light), so the both-themes requirement is satisfiable with no new tokens.
 
 Both themes must be handled via the existing custom properties (`--edge-2`, `--faint`, `--ink`), never hardcoded colors.
 
@@ -303,7 +477,77 @@ Each stage adds cases to the same file, in the same table-driven `(label, js_inp
   18. **cold review #2 addition — empty delimiters do not crash:** input `"** ** and __ __"` → must not throw; no specific content assertion. **Rationale corrected by cold review #3:** only the underscore half is refused by the flanking rule (no non-space boundary character to anchor on); the asterisk half is *not* refused — bold's regex is unflanked and unchanged, so `** **` matches as `<strong> </strong>` before italic ever runs. The test only asserts non-throwing, so both cases still pass; the original rationale was wrong about the asterisk branch specifically.
 
 **Known, named, low-severity limitation (cold review #2):** a literal, non-emphasis `*` in prose that happens to be flanked by non-space characters on both sides (e.g. regex-class notation embedded in an explanation) can pair with an unrelated later `*` and produce a debatable italicization. Output stays well-formed — balanced tags, no content loss, no injection — this is the same class of ambiguity as D6 (bare `*` used for multiplication), not fully closed by the flanking fix, and genuinely rare in real writing (not corpus-measured separately from D6, since it's the same underlying ambiguity). Not a blocker; named here rather than left undocumented.
-- **59.2:** numbered list with indented sub-bullets → nested, numbering continues 1,2 (not 1,1); three-deep nesting; `---` → `<hr>`; `***` and `___` → `<hr>`; a `---` immediately under a text line is **not** a setext heading (out of scope, must stay an `<hr>` or paragraph, not vanish); blockquote single and multi-line; blockquote containing bold.
+- **59.2** (finalized 2026-09-28 as literal tuples after §9.8b — the same treatment §9.1 finding 7 forced on Stage 59 and §9.5 forced on 59.1, and for the same reason: **English labels do not constrain the implementation.** §9.8b proved this by execution — four distinct wrong implementations passed every one of an earlier English-label version of this list, including one leaving D7 entirely unfixed. Every tuple below was run against the real renderer and against six implementations; the discrimination matrix is in §9.8b.)
+
+  **Harness convention, load-bearing (§9.8b F6):** `js_input` is interpolated **raw** into a double-quoted JS string (`tests/test_cockpit_render.py:199`), unlike `label`/`must_contain` which go through `json.dumps`. So a newline must be written `\\n` in the Python source — a literal backslash-n, exactly as every existing row does — and no input may contain a bare `"`. Writing a real `\n` yields a newline inside a JS string literal and a node `SyntaxError`. Loud rather than silent, but a guaranteed round-trip; 59.1 already lost a chunk to this class of drift.
+
+  ```python
+  ("59.2 nested ul sits inside the parent li, exact structure",
+   "- a\\n  - x\\n- b",
+   ["<ul><li>a<ul><li>x</li></ul></li><li>b</li></ul>"], []),
+
+  ("59.2 nested ol keeps parent-level numbering, exact structure",
+   "1. a\\n   - x\\n2. b",
+   ["<ol><li>a<ul><li>x</li></ul></li><li>b</li></ol>"], []),
+
+  ("59.2 three-level nesting generalizes",
+   "- a\\n  - b\\n    - c",
+   ["a", "b", "c"], []),
+
+  # §9.8c Blocker 1: the run must START indented to underflow the stack. The
+  # "0 then 4 then 2" shape an earlier revision named does NOT underflow.
+  ("59.2 dedent below the outermost frame never underflows the stack",
+   "  - a\\n- b",
+   ["<ul><li>a</li><li>b</li></ul>"], []),
+
+  # §9.8c finding 3: an `if` instead of a `while` on the dedent loop passes every
+  # other case here AND shows zero corpus diff, while reproducing D7 exactly.
+  # Only a dedent across TWO levels, asserted structurally, catches it.
+  ("59.2 dedent across two levels returns to the outermost list, numbering intact",
+   "1. a\\n  - b\\n    1. c\\n2. d",
+   ["<ol><li>a<ul><li>b<ol><li>c</li></ol></li></ul></li><li>d</li></ol>"], []),
+
+  ("59.2 hr from dashes, no delimiter leak",
+   "---", ["<hr>"], ["---"]),
+  ("59.2 hr from asterisks, no delimiter leak",
+   "***", ["<hr>"], ["***"]),
+  ("59.2 hr from underscores, no delimiter leak",
+   "___", ["<hr>"], ["___"]),
+
+  ("59.2 paragraph immediately followed by hr keeps source order",
+   "some text\\n---",
+   ["<p>some text</p><hr>"], []),
+
+  ("59.2 paragraph immediately followed by blockquote survives",
+   "some text\\n> quoted",
+   ["<p>some text</p><blockquote>quoted</blockquote>"], []),
+
+  ("59.2 heading immediately followed by blockquote survives",
+   "## Note\\n> quoted",
+   ["<h3>Note</h3><blockquote>quoted</blockquote>"], []),
+
+  ("59.2 dedent to a never-opened depth neither throws nor loses content",
+   "- a\\n    - x\\n  - y",
+   ["a", "x", "y"], []),
+
+  ("59.2 marker-type change at equal depth makes two lists",
+   "- a\\n1. b",
+   ["<ul><li>a</li></ul>", "<ol><li>b</li></ol>"], []),
+
+  ("59.2 blockquote single line",
+   "> quoted", ["<blockquote>quoted</blockquote>"], []),
+
+  ("59.2 blockquote multi-line merges, space-joined",
+   "> a\\n> b", ["<blockquote>a b</blockquote>"], []),
+
+  ("59.2 blockquote still gets the inline phase",
+   "> **bold** here", ["<strong>bold</strong>"], []),
+
+  ("59.2 blockquote XSS renders inert",
+   "> <img src=x onerror=alert(1)>", ["&lt;img"], ["<img "]),
+  ```
+
+  **Which wrong implementation each of the discriminating cases kills** (all verified by execution, §9.8b): the two exact-structure cases kill `flat` (depth captured then ignored — D7 unfixed), `sibling` (sub-list as a sibling of `<li>`, invalid HTML) **and** `reopen` (close-and-reopen instead of resume); the two blockquote-survival cases kill `no-bq-flush` (silent deletion of the preceding block); the dedent case kills `crash` (TypeError on real content); the three hr cases close the delimiter-leak gap an assertion-free version left open. Note the exception path needs no harness change — `check()` has no try/catch, so a throw exits node non-zero and the existing `assert result.returncode == 0` fires; the message is an opaque stack trace, so one line of `try/catch` in the harness is worth adding, but detection already works.
 - **59.3:** full table; table with alignment markers; a paragraph containing a pipe that is *not* a table; a table with a missing delimiter row (stays paragraphs); table cell containing bold and inline code.
 
 ### 4.3 Security cases are re-run, not assumed
@@ -366,12 +610,22 @@ No Python source changes. No new dependencies. No new files in `src/`.
 A stage is done when:
 
 1. Its own new cases pass, **and** all pre-existing cases in `tests/test_cockpit_render.py` still pass.
-2. The full suite passes at the current baseline (1430 as of v0.57.0) plus exactly the number of new tests added — no unexplained drift. *Note added 2026-09-27, consolidated cold review: this baseline number is stale and predates Stage 59.1. Two real counts exist and both stayed unchanged by this stage: pytest's real collected-test count (1601, confirmed identical before and after Stage 59.1, since its 18 new cases are data rows inside one pre-existing test function's loop, not separately-collected tests), and the AST `def test_*` count `tests/test_docs_current.py` and CLAUDE.md/README deliberately publish instead (1591, also unchanged for the same reason). The 1591-vs-1601 gap is NOT unexplained — `_test_totals()`'s own docstring has recorded it as a deliberate, documented choice since Cycle 63 (two files' `@pytest.mark.parametrize` blocks account for the full +10). A first pass at this note wrongly called it "never explained" without reading that docstring first — corrected here.*
+2. The full suite passes at the current baseline (1430 as of v0.57.0) plus exactly the number of new tests added — no unexplained drift. *Note added 2026-09-27, consolidated cold review: this baseline number is stale and predates Stage 59.1. Two real counts exist and both stayed unchanged by this stage: pytest's real collected-test count (1601, confirmed identical before and after Stage 59.1, since its 18 new cases are data rows inside one pre-existing test function's loop, not separately-collected tests), and the AST `def test_*` count `tests/test_docs_current.py` and CLAUDE.md/README deliberately publish instead (1591, also unchanged for the same reason). The 1591-vs-1601 gap is NOT unexplained — `_test_totals()`'s own docstring has recorded it as a deliberate, documented choice since Cycle 63 (two files' `@pytest.mark.parametrize` blocks account for the full +10). A first pass at this note wrongly called it "never explained" without reading that docstring first — corrected here.* **Stage 59.2 addendum (§9.8b F11):** put the new cases in the existing `CASES` list, as data rows. All of §4.2's assertions — including the exact-HTML structural ones — fit that tuple shape; verified. If an implementer instead adds a separate `def test_…`, the AST count moves and CI's own enforcement test fails until README.md and CLAUDE.md are updated to match.
 3. `ruff check` clean (Cycle 56's CI lint gate covers `src/kage`).
-4. The §4.4 corpus diff shows no document rendering worse than before.
+4. **REWRITTEN 2026-09-28 (§9.8b §5) — the original corpus no longer exists.** This criterion used to read "the §4.4 corpus diff shows no document rendering worse than before," against the 99-document corpus of §1.3. That corpus is **gone**: `~/.kage/indexes/kage.db` now holds **8** `session_turns` rows, of which **2** are assistant-role and over 200 chars, and `~/.kage/scout` does not exist at all. Running the check as written would diff **2 documents**, which is worse than useless — it would read as a pass. Substitute, which is a *stronger* instrument rather than a consolation: render this repo's own markdown through both the old and new renderer, and assert (a) **zero exceptions** on any document, (b) **`</li><ul>` and `</li><ol>` never appear** in any output, then human-read the diff on the documents containing nested lists.
+
+**The corpus size, stated correctly (§9.8c F6 — an earlier revision of this criterion said "148 tracked" and that was wrong on both words).** `git ls-files 'docs/*.md' 'docs/**/*.md' README.md CLAUDE.md` → **140 tracked**. A filesystem walk returns 148, and the extra **4 are untracked, uncommitted files** belonging to concurrent work (`cycle-78-audit-log-schema.md`, `cycle-79-w1v1-todo-list.md`, `cycle-80-w2v1-cockpit-orbit.md`, `widget-registry.md`). That matters because the justification below rests on version-control: **use the 140 tracked files**, so the diff genuinely is reproducible at a future commit. Re-run on both populations gives identical discriminating results (4 throws under a strict-match pop, 26 files showing sibling markers), so no conclusion changes — only the number and the reproducibility claim needed fixing.
+
+Why it beats what was lost: it is **version-controlled**, so the diff is reproducible at any future commit (the vanished DB was mutable state, and this cycle has now been bitten twice by trusting a record that no longer exists); it is **denser in this stage's own constructs** (hr ~91% vs 19.2%, blockquote ~46% vs 3.0%, nested list items ~33-37% vs 26.3% — the ranges are regex-variant noise and nothing rests on the exact figure); and it has **already earned its keep**, having turned §9.8b's F3 from a hypothesis into 4 genuinely throwing documents and its `sibling` variant into 26.
+
+**Two things this sweep cannot do, both measured:** tag-count balance is **useless as an invariant** — the `sibling` variant's invalid output is perfectly balanced on `<ul>`/`<ol>`/`<li>` counts, so asserting balance protects nothing. And the corpus is **completely blind** to the `if`-instead-of-`while` dedent bug (§9.8c finding 3): 0 of 148 documents differ, because no repo document contains a two-level dedent. The corpus sweep and §4.2's exact-structure tuples cover *different* failures and neither replaces the other — which is the argument for keeping this criterion rather than declaring the unit cases sufficient.
+
+**The instrument does not exist yet, and the tool an earlier revision named cannot do the job (§9.8c F5).** `scripts/markdown_corpus_frequency.py` has **zero rendering capability** — it counts construct frequencies; a `--paths` argument there would give reproducible *counts*, not an old-vs-new render diff. No differ exists anywhere in `scripts/` (the `cockpit_markdown_live_test*.py` files are Playwright live tests). Build it as **its own dispatch chunk** (chunk 4 in §3's seam list): a small Node script that extracts the renderer from a given `cockpit.html` revision, renders a file list through both the `git show` old version and the working-tree new one, and reports per-document diffs plus the two assertions above. It is ~20 lines. Given it is the **only** gate that catches the missing-`stack.length > 1` variant, it is not optional.
+
+Also log the corpus disappearance in `docs/backlog.md`: a cycle whose scope rests on a measurement is a cycle that needed its corpus snapshotted, and that lesson outlives this stage.
 5. Any new element has CSS in both themes.
-6. `node --check` passes on the cockpit's inline script blocks (the Cycle 55 wiring lesson).
-7. The escape-first structural guard test still passes.
+6. `node --check` passes on the cockpit's inline script blocks (the Cycle 55 wiring lesson). **Not to be read as protection (§9.8b):** all six implementations built during that review — including the one that throws a `TypeError` on real stored content — pass `node --check`. It is a syntax gate; the node-executed `CASES` harness is strictly stronger, and criterion 4's zero-exceptions sweep is what actually catches a runtime throw.
+7. The escape-first structural guard test still passes — **and note this criterion can fail a genuinely correct implementation (§9.8b F5).** `test_render_markdown_escapes_before_any_replace` compares the first textual occurrence of `escapeHtml(` against the first `.replace(` anywhere in the extracted function. A leading-whitespace helper written with `.replace()` and declared above `const escaped = escapeHtml(raw);` is functionally identical and equally safe, yet trips an assertion whose message claims "this is the invariant the whole function's safety depends on" — a false security alarm costing a full review round-trip. §3's Phase A block therefore specifies both mitigations (declare the helper *after* that line, and use `.match()`).
 
 The cycle is done when all four stages are done and the release records in §7 are updated.
 
@@ -470,14 +724,70 @@ Deliberately not told what §9.5/§9.6 already found — a genuinely cold hunt, 
 
 No ReDoS found (all four regexes tested to 168K adversarial chars, ≤7ms every case). No cross-segment `key` collision (freshly generated per-segment inside `.map()`). Phase B's output shape confirmed to match what the real, live Phase C consumes.
 
-### 9.8 — Stage 59.2 (pending)
+### 9.8 — Stage 59.2 (2026-09-28, subagent cold review, plan-level — code not yet written)
+
+**Verdict at first pass: not ready for dev-workflow Step 1.** Two blockers found (flush-ordering for `hr`/`blockquote` unspecified, matching the D9 failure class exactly; the depth-stack's resume-vs-reopen semantics unspecified, capable of reproducing D7's own symptom under a literal reading of the original plan text), plus three real-but-fixable gaps (mixed-type-at-equal-depth undecided; spaced-hr-form silently swallowed by the bullet regex; blockquote line-join format unpinned). The reviewer independently confirmed clean: fence-vs-hr/blockquote ordering, escape-before-Phase-A, no regex collision against the tight hr/blockquote forms, the CSS gap claim (verified by grep, not trusted from the doc), and the corpus-frequency citations (26.3%/19.2%/3.0% match §1.3's table exactly). Also confirmed, by constructing the wrong implementation concretely: the current `test_cockpit_render.py` harness (`.includes()`-only) cannot distinguish either wrong-but-plausible implementation from the correct one for these two cases — a methodology gap in the *test plan*, not just the code plan. All findings folded into §3's Stage 59.2 subsection and §4.2 above rather than left as a separate addendum. **This pass reviewed the plan text by reading and hand-tracing it. §9.8b then executed instead, and found two of this pass's own corrections defective — see below.**
+
+### 9.8b — Stage 59.2, second cold review (2026-09-28, subagent, **execution-based**)
+
+**The most productive review in this cycle's history, and it was nearly skipped.** Cloud recommended against running it, on the reasoning that reviewing corrections cloud had itself just written is self-review, which CLAUDE.md drops on Opus 5. Chirag overrode that. **The recommendation was wrong, and the reason it was wrong is worth more than the findings:** CLAUDE.md's rule is about re-reading your own *reasoning*. This pass did not read anything — it **extracted the real renderer into Node, built six complete implementations (one reference-correct, five wrong-but-plausible), and ran them** against the 40 existing cases, the then-proposed new cases, and a 148-document substitute corpus. The load-bearing axis is not *first pass vs second pass* or *who authored the artifact* — it is **reads the plan vs runs the code**. An empirical pass is never redundant, whoever wrote the thing.
+
+**Headline result: four of five wrong implementations passed the entire 50-case suite** (40 existing + the 10 §9.8 had specified) — including `flat`, in which D7, this stage's whole reason for existing, is not fixed at all, and `crash`, which throws a `TypeError` on real stored content. Only `reopen` was caught, by the one structural assertion §9.8 had added. Independently re-verified by cloud before these fixes were written: `correct` 12/12; `flat`, `sibling`, `crash`, `no-bq-flush` all 12/12; `reopen` 11/12.
+
+**Three blockers:**
+- **F1** — §9.8's flush correction was *materially wrong about the blockquote half*. It framed the failure as reordering; for blockquote it is **silent deletion of the preceding block**, because blockquote accumulates into `currentSegment` and the existing Phase A pattern overwrites that slot without pushing. §9.8's own 10 cases could not catch it: none put anything in front of a blockquote.
+- **F2** — §9.8's `must_not_contain: ["</ol><ol>"]` assertion does **not** catch the most likely 14B output (`flat`: capture `depth`, ignore it), which emits `</ol><ul>`/`</ul><ol>` and passes. Nor `sibling` (sub-list as a sibling of `<li>` — invalid HTML that browsers refuse to reparent, so the numbering *looks* correct; same "silent repair, no signal" class as D5).
+- **F3** — unmatched dedent was unspecified, and the literal reading of §9.8's own wording produces a strict-match stack pop that **throws on 4 real repo documents**. Not contained: the traceback surfaces through `replaceThinking`'s catch as `"kage: something went wrong reaching the server"`, a false diagnostic aiming the next debugging session at `serve.py`.
+- **F4 (dispatchability, new dimension — unexamined by §9.8)** — the Phase C merge was specified as *intent* where 59.1 got *behaviour*. Six decisions were absent from the plan, the "~15 lines" ponytail estimate was wrong (33 minimal), and the stage exceeds one local completion. Fixed by writing the literal code block into §3 and naming the chunk seams.
+
+**Real-but-fixable / minor:** F5 (DoD 7 can fail a *correct* implementation — false security alarm); F6 (§4.2 still English labels, the exact gap §9.1 and §9.5 each closed for the other stages); F7 (§9.8's `- - -` note stated a **factually wrong mechanism** — chain position is irrelevant, the regex simply does not match the spaced form; `* * *` and `_ _ _` were also unnamed); F8 (chain position unspecified, verified free); F9 (the Phase B `hr` guard is defence-in-depth, not a correctness requirement); F10 (nested lists get no CSS budget under §3.5's "new element" rule despite changing the visual contract); F11 (put cases in `CASES`, not a new `def test_*`); F12 (five behaviours verified fine and previously unspecified, recorded so nobody re-litigates them).
+
+**Also settled here:** the corpus disappearance and the DoD-4 rewrite (see criterion 4 and the provenance caveat at the top of this doc). The reviewer argued against both waiving the criterion and re-deriving §1.3 from the substitute corpus, and cloud verified the substitute's discriminating power independently before adopting it.
+
+**Cloud-side corrections this review forced, logged to `kage-corrections`:** recommending against an empirical review on a rule that did not apply; transcribing a reviewer's severity claim (F1) without executing it; writing a mechanism explanation (F7) that was never tested; and asserting a line-count estimate (~15 lines) with no implementation behind it.
+
+### 9.8c — Stage 59.2, third cold review (2026-09-28, subagent, execution-based)
+
+Ran on the twice-revised plan, briefed to execute rather than read (the §9.8b lesson, applied deliberately). It independently re-extracted the renderer and confirmed §9.8b's `base.mjs` is **byte-identical** to its own extraction — so no prior conclusion in this section rests on a bad foundation — then transcribed §3's literal blocks into a reference implementation plus **eight** variants and ran them against the 40 existing cases, the 15 §4.2 tuples, the corpus, a **40,000-case structural fuzz**, and, for the two blockers, **a real `uv run pytest` against patched copies of `cockpit.html`** rather than a reimplementation.
+
+**The strongest result is for the plan, and should be read first:** §3's `renderList` block is correct. 40/40 existing + 15/15 new, and 40,000 fuzzed random structures (random markers, random indents including tabs, `hr`/blockquote/paragraph/blank interleaved, 1-8 lines) produced **0 throws, 0 malformed HTML, 0 content loss, 0 sibling sub-lists**; 0 throws across all corpus documents. Phase A's depth capture is a provably pure addition (0/148 corpus diff), its `else { existing chain }` composition changes nothing existing (40/40), and the exact-structure tuples were confirmed to fit the existing `CASES` shape by a real pytest run (`2 passed`, AST count unchanged at 1591, so DoD 2's CI concern is satisfied).
+
+**Two blockers, both one-line fixes, both now applied:**
+- **Blocker 1 — §4.2's dedent case did not catch the most likely way to get the floor wrong.** Omitting *only* the `stack.length > 1` clause (keeping `depth > s.depth`, which is the obvious half) passes 40/40 **and** 15/15 including the dedent case, while throwing `TypeError` on 4 real repo documents. Root cause of the gap: §3 and §4.2 both described the crashing shape as "depth 0, then 4, then 2", which **does not underflow** — the bottom frame's depth is the first item's depth. Underflow requires a run that *starts* indented. Fixed: shape description corrected in both places, and the `"  - a\n- b"` tuple added (verified through real pytest — the variant fails it, the reference passes).
+- **Blocker 2 — the chunk order this doc itself specified committed silent content destruction, green on every named gate.** §9.8b introduced the Phase-A-first seam and never ran the partial. With Phase A landed and Phase C not yet, `hr`/`blockquote` segments are produced while Phase C has no branch for them and no final `else`, so they are dropped: **136 of 148 corpus documents render worse than the shipped renderer**, with real text destroyed, while 40/40 existing cases, DoD 4's full sweep and `node --check` all pass. Fixed by swapping the order, with Phase-C-first measured as a **provably zero-behaviour-change** intermediate (0/148 corpus diff, 40/40) and the reason recorded in §3 so nobody reorders it back.
+
+**Real-but-fixable, all applied:** a genuinely new wrong-but-passing implementation — `if` instead of `while` on the dedent loop, one character class, which passes 40/40 + 15/15 + the entire DoD 4 sweep with **0/148 corpus diff** while reproducing D7's exact symptom; caught now by a two-level-dedent exact-structure tuple. The `renderList` call site (`i = r.next - 1`, a real off-by-one trap) and the `hr`/`blockquote` Phase C emit branches were still prose and are now literal. DoD 4 named `scripts/markdown_corpus_frequency.py`, which has **zero rendering capability**, for a job it cannot do — the differ does not exist anywhere and is now its own dispatch chunk. And "148 tracked markdown files" was wrong on both words: **140 tracked**, 148 only if you include 4 *untracked* files from concurrent work, which breaks the version-controlled justification the criterion rests on.
+
+**Minor, applied:** §9.8b's F9 reasoning was wrong in the same way its F7 was — the Phase B `hr` skip is inert because `hr` carries `text: ''`, not because the inline rules can't match a delimiter run (verified by removing the skip: byte-identical output). The "~70 changed lines" estimate was low; real renderer diff is **102**, though both code chunks remain comfortably under the output ceiling at 29 and 73 diff lines, so no chunk needed further splitting. §3.5's prose named `--faint` while its own CSS block uses `--ink-2`.
+
+**Also verified clean and worth not re-litigating:** a marker-type change at a *deeper* depth (the doc specifies the type rule only for equal depth) produces valid sensible HTML; blockquote followed by a list item, fence, heading, or blank-line-then-blockquote all flush correctly; `--edge-2`/`--ink-2` exist in `:root` dark **and** both light blocks; tag-count balance confirmed useless as an invariant; a throw does exit node non-zero so the existing `returncode == 0` assert fires, with a readable message (`AssertionError: renderMarkdown test cases failed: TypeError: ...`), better than §4.2's "opaque stack trace" framing; escape-first holds on both new constructs and DoD 7's guard passes on the final code.
+
+### 9.8d — Stage 59.2, consolidated pre-commit review of the IMPLEMENTATION (2026-09-29, subagent, execution-based, security-mandatory)
+
+The first three passes (§9.8, §9.8b, §9.8c) all reviewed the *plan*. This one reviewed the applied code, and doubles as the mandatory security review this surface requires — it renders untrusted model output into `.innerHTML`, and this stage added two brand-new constructs, each a fresh opportunity to break the escape-first invariant.
+
+**Verdict: safe to commit. No blockers.**
+
+**Security, executed rather than asserted:** ~20 adversarial payloads through the real extracted renderer — XSS inside a blockquote, inside a nested list item, spanning both; attempts to forge a blockquote boundary via pre-escaped `&gt;` and `&amp;gt;`; shield/restore token smuggling with `key<digits>key`-shaped input inside code, blockquote and nested list items; attribute injection via a link inside a blockquote and inside a nested item; a fake-hr line carrying a script. **Zero escapes.** Every payload came back fully entity-encoded with no raw `<`, `>`, `"` or `'` outside the renderer's own known-safe tags. ReDoS: both new regexes resolve in **0-1ms at 50,000 adversarial chars**; a 20,000-line zigzag depth pattern stressing `renderList`'s dedent loop ran in 288-369ms — linear, not exponential. An independently-seeded **40,000-case** structural fuzz: 0 throws, 0 malformed or unbalanced HTML, 0 sibling sub-lists, 0 content loss, corroborating §9.8c's own fuzz with a different seed.
+
+One payload worth naming because it looks alarming and is not: `[x](https://example.com/"><script>alert(1)</script>)` yields `<a href="https://example.com/&quot;&gt;&lt;script&gt;alert(1" ...>`. Safe — the HTML parser fixes the attribute's raw-text boundary *before* entity-decoding, so `&quot;` cannot terminate it early and the decoded value stays an inert string inside `href`. Pre-existing link-regex behaviour, unrelated to this stage.
+
+**Discrimination re-verified by rebuilding every documented wrong implementation** (depth captured then ignored; sub-list as a sibling of `<li>`; missing `stack.length > 1` floor; `if` instead of `while` on the dedent loop; missing blockquote flush). Each is still caught. Notably the `if`-instead-of-`while` variant passes **56 of 57** cases and is caught only by the two-level-dedent assertion — exactly the single-case discrimination §9.8c predicted.
+
+**Corpus:** 140 tracked files, 0 exceptions on either renderer, 0 `</li><ul>`/`</li><ol>` in either output, 131 differ / 9 identical. Went beyond DoD 4 with a full tag-balance check across all 140 new outputs (0 unbalanced) and word-diffed the largest-changing files — every difference traces to the intended `---`→`<hr>` and `&gt; …`→`<blockquote>` fixes.
+
+**It corrected a cloud claim.** Cloud reported the suite at 1605 passed; the real number at review time was **1614**. The reviewer isolated the cause properly rather than guessing — a `git stash` A/B on this feature's two files produced **byte-identical** collected and passed counts, proving this stage's net test-count change is **0**. The drift is entirely `tests/test_cockpit_orbit.py`, created by a concurrent session *during* the review (mtime 00:10). The lesson is not the arithmetic: in a tree with concurrent sessions, a suite total is not a stable fact about your own change, and the only honest way to attribute it is a stash A/B.
+
+**Two items named, neither blocking:** `_depth`'s `/^\s*/` is a broader superset than the spec's `/^[ \t]*/` (JS `\s` also matches NBSP and vertical tab) — provably inert on the real corpus, which contains zero tab-indented list items and zero NBSP-prefixed lines, and depth never reaches an escape or security decision, so it is strictly more lenient rather than less safe. And one applied `must_not_contain` reads `["<img"]` where the doc's tuple says `["<img "]` — moot either way, since escape-first encodes the payload so neither substring can appear in correct output.
+
+**Not independently re-verified:** a real-browser (Playwright) pass. The security testing ran against the extracted function directly, which is the stronger instrument for parsing and escaping logic but does not exercise the DOM's own `innerHTML` re-parse end to end.
 
 ### 9.9 — Stage 59.3 (pending)
 
 Per `CLAUDE.md`: each stage's cold review comes from an independent context (a subagent or fresh session) reading the *revised* pitch against the real code seams at review time, not against an earlier draft. Things a reviewer should attack rather than confirm, carried forward for the stages not yet reviewed:
 
 - **59.1 — SETTLED by §9.4, §9.5, §9.6.** Two independent passes on the concrete code, zero surviving counterexamples on correctness; one real performance regression found and fixed. Remaining open item before handoff: none — §4.2's 18 cases are already literal tuples, verified against the actual pitch-doc code twice. Ready to build.
-- **59.2 — the escaped-`&gt;` blockquote regex.** Phase A runs post-escape. Verify against the real function, not this description. Also verify the depth-stack list merge against a real 3-level-nested corpus example if one exists.
+- **59.2 — SETTLED by §9.8, §9.8b and §9.8c.** Three passes. The second executed rather than read and found two of the first's corrections defective; the third executed against the corrected plan and found two more blockers the second had *introduced* — including a chunk order that would have committed silent content destruction while green on every named gate. The mechanism is now verified under a 40,000-case fuzz plus the full corpus, Phase A/B/C are literal code blocks, §4.2 holds 17 literal tuples with a published discrimination matrix, the dispatch order is measured as zero-behaviour-change at each step, and DoD 4 is rewritten around the 140 tracked repo markdown files with its instrument named as its own chunk. Remaining open item before handoff: none. **Ready to build** — dispatch per §3's chunk seams, Phase C first.
 - **59.3 — the delimiter-row detection.** Does a pipe-containing sentence ever false-positive as a table in the real corpus? Re-run against real data, do not reason about it.
 - **Every stage — re-verify stage independence against the code as it will actually exist after the prior stage lands**, not against this pitch's description of it. Stage 59's own review shows why: a claim can be true of the design in isolation and false once it meets what the code already does elsewhere.
 

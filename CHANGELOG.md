@@ -26,6 +26,74 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.71.0] — 2026-09-29
+
+Two cycles, shipped together because commit order forces it: Cycle 59 Stage 59.2 landed
+first and three Cycle 80 commits sit on top of it, so no tag can cover one without the
+other. Both bodies of work are complete — this is not a partial-status release like
+`0.60.0`/`0.61.0`/`0.69.0`, where a cycle shipped half-finished.
+
+**Cycle 59 Stage 59.2** (built by a separate concurrent session) closes the third of four
+markdown-correctness stages: depth-aware nested lists, `<hr>`, and blockquote. Local (Qwen3)
+produced correct code on the **first dispatch for all three code chunks**, and improved on
+the spec in one place — using `/^\s*/` in the indent helper where the spec said `/^[ \t]*/`,
+matching the `ul`/`ol` regexes already in the file. Every real defect that run was in
+*cloud's own test-tuple specs*. The stage's standing finding is the uncomfortable one:
+**ten deliberately-wrong implementations were built across three review passes, and every
+one passes all 57 existing renderer cases** — the shipped suite protects against none of
+them, which is the whole argument for why each stage's own cases are the only real gate.
+Stage 59.3 (tables) remains PITCH, not started, with no open blockers. Confirmed by grep
+rather than by the doc: `cockpit.html` has no table rendering of any kind.
+
+**Cycle 80** adds a second cockpit layout, shipped dark. A new `cockpit_layout` config key
+defaults to `"rails"`, so the cockpit in daily use is unchanged unless opted in; only
+`"orbit"` selects the new `src/kage/static/orbit.html`. The filename is chosen from two
+hardcoded literals, so config input selects but never constructs a path, and the CSP header
+and token substitution apply on both branches. The Orbit surface is a magnetic widget
+workbench — whole-slot latching driven by a closed-form critically damped spring, so a
+120Hz ProMotion frame and a 60Hz frame follow the same trajectory. Widget W1 reads live
+todos from `/kage/today`: dates are parsed in local time (`new Date(y, m-1, d)`, never the
+whole string, which UTC-parses to the previous day in Boston), todo text reaches the DOM
+only through `createTextNode`, and segment colour is keyed by a hardcoded identity rather
+than a response field, because the colour is written into `style.cssText`. Layout positions
+moved from viewport fractions to **pixels** — two widgets latched exactly one gutter apart
+came back `12 × (W'/W)` apart at any other window width, silently breaking the one invariant
+the latching mechanic rests on — with the storage key bumped to `.v3` so the old fractional
+values are ignored rather than misread, a loader that validates every entry rather than just
+the array wrapper, and a render-time rigid-body clamp that never rewrites what was stored.
+
+**What the cold reviews caught.** A pre-commit pass found two real defects. `_read_morning_brief`
+had started lifting a `YYYY-MM-DD` prefix out of a todo's text into its own field, and the
+shipped rails cockpit renders `t.text` but not `t.date` — so a dated task silently lost its
+date in the surface actually in daily use. That is an INVARIANT ENUMERATION RULE failure that
+never fired, because a JSON field set was not recognised as an invariant with call sites; one
+`grep -rn "kage/today" src tests` lists both consumers in under a second. The second was a
+comment promising "never crash the cockpit" above a loader validating only `Array.isArray` —
+the same class as the `arm_reaches_network` "fail-closed" claim corrected a day earlier, and
+the second confidently-wrong fail-safety comment found in one cycle.
+
+**What mutation testing caught that review did not.** Deleting the overdue branch in
+`bucket()` — the two lines that stop a past-dated task falling outside the visible week —
+survived every test. Three review passes, a green suite and clean lint had read past it,
+because the branch exists to stop something *disappearing*: no exception, no wrong value,
+just a missing row nobody counted. One mutation still survives deliberately: restoring the
+widget kind to the cluster bucket key is undetectable while the catalogue ships one widget,
+so no cluster can exist to tear. Recorded as a gap rather than papered over.
+
+**The DST boundary was shipped unverified and is now measured.** `scripts/probes/probe_orbit_dst_window.js`
+extracts the real date functions out of `orbit.html` rather than testing a retyped copy,
+discovers transitions from the tz database instead of hardcoding them, and checks 43 windows
+against an independently computed noon-anchored expectation. Clean in all 10 zones tried,
+including `Australia/Lord_Howe`'s 30-minute DST shift and `Pacific/Chatham` at +12:45. Its
+positive control fired with 817 failures. That control was itself wrong first: it reported
+zero failures in eastern zones and the probe declared itself blind, when in fact the
+UTC-parse bug is *unreachable* west of Greenwich — conflating "cannot see" with "nothing
+there" would have left the five most hostile offsets unchecked behind a responsible-looking
+guard.
+
+1625 tests across 43 test files (AST), 1635 collected; full suite green, `ruff` clean. See
+`docs/cycle-80-w2v1-cockpit-orbit.md` and `docs/cycle-59-cockpit-markdown-correctness.md`.
+
 ## [0.70.1] — 2026-09-27
 
 Cycle 59 Stage 59.1 — cockpit markdown correctness, part two of four. Closes D4/D5/D6:

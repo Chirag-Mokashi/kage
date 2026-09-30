@@ -48,7 +48,8 @@ moment it is ported. Build mockups to the CSP even though nothing enforces it th
 ## 2 — The surface you are editing
 
 ```bash
-wc -l src/kage/static/cockpit.html      # 2913 lines (2026-09-28)
+wc -l src/kage/static/cockpit.html      # 2962 lines (2026-09-29; was 2913 on 09-28 --
+                                        # +49 from Cycle 59 Stage 59.2 and Cycle 80's date fix)
 grep -c "fetch(" src/kage/static/cockpit.html    # 29 call sites
 grep -c "setInterval" src/kage/static/cockpit.html   # 4
 ```
@@ -214,7 +215,7 @@ Note the precedence, though: a same-named *personal* skill silently overrides th
 `ponytail:` this skill records constraints, not craft — it can stop a direction that breaks
 the CSP or the masking invariant, and it cannot tell whether a layout is any good. It is also
 a snapshot: every number carries its recompute command precisely because `cockpit.html` is
-one 2,913-line file under active edit, and a stale measurement here would be trusted. The
+one 2,962-line file under active edit, and a stale measurement here would be trusted. The
 upgrade path if that bites is a test asserting the budget table against the live CSS, the
 same way `tests/test_docs_current.py` pins the doc counts. Not built; the numbers have been
 wrong twice by recall and zero times by computation.

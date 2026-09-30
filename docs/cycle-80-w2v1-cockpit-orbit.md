@@ -1,9 +1,29 @@
 # Cycle 80 — w2v1, the Orbit workbench + W1 mounted
 
-*Status: **revision 4. S2 and S4 are BUILT AND GREEN**; S3, S5, S6 remain unbuilt. **Two** cold reviews done — review 1 (18 findings, NEEDS
-REWORK) and review 2 (16 findings, NEEDS REWORK, including two dispositions of mine it proved
-false). This revision is the response to review 2. **Revision 3 has not itself been
-reviewed.** No code written; nothing in `src/kage/` touched.*
+*Status: **SHIPPED 2026-09-29, v0.71.0.** All six slices built and green — S1 (palette) was
+moved out of this cycle entirely (§5.1), so the shipped set is S2–S6. Final measured state:
+**1630 passed / 5 xfailed**, 1625 tests across 43 test files (AST), 1635 collected, `ruff`
+clean on `src/kage`, both cockpit pages `node --check` clean. **Three cold reviews:** two on
+the pitch before any code (18 and 16 findings, both NEEDS REWORK, both responded to), and one
+pre-commit pass that found two real defects — S4 silently dropping a date from the *shipped*
+rails cockpit, and a loader comment promising a guarantee the loader did not provide. Both
+fixed and mutation-verified before the release commit.*
+
+***Four Definition-of-done items are deliberately left unticked, and each is a real gap, not
+an oversight — plus one open question below them that was never a checkbox:*** **(1)** the mandatory subagent cold review on S5 — the cycle's first
+untrusted content — **could not run**: a tool-level safety classifier blocked every subagent
+spawn for the rest of that session, so S5 got a cloud-inline review instead, which is cold on
+the code but **warm on the design**, the weaker of the two shapes CLAUDE.md distinguishes.
+**(2)** The consolidated whole-feature review covered S2–S5 only; **S6 was built afterwards
+and has had no cold review at all.** **(3)** Browser coverage is 2 of 3 — latch-at-one-gutter
+and the two-size layout round trip are covered, rigid cluster drag at a viewport edge is not,
+because the catalogue ships one widget and no cluster can exist (§11.15). **(4)**
+`backdrop-filter` was never profiled at the real widget count. *Separately, and not a DoD item:* item 9's ring-colour
+source was closed (§11.12), but §6.2's multi-identity question it sat on is untouched and
+still unanswered.*
+
+*Released together with Cycle 59 Stage 59.2 because commit order forces it: `db15f52` sits
+below this cycle's three commits, so no tag can cover one without the other.*
 
 *Review 2's most valuable output was not about this pitch: it surfaced a **live fail-open bug
 in `arms.arm_reaches_network`**, now logged in `docs/backlog.md` and corrected in the
@@ -423,37 +443,37 @@ socket. **Inspection of the handler, not the function's say-so.**
 
 Each item is checkable by running something.
 
-- [ ] **A second independent cold review of revision 2** before any code
-- [ ] S1–S6 through the 7-step gate, **except S3** (logged exception, §3) — cloud plans →
+- [x] **A second independent cold review of revision 2** before any code
+- [x] S1–S6 through the 7-step gate, **except S3** (logged exception, §3) — cloud plans →
       local writes → cloud reviews → cloud plans tests → local writes tests → cloud reviews →
       local runs
 - [ ] Subagent cold review on **S1** (identity signal) and **S5** (first untrusted content in
       Orbit) in addition to cloud-inline
-- [ ] One consolidated whole-feature review before the PR
-- [ ] Mistake-log entry per correction on S1/S2/S4/S5/S6 via
+- [ ] One consolidated whole-feature review before the PR — **covered S2–S5 only; S6 is unreviewed**
+- [x] Mistake-log entry per correction on S1/S2/S4/S5/S6 via
       `kage remember --project kage-corrections`, each containing an explicit `Pattern:` line
-- [ ] `uv run pytest -q` all-pass **and** `uvx ruff@0.16.2 check src/kage` clean
-- [ ] **Doc-count sync**, named as its own step because `tests/test_docs_current.py` enforces
+- [x] `uv run pytest -q` all-pass **and** `uvx ruff@0.16.2 check src/kage` clean
+- [x] **Doc-count sync**, named as its own step because `tests/test_docs_current.py` enforces
       three separate things: `test_claude_md_test_totals_match_reality`,
       `test_readme_test_totals_match_reality`, and `test_every_test_file_appears_in_readme`.
       A new `tests/test_cockpit_orbit.py` reds the suite until README's tree and both doc
       counts are updated.
-- [ ] Browser tests use **bare `playwright`, never `pytest-playwright`** — the plugin's
+- [x] Browser tests use **bare `playwright`, never `pytest-playwright`** — the plugin's
       session-scoped fixtures leave an asyncio loop running and broke 70 unrelated tests
       (Cycle 57). Run the new browser test **ahead of** the `asyncio.run()` tests, per the
       FULL-SUITE VERIFICATION RULE, and then run the full suite.
 - [ ] Browser coverage for: latch lands at exactly one gutter · cluster drag is rigid at a
       viewport edge · **layout round-trips at two different viewport sizes** (§5)
-- [ ] **A live check under `kage serve`, not just `:8787`** — the prototype is served with no
+- [x] **A live check under `kage serve`, not just `:8787`** — the prototype is served with no
       CSP at all, so anything quietly needing a remote resource works there and fails in
       production
-- [ ] **`backdrop-filter` profiled** with the real widget count before glass is committed to
+- [ ] **`backdrop-filter` profiled** with the real widget count before glass is committed to — **never run**
       (every widget carries `blur(13px)`; the boot adds two more layers)
-- [ ] Decide and record whether S3 keeps or strips the prototype's dev sliders
+- [x] Decide and record whether S3 keeps or strips the prototype's dev sliders
       (`gutter`, `pull`, `magnet`, `⇧R` reset)
-- [ ] `docs/widget-registry.md`: `w2` row present; a line noting `w` means "versioned cockpit
+- [x] `docs/widget-registry.md`: `w2` row present; a line noting `w` means "versioned cockpit
       artifact," not literally "widget"
-- [ ] `cockpit-ui` skill: either every number in it recomputed and confirmed unchanged, **or
+- [x] `cockpit-ui` skill: either every number in it recomputed and confirmed unchanged, **or
       the diff named** — not "updated with whatever this proves wrong"
 
 ## 8 — Risks

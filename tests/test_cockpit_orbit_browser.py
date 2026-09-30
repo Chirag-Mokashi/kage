@@ -190,3 +190,69 @@ def test_orbit_w1_surfaces_an_overdue_task_on_today(orbit_server):
         assert "today" in page.text_content(".w1b .zone"), "an overdue task belongs to the today zone, not the pending zone"
         assert "three days late" in page.text_content(".w1b .item")
         browser.close()
+
+
+def test_orbit_layout_survives_a_narrow_window_round_trip(orbit_server):
+    """That a layout saved on a wide window, opened on a narrow one, and opened wide again returns to exactly where it was."""
+    WIDE = 1600
+    NARROW = 700
+    FAR = 1200
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={'width': WIDE, 'height': 900})
+        try:
+            page.goto(orbit_server)
+            page.evaluate("v => localStorage.setItem('kage.orbit.layout.v3', v)", json.dumps([{'kind': 'todo', 'x': FAR, 'y': 40, 'g': None}]))
+            page.reload()
+            page.wait_for_timeout(6000)
+            assert page.evaluate("() => document.querySelector('#field [data-kind=todo]').offsetLeft") == FAR, "a pixel position must render at exactly that pixel on the window it was saved on."
+            page.set_viewport_size({'width': NARROW, 'height': 600})
+            page.reload()
+            page.wait_for_timeout(6000)
+            narrow_left = page.evaluate("() => document.querySelector('#field [data-kind=todo]').offsetLeft")
+            assert narrow_left < FAR, "a widget saved beyond the right edge of a narrower window must be pulled back inside it."
+            assert narrow_left >= 0, "it must not be pushed off the left edge instead."
+            stored = json.loads(page.evaluate("() => localStorage.getItem('kage.orbit.layout.v3')"))
+            assert stored[0]['x'] == FAR, "clamping is a render-time correction and must never rewrite what was stored, or the original position would be destroyed by the act of viewing it on a small screen."
+            page.set_viewport_size({'width': WIDE, 'height': 900})
+            page.reload()
+            page.wait_for_timeout(6000)
+            assert page.evaluate("() => document.querySelector('#field [data-kind=todo]').offsetLeft") == FAR, "the round trip must be lossless."
+        finally:
+            browser.close()
+
+
+def test_orbit_survives_a_corrupt_saved_layout(orbit_server):
+    """that a saved layout which parses as JSON but holds unusable entries falls back to the default instead of rendering nothing."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            errors = []
+            page.on("pageerror", lambda error: errors.append(error))
+            page.goto(orbit_server)
+            page.evaluate("localStorage.setItem('kage.orbit.layout.v3', JSON.stringify([null, 7, 'oops', {kind: 'nonexistent', x: 10, y: 10, g: null}, {kind: 'todo', x: 'left', y: 10, g: null}]))")
+            page.reload()
+            page.wait_for_timeout(6000)
+            assert not errors, "none of those entries may reach the renderer and throw there, which is what used to happen and left the whole field blank."
+            assert page.evaluate("document.querySelectorAll('#field [data-kind=\"todo\"]').length") == 1, "every stored entry was unusable, so the default layout must be mounted rather than nothing at all."
+            assert page.evaluate("window.__kage.layout().length") == 1, "the unusable entries must be dropped, not carried forward in memory."
+        finally:
+            browser.close()
+
+
+def test_orbit_clamps_a_too_wide_widget_to_the_left_edge(orbit_server):
+    """that when the window is narrower than the widget itself, the widget is pinned to the left margin rather than pushed off the left side."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={'width': 200, 'height': 600})
+        try:
+            page.goto(orbit_server)
+            page.evaluate("v => localStorage.setItem('kage.orbit.layout.v3', v)", json.dumps([{'kind': 'todo', 'x': 64, 'y': 40, 'g': None}]))
+            page.reload()
+            page.wait_for_timeout(6000)
+            left = page.evaluate("() => document.querySelector('#field [data-kind=todo]').offsetLeft")
+            assert left == 8, "the widget is wider than the window, so pulling its right edge inside would drag its left edge off screen; the left edge wins, because that is where the widget's title and cluster handle are, and a handle that cannot be reached cannot be dragged back."
+            assert left >= 0, "under the opposite ordering this value goes negative and the widget becomes unreachable."
+        finally:
+            browser.close()

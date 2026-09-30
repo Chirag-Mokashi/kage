@@ -88,3 +88,10 @@ def test_orbit_fetch_failure_has_a_visible_state():
     assert "'no tasks surfaced'" in content, "three distinct states -- not yet arrived, arrived empty, and the fetch failed -- must each say so, because one shared blank panel would report a broken backend as an empty day."
     assert "'loading…'" in content, "three distinct states -- not yet arrived, arrived empty, and the fetch failed -- must each say so, because one shared blank panel would report a broken backend as an empty day."
     assert "applyToday(null)" in content, "three distinct states -- not yet arrived, arrived empty, and the fetch failed -- must each say so, because one shared blank panel would report a broken backend as an empty day."
+
+
+def test_orbit_layout_storage_key_is_versioned_past_the_fraction_format():
+    """positions used to be stored as fractions of the window and are now stored as pixels, so reading an old value under the old key would place every widget at the origin; the key must change whenever the stored shape changes meaning."""
+    content = ORBIT.read_text()
+    assert "kage.orbit.layout.v3" in content, "positions used to be stored as fractions of the window and are now stored as pixels, so reading an old value under the old key would place every widget at the origin; the key must change whenever the stored shape changes meaning."
+    assert "kage.orbit.layout.v2" not in content, "positions used to be stored as fractions of the window and are now stored as pixels, so reading an old value under the old key would place every widget at the origin; the key must change whenever the stored shape changes meaning."

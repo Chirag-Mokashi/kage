@@ -294,7 +294,7 @@
 <script>
 (function(){
   "use strict";
-  var LS="kage.orbit.layout.v2";
+  var LS="kage.orbit.layout.v3";   /* v2 held fractions; read as px they collapse to the origin */
   var ADJ_TOL=6;
   /* Latching is deliberately narrow. SNAP_2D catches, RELEASE lets go (hysteresis, so a held
      latch cannot flicker), and NEAR gates the whole thing on actually being beside a widget.
@@ -443,7 +443,7 @@
            desc:"rolling week + today's zones", build:buildTodo, count:todoCount }
   };
   var DEFAULTS=[
-    {kind:"todo",   x:0.0420, y:0.0700, g:null}
+    {kind:"todo",   x:64, y:60, g:null}
   ];
 
   function todoCount(){var n=0;TODO.forEach(function(i){if(!i.done)n++;});return n+" OPEN";}
@@ -597,18 +597,36 @@
 
   /* ================= layout state ================= */
   var layout=load(), nextG=100;
-  function load(){
-    try{
-      var raw=localStorage.getItem(LS);
-      if(raw){ var p=JSON.parse(raw); if(Array.isArray(p)) return p; }
-    }catch(err){ /* unparseable or blocked storage -- fall back to DEFAULTS */ }
-    /* NOT validated beyond Array.isArray: a corrupt-but-parseable value whose entries
-       are not objects (JSON.parse("[null]")) reaches render(), where p.kind throws and
-       the field renders empty. Not reachable by an attacker -- same-origin, token-gated,
-       and this file has no markup sink -- so the realistic trigger is hand-editing or a
-       future schema change. S6's validated loader is the fix. Do NOT read the catch above
-       as a no-crash guarantee; it only covers a JSON parse error. */
-    return DEFAULTS.map(function(d){return {kind:d.kind,x:d.x,y:d.y,g:d.g};});
+  /* Every entry is validated, not just the array wrapper: a corrupt-but-parseable value
+     whose entries are not objects used to reach render() and throw there, leaving an empty
+     field. An entry that fails is dropped, not repaired -- a half-trusted position is worse
+     than a default one. Falsy, not false, is the contract: this is a filter predicate. */
+  function validEntry(en) {
+    return en && typeof en === 'object' && !Array.isArray(en) &&
+      typeof en.kind === 'string' && Object.prototype.hasOwnProperty.call(CAT, en.kind) &&
+      typeof en.x === 'number' && isFinite(en.x) &&
+      typeof en.y === 'number' && isFinite(en.y) &&
+      (en.g === null || typeof en.g === 'number' && isFinite(en.g));
+  }
+  function load() {
+    var raw;
+    try {
+      raw = localStorage.getItem(LS);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          var kept = parsed.filter(validEntry);
+          if (kept.length > 0) {
+            return kept;
+          }
+        }
+      }
+    } catch (err) {
+      /* storage blocked or unreadable */
+    }
+    return DEFAULTS.map(function(d) {
+      return { kind: d.kind, x: d.x, y: d.y, g: d.g };
+    });
   }
   function save(){ try{ localStorage.setItem(LS, JSON.stringify(layout)); }catch(err){} }
   function entry(kind){ for(var i=0;i<layout.length;i++) if(layout[i].kind===kind) return layout[i]; return null; }
@@ -658,18 +676,69 @@
       if(el) el.classList.toggle("cluster-hi",on);
     });
   }
+  /* Clamping each widget independently tears a cluster apart -- measured once at 92px
+     of overlap. The cluster is clamped as one rigid body, the same way a drag is. This
+     runs at RENDER time and never rewrites the stored position, so a layout saved wide,
+     opened narrow, and opened wide again comes back exactly where it was. */
+  function clampGroups() {
+    var fw = field.clientWidth;
+    var fh = field.clientHeight;
+    var groups = {};
+    Array.prototype.forEach.call(field.children, function(element) {
+      var g = groupOf(element.dataset.kind);
+      var key = g === null ? 'solo:' + element.dataset.kind : 'clus:' + g;
+      if (!groups[key]) {
+        groups[key] = [];
+      }
+      groups[key].push(element);
+    });
+    Object.keys(groups).forEach(function(bucket) {
+      var elements = groups[bucket];
+      var l = elements[0].offsetLeft;
+      var t = elements[0].offsetTop;
+      var r = elements[0].offsetLeft + elements[0].offsetWidth;
+      var b = elements[0].offsetTop + elements[0].offsetHeight;
+      elements.forEach(function(element) {
+        l = Math.min(l, element.offsetLeft);
+        t = Math.min(t, element.offsetTop);
+        r = Math.max(r, element.offsetLeft + element.offsetWidth);
+        b = Math.max(b, element.offsetTop + element.offsetHeight);
+      });
+      var dx = 0;
+      if (r > fw - 8) {
+        dx = fw - 8 - r;
+      }
+      if (l + dx < 8) {
+        dx = 8 - l;
+      }
+      var dy = 0;
+      if (b > fh - 8) {
+        dy = fh - 8 - b;
+      }
+      if (t + dy < 8) {
+        dy = 8 - t;
+      }
+      if (dx !== 0 || dy !== 0) {
+        elements.forEach(function(element) {
+          element.style.left = (element.offsetLeft + dx) + 'px';
+          element.style.top = (element.offsetTop + dy) + 'px';
+        });
+      }
+    });
+  }
   function render(){
     field.textContent="";
     layout.forEach(function(p){
       if(!CAT[p.kind]) return;
       var w=makeWidget(p.kind);
-      css(w,"left:"+(p.x*100).toFixed(3)+"%;top:"+(p.y*100).toFixed(3)+"%;");
+      css(w,"left:"+(p.x)+"px;top:"+(p.y)+"px;");
       if(p.g!=null){
         w.classList.add("clipped");
         if(isLead(p.kind)) w.classList.add("clip-lead");
       }
       field.appendChild(w);
     });
+    clampGroups();
     renderChips();
   }
   function renderChips(){
@@ -906,11 +975,10 @@
       pendingCommit=null;
       els.forEach(function(el){ el.classList.remove("dragging"); });
       clearTarget();
-      var fw=field.clientWidth, fh=field.clientHeight;
       moving.forEach(function(k){
         var el=field.querySelector('[data-kind="'+k+'"]'); if(!el) return;
         var en=entry(k); if(!en) return;
-        en.x=el.offsetLeft/fw; en.y=el.offsetTop/fh;
+        en.x=el.offsetLeft; en.y=el.offsetTop;
       });
       reclip(moving);
       save(); render();
@@ -1043,7 +1111,7 @@
         var inDrawer = e2.clientY > window.innerHeight - drawer.offsetHeight;
         if(!inDrawer){
           var p=place(e2);
-          layout.push({kind:kind, x:p.x/field.clientWidth, y:p.y/field.clientHeight, g:null});
+          layout.push({kind:kind, x:p.x, y:p.y, g:null});
           save(); render();
           reclip([kind]); save(); render();
           closeDrawer();
@@ -1141,7 +1209,9 @@
     parseYMD:parseYMD, dayKey:dayKey, bucket:bucket, zoneOf:zoneOf, buildWeek:buildWeek,
     applyToday:applyToday, loadToday:loadToday, todos:function(){return TODO;},
     week:function(){return WEEK;}, loadstate:function(){return LOADSTATE;},
-    layout:function(){return layout;}, reclip:reclip, render:render, save:save
+    layout:function(){return layout;}, reclip:reclip, render:render, save:save,
+    validEntry:validEntry, load:load, clampGroups:clampGroups, LS:LS,
+    setLayout:function(v){ layout=v; }
   };
 
   render();

@@ -205,7 +205,7 @@ that defaults to `"rails"`, so nobody who does not opt in sees any change.
 | S3 | **The workbench shell** → `src/kage/static/orbit.html`. | **PORTED 2026-09-28** — mechanism changed, see §11.10 | 1097 → 962 lines. **Mechanical diff: 11 hunks, 0 unclassified** — every difference from the prototype is an enumerated deviation. Live-checked under real `kage serve`: 0 JS errors, 0 CSP violations, 0 off-origin requests, token substituted, one widget, one drawer chip, read-only rows. **Browser tests for latch geometry and the numeric constants are still owed.** |
 | S4 | **Dates in the brief format.** | **complex** — **BUILT 2026-09-28, uncommitted** | 5 tests, **3 of which are mutation-verified; 2 are not — see §11.6.** The pinned assertion in `test_webapi.py` was updated as predicted. **§5.3 also predicted `test_cockpit_morning_brief.py` would need updating. It did not** — it `page.route`s `/kage/today` and fulfils its own JSON, so it never reaches the parser. Recorded because the prediction was wrong. **The JS parse rule is specified but NOT enforced anywhere — it lands with S5.** |
 | S5 | **W1 mounted**, read-only, against `/kage/today`. | **complex** — **BUILT 2026-09-29, uncommitted** | `WEEK`/`TODO` stop being literals: `loadToday()` fetches, `applyToday()` adopts, `repaintTodo()` refills a new `.w1b` container in place. 8 tests (4 static, 4 real-browser), **7/7 mutations detected** — and the 7th was only earned by *adding* a test, see §11.11. **Item 9 is closed, see §11.12.** S4's timezone rule is now enforced by `parseYMD` plus two tests that bite. Three states, never one blank: `loading…` / `no tasks surfaced` / `brief unavailable`. **Not rendered: `brief` and `events`** — §5.4's boundary held. |
-| S6 | **Layout persistence in `localStorage`.** | ~~mechanical~~ **complex** | the validated loader, the load-time clamp and the two-size oracle are three separate behaviours, none of them one-function. Re-tagged: see §11.3. |
+| S6 | **Layout persistence in `localStorage`.** | **complex** — **BUILT 2026-09-29** | Positions move from **viewport fractions to pixels**, which is what actually fixes the resize bug (§11.14); key bumped to `.v3`; `validEntry` validates every entry, not just the array wrapper, closing F2's real cause; `clampGroups()` clamps each cluster as **one rigid body at render time**, never rewriting storage. 4 tests, **5 of 6 mutations detected** — the sixth is structurally untestable, see §11.15. |
 
 ### 5.1 — Why S1 left this cycle
 
@@ -934,3 +934,70 @@ which is how `Lord_Howe`'s 30-minute shift got covered at all.
 > `[[feedback_validate_the_instrument_before_diagnosing]]`, running the other way: that rule
 > warns against trusting a null from an unvalidated probe; this one warns against discarding
 > a null from a valid one.
+
+### 11.14 — S6's real defect was the unit, not the missing validation
+
+S6 was scoped as "layout persistence," and persistence already worked: `localStorage` under
+`kage.orbit.layout.v2`, six `save()` call sites, drag a widget and reload and it is where you
+left it. Restating that plainly changed what the slice was for.
+
+**The actual defect was the storage unit.** Positions were stored as *fractions of the field*
+and rendered as `left: X%`. Two widgets latched exactly `GUTTER` (12px) apart at one window
+width come back `12 × (W'/W)` apart at another — so **the one invariant the whole latching
+mechanic is built on silently breaks on any resize.** A fraction is the right unit for a
+responsive grid and the wrong unit for a spatial arrangement whose gaps are load-bearing.
+
+Fix: store **pixels**. Four sites, all of them a deletion — `commit()` stops dividing by
+`field.clientWidth`, the drawer drop stops dividing, `render()` stops multiplying by 100, and
+`DEFAULTS` becomes `x:64, y:60`. The gutter is then exact by construction rather than
+preserved by arithmetic.
+
+**The key had to move with it.** `.v2` holds values like `0.042`; read as pixels every widget
+collapses to the origin. Bumped to `.v3`, so old data is ignored rather than misread — and a
+static test now pins that `.v2` appears nowhere, because the failure mode of getting this
+wrong is silent and looks like "the layout reset itself."
+
+**Clamp at render, never at load** — the decision the two-size oracle exists to protect. A
+load-time clamp would rewrite the stored value, so opening a wide layout once on a laptop
+would *destroy* the original position. Clamping only the rendered value keeps storage
+pristine, and `test_orbit_layout_survives_a_narrow_window_round_trip` asserts exactly that:
+render at 1600 → `offsetLeft == 1200`; render at 700 → clamped inside; **`localStorage` still
+reads 1200**; render at 1600 again → back to 1200. The middle assertion is the one that
+matters, and mutation M11 (restore the fractional write) kills it.
+
+The clamp is **rigid-body per cluster**, reusing the lesson already paid for during drags:
+per-member clamping tore a cluster apart by a measured 92px. Ordering inside it is
+load-bearing and now tested — pull the right edge in *first*, then pin the left. For a cluster
+wider than the field that leaves it pinned **left**, where the handle is. Swapped, the handle
+ends up off-screen and the cluster cannot be dragged back at all. M13 survived until a test
+existed at a viewport *narrower than the widget*; at 700px a 234px widget fits and both
+orderings agree, so the first version of that test could not see the difference.
+
+### 11.15 — One mutation survives, and the cause is the catalogue, not the test
+
+**M12 — putting the widget kind back into the cluster bucket key — survives, legitimately.**
+That mutation gives every clustered widget its own bucket, which reinstates exactly the
+per-member clamping the code above it exists to prevent. Nothing detects it because
+**`CAT` ships one widget**, so no cluster can exist to tear.
+
+It is not fixable by a better test. It is fixable by a second widget, and until then a
+contrived test of a structure that cannot occur would be worse than the honest gap — it would
+read as coverage.
+
+**This is the third time in this cycle the one-widget catalogue has blocked a cluster test**
+(rigid cluster drag, the two-finger cluster gesture, and now the clamp bucketing). Worth
+naming as its own constraint:
+
+> **Catalogue size is a test-coverage constraint, not just a scope decision.** Three
+> mechanics — latching, rigid drag, rigid clamp — are each built for N widgets and each
+> verifiable only at N ≥ 2. Shipping the second widget retires three gaps at once, and that
+> is a real argument for its priority that has nothing to do with what the widget shows.
+
+Also recorded from the same pass: two of the four S6 tests initially selected
+`[data-kind="todo"]` **unscoped**, which matches the mounted widget *and* its drawer chip —
+`renderChips()` sets `dataset.kind` too. The corrupt-layout test failed loudly on `2 == 1`,
+which is how it was found. The round-trip test **passed**, because `#field` happens to precede
+`#drawer` in the markup, so `querySelector` returned the widget. A test that measures the
+wrong element and passes by document order is the same failure class as §11.2 and F3: it
+would have kept passing while silently asserting nothing about the widget. Both are now
+scoped to `#field`.

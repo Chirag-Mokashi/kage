@@ -1,6 +1,8 @@
 # Cycle 59 — Cockpit markdown correctness: finishing what Cycle 55 started
 
-*Status: **Stages 59 and 59.1 SHIPPED, released as v0.70.1 (2026-09-27)** (59 landed 2026-08-12 under an unrelated commit message, `baa2081`; 59.1 landed 2026-09-27, `03f1205`). **Stage 59.2 EXECUTED 2026-09-28/29 — built, tested, and cleared by a consolidated pre-commit security cold review (§9.8d); not yet released.** **Stage 59.3 (tables) remains PITCH, not started.***
+*Status: **Stages 59 and 59.1 SHIPPED, released as v0.70.1 (2026-09-27)** (59 landed 2026-08-12 under an unrelated commit message, `baa2081`; 59.1 landed 2026-09-27, `03f1205`). **Stage 59.2 SHIPPED 2026-09-29, released as v0.71.0** (`db15f52`, alongside Cycle 80's Orbit workbench) — built, tested, and cleared by a consolidated pre-commit security cold review (§9.8d). *This line was flipped separately from that release ritual, and the reason is worth keeping: this doc was held modified in the working tree by the concurrent Stage 59.3 planning work, so the ritual physically could not update it. A cycle doc under active edit by another session is invisible to the ritual's step 5 — the same class of gap that lets a status line ship stale, arriving by a different route.* **Stage 59.3 (tables) is PITCH, not started — READY TO BUILD, no open blockers.** Three execution-based passes on 2026-09-29 (§9.10, §9.11, §9.12): the plan carries literal Phase A/B/C code verified against the real renderer, fourteen literal test tuples each confirmed to kill a named wrong implementation, a DoD criterion rewritten around the 171-file corpus, a promoted and positive-controlled corpus differ, and a **16/16 clean escape battery whose detector was itself negative-controlled** — satisfying CLAUDE.md's mandatory security review for this `.innerHTML`-bound surface on measurement rather than argument. **Ten deliberately-wrong implementations were built across the three passes; every one passes all 57 existing tests**, which is the standing argument for why this stage's own cases are the only real gate. Three of the session's instruments were themselves broken and produced confident false results before being caught — see §9.12.
+
+*(Superseded status, kept for the record: this line read "NOT yet ready to build" between §9.11 and §9.12.)* Two execution-based cold reviews on 2026-09-29. §9.10 converted §3 from prose to literal Phase A/B/C code, §4.2's five English labels to eleven literal tuples with a discrimination matrix, and DoD criterion 4 to the 171-file corpus; it measured the candidate at 11/11 new, 57/57 existing, 0 exceptions over 171 documents. §9.11 — an independent context, forbidden from reusing that harness — then found **five more defects, three of them blockers, every one in the plan rather than in the candidate code**: a Phase A block that never specified its own control flow, two further wrong implementations passing all 68 cases, a DoD assertion wrong for the third consecutive time, a mis-summed measurement (17 → 25), and a population-validity gap. All five are now fixed in the doc. **The standing finding across both reviews: ten deliberately-wrong implementations were built and every one passes all 57 existing cases** — the shipped suite protects against none of them, and the first eleven new cases missed three. **One blocker is not a doc edit and remains open: the mandatory security battery for this `.innerHTML`-bound surface could not be executed** (an environment classifier refused all script execution for the rest of that session), so §9.10's escape clearance is withdrawn, not carried.***
 
 *Stage 59.2 execution, real numbers: dispatched to local in four chunks under the 7-step gate (Phase C first, then Phase A + the Phase B skip, then CSS, then tests). **Local produced correct code on the first dispatch for all three code chunks** — Phase C came back semantically equivalent to the thrice-reviewed reference implementation on attempt one, and even improved on the spec by using `/^\s*/` in the indent helper where the spec said `/^[ \t]*/`, matching the existing `ul`/`ol` regexes that already use `\s*`. Every real defect this run was in **cloud's own test-tuple specs**, three of them the same root cause (explanatory annotations written inside a value field, which local correctly transcribed as the literal value); one test input was also mis-transcribed in a way that silently converted a discriminating case into a tautology, caught only by rebuilding the wrong implementation and confirming the case still killed it. Final: 57/57 renderer cases (40 pre-existing + 17 new), `ruff` clean, `node --check` clean, DoD-4 corpus sweep over the 140 tracked repo markdown files showing 0 exceptions / 0 bad-nesting markers / 131 documents intentionally changed and human-read. This stage's net change to the published AST test count is **0** — the 17 new cases are data rows in the existing `CASES` list, proven by a `git stash` A/B that showed byte-identical collected counts with and without this diff.*
 
@@ -412,7 +414,144 @@ A `table` segment type recognizing the standard three-part form: a header row, a
 
 `<table>` needs a horizontal scroll container to satisfy the "wide content scrolls inside its own box, the page body never scrolls sideways" rule — v3 confirmed the page currently does not scroll horizontally, and this stage must not change that.
 
-Alignment markers are parsed but **not** rendered as alignment in v1 of this stage; they only need to not break the delimiter match. That is a deliberate stop, not an oversight.
+Alignment markers are parsed but **not** rendered as alignment in v1 of this stage; they only need to not break the delimiter match. That is a deliberate stop, not an oversight — measured cost: **25 delimiter rows** in the 171-file corpus carry an alignment marker, **all 25 right-align** (`-:`; zero left, zero centre), concentrated in `docs/voice-arm-research-2026-07-26.md` (14) and `docs/golden-gate-deep-dive-2026-07-27.md` (7). So **~6.8%** of tables lose number alignment and nothing else.
+
+*(§9.10 first published **17 / 4.6%** here. That was wrong: the count was taken from a `uniq -c | head -8` listing and summed by eye, while **16** distinct delimiter forms exist — the listing was truncated to half its rows. Found by §9.11 and re-derived two independent ways. The decision is unchanged; the number in a block whose whole claim is "measured, not assumed" was not. Same head-truncation class as the mis-read Wi-Fi scan logged in `kage-corrections` this same day.)*
+
+#### What cold review #5 measured, and what it changed (§9.10)
+
+The three numbers this design now rests on, all from executing against the **171 tracked markdown files** (50,954 non-fence lines, 3,432 pipe-bearing, **369 real tables**) rather than reasoning about them:
+
+- **The delimiter row does not false-positive — at any strictness.** Three variants (edge-pipes-mandatory/3+ dashes, GFM-loose, and a deliberately reckless `/^[\s:|-]*-[\s:|-]*$/`) all detect **exactly 369**, with zero disagreement. §9.9's standing worry — "does a pipe-containing sentence ever read as a table?" — is empirically unfounded. **The load-bearing part is the required pipes, not the dash count**, so the regex below mandates edge pipes and stays permissive on dashes (better recall on model output that writes `|-|-|`, at zero measured cost).
+- **Escaped pipes are real and the earlier draft was silent on them.** **19 of 369 tables (5.1%), across 31 rows**, contain `\|` — a literal pipe inside a cell. A naive `split('|')` emits extra `<td>`s and leaks a backslash. This is not exotic input: it is what any model writes about shell pipes, type unions (`str \| None`) or regex alternation. The `\|`-aware splitter below resolves **31 of the 34** width mismatches in the corpus (2,559 body rows then match their header exactly); the 3 survivors are genuine source typos that GitHub also renders wrong.
+- **The flush is mandatory, and this is 59.2's bug class again.** **18 of 369 tables (4.9%)** sit glued to a non-blank preceding line — headings, and real paragraphs too (`docs/cycle-29.1-num-ctx-hotfix.md:37`, `docs/backlog.md:2332`). Stated precisely, because 59.2 got a severity wrong in exactly this spot: since this branch pushes **directly** onto `segments` rather than assigning to the pending slot, omitting the flush **reorders** (the pending block lands after the table) rather than **deletes**. Same mandatory fix, different consequence than blockquote's.
+
+Body termination needs no guard: **0 prose lines** are absorbed across all 369 tables, because every real row starts with a pipe and no pipe-bearing prose line sits adjacent to a table. Largest body measured: 104 rows.
+
+#### Phase A — the table branch
+
+Placement: **the first arm of the non-fence chain, above `hrMatch`.** Measured: no table header line in the corpus matches any other arm (`hrMatch`/`bqMatch`/`h3`/`h4`/`ulMatch`/`olMatch` all reject a line starting `|`), so the position is chosen for legibility, not necessity — this is the only branch that consumes more than one line, and reading it first makes that obvious.
+
+Helper, declared **after** `const escaped = escapeHtml(raw);` alongside `_depth`. It deliberately uses `.split().join()` and never `.replace()`, so it cannot trip DoD criterion 7's escape-first structural guard regardless of where an implementer hoists it:
+
+```js
+function _cells(row) {
+  let s = row.trim();
+  if (s.charAt(0) === '|') s = s.slice(1);
+  if (s.slice(-1) === '|' && s.slice(-2) !== '\\|') s = s.slice(0, -1);
+  return s.split(/(?<!\\)\|/).map(c => c.trim().split('\\|').join('|'));
+}
+```
+
+The lookbehind is safe here: Phase B's `_` italic rule already ships `(?<![\w`])` in this same function, so the construct is proven on this surface.
+
+The branch itself. `tblDelim` and `isTable` are computed beside the existing `hrMatch`/`bqMatch` consts, and **the branch is the first arm of the existing `else if` chain — the `} else if (hrMatch) {` seam below is part of the specification, not an abbreviation.**
+
+**Cold review #6 (§9.11) found the first draft of this block ambiguous, and the ambiguity was invisible to all 68 tests.** It printed a bare `if (isTable) { … }` with no continuation, which admits a reading where the branch is a *standalone* statement above an untouched `if (hrMatch)`. In that reading control falls through after the table is consumed, `line` is still the **header** row, it matches no other arm, and it lands in the paragraph fallback. Measured output on `"| a | b |\n|---|---|\n| 1 | 2 |\nnext paragraph here"`:
+
+```
+…</table></div><p>| a | b | next paragraph here</p>
+```
+
+— the raw header row merged into the following paragraph, on every table in the cockpit. That variant passes **11/11** new cases and **57/57** existing ones, because every §4.2 assertion is a `contains` check and none forbids a stray header. Hence the seam is printed literally below, and case 1 gains a `must_not_contain`.
+
+```js
+const tblDelim = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
+const isTable = line.indexOf('|') !== -1
+             && lines[i + 1] !== undefined
+             && tblDelim.test(lines[i + 1]);
+if (isTable) {
+  // Flush unconditionally. This branch pushes straight onto `segments`, so a pending
+  // segment left in the slot is not pushed until end-of-loop and would land AFTER the
+  // table. Measured: 18 of 369 real tables are glued to a non-blank preceding line.
+  if (currentSegment) {
+    segments.push(currentSegment);
+    currentSegment = null;
+  }
+  const head = _cells(line);
+  const rows = [];
+  let j = i + 2;
+  while (j < lines.length && lines[j].indexOf('|') !== -1) {
+    rows.push(_cells(lines[j]));
+    j++;
+  }
+  segments.push({ type: 'table', head: head, rows: rows });
+  currentSegmentText = '';
+  i = j - 1;
+} else if (hrMatch) {
+  // the existing hr branch, unchanged -- and the whole existing chain below it
+```
+
+**The trailing `} else if (hrMatch) {` is load-bearing and must be written exactly so.** A standalone `if` with the old `if (hrMatch)` left intact below it is a different program, and one no test in §4.2 can see (§9.11 D1). An explicit `continue` at the end of the branch is an equally correct alternative; what is *not* acceptable is a block that specifies neither.
+
+`i = j - 1` is required, not defensive: the `for` loop's own `i++` then lands on the first unconsumed line. The same idiom Phase C already uses for `renderList`. **Omitting it is caught by exactly one assertion, and by accident** — case 7's `must_not_contain: ["---:"]`, which exists to test alignment markers, not advancement. §9.11 added a dedicated case so that coverage stops being incidental.
+
+#### Phase B — the one real refactor in this stage
+
+**This is the finding that makes the slice security-critical rather than mechanical, and it is not optional.** Phase B currently assumes every non-`fence`/non-`hr` segment carries a `.text` **string** (`let text = segment.text;`). A table segment carries `head`/`rows` **arrays** instead, so it would read `undefined` and the stage would ship broken.
+
+The fix is to extract Phase B's existing per-segment body — already a self-contained text→text transform — into a named function, unchanged, and dispatch to it:
+
+```js
+const processedSegments = segments.map(segment => {
+  if (segment.type === 'fence' || segment.type === 'hr') {
+    return segment;
+  }
+  if (segment.type === 'table') {
+    return { type: 'table',
+             head: segment.head.map(inlineFormat),
+             rows: segment.rows.map(r => r.map(inlineFormat)) };
+  }
+  return { ...segment, text: inlineFormat(segment.text) };
+});
+```
+
+**Why this is safe, stated explicitly because it touches 59.1's security-critical mechanism:** `shelf` and `key` are currently declared *inside* the map callback, i.e. already per-segment. Moving them into `inlineFormat` makes them per-**call**, which for a table is per-**cell**. That is strictly *more* isolation than the shipped code has, not less, and it narrows the one bounded limitation 59.1's security review named (restore matches shield tokens by pattern rather than by binding to their origin call) from a whole segment to a single cell. The extraction must be verbatim — no rule reordered, no regex touched.
+
+#### Phase C — the table branch
+
+```js
+} else if (segment.type === 'table') {
+  let html = '<div class="tablewrap"><table><thead><tr>';
+  for (let c = 0; c < segment.head.length; c++) {
+    html += '<th>' + segment.head[c] + '</th>';
+  }
+  html += '</tr></thead><tbody>';
+  for (let r = 0; r < segment.rows.length; r++) {
+    html += '<tr>';
+    for (let c = 0; c < segment.head.length; c++) {
+      html += '<td>' + (segment.rows[r][c] === undefined ? '' : segment.rows[r][c]) + '</td>';
+    }
+    html += '</tr>';
+  }
+  result += html + '</tbody></table></div>';
+}
+```
+
+**Column count is clamped to the header's, deliberately.** A short row is padded with empty cells, a long row is truncated. Measured cost: **3 rows in 171 files** lose trailing content, all of them genuine unescaped-pipe typos in the source that GitHub renders wrong too. The alternative — emitting ragged rows — produces a visibly broken table on every one of those 3 instead of a slightly lossy but rectangular one, so this is the better failure mode, not merely the easier one.
+
+#### CSS (ships with this stage, per the §3.5 rule)
+
+```css
+  .answer .tablewrap { overflow-x: auto; margin: 0 0 11px; }
+  .answer table { border-collapse: collapse; font-size: 12px; }
+  .answer th, .answer td { border: 1px solid var(--edge-2); padding: 4px 8px;
+                           text-align: left; vertical-align: top; }
+  .answer th { color: var(--ink-2); font-weight: 600; }
+```
+
+`--edge-2` and `--ink-2` are already confirmed defined in both themes (§3.5), so no new tokens. The wrapper — not the `<table>` — carries `overflow-x`, which is what keeps a wide table scrolling inside its own box instead of widening the page.
+
+#### Dispatch seams (chunk order)
+
+Unlike 59.2, **there is no zero-behaviour-change intermediate available here**: Phase A emitting `table` segments that Phase C cannot render would drop them silently, and Phase C alone has nothing to render. Phase B's refactor, however, *is* provably inert on its own. So:
+
+1. **Phase B extraction only** — `inlineFormat` extracted, table branch included but unreachable. Verifiable as a 0-diff corpus change, exactly like 59.2's Phase C step.
+2. **Phase A + Phase C together**, in one dispatch. They must land in the same commit.
+3. **CSS.**
+4. **Tests** (§4.2).
+
+Chunk 2 is the security-critical one and gets a subagent cold review in addition to cloud-inline, per the dev-workflow skill.
 
 ### 3.5 CSS
 
@@ -548,7 +687,109 @@ Each stage adds cases to the same file, in the same table-driven `(label, js_inp
   ```
 
   **Which wrong implementation each of the discriminating cases kills** (all verified by execution, §9.8b): the two exact-structure cases kill `flat` (depth captured then ignored — D7 unfixed), `sibling` (sub-list as a sibling of `<li>`, invalid HTML) **and** `reopen` (close-and-reopen instead of resume); the two blockquote-survival cases kill `no-bq-flush` (silent deletion of the preceding block); the dedent case kills `crash` (TypeError on real content); the three hr cases close the delimiter-leak gap an assertion-free version left open. Note the exception path needs no harness change — `check()` has no try/catch, so a throw exits node non-zero and the existing `assert result.returncode == 0` fires; the message is an opaque stack trace, so one line of `try/catch` in the harness is worth adding, but detection already works.
-- **59.3:** full table; table with alignment markers; a paragraph containing a pipe that is *not* a table; a table with a missing delimiter row (stays paragraphs); table cell containing bold and inline code.
+- **59.3** (converted from five English labels to literal tuples by cold review #5, §9.10; every input below is either drawn from the real corpus or built to kill a specific wrong implementation named in the matrix that follows):
+
+  **Two escaping rules before transcribing these, because 59.2's only real defects were in this exact translation step.** (a) The harness interpolates `js_input` **raw** into a JavaScript string, so a newline is written `\\n` in the Python source — as every existing case already does. (b) To deliver a literal **backslash-pipe** to the renderer, the Python source needs **four** backslashes: Python `"\\\\|"` → JS source `\\|` → JS string value `\|`. Writing `"\\|"` silently delivers a bare `|` and turns case 2 into a tautology — the same silent-tautology failure §9.8c caught in 59.2's row 4.
+
+  ```python
+  ("59.3 full table, exact structure, header not also emitted as prose",
+   "| a | b |\\n|---|---|\\n| 1 | 2 |",
+   ["<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>"],
+   ["<p>| a | b |"]),
+
+  ("59.3 escaped pipe stays inside one cell",
+   "| t | d |\\n|---|---|\\n| `str \\\\| None` | x |",
+   ["<td><code>str | None</code></td>", "<td>x</td>"],
+   []),
+
+  ("59.3 a paragraph containing a pipe is not a table",
+   "a | b is a pipe",
+   ["<p>a | b is a pipe</p>"],
+   ["<table"]),
+
+  ("59.3 pipe rows with no delimiter row stay paragraphs",
+   "| a | b |\\n| 1 | 2 |",
+   ["<p>"],
+   ["<table"]),
+
+  ("59.3 heading immediately above a table survives, in order",
+   "## Note\\n| a | b |\\n|---|---|\\n| 1 | 2 |",
+   ['<h3>Note</h3><div class="tablewrap">'],
+   []),
+
+  ("59.3 paragraph immediately above a table survives, in order",
+   "some text\\n| a | b |\\n|---|---|\\n| 1 | 2 |",
+   ['<p>some text</p><div class="tablewrap">'],
+   []),
+
+  ("59.3 alignment markers do not break the delimiter match",
+   "| a | b |\\n|---|---:|\\n| 1 | 2 |",
+   ["<table>"],
+   ["---:"]),
+
+  ("59.3 cells go through the inline phase",
+   "| a | b |\\n|---|---|\\n| **x** | `y` |",
+   ["<td><strong>x</strong></td>", "<td><code>y</code></td>"],
+   []),
+
+  ("59.3 table cell XSS renders inert",
+   "| a | b |\\n|---|---|\\n| <img src=x onerror=alert(1)> | y |",
+   ["&lt;img"],
+   ["<img "]),
+
+  ("59.3 a bare rule after a pipe line stays an hr",
+   "a | b\\n---",
+   ["<p>a | b</p><hr>"],
+   ["<table"]),
+
+  ("59.3 a short row is padded to the header width",
+   "| a | b |\\n|---|---|\\n| 1 |",
+   ["<td>1</td><td></td>"],
+   []),
+
+  ("59.3 prose on the line after a table is not absorbed as a row",
+   "| a | b |\\n|---|---|\\n| 1 | 2 |\\nnext paragraph here",
+   ["<p>next paragraph here</p>"],
+   ["<td>next paragraph here</td>"]),
+
+  ("59.3 header cells go through the inline phase too",
+   "| **a** | b |\\n|---|---|\\n| 1 | 2 |",
+   ["<th><strong>a</strong></th>"],
+   ["<th>**a**</th>"]),
+
+  ("59.3 the consumed delimiter row never reappears in the output",
+   "| a | b |\\n|---|---|\\n| 1 | 2 |",
+   ["<tbody><tr><td>1</td><td>2</td></tr></tbody>"],
+   ["|---|"]),
+  ```
+
+  **Cases 12-14 were added by cold review #6 (§9.11) and verified in §9.12** — each passes the candidate *and* kills the variant it was written for (`blank-term`, `head-raw`, `no-advance` respectively), as does case 1's new `must_not_contain` against `standalone-if`. All fourteen cases in this list are now confirmed non-decorative by execution.
+
+  **Which wrong implementation each case kills** (the 59.2 convention — a case that kills nothing is decoration):
+
+  | Wrong implementation | Killed by |
+  |---|---|
+  | `naive-split` — splits on every `\|`, ignoring `\\\|` | case 2 only. Under it the row yields three cells, clamps to two, and **neither** asserted substring appears |
+  | `no-flush` — omits the unconditional flush | cases 5 and 6. The preceding block still renders, but *after* the table, so the ordering assertion fails while a contains-only check would pass |
+  | `loose-delim` — delimiter regex accepts `---` with no pipes | case 10. This is the only case that separates a pipe-requiring regex from the hr branch |
+  | `no-lookahead` — treats any pipe-bearing line as a table | cases 3, 4 **and 10** |
+  | `text-only-phaseB` — Phase B left unrefactored | cases 1, 2, 5, 6, 7, 8, 9, 11 — it **throws**, because `segment.text` is `undefined` on a table segment |
+  | `ragged` — column count not clamped to the header | case 11 covers the short-row half only |
+
+  **Three more rows, added by cold review #6 (§9.11) — and these are the dangerous ones, because each was measured passing all 68 cases the stage had at the time:**
+
+  | Wrong implementation | Killed by |
+  |---|---|
+  | `standalone-if` — the Phase A branch written as a standalone `if` above an untouched `if (hrMatch)`, so control falls through and the header line reaches the paragraph fallback | case 1's new `must_not_contain` |
+  | `blank-term` — body loop terminates on a blank line (`lines[j].trim() !== ''`) instead of on pipe-presence, absorbing the following paragraph as a row | case 12 |
+  | `head-raw` — `head: segment.head` instead of `head: segment.head.map(inlineFormat)`, so header cells skip the inline phase | case 13 |
+  | `no-advance` — `i = j - 1` omitted | case 14 (previously case 7, by accident) |
+
+  **All six original rows were built and run (§9.10); the four above were built and run in §9.11.** Two of the original rows were corrected by that first run, in the direction of the cases being stronger than predicted: `no-lookahead` also fails 10, and `text-only-phaseB` throws outright and takes 8 cases with it.
+
+  **The finding that justifies this whole table: all ten wrong implementations break *zero* of the 57 existing cases, and three of them broke zero of the eleven new ones either.** The shipped suite provides no protection against any of these defects; the first eleven cases missed three. `blank-term` is the sharpest — §3 argues body termination needs no *guard* because the corpus absorbs no prose, and the first draft of §4.2 then treated that as if it argued no *test* was needed. A corpus measurement about frequency is not a substitute for a case about behaviour.
+
+  **Named gap, not silently omitted:** no case pins the **long**-row truncation half of the clamp. The corpus contains exactly 3 such rows and all 3 are source typos, so a synthetic case would be asserting on behaviour no real document exercises. Recorded here rather than invented, per §9.8b's rule against manufacturing a case to fill a matrix cell.
 
 ### 4.3 Security cases are re-run, not assumed
 
@@ -623,6 +864,52 @@ Why it beats what was lost: it is **version-controlled**, so the diff is reprodu
 **The instrument does not exist yet, and the tool an earlier revision named cannot do the job (§9.8c F5).** `scripts/markdown_corpus_frequency.py` has **zero rendering capability** — it counts construct frequencies; a `--paths` argument there would give reproducible *counts*, not an old-vs-new render diff. No differ exists anywhere in `scripts/` (the `cockpit_markdown_live_test*.py` files are Playwright live tests). Build it as **its own dispatch chunk** (chunk 4 in §3's seam list): a small Node script that extracts the renderer from a given `cockpit.html` revision, renders a file list through both the `git show` old version and the working-tree new one, and reports per-document diffs plus the two assertions above. It is ~20 lines. Given it is the **only** gate that catches the missing-`stack.length > 1` variant, it is not optional.
 
 Also log the corpus disappearance in `docs/backlog.md`: a cycle whose scope rests on a measurement is a cycle that needed its corpus snapshotted, and that lesson outlives this stage.
+
+**Stage 59.3 addendum (cold review #5, §9.10) — the population widens and the assertions become table-specific.** 59.2 swept the **140** files from `git ls-files 'docs/*.md' 'docs/**/*.md' README.md CLAUDE.md`. Stage 59.3 sweeps **all 171** from `git ls-files '*.md'`, because the 31 extra files (`scripts/**/README.md`, `.claude/skills/**/SKILL.md`, `TEST_TARGETS.md`) are unusually table-dense — the skill docs alone are most of this cycle's own prose about tables. Still entirely version-controlled, so the reproducibility argument above is unchanged.
+
+Pinned measurements at `db15f52`, all re-derivable by the same harness:
+
+| Quantity | Value |
+|---|---|
+| files swept | 171 |
+| non-fence lines | 50,954 |
+| pipe-bearing lines | 3,432 |
+| tables detected | **369** |
+| body rows matching header width (after `\|`-aware split) | 2,559 |
+| rows still mismatched | 3 (all genuine source typos) |
+| tables containing `\|` | 19 (5.1%), across 31 rows |
+| tables glued to a non-blank preceding line | 18 (4.9%) |
+| delimiter rows using an alignment marker | 17 |
+
+The stage passes criterion 4 when, over those 171 files:
+
+1. **Zero exceptions** on any document (the assertion that turned 59.2's F3 from hypothesis into four throwing documents).
+2. **The table count matches a count re-derived from the same commit**, never a number copied from this document. A *drop* means detection regressed; a *rise* means the delimiter regex loosened and is claiming content that is not a table — both are failures, so this is an equality check, not a floor.
+
+   **An absolute number cannot be used here, and the first draft of this criterion got that wrong.** It read "exactly 369." Running it found **371** — and the two extra tables were the ones added to *this file*, in §4.2's discrimination matrix and the pinned-measurements table above, by the very review that wrote the criterion. The corpus is `git ls-files '*.md'`, which **contains this pitch**, so the criterion is self-referential: editing the doc moves the number it asserts. Confirmed exactly — the cycle doc holds 3 tables at `db15f52` and 5 in the working tree. Compute the expected count at the commit under test (`git stash` the change, run the detector, restore) rather than trusting any figure written here.
+3. For every rendered table, `<td>` count equals `rows × head.length` and `<th>` count equals `head.length`. This is what catches a ragged implementation; **note that tag-count balance alone is useless here for the same reason §9.8b found it useless for lists** — a ragged table is still perfectly balanced on open/close tags.
+4. The two-character sequence `\|` **never survives inside a `<td>` or `<th>`, ignoring any `<code>` span nested within that cell**. Its presence outside a code span means the splitter leaked a backslash into a cell.
+
+   **This assertion has now been wrong twice, in two different ways, and both were found only by running it.** The first draft read "never survives into any output" — measured, **98** occurrences legitimately survive across 12 documents, every one inside a `<pre><code>` or inline `<code>` span where preserving the backslash is *required*, since unescaping pipes in code would corrupt code samples. Narrowing it to `<td>`/`<th>` then looked correct and still is not: cold review #6 measured **one** surviving cell-hit across the corpus, and it is **§4.2's own discrimination matrix in this file** — the `naive-split` row, whose cell contains an inline `<code>` span holding `\|`. Exactly the case the narrowing's own rationale already argued must be exempt; the narrowing simply did not follow the rationale into a nested span.
+
+   Two failure modes compounding, both worth naming. It is the same **false-alarm** shape criterion 7 documents — an assertion whose message would claim a splitter leak while the code is correct, costing a review round-trip. And it is the same **self-referential corpus** trap as assertion 2: the population is `git ls-files '*.md'`, which contains this pitch, so writing a discrimination matrix about escaped pipes created the counterexample to the criterion in the adjacent bullet. Prefer excluding nested `<code>`; if that proves fiddly, fall back to assertion 2's shape and re-derive the expected non-zero count at the commit under test.
+5. Every `<table>` is wrapped in a `.tablewrap` element — the assertion behind the "page body never scrolls sideways" rule, which nothing else checks.
+6. The diff against the pre-stage renderer is human-read on the 19 escaped-pipe documents and the 18 glued-header documents specifically, not on a sample.
+
+**Four things this sweep provably cannot do, named rather than discovered later.** It is blind to **XSS** — no repo document contains an adversarial payload, so §4.3's cases remain the only escape check. It is blind to the **long-row truncation** half of the column clamp, since only 3 rows in 171 files exercise it and all 3 are typos. It cannot validate the **alignment decision**, because a renderer that ignores `---:` and one that honours it produce identical output on every assertion above — that gap is covered by §4.2's case 7 and the deliberate-stop note in §3, not here.
+
+**And fourth, the one that changes how every frequency figure in this cycle should be read (§9.11 D5): this corpus is not this renderer's input population.** `renderMarkdown` renders **model output** into the cockpit. These 171 files are *hand-written repo markdown*. §1.3's original 99-document corpus genuinely was stored model output; when it vanished, criterion 4 substituted the repo docs as "a stronger instrument" on reproducibility and construct-density grounds — both true, and neither is a claim that the distribution is the same. It is not, and two of this stage's design decisions lean on it:
+
+- *"body termination needs no guard"* — a model emits a table and then keeps talking far more readily than a hand-edited document does. This is precisely where `blank-term` hid (§4.2), so the population gap has already cost one real miss.
+- *"the delimiter row does not false-positive at any strictness"* — measured on prose written by a human who knows markdown.
+
+The mandated edge pipes also **reject** two GFM-valid forms this corpus contains zero of and a model plausibly emits: `|---|---` (no trailing pipe) and a pipe-less delimiter (`a | b` over `--- | ---`). That is the stated trade, not a defect — but it is a trade whose cost is unmeasured. **Restate these as "measured on repo prose; model output not sampled," and treat "empirically unfounded" as stronger than the evidence supports.** Sampling real cockpit output for tables is the honest follow-up and is not part of this stage.
+
+**PROMOTED 2026-09-29 → `scripts/probes/probe_cockpit_render_corpus.py`.** 59.2 ran its only runtime-throw gate from a scratch harness that no longer exists — the "corpus needed snapshotting" lesson repeating one level up, on the tool instead of the data — so this stage made promotion a precondition rather than a follow-up. The probe takes `--base <rev>`, renders every `git ls-files '*.md'` file through both the base revision's `renderMarkdown` and the working tree's, and prints a JSON verdict carrying all of criterion 4's assertions plus 59.2's `</li><ul>` nesting check. It exits non-zero when any assertion fails.
+
+**It deliberately pins no counts.** Every figure is re-derived per run, because the corpus includes *this pitch* — the trap that produced two wrong DoD assertions already (assertions 2 and 4). Compare old-vs-new at the commit under test; never against a number remembered from this document.
+
+**Executed and validated (§9.12).** Against an unmodified `cockpit.html` it reports 171 files / 0 changed / 0 exceptions — which is also precisely what a dead probe would print, so that run alone is not evidence. The positive control is `--base db15f52^` (the renderer before Stage 59.2 landed): **143 changed / 28 identical**, confirming it detects real differences. Run that control whenever the probe's verdict is going to be load-bearing.
 5. Any new element has CSS in both themes.
 6. `node --check` passes on the cockpit's inline script blocks (the Cycle 55 wiring lesson). **Not to be read as protection (§9.8b):** all six implementations built during that review — including the one that throws a `TypeError` on real stored content — pass `node --check`. It is a syntax gate; the node-executed `CASES` harness is strictly stronger, and criterion 4's zero-exceptions sweep is what actually catches a runtime throw.
 7. The escape-first structural guard test still passes — **and note this criterion can fail a genuinely correct implementation (§9.8b F5).** `test_render_markdown_escapes_before_any_replace` compares the first textual occurrence of `escapeHtml(` against the first `.replace(` anywhere in the extracted function. A leading-whitespace helper written with `.replace()` and declared above `const escaped = escapeHtml(raw);` is functionally identical and equally safe, yet trips an assertion whose message claims "this is the invariant the whole function's safety depends on" — a false security alarm costing a full review round-trip. §3's Phase A block therefore specifies both mitigations (declare the helper *after* that line, and use `.match()`).
@@ -788,8 +1075,86 @@ Per `CLAUDE.md`: each stage's cold review comes from an independent context (a s
 
 - **59.1 — SETTLED by §9.4, §9.5, §9.6.** Two independent passes on the concrete code, zero surviving counterexamples on correctness; one real performance regression found and fixed. Remaining open item before handoff: none — §4.2's 18 cases are already literal tuples, verified against the actual pitch-doc code twice. Ready to build.
 - **59.2 — SETTLED by §9.8, §9.8b and §9.8c.** Three passes. The second executed rather than read and found two of the first's corrections defective; the third executed against the corrected plan and found two more blockers the second had *introduced* — including a chunk order that would have committed silent content destruction while green on every named gate. The mechanism is now verified under a 40,000-case fuzz plus the full corpus, Phase A/B/C are literal code blocks, §4.2 holds 17 literal tuples with a published discrimination matrix, the dispatch order is measured as zero-behaviour-change at each step, and DoD 4 is rewritten around the 140 tracked repo markdown files with its instrument named as its own chunk. Remaining open item before handoff: none. **Ready to build** — dispatch per §3's chunk seams, Phase C first.
-- **59.3 — the delimiter-row detection.** Does a pipe-containing sentence ever false-positive as a table in the real corpus? Re-run against real data, do not reason about it.
+- **59.3 — the delimiter-row detection. ANSWERED by §9.10, and the answer is no.** Three delimiter regexes at different strictness levels each detect exactly 369 tables across 171 files, with zero disagreement — no pipe-bearing sentence in the corpus is followed by anything delimiter-shaped. The worry this bullet existed to test is empirically unfounded; the review that ran it found two *different* defects instead (escaped pipes, and Phase B's `.text` assumption). Left here rather than deleted because the instruction — *re-run against real data, do not reason about it* — is what produced both real findings, and a prediction that turned out wrong is worth keeping next to what actually showed up.
 - **Every stage — re-verify stage independence against the code as it will actually exist after the prior stage lands**, not against this pitch's description of it. Stage 59's own review shows why: a claim can be true of the design in isolation and false once it meets what the code already does elsewhere.
+
+### 9.10 — Stage 59.3, execution-based, same session (2026-09-29)
+
+Run against the real `renderMarkdown` at `db15f52` (Phase A extracted from `cockpit.html:1926`, including its live fence state machine) and all **171** tracked markdown files. Deliberately **one** pass, not three: 59.2's first two reviews were spent discovering things this stage now starts from.
+
+**The question §9.9 posed is settled negative.** Three delimiter-regex strictness levels — edge-pipes-mandatory/3+ dashes, GFM-loose, and a reckless `/^[\s:|-]*-[\s:|-]*$/` — all detect **exactly 369** tables, zero disagreement, across 3,432 pipe-bearing lines. The pitch's defensive framing around false positives was unnecessary. The refinement that *did* come out of it: **the required pipes are load-bearing, the dash count is not**, so the shipped regex mandates edge pipes and stays permissive on dashes.
+
+**Two real defects found, both in territory the pitch did not cover:**
+
+1. **Escaped pipes (`\|`) — 19 of 369 tables, 31 rows.** The pitch specified cells without specifying how to split them. A naive `split('|')` emits extra `<td>`s and leaks a backslash; a `(?<!\\)\|` split plus `\|`→`|` unescaping resolves 31 of the 34 corpus width mismatches (2,559 rows then match their header), with 3 survivors that are genuine source typos GitHub also renders wrong. Verified by running the splitter against the real rows, not by reading it.
+2. **Phase B assumes `.text` is a string** (`let text = segment.text;`). A table segment carries `head`/`rows` arrays, so the stage as pitched would have shipped reading `undefined`. This is what reclassifies the slice from mechanical to **security-critical**: the fix extracts 59.1's shield/shelf body into `inlineFormat`, which moves `shelf`/`key` from per-segment to per-**cell** — strictly more isolation, and it narrows the one bounded limitation 59.1's security review named.
+
+**One bug class confirmed present and specified against:** the flush. 18 of 369 tables are glued to a non-blank preceding line, including real paragraphs. Severity stated precisely, since 59.2 got exactly this wrong for blockquote — this branch pushes directly onto `segments`, so omitting the flush **reorders** rather than **deletes**.
+
+**Measured clean, so no guard is specified:** body termination (0 prose lines absorbed across 369 tables), and the hr/delimiter collision (0 pipe-bearing lines in the corpus are followed by a bare `---`, though the mandatory edge pipes close it as a mechanism regardless).
+
+**The §3 code blocks were then built and executed, not left as prose.** A Node harness extracts the real `escapeHtml` + `renderMarkdown` from `cockpit.html` and applies §3's changes by anchored replacement with a `count === 1` assert per anchor, producing a candidate plus six wrong variants from the same generator — so a variant differs from the candidate in exactly one named way and nothing else.
+
+| Gate | Result |
+|---|---|
+| `node --check` on the candidate | clean |
+| §4.2's eleven new cases | **11/11** |
+| the 57 existing cases | **57/57** (and 57/57 on the unmodified baseline, as a control) |
+| corpus sweep, 171 files | **0 exceptions**, 0 tables outside a `.tablewrap`, 0 non-rectangular tables, 98 documents changed / 73 identical |
+| six wrong variants, existing suite | **0 of 57 broken by any of them** |
+
+**The discrimination matrix ran, and its headline is not about the candidate.** Every one of `naive-split`, `no-flush`, `loose-delim`, `no-lookahead`, `text-only-phaseB` and `ragged` is killed by at least one new case, and **every one of them passes all 57 existing cases**. 59.2 found four of five wrong implementations surviving a blessed suite; 59.3 finds six of six. The existing suite is not a safety net for this stage in any degree.
+
+**Three defects found — all three in artifacts this same review had written an hour earlier, none in the candidate code.** Worth stating plainly, because it is the cleanest available evidence for why execution outranks re-reading regardless of authorship:
+
+1. **DoD assertion 4 was wrong and would have failed a correct implementation.** "`\|` never survives into any output" — measured, 98 occurrences legitimately survive, all inside code spans where the backslash *must* be preserved. Zero survive inside a cell. Narrowed to `<td>`/`<th>`.
+2. **DoD assertion 2 was wrong and is self-referential.** "Exactly 369 tables" measured **371**, and the two extra were the tables this review added to *this file* (§4.2's matrix and the pinned-measurements table). Confirmed exactly: 3 tables in the cycle doc at `db15f52`, 5 in the working tree. The corpus is `git ls-files '*.md'`, which includes the pitch — so the count must be re-derived at the commit under test, never copied from this doc.
+3. **Two matrix predictions were understated**, both in the safe direction (`no-lookahead` also kills case 10; `text-only-phaseB` throws and takes 8 cases). Corrected in §4.2.
+
+A fourth, non-defect worth recording as a method note: the first regression run reported **13 of 57 failing**, and the instrument was broken, not the candidate. The extraction read `CASES` with `ast.literal_eval`, which leaves `\n` as two characters, while the real harness interpolates `js_input` raw inside double quotes and lets **JavaScript** parse the escapes. Adding that one step returned 57/57 on both candidate and baseline. Per [[feedback_validate_the_instrument_before_diagnosing]] — a detailed, self-consistent failure list is more dangerous than a null result, and this one named thirteen real test labels.
+
+**Remaining precondition before build: none in the plan; one in the tooling.** The corpus differ still runs from a scratch harness and must be promoted to `scripts/probes/` as its own dispatch chunk, per criterion 4. The §3 code blocks are now executed against the real renderer, the real existing suite and the real corpus, so **the plan itself is ready to build** — with the standing caveat that the code shipped must come from local under the 7-step gate, and this candidate is a reference for review, never a diff to transcribe.
+
+### 9.11 — Stage 59.3, independent subagent, execution-based (2026-09-29)
+
+Run in a separate context, explicitly forbidden from reading or reusing §9.10's harness — it built its own instrument from `cockpit.html` and pulled the eleven cases out of §4.2's own code block rather than retyping them. Five defects, three of them blockers, **every one in the plan rather than in the candidate code**, and four of the five in material §9.10 had written hours earlier.
+
+**D1 (blocker) — §3's Phase A block did not specify its own control flow.** It printed a bare `if (isTable) { … }` with no seam, admitting a reading where the branch is standalone above an untouched `if (hrMatch)`. Independently reproduced here: that variant emits `<p>| a | b | next paragraph here</p>` — the raw header merged into the following paragraph — and passes **11/11 new and 57/57 existing**. Fixed by printing the `} else if (hrMatch) {` seam literally and adding a `must_not_contain` to case 1.
+
+**D2 (blocker) — two further wrong implementations passed all 68 cases.** Reproduced here from the same generator: `blank-term` (body terminates on a blank line, absorbing the next paragraph as a row) and `head-raw` (header cells skip the inline phase) are both 11/11 and 57/57. A third, `no-advance`, was killed by exactly one assertion and by accident — case 7's alignment-marker `must_not_contain`. Cases 12-14 and four matrix rows added.
+
+**D3 (blocker) — DoD assertion 4 still fails a correct implementation, after §9.10 narrowed it for that exact reason.** One cell-level survivor exists corpus-wide and it is §4.2's own `naive-split` matrix row, whose cell holds an inline `<code>` span containing `\|`. The narrowing to `<td>`/`<th>` did not follow its own rationale into a nested code span. Third consecutive wrong assertion on this one criterion.
+
+**D4 — §3's alignment measurement was wrong: 17 → 25** (4.6% → ~6.8%), all right-align. §9.10 summed a `uniq -c | head -8` listing by eye while 16 distinct forms exist. Re-derived two independent ways.
+
+**D5 — the 171-file corpus is not this renderer's input population**, and no frequency claim in §9.10 says so. See criterion 4's fourth bullet. `blank-term` hiding in exactly the gap this predicts is the evidence, not the hypothesis.
+
+**Verified correct and reproduced independently:** all six original variants pass 57/57; the candidate is 11/11 and 57/57; every original matrix row is exact, including both §9.10 corrections; no case among the first eleven is decoration; 0 exceptions across 171 files with 98 changed / 73 identical reproducing exactly; `badRect` and `unwrapped` both 0; the escape-first structural guard (DoD 7) passes; `--edge-2`/`--ink-2` exist in both themes; the escaped-pipe figures (19 tables / 31 rows / 34 naive mismatches / 31 resolved / the same 3 named typos) reproduce exactly; 18 glued tables exact; 0 pipe-bearing lines followed by a bare `---`. **No catastrophic backtracking**: worst of 9 adversarial inputs up to 200K chars is **0.82 ms**, `_cells` linear at 4.96 ms on 50K cells. One bonus finding: `.tablewrap` alone is sufficient for the no-horizontal-scroll rule here, because `.thread` is a column flex container and `.turn` has a definite `max-width`, so the Cycle 48/74 `min-width:0` flex-clipping failure mode does not apply.
+
+**Could not reproduce, recorded rather than downgraded:** the table count. An independent fence-aware detector gives **368** at `db15f52` and 371/372 in the working tree against §9.10's 369 — ~0.3% instrument divergence, neither confirming nor refuting. Nothing rests on it, since assertion 2 now mandates re-derivation at the commit under test.
+
+### 9.12 — Stage 59.3, the blocked verifications, completed (2026-09-29)
+
+§9.11's outstanding items were blocked mid-review by an environment safety classifier that refused all script execution — for the subagent, then independently for this session. Re-run after switching the session out of auto mode into manual. All three now measured.
+
+**Cases 12-14 and case 1's new guard: verified, and verified the right way round.** Each is required to pass the candidate *and* fail the variant it was written to kill, so a case that passes everything is reported as decoration rather than as a pass:
+
+```
+OK  case 1   header not also emitted as prose    candidate pass   standalone-if killed
+OK  case 12  prose after a table not absorbed    candidate pass   blank-term    killed
+OK  case 13  header cells get the inline phase   candidate pass   head-raw      killed
+OK  case 14  consumed delimiter never reappears  candidate pass   no-advance    killed
+```
+
+**Escape battery: 16/16 inert, 0 escapes — and the detector was itself validated before that result was accepted.** Payloads: raw tags in a body cell and a header cell, `</td><td onclick=>` and `</table></div>` breakouts, attribute breakout through the link rule in both quote styles, `javascript:` scheme, a cell in a table following a blockquote, entity re-injection, a tag inside an inline-code cell, `\|` adjacent to a tag, delimiter forgery through the pre-escaped `&gt;`, nested table markers, a list marker and a fence marker inside a cell.
+
+**The first run of that battery reported 12 escapes, and all 12 were the detector's fault.** It scanned the whole output string for an event-handler pattern and matched `onerror=` inside the inert escaped text `&lt;img src=x onerror=alert(1)&gt;`. Under escape-first a payload's own `<` is already an entity, so every *real* tag in the output is one the renderer emitted — the check must inspect tag markup only. **Third broken instrument in this cycle**, after the Python-side `CASES` read that skipped the harness's JS escape parsing (13 false failures, naming real test labels) and the head-truncated count (17 vs 25).
+
+**Negative control, run before trusting the clean result:** rebuild the same candidate with `escapeHtml` neutered to the identity function — the one change that breaks the escape-first invariant — and confirm the detector fires. It caught **4/4**, naming the `img` and `script` tags and the handler attributes. Only then is "16/16 inert" evidence rather than silence. **CLAUDE.md's mandatory security-critical review for this surface is now satisfied**, and §9.10's withdrawn clearance is restored on measurement rather than on argument.
+
+**Corpus differ promoted and validated.** `scripts/probes/probe_cockpit_render_corpus.py` runs clean. Its first run reported 171 files / 0 changed / 0 exceptions — which is also exactly what a dead probe prints, since `cockpit.html` is unmodified and old and new are the same file. Positive control against `db15f52^` (the renderer before Stage 59.2 landed) returns **143 changed / 28 identical**, proving it detects real differences. One real bug was found and fixed by reading before it ever ran: dynamic `import()` of a bare absolute path, which is not portable.
+
+**Verdict: the plan is ready to build.** No open blocker remains. The code shipped must still come from local under the 7-step gate — the candidate in §3 is a reference for review, never a diff to transcribe.
 
 ---
 

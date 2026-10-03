@@ -3888,7 +3888,6 @@ def test_mcp_kage_ask_audit_identity_source_server_bound(monkeypatch, tmp_path):
 def test_post_json_success_return(monkeypatch):
     """kage.http._post_json must parse and return the HTTP response body as JSON
     (moved off cli._post_json, retired Cycle 38 Phase 1 Step 4)."""
-    import urllib.request as _req
     expected = {"status": "ok", "value": 42}
 
     class _FakeResp:
@@ -3896,7 +3895,7 @@ def test_post_json_success_return(monkeypatch):
         def __exit__(self, *a): pass
         def read(self): return _json.dumps(expected).encode()
 
-    monkeypatch.setattr(_req, "urlopen", lambda req, timeout=120: _FakeResp())
+    monkeypatch.setattr(cli._http._OPENER, "open", lambda req, timeout=120: _FakeResp())
     result = cli._http._post_json("http://fake-host/api", {"key": "val"})
     assert result == expected
 

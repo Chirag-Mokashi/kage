@@ -1876,3 +1876,111 @@ def test_known_real_item_names():
     assert webapi._claude_slot("/Users/mokashi/.claude-pro") == "Claude Code-credentials-d1cbf149"
     assert webapi._claude_slot("/Users/mokashi/.claude-university") == "Claude Code-credentials-43017753"
     assert webapi._claude_slot("/Users/mokashi/.claude") == "Claude Code-credentials-42f967c7"
+
+
+def test_redact_survives_a_real_http_client_failure(monkeypatch):
+    # built from a REAL rejected header, not a written-out string: the previous test wrote a newline-free secret, a case that cannot occur, so it passed against broken code
+    import http.client
+    import socket
+    def _no_network(*a, **k):
+        raise AssertionError("the test attempted a network connection")
+    monkeypatch.setattr(socket, "create_connection", _no_network)
+    secret = "sk-ant-oat01-FAKE" + chr(10) + "accessToken=sk-ant-oat01-ALSO" + chr(10)
+    conn = http.client.HTTPSConnection("example.invalid")
+    conn.putrequest("GET", "/")
+    captured = None
+    try:
+        conn.putheader("Authorization", "Bearer " + secret)
+    except ValueError as exc:
+        captured = str(exc)
+    assert captured is not None
+    assert "sk-ant-oat01-FAKE" in captured
+    cleaned = webapi._redact(captured, secret)
+    assert "sk-ant-oat01-FAKE" not in cleaned
+    assert "sk-ant-oat01-ALSO" not in cleaned
+    assert "<redacted>" in cleaned
+
+
+def test_redact_removes_the_escaped_rendering():
+    # %r turns the newline that made the header invalid into two characters, so the raw secret never matches
+    secret = "AAAAAAAAAA" + chr(10) + "BBBBBBBBBB"
+    escaped = secret.encode("unicode_escape").decode("ascii")
+    assert secret not in escaped
+    cleaned = webapi._redact("value was " + escaped, secret)
+    assert "AAAAAAAAAA" not in cleaned
+    assert "BBBBBBBBBB" not in cleaned
+
+
+def test_redact_removes_one_line_of_a_multiline_secret():
+    # a message may carry only part of a multi-line credential
+    secret = "FIRSTLINE-AAAA" + chr(10) + "SECONDLINE-BBBB"
+    cleaned = webapi._redact("only this: SECONDLINE-BBBB here", secret)
+    assert "SECONDLINE-BBBB" not in cleaned
+    assert "<redacted>" in cleaned
+
+
+def test_usable_token_rejects_what_cannot_be_a_header():
+    # every specimen here is 8 or more characters, so it can only be rejected for its control character and not for its length
+    # http.client itself accepts a folded newline and a null byte; this guard is deliberately stricter, so those two cases matter most
+    for token in ["sk-ant-TOKEN" + chr(10) + "second-line", "sk-ant-TOKEN" + chr(10) + " X-Injected: yes", "sk-ant-TOKEN" + chr(13) + "second-line", "sk-ant-TOKEN" + chr(0) + "trailing", "sk-ant-TOKEN" + chr(127) + "trailing", "sk-ant-TOKEN" + chr(9) + "trailing", None, 5, b"bytes-that-are-long-enough", ["x"]]:
+        assert webapi._usable_token(token) is None
+    assert webapi._usable_token("") is None
+    assert webapi._usable_token("k") == "k"
+    assert webapi._usable_token("sk-ant-oat01-NORMAL") == "sk-ant-oat01-NORMAL"
+    assert webapi._usable_token("x" * 8192) == "x" * 8192
+    assert webapi._usable_token("x" * 8193) is None
+
+
+def test_redact_removes_an_escaped_non_ascii_secret():
+    # a one-line secret has no second line to catch it, so this is the case the escaped-form pass exists for
+    # latin-1 is what http.client encodes a header value as, so this is the rendering a real failure produces
+    secret = "sk-ant-oat01-caf" + chr(0xe9) + "-ABCDEFGH"
+    rendered = repr(secret.encode("latin-1"))
+    assert secret not in rendered
+    cleaned = webapi._redact("Invalid header value " + rendered, secret)
+    assert "ABCDEFGH" not in cleaned
+    assert "<redacted>" in cleaned
+
+
+def test_oauth_token_rejects_a_garbled_multiline_blob(monkeypatch):
+    # the non-JSON fallback is kept because a bare token is a real stored shape, but a multi-line blob carries refreshToken and mcpOAuth secrets and must not become a bearer
+    blob = "NOT-JSON" + chr(10) + "refreshToken=sk-ant-ort01-FAKE" + chr(10)
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: blob.encode())
+    assert webapi._claude_oauth_token() is None
+
+
+def test_oauth_token_keeps_the_legitimate_bare_token(monkeypatch):
+    # the fallback still has to work for the shape it exists for
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: b"sk-ant-oat01-BARE")
+    assert webapi._claude_oauth_token() == "sk-ant-oat01-BARE"
+
+
+def test_redact_leaves_the_diagnostic_readable_for_a_short_secret():
+    # a two-character value once turned "nodename nor servname" into "nodename n<redacted> servname", destroying the message this cycle exists to make readable
+    message = "urlopen error nodename nor servname provided"
+    for tiny in ["or", "e", "not", "provid"]:
+        assert webapi._redact(message, tiny) == message
+    assert webapi._redact(message + " sk-ant-oat01-REALKEY", "sk-ant-oat01-REALKEY") != message
+
+
+def test_gemini_token_with_a_folded_newline_is_refused(monkeypatch):
+    # http.client accepts a folded newline, so without this guard the injected header reaches googleapis
+    import json as _json
+    creds = {"access_token": "ya29.FAKE-TOKEN" + chr(10) + " X-Injected: yes", "expiry_date": 9999999999999}
+    monkeypatch.setattr(webapi.Path, "home", staticmethod(lambda: webapi.Path("/nonexistent-home")))
+    monkeypatch.setattr(webapi.json, "loads", lambda *a, **kw: creds)
+    monkeypatch.setattr(webapi.Path, "read_text", lambda self, *a, **kw: _json.dumps(creds))
+    monkeypatch.setattr(webapi.Path, "exists", lambda self: True)
+    token, reason = webapi._gemini_oauth_token()
+    assert token is None
+    assert "not a usable header value" in reason
+
+
+def test_openrouter_key_with_a_folded_newline_is_refused(monkeypatch):
+    # same guard on the third credential path, and this is the reachable shape: os.environ refuses a null byte outright, but accepts a newline
+    # a newline followed by a space is legal header folding, which http.client accepts, so the injected header would reach openrouter
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-FAKE" + chr(10) + " X-Injected: yes")
+    cfg = {"providers": {"openrouter": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
+    result = webapi.get_openrouter_usage(cfg)
+    assert result["available"] is False
+    assert "not a usable header value" in result["reason"]

@@ -719,8 +719,8 @@ S1 and S2 are shared by both forms, which is the §3.7 reasoning: one backend, t
 #### What the second S1b review found — 4 OPEN, decisions already taken
 
 Two independent subagent cold reviews, 2026-10-02/03. Everything below was re-verified by my
-own execution before being written here. **F1 is fixed, and OPEN-1 + OPEN-2 were fixed
-together on 2026-10-03 (see below). OPEN-3 and OPEN-4 remain.**
+own execution before being written here. **All four are now fixed — F1, then OPEN-1 + OPEN-2,
+then OPEN-3 + OPEN-4, all on 2026-10-03.**
 
 ```
 OPEN-1  _claude_slot is fail-OPEN, and its ponytail comment says the opposite.
@@ -765,6 +765,24 @@ OPEN-3  _redact fails on exactly the exception it exists for. http.client format
         hand-writes the exception string with a newline-FREE secret, a case that
         cannot occur. The fix and its test both need rewriting against a REAL
         http.client failure, not a prose-written specimen.
+        FIXED 2026-10-03, in two layers.
+        Root cause: a new _usable_token rejects any value carrying a control
+        character, so the claude token can no longer reach http.client's
+        rejection path at all. That is the real fix -- the credential never gets
+        near an exception message.
+        Defence in depth: _redact now also strips the unicode_escape rendering
+        and each line of a multi-line secret, longest form first.
+        The test is built by provoking a REAL ValueError from http.client with a
+        fabricated multi-line token, under a monkeypatched socket.create_connection
+        that raises if anything tries to connect. It asserts the secret IS in the
+        captured message before redacting, so it cannot pass vacuously.
+        NOT fixed, and bounded on purpose: the escaped-form pass matches the
+        latin-1 rendering http.client itself produces. A utf-8 rendering of a
+        non-ASCII secret is NOT matched. Measured, not assumed. Real tokens are
+        ASCII, and the ponytail comment names the ceiling.
+        FIXED TOO, after the mandatory security review raised it: gemini and
+        openrouter now route their credentials through _usable_token as well,
+        so all three paths carry the root-cause guard, not just the redaction.
 
 OPEN-4  _claude_oauth_token's `except (json.JSONDecodeError, TypeError): return raw`
         sends a whole garbled keychain blob -- refreshToken and third-party mcpOAuth
@@ -772,6 +790,11 @@ OPEN-4  _claude_oauth_token's `except (json.JSONDecodeError, TypeError): return 
         legitimate stored shape), but it COMPOSES with OPEN-3: the blob is multi-line,
         which triggers the exception, which writes the blob to disk unredacted.
         Not yet decided whether to drop the fallback or constrain it.
+        DECIDED AND FIXED 2026-10-03: constrain it, do not drop it. A bare
+        single-line token is a legitimate stored shape and dropping the fallback
+        would break it, so all four token-returning paths now go through
+        _usable_token. A garbled multi-line blob returns None and produces an
+        honest seam; a bare token still works. Both shapes are tested.
 ```
 
 **The vendor algorithm, recovered from the shipped binary** — this is rank-1 evidence and
@@ -811,6 +834,56 @@ and have `claude_seats` validation **reject a config_dir containing `~` with a c
 rather than expanding it — turning a silent "not logged in" into an actionable error.
 `test_equivalent_paths_produce_same_name` asserts the inverse invariant and must be re-pointed:
 two spellings must give two names.
+
+#### The OPEN-3/OPEN-4 security review — 3 findings, all acted on
+
+Mandatory subagent cold review of the credential change, 2026-10-03. It executed every attack
+rather than reading, installed a network guard that self-tested before each probe, and proved
+the new tests genuinely fail pre-fix by reverting a COPY of `src/` rather than the repo. Clean
+on: ten credential shapes against real `putheader` exceptions, `_redact` raising or going
+quadratic (0.30s on a 20k-line secret over 200KB), `_usable_token` bypass (it enumerated the
+seven `return` statements itself rather than trusting my list), and any pre-redaction leak to
+disk or response across seven end-to-end scenarios.
+
+```
+F1  MEDIUM, reachable. http.client's real validator is b'\n(?![ \t])|\r(?![ \t\n])'.
+    A FOLDED newline -- newline followed by space or tab -- is ACCEPTED, and so is a
+    NUL. Re-measured independently here; both confirmed reaching the outbound
+    request buffer. _usable_token happens to block them by being stricter, but
+    gemini and openrouter had no such guard, so a corrupted creds file or env var
+    injected a header with no diagnostic anywhere.
+    FIXED: both paths now validate. ALSO FIXED: the ponytail comment on
+    _usable_token claimed "a newline is the only thing http.client rejects",
+    which is measurably false in both directions -- the THIRD confidently-wrong
+    fail-safety comment this repo has produced, after arm_reaches_network's
+    "fail-closed" and orbit's "never crash the cockpit".
+
+F2  LOW/MEDIUM, reachable. The length floor applied only to the per-line forms, so
+    a short value redacted ordinary words out of the message:
+      secret "or" -> "urlopen err<redacted> nodename n<redacted> servname..."
+    Reachable by ordinary misconfiguration, and it lands in audit.jsonl. This is
+    the cycle's own goal inverted: the diagnostic becomes unreadable.
+    FIXED: the floor now applies to every form.
+
+F3  LOW. The per-line pass is dead for all three real credentials, which are
+    single-line; the only multi-line shape is the keychain blob _usable_token now
+    rejects. Kept rather than deleted -- it is defence for a caller that does not
+    validate -- and it stays mutation-covered.
+
+F4-F7  Informational, pre-existing, recorded not fixed: truncated renderings are
+    inherently unmatchable (no producer found); _gemini_oauth_token's docstring
+    says "never raises" but a non-numeric expiry_date raises TypeError OUTSIDE
+    get_gemini_quota's try, escaping to serve.py (no credential in the traceback);
+    get_openrouter_usage writes no audit record where claude and gemini do.
+```
+
+**One correction the review did not catch, found by the full suite afterwards.** The F2 fix
+was first written as a length floor inside `_usable_token` as well, which broke three existing
+openrouter tests using a one-character fake key. That floor was over-reach: `_usable_token`
+answers *can this be sent as a header*, and a short key can. Folding a plausibility check into
+a safety check also produced a wrong reason string for a legitimate input. Reverted there,
+kept in `_redact` where F2 actually lives. **The FULL-SUITE VERIFICATION RULE caught this, not
+the review and not the targeted run** -- the three broken tests were nowhere near the change.
 
 **Also disclosed, for the record:** the security-review subagent made one unintended request to
 api.anthropic.com with a fabricated multi-line token (two spaces after each newline made it a
@@ -890,9 +963,12 @@ not mistaken for a passing check.
     -- fixed 2026-10-03, 4 mutations caught
 [~] OPEN-2: slot derivation is vendor-exact (raw NFC); config rejects "~" loudly
     -- derivation fixed 2026-10-03; the loud rejection is D11, still open
-[ ] OPEN-3: _redact survives the real http.client exception, tested against a REAL
-    failure rather than a hand-written string
-[ ] OPEN-4: decide whether _claude_oauth_token's non-JSON fallback stays
+[x] OPEN-3: _redact survives the real http.client exception, tested against a REAL
+    failure rather than a hand-written string -- fixed 2026-10-03, 5 mutations caught
+[x] OPEN-4: decide whether _claude_oauth_token's non-JSON fallback stays
+    -- decided 2026-10-03: KEPT, constrained by _usable_token
+[x] gemini and openrouter credentials go through _usable_token too -- fixed 2026-10-03
+    after the security review measured the gap as reachable header injection
 [ ] severity / is_active reconciled against §3.6's invented pace bands
 [ ] N2 renders the pace multiple (D1 = d), and reads well at 19px when pace is floored
 [ ] both seats render from ONE real response, labels derived from limits[].kind
@@ -930,8 +1006,15 @@ not mistaken for a passing check.
    tests for two, all four mutations caught. **D11 inherits the unfinished half** — the
    sentinel fails closed silently, and nothing yet tells a human why a seat went missing.
 
-2. **OPEN-3 + OPEN-4** — `_redact` against a real `http.client` failure, then decide the
-   non-JSON fallback. Security-critical; subagent review.
+~~2. **OPEN-3 + OPEN-4.**~~ **Done, 2026-10-03.** The leak was reproduced offline against a
+   real `http.client` rejection before anything was changed, which is the step the previous
+   attempt skipped — that fix was written from prose and did not work. Fixed in two layers
+   (reject the token up front; harden `_redact` behind it), 5 mutations all caught. One
+   mutation initially SURVIVED and that was the useful part: dropping the escaped-form pass
+   changed nothing, because the per-line pass already covered every multi-line case. The
+   branch is real but only for a *single-line* non-ASCII secret, so it earned a test rather
+   than deletion. **Found on the way: gemini and openrouter never validate their credentials**
+   — carried below, not fixed here.
 3. **S1b proper** — `_claude_oauth_token_for` (a separate function, NOT a parameter: 7 tests
    patch the existing one with a zero-arg lambda and 2 of those guard S1cred), then
    `get_claude_quota_seats`.

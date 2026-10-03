@@ -60,13 +60,41 @@ def _cached(key: str, compute):
     return value
 
 
+def _usable_token(value: str | None) -> str | None:
+    """Return a token only if it can be sent as a header value, else None."""
+    # ponytail: http.client only rejects a newline that is not followed by a space or tab, so a folded newline and a null byte both pass its own check; this guard is deliberately stricter and rejects every control character, because a folded newline is a header-injection vector rather than merely a crash; it deliberately does NOT judge whether a value looks like a real credential, since a short key is safe to send and only unhelpful to redact, which is the other function problem; the ceiling is a sanity bound on a stored blob rather than a known format rule
+    if not isinstance(value, str):
+        return None
+    if not value:
+        return None
+    if len(value) > 8192:
+        return None
+    if any(ord(c) < ord(" ") or ord(c) == 0x7f for c in value):
+        return None
+    return value
+
+
 def _redact(text: str, secret: str | None) -> str:
     """Removes a known secret from a message before it is audited or returned."""
+    # ponytail: the escaped form is here because http.client formats a rejected header with %r, which turns the newline that made it invalid into a backslash and an n, so a plain replace of the raw secret never matches the one message this function exists to clean; the per-line pass covers a message that carries only part of a multi-line credential, and the length floor of 8 keeps a short line from redacting ordinary words; the ceiling is that this matches known renderings rather than understanding them, and the real fix is to never put a credential where an exception can reach it
     if not isinstance(text, str):
         text = str(text)
-    if not secret:
+    if not secret or not isinstance(secret, str):
         return text
-    return text.replace(secret, "<redacted>")
+    forms = [
+        secret,
+        secret.encode("unicode_escape").decode("ascii", "replace"),
+        *[
+            line
+            for line in secret.splitlines()
+            if len(line) >= 8
+        ],
+    ]
+    forms = sorted(set(forms), key=lambda x: -len(x))
+    forms = [form for form in forms if len(form) >= 8]
+    for form in forms:
+        text = text.replace(form, "<redacted>")
+    return text
 
 
 def _claude_slot(config_dir: str | None) -> str:
@@ -110,16 +138,16 @@ def _claude_oauth_token() -> str | None:
         if isinstance(claude_oauth, dict):
             access_token = claude_oauth.get("accessToken")
             if access_token and isinstance(access_token, str):
-                return access_token
+                return _usable_token(access_token)
         access_token = parsed.get("accessToken")
         if access_token and isinstance(access_token, str):
-            return access_token
+            return _usable_token(access_token)
         access_token = parsed.get("access_token")
         if access_token and isinstance(access_token, str):
-            return access_token
+            return _usable_token(access_token)
         return None
     except (json.JSONDecodeError, TypeError):
-        return raw
+        return _usable_token(raw)
 
 
 def _is_safe_url(url: str) -> bool:
@@ -310,6 +338,8 @@ def _gemini_oauth_token() -> tuple[str | None, str | None]:
     token = creds.get("access_token")
     if not token:
         return None, "~/.gemini/oauth_creds.json missing access_token field (schema drift?)"
+    if not _usable_token(token):
+        return None, "~/.gemini/oauth_creds.json access_token is not a usable header value"
     return token, None
 
 
@@ -402,6 +432,8 @@ def get_openrouter_usage(cfg: dict) -> dict:
     api_key = os.environ.get(env_var)
     if not api_key:
         return {"available": False, "reason": f"{env_var} not set"}
+    if not _usable_token(api_key):
+        return {"available": False, "reason": f"{env_var} is not a usable header value"}
     try:
         resp = _http._get("https://openrouter.ai/api/v1/auth/key", headers={"Authorization": f"Bearer {api_key}"})
         data = json.loads(resp).get("data", {})

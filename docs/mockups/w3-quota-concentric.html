@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concentric Seat Glyphs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#0c0f14; --panel:#16191f; --panel2:#111419; --rule:#262a33;
+  --text:#c8cdd8; --dim:#767d8b; --faint:#4a505c;
+  --trk:#20242c; --trk2:#191d24; --tick:#3a414d; --tick2:#6b7585;
+  --id-school:#97cdbb; --id-school-dk:#3f8579;
+  --id-personal:#4c79bc; --id-personal-dk:#31598f;
+  --id-burner:#d1554f; --id-burner-dk:#8e3b36;
+  --uni:var(--id-school); --pro:var(--id-personal); --hot:var(--id-burner);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--text);
+  font:15px/1.6 'IBM Plex Sans',system-ui,sans-serif;
+  padding-block:40px;padding-left:24px;padding-right:24px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 27px/1.2 'IBM Plex Sans',sans-serif;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--dim);margin:0;font-size:14px}
+.sweep{display:inline-block;margin:14px 0 0;padding:5px 11px;border:1px solid var(--id-school);
+  border-radius:4px;color:var(--id-school);font:600 10px/1 'IBM Plex Mono',monospace;letter-spacing:.14em}
+.axis{color:var(--id-school);font:500 13px/1.55 'IBM Plex Mono',monospace;margin:13px 0 0;max-width:88ch}
+
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(295px,1fr));gap:14px;margin:24px 0 32px}
+.box{background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:14px 16px}
+.box h3{font:600 10px/1 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 9px}
+.box p{margin:0 0 7px;font-size:13px;line-height:1.55}
+.box p:last-child{margin-bottom:0}
+.box code{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--id-school)}
+.box b{color:var(--text);font-weight:500}
+.box.ref{border-color:var(--id-school)}
+.box.ref h3{color:var(--id-school)}
+.box.warn{border-color:#8a7430;background:#17150e}
+.box.warn h3{color:#c9a04f}
+table.bud{width:100%;border-collapse:collapse;font:11.5px/1.5 'IBM Plex Mono',monospace}
+table.bud th{text-align:left;color:var(--faint);font-weight:500;padding:0 8px 5px 0;font-size:10px;letter-spacing:.06em}
+table.bud td{padding:3px 8px 3px 0;color:var(--dim);border-top:1px solid var(--rule)}
+table.bud tr.win td{color:var(--id-school)}
+table.bud td.n{text-align:right;font-variant-numeric:tabular-nums}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.card{background:var(--panel2);border:1px solid var(--rule);border-radius:9px;padding:16px;
+  display:flex;flex-direction:column;gap:11px}
+.card.base{border-style:dashed;opacity:.86}
+.card.pick{border-color:var(--id-school)}
+.cid{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--id-school)}
+.cid .nm{color:var(--text);letter-spacing:0;font-weight:500;margin-left:7px}
+.cid .tg{float:right;font-size:8.5px;letter-spacing:.08em;padding:2px 5px;border-radius:3px;background:#1c222b;color:var(--dim)}
+.card.pick .cid .tg{background:var(--id-school);color:var(--ground)}
+.note{font-size:12.5px;line-height:1.55;color:var(--dim);margin:0}
+.note b{color:var(--text);font-weight:500}
+.cost{font-size:12px;line-height:1.5;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:9px}
+.cost b{color:var(--id-burner);font-weight:500}
+.stage{display:flex;justify-content:center;padding:12px 0 4px}
+
+/* ============ widget ============ */
+.w{width:232px;background:var(--panel);border:1px solid var(--rule);border-radius:6px;
+   padding:9px 10px 11px;font:11px/1.4 'IBM Plex Mono',ui-monospace,monospace;
+   font-variant-numeric:tabular-nums;color:var(--text)}
+.whd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.whd .t{font-size:9.5px;letter-spacing:.13em;color:var(--dim)}
+.whd .c{font-size:9px;color:var(--faint)}
+.pair{display:flex;gap:12px;justify-content:center}
+.cell{width:100px;text-align:center}
+.seatcap{font-size:9px;letter-spacing:.07em;color:var(--dim);margin-top:5px}
+.seatcap.act{color:var(--text)}
+.seatcap.act::before{content:'▸';color:var(--uni);margin-right:2px}
+.seatcap i{font-style:normal;color:var(--faint);font-size:8px}
+.nums{font-size:8.5px;color:var(--faint);margin-top:1px;letter-spacing:.02em}
+.nums b{font-weight:500}
+.nums .u{color:var(--uni)} .nums .h{color:var(--hot)} .nums .z{color:var(--faint)}
+
+/* ---- the glyph: concentric rings built from conic gradients ---- */
+.g{position:relative;width:100px;height:100px}
+/* rim tick barcode: minor every 18deg (= 5%), major every 90deg (= 25%) */
+.g .rimn,.g .rimj{position:absolute;inset:0;border-radius:50%}
+.g .rimn{background:repeating-conic-gradient(from -0.5deg,var(--tick) 0 1deg,transparent 1deg 18deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 45px,#000 45px 49px,transparent 49.5px);
+          mask:radial-gradient(circle,transparent 0 45px,#000 45px 49px,transparent 49.5px)}
+.g .rimj{background:repeating-conic-gradient(from -0.9deg,var(--tick2) 0 1.8deg,transparent 1.8deg 90deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 42px,#000 42px 49px,transparent 49.5px);
+          mask:radial-gradient(circle,transparent 0 42px,#000 42px 49px,transparent 49.5px)}
+/* arcs: --p is percent 0-100, --a accent, --i inner radius, --o outer radius */
+.arc{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(var(--a) 0 calc(var(--p) * 1%),var(--trk) calc(var(--p) * 1%) 100%);
+  -webkit-mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px));
+          mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px))}
+.arc.dash{background:var(--trk2);
+  -webkit-mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px));
+          mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px))}
+.ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.ctr .big{font-size:15px;font-weight:500;letter-spacing:-.02em;line-height:1}
+.ctr .lil{font-size:6.5px;letter-spacing:.14em;color:var(--faint);margin-top:2px}
+.ctr .mid{font-size:9px;color:var(--dim);line-height:1.1}
+.disc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%}
+.dots{display:flex;gap:3px;justify-content:center;margin-top:3px}
+.dots i{width:4px;height:4px;border-radius:50%;background:var(--trk)}
+.dots i.on{background:var(--uni)} .dots i.onh{background:var(--hot)}
+.tail{position:relative;height:3px;background:var(--trk);border-radius:2px;margin-top:9px}
+.tail .nt{position:absolute;top:-4px;width:1.5px;height:11px}
+.tail .nt::after{content:attr(data-l);position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:7px;white-space:nowrap}
+.tailwrap{height:24px}
+
+/* S0 baseline: R7 dial + bar */
+.hy{display:grid;grid-template-columns:26px 1fr;gap:7px;align-items:center;margin-bottom:9px}
+.lin{position:relative;height:9px;background:var(--trk);border-radius:1px;overflow:hidden}
+.lin i{position:absolute;top:0;bottom:0;left:0;border-radius:1px}
+.bc{height:6px;margin-top:3px;
+  background-image:
+    repeating-linear-gradient(90deg,var(--tick2) 0 1px,transparent 1px 25%),
+    repeating-linear-gradient(90deg,var(--tick) 0 1px,transparent 1px 5%);
+  background-size:100% 6px,100% 3px;background-repeat:no-repeat}
+.cap0{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);margin-bottom:3px}
+
+footer{margin-top:38px;border-top:1px solid var(--rule);padding-top:22px}
+footer h2{font:600 15px/1.3 'IBM Plex Sans',sans-serif;margin:0 0 10px}
+footer p{font-size:13.5px;line-height:1.65;color:var(--dim);margin:0 0 11px;max-width:78ch}
+footer b{color:var(--text);font-weight:500}
+footer .hot{color:var(--id-burner)}
+footer ul{margin:0 0 11px;padding-left:19px;max-width:78ch}
+footer li{font-size:13.5px;line-height:1.6;color:var(--dim);margin-bottom:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Concentric Seat Glyphs</h1>
+<p class="sub">Widget <span style="font-family:'IBM Plex Mono',monospace;color:var(--id-school)">w3v1</span> &middot; round S &middot; live data read Thu 01 Oct 2026 01:49 EDT</p>
+<div class="sweep">SWEEP — TAKE PIECES, NOT A WINNER</div>
+<p class="axis">AXIS: how one seat's facts distribute across the <b style="color:var(--text)">radii</b> of a single glyph — ring / centre / base — instead of across an x-axis. Two glyphs, one per seat, side by side.</p>
+
+<div class="meta">
+  <div class="box ref">
+    <h3>The reference, stated precisely</h3>
+    <p><b>iOS 27's combined status icon on iPhone Duo:</b> Wi-Fi, cellular and battery — three
+       icons side by side for ~20 years — folded into one circular glyph. Wi-Fi mark inside a
+       partial ring, dots beneath for signal.</p>
+    <p>The transferable part is <b>concentric encoding</b>: independent signals at different
+       radii of one glyph rather than in a row. The second half is the discipline — the Duo
+       <b>reverts to three separate icons</b> when unfolded onto the larger screen. Compress
+       because the space demands it; let it breathe where space exists.</p>
+  </div>
+  <div class="box">
+    <h3>Budget — radial is the denser encoding, measured</h3>
+    <table class="bud">
+      <tr><th>form</th><th class="n">scale len</th><th class="n">5% tick</th><th class="n">width</th></tr>
+      <tr><td>round Q · 3-col row</td><td class="n">146px</td><td class="n">7.3px</td><td class="n">212px</td></tr>
+      <tr><td>round R · caption + bar</td><td class="n">212px</td><td class="n">10.6px</td><td class="n">212px</td></tr>
+      <tr class="win"><td>round S · rim r=48</td><td class="n">302px</td><td class="n">15.1px</td><td class="n">100px</td></tr>
+    </table>
+    <p style="margin-top:9px"><b>1.42&times;</b> the absolute scale length of the best linear
+       form — and since two 100px glyphs fit in 212px, about <b>3&times; the scale length per
+       unit of widget width</b>. Inner radii: weekly arc r=40 is <code>251px</code>, still longer
+       than the whole linear bar; session arc r=29 is <code>182px</code>.</p>
+  </div>
+  <div class="box warn">
+    <h3>Honest provenance + the real cost</h3>
+    <p>The iOS 27 Duo claim is verified at <b>source rank 4&ndash;5 only</b> — Apple's own
+       status-icon guide did not confirm it and accounts disagree on whether there are four or
+       five dots. <b>It is not a macOS feature</b>; macOS 27 only moved the battery percentage
+       inside the battery outline.</p>
+    <p>And the cost that applies to every card below: <b>arc position is read less precisely
+       than linear position</b>, and the inner radius is always shorter than the outer, so
+       <b>concentric encoding is inherently unequal</b> — whatever goes inside gets less
+       resolution. That is a real ranking decision, not a detail.</p>
+  </div>
+</div>
+
+<div class="grid">
+
+  <!-- ===== S0 baseline ===== -->
+  <div class="card base">
+    <div class="cid">S0<span class="nm">R7 dial + bar</span><span class="tg">baseline</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="cap0"><span style="color:var(--text)">▸ uni <i style="font-style:normal;color:var(--faint);font-size:8px">scoped</i></span><span><b style="color:var(--uni)">0%</b> wk 13h &middot; <b style="color:var(--uni)">31%</b> se 1h51</span></div>
+      <div class="hy">
+        <div class="g" style="width:26px;height:26px">
+          <div class="arc" style="--p:31;--a:var(--uni);--i:7px;--o:13px"></div>
+          <div class="ctr"><span class="mid" style="font-size:7.5px">31</span></div>
+        </div>
+        <div><div class="lin"><i style="width:0%;background:var(--uni)"></i></div><div class="bc"></div></div>
+      </div>
+      <div class="cap0"><span>pro <i style="font-style:normal;color:var(--faint);font-size:8px">all</i></span><span><b style="color:var(--hot)">93%</b> wk 2d02 &middot; <b>idle</b> se</span></div>
+      <div class="hy">
+        <div class="g" style="width:26px;height:26px">
+          <div class="arc dash" style="--i:7px;--o:13px"></div>
+          <div class="ctr"><span class="mid" style="font-size:6.5px;color:var(--faint)">&ndash;&ndash;</span></div>
+        </div>
+        <div><div class="lin"><i style="width:93%;background:var(--hot)"></i></div><div class="bc"></div></div>
+      </div>
+    </div></div>
+    <p class="note">The nearest thing already on the board — a 26px session ring fused to a linear weekly bar. One radius, used once. Kept so the concentric cards have something to be denser <i>than</i>.</p>
+    <p class="cost">Cost: <b>only one signal is radial.</b> The ring costs 33px of bar width and buys a single number.</p>
+  </div>
+
+  <!-- ===== S1 ===== -->
+  <div class="card pick">
+    <div class="cid">S1<span class="nm">two rings + rim ticks</span><span class="tg">RECOMMENDED</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:31;--a:var(--uni);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">1<small style="font-size:9px">h</small>51</span><span class="lil">SE RESET</span></div>
+          </div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums"><b class="u">0%</b> wk &middot; <b class="u">31%</b> se</div>
+        </div>
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:93;--a:var(--hot);--i:36px;--o:44px"></div>
+            <div class="arc dash" style="--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">2<small style="font-size:9px">d</small>02</span><span class="lil">WK RESET</span></div>
+          </div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums"><b class="h">93%</b> wk &middot; <b class="z">idle</b> se</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Three radii, three jobs. <b>Outer ring = weekly</b> (the decision you make), <b>inner ring = session</b> (the one you glance at), <b>rim = the tick barcode gone radial</b> — minor every 18&deg; for 5%, heavier every 90&deg; for 25%. The centre holds the <b>next</b> reset, so time is a number rather than a fourth geometry. Pro's idle session reads as a flat empty inner ring, visibly different from 0%.</p>
+    <p class="cost">Cost: <b>only the nearest reset is shown.</b> uni's weekly reset at 13h and pro's absent session window live in the caption, not the glyph — so the "when" dimension is partial by design.</p>
+  </div>
+
+  <!-- ===== S2 ===== -->
+  <div class="card">
+    <div class="cid">S2<span class="nm">ring + core disc</span><span class="tg">area for session</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+            <div class="disc" style="width:17.8px;height:17.8px;background:var(--uni);opacity:.9"></div>
+            <div class="disc" style="width:32px;height:32px;border:1px dashed #2f3844"></div>
+          </div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums"><b class="u">0%</b> wk &middot; disc = <b class="u">31%</b> se</div>
+        </div>
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:93;--a:var(--hot);--i:36px;--o:44px"></div>
+            <div class="disc" style="width:32px;height:32px;border:1px dashed #2f3844"></div>
+            <div class="ctr"><span class="mid" style="font-size:7px;color:var(--faint)">idle</span></div>
+          </div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums"><b class="h">93%</b> wk &middot; <b class="z">no window</b></div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Weekly keeps the outer ring; <b>session becomes a solid disc at the centre whose area scales with the value</b>, against a dashed 100% outline. Closest in spirit to the Duo's "mark inside a ring" — a shape inside, not a second ring.</p>
+    <p class="cost">Cost: <b>area is the least accurately judged visual variable</b> (Cleveland &amp; McGill rank it well below position and length). A disc at 31% looks like far less than a third. Reading it needs the dashed reference outline, and even then it is an estimate.</p>
+  </div>
+
+  <!-- ===== S3 ===== -->
+  <div class="card">
+    <div class="cid">S3<span class="nm">Duo-literal: ring · mark · base dots</span><span class="tg">closest to reference</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g" style="height:88px">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+            <div class="ctr" style="bottom:12px">
+              <span class="mid" style="font-size:8px;color:var(--faint)">se</span>
+              <span class="big" style="font-size:17px;color:var(--uni)">31</span>
+            </div>
+          </div>
+          <div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums">wk <b class="u">0%</b> &middot; reset <b class="u">1h51</b></div>
+        </div>
+        <div class="cell">
+          <div class="g" style="height:88px">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:93;--a:var(--hot);--i:36px;--o:44px"></div>
+            <div class="ctr" style="bottom:12px">
+              <span class="mid" style="font-size:8px;color:var(--faint)">se</span>
+              <span class="big" style="font-size:14px;color:var(--faint)">&ndash;&ndash;</span>
+            </div>
+          </div>
+          <div class="dots"><i class="onh"></i><i></i><i></i><i></i></div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums">wk <b class="h">93%</b> &middot; reset <b>2d02</b></div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">The reference's exact three-part structure. <b>Ring</b> = weekly. <b>Mark inside</b> = session, as a number rather than a second arc. <b>Dots beneath</b> = reset proximity, four buckets: under 2h / 6h / 24h / beyond. uni shows four dots (1h51 away), pro one (2d02 away).</p>
+    <p class="cost">Cost: <b>the dots are four buckets, not a value</b> — exactly the ambiguity the reference itself has, where nobody can agree whether there are four dots or five. Also spends vertical space on the dot row, so the glyph shrinks to 88px and the rim loses tick length.</p>
+  </div>
+
+  <!-- ===== S4 ===== -->
+  <div class="card">
+    <div class="cid">S4<span class="nm">split sectors</span><span class="tg">one radius, two domains</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:34px;--o:44px;
+              -webkit-mask-composite:source-in;
+              clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,50% 100%)"></div>
+            <div class="arc" style="--p:15.5;--a:var(--uni);--i:34px;--o:44px;
+              clip-path:polygon(50% 50%,50% 100%,0 100%,0 0,50% 0);transform:scaleX(-1)"></div>
+            <div class="ctr"><span class="mid" style="font-size:8px;color:var(--faint)">wk | se</span>
+              <span class="big" style="font-size:13px">0 | 31</span></div>
+          </div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums">right half wk &middot; left half se</div>
+        </div>
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:46.5;--a:var(--hot);--i:34px;--o:44px;
+              clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,50% 100%)"></div>
+            <div class="arc dash" style="--i:34px;--o:44px;
+              clip-path:polygon(50% 50%,50% 100%,0 100%,0 0,50% 0)"></div>
+            <div class="ctr"><span class="mid" style="font-size:8px;color:var(--faint)">wk | se</span>
+              <span class="big" style="font-size:13px">93 | &ndash;</span></div>
+          </div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums">left half empty = no session</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">One ring at a single radius, <b>split into two 180&deg; domains</b> — weekly sweeps the right half, session the left. Both quotas get identical resolution, which no nested variant can offer.</p>
+    <p class="cost">Cost: <b>halving the sweep halves the resolution for both</b> — 100% now spans 180&deg;, so every reading is twice as coarse, and the rim ticks no longer line up with either scale. Equality bought by making both worse.</p>
+  </div>
+
+  <!-- ===== S5 ===== -->
+  <div class="card">
+    <div class="cid">S5<span class="nm">three arcs, time included</span><span class="tg">time is a radius</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:38px;--o:45px"></div>
+            <div class="arc" style="--p:31;--a:var(--uni);--i:30px;--o:36px"></div>
+            <div class="arc" style="--p:92.2;--a:#5a6472;--i:23px;--o:28px"></div>
+            <div class="ctr"><span class="mid" style="font-size:7px;color:var(--faint)">wk/se/time</span></div>
+          </div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums">0 &middot; 31 &middot; <b>92% of week gone</b></div>
+        </div>
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div>
+            <div class="arc" style="--p:93;--a:var(--hot);--i:38px;--o:45px"></div>
+            <div class="arc dash" style="--i:30px;--o:36px"></div>
+            <div class="arc" style="--p:70.1;--a:#5a6472;--i:23px;--o:28px"></div>
+            <div class="ctr"><span class="mid" style="font-size:7px;color:var(--faint)">wk/se/time</span></div>
+          </div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums">93 &middot; idle &middot; <b>70% of week gone</b></div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Three concentric arcs: weekly, session, and <b>a grey arc for how much of the weekly window has elapsed</b>. Comparing arc 1 against arc 3 is the pace read from round R's R4 — <b>outer longer than inner means you will run out before reset</b>. Pro shows 93% against 70%; uni shows 0% against 92%.</p>
+    <p class="cost">Cost: <b>three rings at 7px in a 100px glyph is the density ceiling</b> — the innermost arc sits at r=25 with only 157px of circumference, and the rim majors had to be dropped to make room. Also no number anywhere in the centre.</p>
+  </div>
+
+  <!-- ===== S6 ===== -->
+  <div class="card">
+    <div class="cid">S6<span class="nm">glyph + linear tail</span><span class="tg">hybrid</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:31;--a:var(--uni);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big" style="font-size:13px">0<small style="font-size:8px">/</small>31</span><span class="lil">WK / SE</span></div>
+          </div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums"><b class="u">0%</b> wk &middot; <b class="u">31%</b> se</div>
+        </div>
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:93;--a:var(--hot);--i:36px;--o:44px"></div>
+            <div class="arc dash" style="--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big" style="font-size:13px">93<small style="font-size:8px">/</small>&ndash;</span><span class="lil">WK / SE</span></div>
+          </div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums"><b class="h">93%</b> wk &middot; <b class="z">idle</b> se</div>
+        </div>
+      </div>
+      <div class="tailwrap">
+        <div class="tail">
+          <i class="nt" style="left:26.3%;background:var(--uni)" data-l="se 1h51"></i>
+          <i class="nt" style="left:65.8%;background:var(--uni)" data-l="wk 13h"></i>
+          <i class="nt" style="left:92.7%;background:var(--hot)" data-l="wk 2d02"></i>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Quotas go concentric, <b>time stays linear</b> — a shared log-axis strip under both glyphs carrying all three resets at once. Keeps round Q's winning timeline exactly where linear is genuinely better than radial, and spends the glyph only on the two percentages.</p>
+    <p class="cost">Cost: <b>two coordinate systems on one widget</b>, so the eye has to switch between them. It is also <b>the tallest concentric card by a clear margin</b> &mdash; the strip and its labels cost 24px below the glyph row, and the regression check then forced a caption line back in, because <code style="color:inherit">&ndash;</code> alone was the only expression of <code style="color:inherit">idle</code> anywhere in this variant.</p>
+  </div>
+
+</div>
+
+<footer>
+  <h2>Where this lands — and the decision it forces</h2>
+  <p><b>S1 is my pick</b>, and the reason is the ranking the concentric form makes unavoidable:
+     the inner radius always has less circumference than the outer, so <b>something has to get
+     less precision, and you have to choose what.</b> S1 chooses deliberately — weekly outer at
+     251px because that is the number you make a decision on, session inner at 182px because
+     that is the number you glance at. Both are still longer than the 212px linear bar from
+     round R, which is the whole argument for going radial.</p>
+  <p>Three independent decisions, answerable separately:</p>
+  <ul>
+    <li><b>Does time get a geometry, or just a number?</b> A radius (S5) &middot; a dot bucket
+        (S3) &middot; a linear strip (S6) &middot; a centred countdown (S1, S2)</li>
+    <li><b>Session as a ring, a disc, or a numeral?</b> Ring keeps it comparable to weekly;
+        disc follows the reference most closely but uses the worst-read variable there is;
+        numeral is exact and carries no shape at all</li>
+    <li><b>Equal resolution, or ranked?</b> S4 is the only equal answer and it pays for equality
+        by halving both. Everything else ranks, which means stating which number matters more</li>
+  </ul>
+  <p><span class="hot">The two I would not build:</span> <b>S2</b>, because area is ranked well
+     below position and length for accurate reading (Cleveland &amp; McGill 1984), so it spends
+     the centre on the least readable encoding available; and <b>S4</b>, because equal-but-coarser
+     is a worse trade than ranked-but-precise when one of the two numbers is genuinely more
+     decision-relevant than the other.</p>
+  <p><b>Still unowed, now for the third round running:</b> nothing here shows a seat going stale.
+     If a token 401s, that glyph's rings are simply old and every variant draws them as current.
+     In the concentric family there is an obvious home for it — the rim — which is currently
+     decoration carrying no data.</p>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lifted Plate Depth Levels</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#0c0f14; --panel:#16191f; --panel2:#111419; --rule:#262a33;
+  --text:#c8cdd8; --dim:#767d8b; --faint:#4a505c;
+  --trk:#20242c; --trksunk:#15171d; --tick:#3a414d;
+  --mint:#97cdbb; --mintd:#3f8579; --blue:#4c79bc; --blued:#31598f;
+  --ok:#8fbf9f; --bad:#e8766a; --warn:#c9a04f;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--ground);color:var(--text);font:400 14px/1.6 Inter,system-ui,sans-serif;
+  padding-block:34px;padding-left:18px;padding-right:18px}
+.page{max-width:1280px;margin:0 auto}
+h1{font:600 25px/1.2 Inter,sans-serif;margin:0 0 4px;letter-spacing:-.3px;text-wrap:balance}
+.sub{color:var(--dim);font-size:12.5px;margin:0 0 2px}
+.axis{margin:16px 0 26px;padding:13px 15px;border-left:2px solid var(--mintd);background:var(--panel2);font-size:13px}
+.axis b{color:var(--mint);font-weight:500}
+h2{font:600 13px/1.3 Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim);
+  margin:40px 0 4px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
+h2 em{font-style:normal;color:var(--faint);letter-spacing:0;text-transform:none;font-weight:400;font-size:12px}
+p.lede{font-size:13px;color:var(--dim);margin:10px 0 20px;max-width:78ch}
+p.lede b{color:var(--text);font-weight:500}
+code,.m{font-family:var(--mono);font-size:.92em} .m{color:var(--mint)}
+.pass{color:var(--ok)} .fail{color:var(--bad)} .warnc{color:var(--warn)}
+
+.find{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:0 0 18px}
+.fbox{background:var(--panel);border:1px solid var(--rule);padding:13px 15px}
+.fbox h3{font:600 10.5px/1 Inter,sans-serif;letter-spacing:1.3px;text-transform:uppercase;color:var(--faint);margin:0 0 9px}
+.fbox table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px}
+.fbox td{padding:2.5px 0;color:var(--dim)}
+.fbox td.n{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+.fbox p{font-size:12px;color:var(--dim);margin:10px 0 0} .fbox p b{color:var(--text);font-weight:500}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:18px}
+.card{background:var(--panel2);border:1px solid var(--rule);padding:14px 15px;display:flex;flex-direction:column;gap:11px}
+.card.pick{border-color:var(--mintd)} .card.out{border-color:#4a2b28}
+.chd{display:flex;align-items:baseline;gap:8px}
+.chd .cid{font-family:var(--mono);font-size:13px;color:var(--mint)}
+.chd .cnm{font-size:13.5px;color:var(--text)}
+.chd .ctg{margin-left:auto;font-family:var(--mono);font-size:8.5px;letter-spacing:1px;color:var(--faint)}
+.card.pick .ctg{color:var(--mint)} .card.out .ctg{color:var(--bad)}
+.cnote{font-size:12px;color:var(--dim);line-height:1.55} .cnote b{color:var(--text);font-weight:500}
+.row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.met{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;color:var(--faint)}
+.met b{color:var(--text);font-weight:400}
+
+/* ---- the widget ---- */
+.w{width:232px;background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:9px;
+  display:flex;flex-direction:column;gap:7px;flex:0 0 auto}
+.whd{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);
+  font-size:8.5px;letter-spacing:1.2px;color:var(--faint);padding-bottom:6px;border-bottom:1px solid var(--rule);min-height:17px}
+.whd .t{color:var(--dim)}
+.seat{display:flex;flex-direction:column;gap:3px;position:relative;border-radius:5px;padding:5px 6px;margin:0 -6px;
+  transition:background .15s ease, box-shadow .15s ease}
+.seat+.seat{margin-top:5px}
+.cell{display:flex;flex-direction:column;gap:3px;align-items:center;width:102px;border-radius:5px;padding:4px 2px;
+  position:relative;transition:background .15s ease, box-shadow .15s ease}
+.cap{display:flex;justify-content:space-between;align-items:baseline;gap:6px;line-height:1.25}
+.nm{font-family:var(--mono);font-size:10.5px;color:var(--sfname,var(--text));letter-spacing:.3px;white-space:nowrap}
+.nm i{font-style:normal;color:var(--sfkind,var(--faint));font-size:8.5px;margin-left:5px;letter-spacing:.7px}
+.worst{font-family:var(--mono);font-size:17px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.worst i{font-style:normal;font-size:7.5px;letter-spacing:1.1px;color:var(--sfkind,var(--faint));margin-left:5px;vertical-align:2px}
+.gr{display:flex;align-items:center;gap:6px;height:12px;overflow:hidden}
+.gtrk{position:relative;width:124px;height:7px;background:var(--tkc,var(--trk));border-radius:2px;overflow:hidden;flex:0 0 124px}
+.gtrk i.f{position:absolute;left:0;top:0;bottom:0;border-radius:2px 0 0 2px}
+.gtrk i.hd{position:absolute;top:0;bottom:0;width:2px;border-radius:1px}
+.gn{font-family:var(--mono);font-size:8.5px;font-variant-numeric:tabular-nums;color:var(--sfname,var(--text));width:24px;text-align:right;flex:0 0 24px}
+.gt{font-family:var(--mono);font-size:8.5px;color:var(--sfkind,var(--faint));letter-spacing:.3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gt u{text-decoration:none;color:var(--sfcd,var(--dim))}
+.bcw{width:124px;height:4px;background:repeating-linear-gradient(90deg,var(--tick) 0 .6px,transparent .6px 6.2px)}
+.pair{display:flex;gap:10px;justify-content:center}
+.ccd{font-family:var(--mono);font-size:8px;color:var(--sfkind,var(--faint));font-variant-numeric:tabular-nums;width:100%;display:flex;justify-content:space-between}
+.ccd u{text-decoration:none;color:var(--sfcd,var(--dim))}
+
+/* W7 paired LEDs */
+.sw7{display:inline-flex;gap:9px;font-family:var(--mono)}
+.sw7 b{font-size:7.5px;font-weight:400;color:var(--faint);display:inline-flex;align-items:center;gap:3.5px;letter-spacing:.8px}
+.sw7 b::before{content:"";width:5px;height:5px;border-radius:50%;background:#20242c;box-shadow:inset 0 0 0 1px #000}
+.sw7 b.on{color:var(--text)}
+.sw7 b.on::before{background:var(--mint);box-shadow:0 0 5px rgba(151,205,187,.85),inset 0 0 0 1px rgba(255,255,255,.45)}
+
+/* ---- controls ---- */
+.ctl{background:var(--panel);border:1px solid var(--rule);padding:13px 15px;margin:0 0 18px;
+  display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.ctlrow{grid-column:1/-1;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;
+  background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:9px 14px}
+button{font-family:var(--mono);font-size:10.5px;letter-spacing:.8px;background:var(--trk);color:var(--text);
+  border:1px solid var(--rule);border-radius:4px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:#6b7585} button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button.on{background:var(--mintd);border-color:var(--mint);color:#06130f}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:4px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:6px 11px} .seg button+button{border-left:1px solid var(--rule)}
+.read{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.5px} .read b{color:var(--text)}
+@media (prefers-reduced-motion:reduce){.seat,.cell{transition:none}}
+
+.foot{margin-top:42px;padding-top:22px;border-top:1px solid var(--rule)}
+.foot h3{font:600 11px/1 Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--mint);margin:0 0 10px}
+.foot h3.warn{color:var(--warn)} .foot h3.open{color:var(--dim)}
+.foot p,.foot li{font-size:13px;color:var(--dim);max-width:88ch}
+.foot b{color:var(--text);font-weight:500}
+.foot ul{padding-left:19px;margin:8px 0 22px} .foot li{margin-bottom:7px}
+.reg{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--rule);
+  padding:12px 14px;color:var(--dim);line-height:1.8;overflow-x:auto}
+.reg b{color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>Lifted Plate Depth Levels</h1>
+<p class="sub">Widget <span class="m">w3v1</span> &middot; round G &middot; W7 LEDs + F6 plate, pushed as far as it goes</p>
+
+<div class="axis">
+  <b>W7 + F6, combined and deepened.</b> Paired LEDs in the header; the <i>inactive</i> seat on a
+  lifted plate; the <i>active</i> seat recessed into the panel with its track sunk. <b>Axis: how much
+  depth.</b> Five levels, with the two ceilings marked &mdash; round F stopped at 1.08:1 because it
+  measured the plate against the panel, and that was the wrong comparison.
+</div>
+
+<h2>Why round F stopped too early <em>&mdash; two wrong measurements, both mine</em></h2>
+<div class="find">
+  <div class="fbox">
+    <h3>Measure plate against plate</h3>
+    <table>
+      <tr><td>round F ceiling, vs panel</td><td class="n">1.08:1</td></tr>
+      <tr><td>L2, the two seats vs each other</td><td class="n pass">1.54:1</td></tr>
+      <tr><td>L3</td><td class="n">2.02:1</td></tr>
+      <tr><td>L4</td><td class="n">2.71:1</td></tr>
+    </table>
+    <p>The seats sit <b>adjacent</b>, so what the eye compares is one against the other, not either
+    against the panel behind them. Sinking the active seat and lifting the inactive one doubles the
+    step for free &mdash; neither has to travel far from the panel.</p>
+  </div>
+  <div class="fbox">
+    <h3>The track does not have to come up with the plate</h3>
+    <table>
+      <tr><td>lift track with plate, at L1</td><td class="n fail">3.14:1</td></tr>
+      <tr><td>&hellip; at L2</td><td class="n fail">2.87:1</td></tr>
+      <tr><td>hold the track at #20242c</td><td class="n pass">3.53:1</td></tr>
+      <tr><td>&hellip; at every level</td><td class="n pass">3.53:1</td></tr>
+      <tr><td>active seat&rsquo;s sunk track</td><td class="n pass">4.07:1</td></tr>
+    </table>
+    <p>Round F lifted the whole seat, so the gauge track rose too and the fills lost contrast against
+    it. <b>Hold the track still and the fills never move at all</b> &mdash; the plate can then lift as
+    far as the track staying visible on it allows, which is a much later limit.</p>
+  </div>
+  <div class="fbox">
+    <h3>The real ceiling is the text</h3>
+    <table>
+      <tr><td>L2 plate #34373c</td><td class="n pass">all labels lighten</td></tr>
+      <tr><td>L3 plate #45474c</td><td class="n fail">kind tag inverts</td></tr>
+      <tr><td>L4 plate #57595e</td><td class="n fail">two labels invert</td></tr>
+      <tr><td>kind tag on the panel today</td><td class="n fail">2.17:1</td></tr>
+    </table>
+    <p>A lifted surface needs <b>its own foreground scale</b>, solved so each label keeps the ratio it
+    has on the panel. That works while the plate stays dark. Past L2 the solver can only hit the
+    target by going <i>darker than the plate</i> &mdash; and a widget with one seat dark-on-light and
+    the other light-on-dark reads as two different widgets.</p>
+  </div>
+</div>
+
+<div class="ctl">
+  <span class="read">DEPTH</span><span class="seg" id="lvlseg"></span>
+  <button data-swap aria-label="switch the active account">&#8644; SWITCH SEAT</button>
+  <span class="read" id="read"></span>
+</div>
+<div class="row" id="live"></div>
+
+<h2>All five side by side <em>&mdash; the comparison the slider cannot give you</em></h2>
+<div class="cards" id="cards"></div>
+
+<div class="foot">
+  <h3>Recommendation</h3>
+  <p id="rec"></p>
+  <h3 class="warn">The concern</h3>
+  <p id="con"></p>
+  <h3 class="open">Still open</h3>
+  <ul>
+    <li><b>The kind tag is at 2.17:1 on the panel today</b> &mdash; below the 4.5:1 small-text floor
+    before any of this. The per-level scale preserves that ratio rather than fixing it, deliberately,
+    because raising it is a palette change and not this round&rsquo;s call.</li>
+    <li><b>Pro&rsquo;s weekly stop is still 2.19:1.</b> Carried from round Y through E and F, still
+    unfixed, still a palette decision.</li>
+  </ul>
+  <h3>Settled-element regression <em>&mdash; checked by script against every rendered widget</em></h3>
+  <div class="reg" id="reg">running&hellip;</div>
+</div>
+
+</div>
+<script>
+(function(){
+"use strict";
+var RAMP=['#ff8c7a','#ff6952','#ff4529','#ff2200'];
+var ID={uni:{wk:'#3f8579',se:'#97cdbb',hd:'#d8ece4',kind:'scoped'},
+        pro:{wk:'#31598f',se:'#4c79bc',hd:'#bcd2f0',kind:'all'}};
+var GAP=0.16,TILE=4,CELLS=[[0,0,2,2],[2,2,2,2]];
+/* solved so every label keeps the contrast ratio it has on the panel */
+var LVL=[
+ {id:'L0',nm:'flat',          sunk:'#16191f',plate:'#16191f',name:'#c8cdd8',cd:'#767d8b',kind:'#4a505c',sep:1.00,tvp:1.13,ok:true,
+  note:"No depth at all. The LEDs alone carry it. On the board because it is the honest zero and because the LEDs genuinely do work without any help."},
+ {id:'L1',nm:'round F’s ceiling',sunk:'#14161c',plate:'#26292f',name:'#dde0e7',cd:'#858b97',kind:'#575c67',sep:1.24,tvp:1.07,ok:false,
+  note:"Where round F stopped, plus the sunk half it did not have. Already past its stated 1.08:1 — but the <b>track falls to 1.07:1 against the plate</b>, so the inactive seat’s gauges lose their outline. Worse than L2 despite being shallower."},
+ {id:'L2',nm:'deepest legal',  sunk:'#121419',plate:'#34373c',name:'#f5f6f8',cd:'#959ba5',kind:'#646974',sep:1.54,tvp:1.30,ok:true,
+  note:"<b>The pick.</b> Seats separate at 1.54:1, the track reads at 1.30:1 on the plate, every label lightens to hold its ratio, and the fills never moved — still 3.53:1 worst, 4.07:1 on the active seat whose track is sunk."},
+ {id:'L3',nm:'text inverts',   sunk:'#101217',plate:'#45474c',name:'#ffffff',cd:'#abb0b8',kind:'#060607',sep:2.02,tvp:1.67,ok:false,
+  note:"Visibly deeper and the track is crisper — but the kind tag can only hold its ratio by going <b>darker than its own plate</b>, which you can see: <code>scoped</code> and <code>all</code> have flipped to near-black while everything else stayed light."},
+ {id:'L4',nm:'two surfaces',   sunk:'#0f1014',plate:'#57595e',name:'#ffffff',cd:'#c7cacf',kind:'#8c8f97',sep:2.71,tvp:2.22,ok:false,
+  note:"The plate is now a mid-grey card. The depth is unmistakable and the widget has stopped being one object — it reads as a dark panel with a light card dropped on it, which is a different design, not a deeper version of this one."}
+];
+var L=2, ACTIVE='uni';
+function band(v){ return v<60?-1:Math.min(3,Math.floor((v-60)/10)); }
+function hue(v,s,w){ var b=band(v); return b<0?ID[s][w]:RAMP[b]; }
+function head(v,s){ return band(v)<0?ID[s].hd:'#fff0ec'; }
+function num(v){ return v>=100?'FULL':String(Math.round(v)); }
+function el(t,c,h){ var e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e; }
+var NS='http://www.w3.org/2000/svg';
+function sv(t,a){ var e=document.createElementNS(NS,t); for(var k in a) e.setAttribute(k,a[k]); return e; }
+function polar(cx,cy,r,d){ var t=d*Math.PI/180; return [cx+r*Math.cos(t), cy-r*Math.sin(t)]; }
+function dk(c){ var h=c.replace('#',''),o='#';
+  for(var i=0;i<3;i++){ var v=Math.round(parseInt(h.substr(i*2,2),16)*(1-GAP)); o+=('0'+v.toString(16)).slice(-2); }
+  return o; }
+function tileURL(c2){ var b='';
+  CELLS.forEach(function(r){ b+='<rect x="'+r[0]+'" y="'+r[1]+'" width="'+r[2]+'" height="'+r[3]+'" fill="'+c2+'"/>'; });
+  var x='<svg xmlns="http://www.w3.org/2000/svg" width="'+TILE+'" height="'+TILE+'" viewBox="0 0 '+TILE+' '+TILE+
+        '" shape-rendering="crispEdges">'+b+'</svg>';
+  return 'url("data:image/svg+xml,'+encodeURIComponent(x)+'")'; }
+function paint(e,c){ e.style.backgroundColor=c; e.style.backgroundImage=tileURL(dk(c));
+  e.style.backgroundSize=TILE+'px '+TILE+'px'; e.style.imageRendering='pixelated'; }
+var defs=null,uid=0;
+function svgPat(c2){
+  if(!defs){ var s=sv('svg',{width:0,height:0,'aria-hidden':'true',style:'position:absolute'});
+    defs=sv('defs',{}); s.appendChild(defs); document.body.appendChild(s); }
+  var id='p'+(uid++),pat=sv('pattern',{id:id,width:TILE,height:TILE,patternUnits:'userSpaceOnUse'});
+  CELLS.forEach(function(r){ pat.appendChild(sv('rect',{x:r[0],y:r[1],width:r[2],height:r[3],fill:c2,'shape-rendering':'crispEdges'})); });
+  defs.appendChild(pat); return id; }
+
+var SEATS=[{seat:'uni',wk:62,se:88,wkr:'6d 22h',ser:'1h 13m'},
+           {seat:'pro',wk:93,se:41,wkr:'2d 04h',ser:'3h 48m'}];
+
+function dress(node,on,lv){
+  if(on){
+    node.style.background=lv.sunk;
+    node.style.boxShadow='inset 0 2px 3px rgba(0,0,0,.55), inset 0 -1px 0 rgba(255,255,255,.14)';
+    node.style.setProperty('--tkc','#15171d');
+  } else {
+    node.style.background=lv.plate;
+    node.style.boxShadow='inset 0 1px 0 rgba(255,255,255,.13), 0 2px 3px rgba(0,0,0,.55)';
+    node.style.setProperty('--sfname',lv.name);
+    node.style.setProperty('--sfcd',lv.cd);
+    node.style.setProperty('--sfkind',lv.kind);
+  }
+}
+function ledHtml(act){
+  return '<span class="sw7">'+['uni','pro'].map(function(k){
+    return '<b class="'+(k===act?'on':'')+'">'+k+'</b>'; }).join('')+'</span>';
+}
+function gaugeRow(seat,v,w,resets){
+  var r=el('div','gr'),t=el('div','gtrk');
+  var f=el('i','f'); f.style.width=v+'%'; paint(f,hue(v,seat,w)); t.appendChild(f);
+  if(w==='se'){ var h=el('i','hd'); h.style.left='calc('+v+'% - 1px)'; h.style.background=head(v,seat); t.appendChild(h); }
+  r.appendChild(t); r.appendChild(el('div','gn',num(v)));
+  r.appendChild(el('div','gt','<u>'+(w==='wk'?'wk':'se')+'</u> '+resets));
+  return r;
+}
+function barWidget(act,lv){
+  var w=el('div','w');
+  w.appendChild(el('div','whd','<span class="t">QUOTA</span>'+ledHtml(act)));
+  SEATS.forEach(function(d){
+    var on=d.seat===act, s=el('div','seat'+(on?' act':''));
+    dress(s,on,lv);
+    var cap=el('div','cap');
+    cap.appendChild(el('span','nm',d.seat+'<i>'+ID[d.seat].kind+'</i>'));
+    var wv=Math.max(d.wk,d.se),k=d.wk>=d.se?'WK':'SE';
+    var ws=el('span','worst',num(wv)+'<i>'+k+'</i>');
+    ws.style.color=hue(wv,d.seat,k==='WK'?'wk':'se'); cap.appendChild(ws); s.appendChild(cap);
+    s.appendChild(gaugeRow(d.seat,d.wk,'wk',d.wkr));
+    s.appendChild(gaugeRow(d.seat,d.se,'se',d.ser));
+    s.appendChild(el('div','bcw'));
+    w.appendChild(s);
+  });
+  return w;
+}
+function ringCell(d,act,lv){
+  var on=d.seat===act, c=el('div','cell'+(on?' act':''));
+  dress(c,on,lv);
+  var cx=51,cy=50,g=sv('svg',{width:102,height:100,viewBox:'0 0 102 100'});
+  g.appendChild(sv('circle',{cx:cx,cy:cy,r:38,fill:'none',stroke:'#3a414d','stroke-width':1.2,pathLength:100,'stroke-dasharray':'0.5 4.5'}));
+  [['wk',31,7,d.wk],['se',21,5.5,d.se]].forEach(function(a){
+    var w=a[0],r=a[1],sw=a[2],v=a[3],col=hue(v,d.seat,w);
+    var tc = on ? '#15171d' : (w==='wk'?'#20242c':'#191d24');
+    g.appendChild(sv('circle',{cx:cx,cy:cy,r:r,fill:'none',stroke:tc,'stroke-width':sw}));
+    g.appendChild(sv('circle',{cx:cx,cy:cy,r:r,fill:'none',stroke:col,'stroke-width':sw,pathLength:100,
+      'stroke-dasharray':v+' 100',transform:'rotate(-90 '+cx+' '+cy+')'}));
+    g.appendChild(sv('circle',{'class':'tx',cx:cx,cy:cy,r:r,fill:'none',stroke:'url(#'+svgPat(dk(col))+')',
+      'stroke-width':sw,pathLength:100,'stroke-dasharray':v+' 100',transform:'rotate(-90 '+cx+' '+cy+')'}));
+  });
+  var ang=90-3.6*d.se,p1=polar(cx,cy,17.5,ang),p2=polar(cx,cy,25.5,ang);
+  g.appendChild(sv('line',{x1:p1[0],y1:p1[1],x2:p2[0],y2:p2[1],stroke:head(d.se,d.seat),'stroke-width':2}));
+  var wv=Math.max(d.wk,d.se),k=d.wk>=d.se?'WK':'SE';
+  g.appendChild(sv('text',{x:cx,y:cy+2,'text-anchor':'middle',fill:hue(wv,d.seat,k==='WK'?'wk':'se'),
+    'font-size':wv>=100?12:15,'font-weight':500,'font-family':"'IBM Plex Mono',monospace"})).textContent=num(wv);
+  g.appendChild(sv('text',{x:cx,y:cy+11,'text-anchor':'middle',fill:on?'#4a505c':lv.kind,'font-size':6,'letter-spacing':1.1,'font-family':"'IBM Plex Mono',monospace"})).textContent=k;
+  if(Math.abs(d.wk-d.se)<6){
+    var hp=polar(cx,cy,44,90-3.6*(d.wk+d.se)/2);
+    g.appendChild(sv('text',{x:hp[0],y:hp[1]+2.5,'text-anchor':'middle',fill:on?'#c8cdd8':lv.name,'font-size':7.5,'font-family':"'IBM Plex Mono',monospace"})).textContent=num(d.wk)+'/'+num(d.se);
+  } else {
+    [['wk',d.wk],['se',d.se]].forEach(function(a){
+      var hp=polar(cx,cy,44,90-3.6*a[1]);
+      g.appendChild(sv('text',{x:hp[0],y:hp[1]+2.5,'text-anchor':'middle',fill:hue(a[1],d.seat,a[0]),
+        'font-size':7.5,'font-family':"'IBM Plex Mono',monospace"})).textContent=num(a[1]);
+    });
+  }
+  c.appendChild(g);
+  c.appendChild(el('div','cap','<span class="nm">'+d.seat+'<i>'+ID[d.seat].kind+'</i></span>'));
+  c.appendChild(el('div','ccd','<span><u>wk</u> '+d.wkr+'</span>'));
+  c.appendChild(el('div','ccd','<span><u>se</u> '+d.ser+'</span>'));
+  return c;
+}
+function ringWidget(act,lv){
+  var w=el('div','w');
+  w.appendChild(el('div','whd','<span class="t">QUOTA</span>'+ledHtml(act)));
+  var p=el('div','pair');
+  SEATS.forEach(function(d){ p.appendChild(ringCell(d,act,lv)); });
+  w.appendChild(p); return w;
+}
+function ctlRow(){
+  var r=el('div','ctlrow');
+  var b=el('button',null,'⇄ SWITCH SEAT');
+  b.setAttribute('data-swap',''); b.setAttribute('aria-label','switch the active account');
+  r.appendChild(b);
+  r.appendChild(el('span','read',ledHtml(ACTIVE)));
+  r.appendChild(el('span','read','depth <b>'+LVL[L].id+'</b> · active <b>'+ACTIVE+'</b>'));
+  return r;
+}
+
+var live=document.getElementById('live'), cards=document.getElementById('cards');
+function render(){
+  var lv=LVL[L];
+  while(live.firstChild) live.removeChild(live.firstChild);
+  live.appendChild(barWidget(ACTIVE,lv)); live.appendChild(ringWidget(ACTIVE,lv));
+  document.getElementById('read').innerHTML='seats separate <b>'+lv.sep.toFixed(2)+':1</b> &nbsp;·&nbsp; track on plate <b>'+
+    lv.tvp.toFixed(2)+':1</b> &nbsp;·&nbsp; '+(lv.ok?'<span style="color:#8fbf9f">legal</span>'
+      :'<span style="color:#e8766a">'+(lv.tvp<1.15?'track lost on the plate':'text inverts on the plate')+'</span>');
+  Array.prototype.forEach.call(document.querySelectorAll('#lvlseg button'),function(b){
+    b.classList.toggle('on', +b.getAttribute('data-l')===L); });
+
+  while(cards.firstChild) cards.removeChild(cards.firstChild);
+  LVL.forEach(function(lvv,ix){
+    var c=el('div','card'+(lvv.id==='L2'?' pick':'')+(lvv.ok?'':' out'));
+    c.appendChild(el('div','chd','<span class="cid">'+lvv.id+'</span><span class="cnm">'+lvv.nm+
+      '</span><span class="ctg">'+(lvv.id==='L2'?'RECOMMENDED':(lvv.ok?'':'OVER THE LINE'))+'</span>'));
+    var r=el('div','row');
+    r.appendChild(barWidget(ACTIVE,lvv)); r.appendChild(ringWidget(ACTIVE,lvv));
+    c.appendChild(r);
+    c.appendChild(el('div','met','<span>seats apart <b>'+lvv.sep.toFixed(2)+':1</b></span>'+
+      '<span>track on plate <b>'+lvv.tvp.toFixed(2)+':1</b></span>'+
+      '<span>plate <b>'+lvv.plate+'</b></span><span>worst fill <b>3.53:1</b></span>'));
+    c.appendChild(el('div','cnote',lvv.note));
+    cards.appendChild(c);
+    if(ix%2===1 && ix<LVL.length-1) cards.appendChild(ctlRow());
+  });
+}
+var seg=document.getElementById('lvlseg');
+LVL.forEach(function(lv,i){
+  var b=el('button',null,lv.id); b.setAttribute('data-l',i);
+  b.setAttribute('aria-label','depth level '+lv.id+', '+lv.nm);
+  b.addEventListener('click',function(){ L=i; render(); });
+  seg.appendChild(b);
+});
+document.addEventListener('click',function(e){
+  var t=e.target && e.target.closest ? e.target.closest('[data-swap]') : null;
+  if(!t) return;
+  ACTIVE = ACTIVE==='uni'?'pro':'uni'; render();
+});
+render();
+
+document.getElementById('rec').innerHTML=
+ "<b>L2.</b> It is the deepest level where nothing breaks, and it is nearly half again as deep as "+
+ "round F managed: <b>1.54:1 between the two seats against F’s 1.08:1 ceiling</b>. The active "+
+ "seat is recessed with a real inner shadow and its track sunk to <code>#15171d</code> — which "+
+ "raises its own worst fill to 4.07:1 — while the inactive seat sits on a plate with a top "+
+ "highlight and a cast shadow, carrying its own lightened label scale. <b>The fills never move at "+
+ "any level</b>, which is the whole reason the depth can go this far. The LEDs stay in the header "+
+ "regardless, and they are what makes L0 a real option rather than a strawman.";
+
+document.getElementById('con').innerHTML=
+ "Round F’s own concern gets worse here, not better: <b>depth is a control affordance and this is "+
+ "a readout</b>, and L2 is deep enough that the inactive seat genuinely looks like an unpressed "+
+ "button. Combined with LEDs — which read as instrumentation, not UI — the widget is now "+
+ "making two different claims about what kind of object it is. That is survivable, and it resolves "+
+ "completely if clicking a seat is ever meant to switch to it. <b>The narrower risk is L1</b>: it "+
+ "looks like the safe middle and is the one measurably broken level below L3, because its plate lands "+
+ "almost exactly on the track’s own tone. Shallower is not automatically safer.";
+
+var checks=[
+ ['both widgets render both seats, every level', function(){
+    var ws=document.querySelectorAll('#cards .w');
+    if(ws.length!==LVL.length*2) return false;
+    for(var i=0;i<ws.length;i++){
+      var n=ws[i].querySelectorAll('.seat').length+ws[i].querySelectorAll('.cell').length;
+      if(n!==2) return false; }
+    return true; }],
+ ['the LEDs name exactly one seat per widget', function(){
+    var w=document.querySelectorAll('.w');
+    for(var i=0;i<w.length;i++) if(w[i].querySelectorAll('.sw7 b.on').length!==1) return false;
+    return w.length>0; }],
+ ['seat kind from kind, never a folder name', function(){
+    var h=cards.innerHTML; return h.indexOf('>scoped<')>0 && h.indexOf('>all<')>0; }],
+ ['tick barcode in both forms', function(){
+    return document.querySelectorAll('#cards .bcw').length===LVL.length*2 &&
+           document.querySelectorAll('#cards .cell svg [stroke-dasharray="0.5 4.5"]').length===LVL.length*2; }],
+ ['weekly AND session countdown everywhere', function(){
+    return document.querySelectorAll('#cards .seat .gt').length===LVL.length*4 &&
+           document.querySelectorAll('#cards .cell .ccd').length===LVL.length*4; }],
+ ['session edge line on every session gauge', function(){
+    return document.querySelectorAll('#cards .gtrk .hd').length===LVL.length*2 &&
+           document.querySelectorAll('#cards .cell svg line').length===LVL.length*2; }],
+ ['N3 head numbers and N2 worst-number present', function(){
+    return document.querySelectorAll('#cards .gn').length===LVL.length*4 &&
+           document.querySelectorAll('#cards .worst').length===LVL.length*2; }],
+ ['D2 checkerboard on every fill, both forms', function(){
+    var f=document.querySelectorAll('#cards .gtrk i.f');
+    for(var i=0;i<f.length;i++) if(f[i].style.backgroundImage.indexOf('data:image/svg')<0) return false;
+    return f.length===LVL.length*4 && document.querySelectorAll('#cards .cell svg .tx').length===LVL.length*4; }],
+ ['the fills never move, at any depth level', function(){
+    var seen={};
+    document.querySelectorAll('#cards .gtrk i.f').forEach(function(f){
+      seen[f.style.backgroundColor]=1; });
+    return Object.keys(seen).length===4; }],
+ ['the ACTIVE seat is the sunk one, never the plate', function(){
+    var bad=0;
+    document.querySelectorAll('#cards .card').forEach(function(c,ix){
+      var lv=LVL[ix];
+      var a=c.querySelector('.seat.act'), b=c.querySelector('.seat:not(.act)');
+      if(!a||!b){ bad++; return; }
+      if(getComputedStyle(a).backgroundColor!==hexToRgb(lv.sunk)) bad++;
+      if(getComputedStyle(b).backgroundColor!==hexToRgb(lv.plate)) bad++;
+    });
+    return bad===0; }],
+ ['the active seat sinks its own track; the inactive does not', function(){
+    var bad=0;
+    document.querySelectorAll('#cards .seat.act .gtrk').forEach(function(t){
+      if(getComputedStyle(t).backgroundColor!=='rgb(21, 23, 29)') bad++; });
+    document.querySelectorAll('#cards .seat:not(.act) .gtrk').forEach(function(t){
+      if(getComputedStyle(t).backgroundColor==='rgb(21, 23, 29)') bad++; });
+    return bad===0; }],
+ ['a switch control appears after every 2 cards', function(){
+    var kids=[].slice.call(cards.children), seen=0, ok=true;
+    for(var i=0;i<kids.length;i++){
+      if(kids[i].classList.contains('card')) seen++;
+      else if(kids[i].classList.contains('ctlrow')){ if(seen!==2) ok=false; seen=0; } }
+    return ok && cards.querySelectorAll('.ctlrow').length===Math.floor((LVL.length-1)/2); }],
+ ['every switch button actually moves the state', function(){
+    var b=document.querySelectorAll('[data-swap]'); if(!b.length) return false;
+    var before=ACTIVE; b[b.length-1].click();
+    var moved=ACTIVE!==before;
+    if(moved) document.querySelectorAll('[data-swap]')[0].click();
+    return moved && ACTIVE===before; }],
+ ['the depth control really changes the plate', function(){
+    var was=L; L=0; render(); var a=getComputedStyle(live.querySelector('.seat:not(.act)')).backgroundColor;
+    L=4; render(); var b=getComputedStyle(live.querySelector('.seat:not(.act)')).backgroundColor;
+    L=was; render(); return a!==b; }]
+];
+function hexToRgb(h){ h=h.replace('#','');
+  return 'rgb('+parseInt(h.substr(0,2),16)+', '+parseInt(h.substr(2,2),16)+', '+parseInt(h.substr(4,2),16)+')'; }
+var out=[],bad=0;
+checks.forEach(function(c){ var o=false; try{ o=!!c[1](); }catch(e){ o=false; }
+  if(!o) bad++; out.push((o?'<b>PASS</b>':'<span style="color:#e8766a">FAIL</span>')+'  '+c[0]); });
+document.getElementById('reg').innerHTML=out.join('<br>')+'<br><br>'+
+  (bad?'<span style="color:#e8766a">'+bad+' failing.</span>'
+     :'<b>'+checks.length+' / '+checks.length+'</b> — depth costs no settled element at any level.');
+})();
+</script>
+</body>
+</html>

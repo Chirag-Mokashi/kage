@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import itertools
 import json
 import os
@@ -58,6 +59,33 @@ def _cached(key: str, compute):
     return value
 
 
+def _redact(text: str, secret: str | None) -> str:
+    """Removes a known secret from a message before it is audited or returned."""
+    if not isinstance(text, str):
+        text = str(text)
+    if not secret:
+        return text
+    return text.replace(secret, "<redacted>")
+
+
+def _claude_slot(config_dir: str | None) -> str:
+    """Return the keychain item name for a Claude configuration directory."""
+    # ponytail: derivation is undocumented and based on matching three real item names on this machine; it fails closed, returning "not logged in" for wrong names, and can be re-checked by comparing against the real item name of a freshly created account
+    if config_dir is None or config_dir == "":
+        return "Claude Code-credentials"
+    try:
+        normalized = config_dir
+        if normalized.startswith("~"):
+            normalized = os.path.expanduser(normalized)
+        normalized = os.path.abspath(normalized)
+    except Exception:
+        return "Claude Code-credentials"
+    hash_obj = hashlib.sha256(normalized.encode("utf-8"))
+    hash_hex = hash_obj.hexdigest()
+    suffix = hash_hex[:8]
+    return f"Claude Code-credentials-{suffix}"
+
+
 def _claude_oauth_token() -> str | None:
     """Read the Claude Code OAuth token from macOS keychain. Never raises.
 
@@ -77,12 +105,20 @@ def _claude_oauth_token() -> str | None:
     # Fall-through chain handles flat {"accessToken"} / {"access_token"} if structure changes
     try:
         parsed = json.loads(raw)
-        return (
-            parsed.get("claudeAiOauth", {}).get("accessToken")
-            or parsed.get("accessToken")
-            or parsed.get("access_token")
-            or raw
-        )
+        if not isinstance(parsed, dict):
+            return None
+        claude_oauth = parsed.get("claudeAiOauth")
+        if isinstance(claude_oauth, dict):
+            access_token = claude_oauth.get("accessToken")
+            if access_token and isinstance(access_token, str):
+                return access_token
+        access_token = parsed.get("accessToken")
+        if access_token and isinstance(access_token, str):
+            return access_token
+        access_token = parsed.get("access_token")
+        if access_token and isinstance(access_token, str):
+            return access_token
+        return None
     except (json.JSONDecodeError, TypeError):
         return raw
 
@@ -93,6 +129,120 @@ def _is_safe_url(url: str) -> bool:
     # renders these as <a href="..."> so a stray scheme is an XSS vector.
     # Upgrade: reuse urllib.parse.urlparse once we have >1 URL-validation site.
     return url.startswith(("http://", "https://")) and " " not in url
+
+
+def _seat(raw: dict) -> str:
+    """Return the account type based on the weekly kind in the limits."""
+    if not isinstance(raw, dict):
+        return "unknown"
+    for entry in raw.get("limits", []) if isinstance(raw.get("limits", []), list) else []:
+        if isinstance(entry, dict) and entry.get("kind") == "weekly_scoped":
+            return "uni"
+        if isinstance(entry, dict) and entry.get("kind") == "weekly_all":
+            return "pro"
+    return "unknown"
+
+
+def _normalize_quota(raw: dict) -> dict:
+    """Normalize the quota response into a standard structure."""
+    if not isinstance(raw, dict):
+        return {"seat": "unknown", "session": None, "weekly": None, "source": "none", "error": "response was not a mapping"}
+    session = None
+    weekly = None
+    session_origin = None
+    weekly_origin = None
+    limits = raw.get("limits", [])
+    if isinstance(limits, list):
+        for entry in limits:
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("kind") == "session":
+                percent = None
+                if "percent" in entry:
+                    try:
+                        percent = float(entry["percent"])
+                    except (ValueError, TypeError, OverflowError):
+                        pass
+                resets_at = entry.get("resets_at")
+                if percent is not None and session is None:
+                    session = {"percent": percent, "resets_at": resets_at, "kind": "session"}
+                    session_origin = "limits"
+            elif isinstance(entry.get("kind"), str) and (entry.get("kind") or "").startswith("weekly"):
+                percent = None
+                if "percent" in entry:
+                    try:
+                        percent = float(entry["percent"])
+                    except (ValueError, TypeError, OverflowError):
+                        pass
+                resets_at = entry.get("resets_at")
+                kind = entry.get("kind")
+                if percent is not None and weekly is None:
+                    weekly = {"percent": percent, "resets_at": resets_at, "kind": kind}
+                    weekly_origin = "limits"
+    five_hour = raw.get("five_hour")
+    seven_day = raw.get("seven_day")
+    if isinstance(five_hour, dict) and session is None:
+        percent = None
+        if "utilization" in five_hour:
+            try:
+                percent = float(five_hour["utilization"])
+            except (ValueError, TypeError, OverflowError):
+                pass
+        resets_at = five_hour.get("resets_at")
+        if percent is not None:
+            session = {"percent": percent, "resets_at": resets_at, "kind": None}
+            session_origin = "flat"
+    if isinstance(seven_day, dict) and weekly is None:
+        percent = None
+        if "utilization" in seven_day:
+            try:
+                percent = float(seven_day["utilization"])
+            except (ValueError, TypeError, OverflowError):
+                pass
+        resets_at = seven_day.get("resets_at")
+        if percent is not None:
+            weekly = {"percent": percent, "resets_at": resets_at, "kind": None}
+            weekly_origin = "flat"
+    seat = _seat(raw)
+    origins = []
+    if session_origin is not None:
+        origins.append(session_origin)
+    if weekly_origin is not None:
+        origins.append(weekly_origin)
+    if not origins:
+        source = "none"
+    elif all(origin == "limits" for origin in origins):
+        source = "limits"
+    elif all(origin == "flat" for origin in origins):
+        source = "flat"
+    else:
+        source = "mixed"
+    if not weekly:
+        return {"seat": seat, "session": session, "weekly": weekly, "source": source, "error": "no weekly limit in either shape"}
+    return {"seat": seat, "session": session, "weekly": weekly, "source": source, "error": None}
+
+
+def _same_seat(a: dict, b: dict) -> bool:
+    """Check if two quota responses likely come from the same account."""
+    # ponytail: two results which both fail to identify themselves can still only be told apart by their numbers; a pair where only one side identifies itself is now answered no, which shows a harmless duplicate row rather than hiding an account; the way to remove both limitations is to compare a stable account identifier taken from the stored credential instead of comparing numbers from the response.
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        return False
+    if not (a.get("session") and a.get("weekly") and b.get("session") and b.get("weekly")):
+        return False
+    if not (isinstance(a["session"], dict) and isinstance(a["weekly"], dict) and isinstance(b["session"], dict) and isinstance(b["weekly"], dict)):
+        return False
+    if a.get("seat") and b.get("seat"):
+        if a["seat"] != b["seat"]:
+            return False
+    elif a.get("seat") or b.get("seat"):
+        return False
+    session_reset_times = [a["session"].get("resets_at"), a["weekly"].get("resets_at"), b["session"].get("resets_at"), b["weekly"].get("resets_at")]
+    if not any(session_reset_times):
+        return False
+    return (a["session"].get("percent") == b["session"].get("percent") and
+            a["session"].get("resets_at") == b["session"].get("resets_at") and
+            a["weekly"].get("percent") == b["weekly"].get("percent") and
+            a["weekly"].get("resets_at") == b["weekly"].get("resets_at"))
 
 
 def get_claude_quota() -> dict:
@@ -128,8 +278,8 @@ def get_claude_quota() -> dict:
             _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": f"network: {exc.reason!s}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
             return {"available": False, "reason": f"network: {exc.reason!s}"}
         except Exception as exc:
-            _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": str(exc), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
-            return {"available": False, "reason": str(exc)}
+            _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": _redact(str(exc), token), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": _redact(str(exc), token)}
     return _cached("claude", _fetch)
 
 
@@ -191,8 +341,8 @@ def get_gemini_quota() -> dict:
             _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": f"network: {exc.reason!s}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
             return {"available": False, "reason": f"network: {exc.reason!s}"}
         except Exception as exc:
-            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": str(exc), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
-            return {"available": False, "reason": str(exc)}
+            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": _redact(str(exc), token), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": _redact(str(exc), token)}
     return _cached("gemini", _fetch)
 
 
@@ -285,7 +435,7 @@ def get_openrouter_usage(cfg: dict) -> dict:
             result["pct_used"] = round(100 * used / result["limit"])
         return result
     except Exception as exc:
-        return {"available": False, "reason": str(exc)}
+        return {"available": False, "reason": _redact(str(exc), api_key)}
 
 
 def get_claude_usage_summary() -> dict:

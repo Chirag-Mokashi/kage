@@ -108,16 +108,24 @@ Chaining those gives the real per-cell width for a 7-across strip at a 2px gap:
 
 | Column | Rail content box | Widget inner box | 7 cells @ 2px gap |
 |---|---|---|---|
-| left, 256px | 232px | **204px** | **27.43px** |
-| right, 300px | 276px | 248px | 33.71px |
-| left, narrow 220px | 196px | 168px | 22.29px |
+| left, 256px | 232px | **202px** | **27.14px** |
+| right, 300px | 276px | 246px | 33.43px |
+| left, narrow 220px | 196px | 166px | 22.00px |
 
-**The two mistakes this table exists to prevent**, both made for real:
+**The three mistakes this table exists to prevent**, all made for real:
 
 1. Quoting the *rail* box (232px) as the usable width. `.widget`'s 28px of horizontal
-   padding is inside it. The design surface is 204px, not 232px.
-2. Quoting the *right* rail's 33.71px for a left-rail widget — a 23% overstatement, which
+   padding is inside it. The design surface is 202px, not 232px.
+2. Quoting the *right* rail's 33.43px for a left-rail widget — a 23% overstatement, which
    is the difference between a legible glyph and an unreadable one.
+3. **Forgetting `.glass`'s border — which is what this table itself got wrong until
+   2026-10-02.** Every widget is `class="glass widget"`, `.glass` carries
+   `border: 1px solid var(--rim)`, and `* { box-sizing: border-box }` puts that border
+   *inside* the 232px. So the subtraction is 24 (rail padding) **+ 2 (border)** + 28
+   (widget padding), not 24 + 28. The old figures here (204 / 248 / 168) were each 2px
+   too generous, and a Cycle 81 pitch inherited the 204 and built a fictitious "P3 must
+   shed 4px" work item on top of it. Measure the rendered DOM; the arithmetic alone is
+   what went wrong here twice.
 
 Recompute for any other gap or cell count; do not interpolate:
 
@@ -125,8 +133,8 @@ Recompute for any other gap or cell count; do not interpolate:
 rail = col - 2*12; inner = rail - 2*14; cell = (inner - (n-1)*gap)/n
 ```
 
-And note the narrow case: **22.29px, with the right rail gone entirely.** A widget designed
-only at 27.43px has not been tested at the width the cockpit actually collapses to.
+And note the narrow case: **22.00px, with the right rail gone entirely.** A widget designed
+only at 27.14px has not been tested at the width the cockpit actually collapses to.
 
 ## 5 — Five properties no redesign may trade away
 

@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quota Fill Textures</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#0c0f14; --panel:#16191f; --panel2:#111419; --rule:#262a33;
+  --text:#c8cdd8; --dim:#767d8b; --faint:#4a505c;
+  --trk:#20242c; --trk2:#191d24; --tick:#3a414d; --tick2:#6b7585;
+  --mint:#97cdbb; --mintd:#3f8579; --blue:#4c79bc; --blued:#31598f;
+  --r1:#ff8c7a; --r2:#ff6952; --r3:#ff4529; --r4:#ff2200;
+  --ok:#8fbf9f; --bad:#e8766a; --warn:#c9a04f;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--ground);color:var(--text);font:400 14px/1.6 Inter,system-ui,sans-serif;
+  padding-block:34px;padding-left:18px;padding-right:18px}
+.page{max-width:1280px;margin:0 auto}
+h1{font:600 25px/1.2 Inter,sans-serif;margin:0 0 4px;letter-spacing:-.3px;text-wrap:balance}
+.sub{color:var(--dim);font-size:12.5px;margin:0 0 2px}
+.axis{margin:16px 0 26px;padding:13px 15px;border-left:2px solid var(--mintd);background:var(--panel2);font-size:13px}
+.axis b{color:var(--mint);font-weight:500}
+h2{font:600 13px/1.3 Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim);
+  margin:38px 0 4px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
+h2 em{font-style:normal;color:var(--faint);letter-spacing:0;text-transform:none;font-weight:400;font-size:12px}
+p.lede{font-size:13px;color:var(--dim);margin:10px 0 20px;max-width:78ch}
+p.lede b{color:var(--text);font-weight:500}
+code,.m{font-family:var(--mono);font-size:.92em} .m{color:var(--mint)}
+
+table.big{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;
+  background:var(--panel);border:1px solid var(--rule)}
+table.big th{text-align:left;font-weight:500;color:var(--faint);font-size:9.5px;letter-spacing:1.1px;
+  text-transform:uppercase;padding:9px 11px;border-bottom:1px solid var(--rule)}
+table.big td{padding:6px 11px;color:var(--dim);border-bottom:1px solid var(--trk2)}
+table.big tr:last-child td{border-bottom:0}
+table.big td:first-child{color:var(--mint)}
+table.big td.n{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+.pass{color:var(--ok)} .fail{color:var(--bad)} .warn{color:var(--warn)}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:18px}
+.card{background:var(--panel2);border:1px solid var(--rule);padding:14px 15px;display:flex;flex-direction:column;gap:11px}
+.card.pick{border-color:var(--mintd)}
+.card.out{opacity:.72}
+.chd{display:flex;align-items:baseline;gap:8px}
+.chd .cid{font-family:var(--mono);font-size:13px;color:var(--mint)}
+.chd .cnm{font-size:13.5px;color:var(--text)}
+.chd .ctg{margin-left:auto;font-family:var(--mono);font-size:8.5px;letter-spacing:1px;color:var(--faint)}
+.card.pick .ctg{color:var(--mint)} .card.out .ctg{color:var(--bad)}
+.cbody{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.cmet{display:flex;gap:13px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.3px}
+.cmet b{color:var(--text);font-weight:400}
+.cnote{font-size:12px;color:var(--dim);line-height:1.55}
+.cnote b{color:var(--text);font-weight:500}
+
+.w{width:232px;background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:10px;
+  display:flex;flex-direction:column;gap:9px;flex:0 0 auto}
+.whd{display:flex;justify-content:space-between;align-items:baseline;
+  font-family:var(--mono);font-size:9px;letter-spacing:1.2px;color:var(--faint);
+  padding-bottom:7px;border-bottom:1px solid var(--rule)}
+.whd .t{color:var(--dim)}
+.seat{display:flex;flex-direction:column;gap:5px}
+.seat+.seat{padding-top:9px;border-top:1px solid var(--trk)}
+.cap{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.nm{font-family:var(--mono);font-size:10.5px;color:var(--text);letter-spacing:.3px;white-space:nowrap}
+.nm i{font-style:normal;color:var(--faint);font-size:8.5px;margin-left:5px;letter-spacing:.7px}
+.nm.act::before{content:"\25B8";color:var(--mint);margin-right:4px}
+.nm:not(.act)::before{content:"\25B8";color:transparent;margin-right:4px}
+.worst{font-family:var(--mono);font-size:19px;font-weight:500;line-height:1;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.worst i{font-style:normal;font-size:8px;letter-spacing:1.1px;color:var(--faint);margin-left:4px;vertical-align:2px}
+.cd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:8.5px;
+  letter-spacing:.4px;color:var(--faint);font-variant-numeric:tabular-nums}
+.cd b{color:var(--dim);font-weight:400}
+.lin{position:relative;padding:11px 0}
+.numlane{position:absolute;left:0;right:0;height:11px;pointer-events:none}
+.numlane.up{top:0} .numlane.dn{bottom:0}
+.numlane span{position:absolute;transform:translateX(-50%);font-family:var(--mono);font-size:9px;
+  font-variant-numeric:tabular-nums;line-height:11px;white-space:nowrap}
+.numlane.up span{top:0} .numlane.dn span{bottom:0}
+.trk{position:relative;height:15px;background:var(--trk);border-radius:2px;overflow:hidden}
+.trk .fwk{position:absolute;left:0;top:0;height:7px;border-radius:2px 0 0 0}
+.trk .sep{position:absolute;left:0;right:0;top:7px;height:1px;background:var(--panel)}
+.trk .fse{position:absolute;left:0;bottom:0;height:7px;border-radius:0 0 0 2px}
+.trk .hd{position:absolute;bottom:0;height:7px;width:2px;border-radius:1px}
+.bc{height:5px;background:repeating-linear-gradient(90deg,var(--tick) 0 .6px,transparent .6px 10.6px)}
+.rings{display:flex;flex-direction:column;gap:3px;align-items:center}
+.rings span{font-family:var(--mono);font-size:8px;letter-spacing:.9px;color:var(--faint)}
+
+@keyframes bp{from{background-position:0 0}to{background-position:28.28px 0}}
+.bpx{animation:bp 1.4s linear infinite}
+@media (prefers-reduced-motion:reduce){.bpx{animation:none}}
+
+.foot{margin-top:40px;padding-top:22px;border-top:1px solid var(--rule)}
+.foot h3{font:600 11px/1 Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--mint);margin:0 0 10px}
+.foot h3.warn{color:var(--warn)} .foot h3.open{color:var(--dim)}
+.foot p,.foot li{font-size:13px;color:var(--dim);max-width:88ch}
+.foot b{color:var(--text);font-weight:500}
+.foot ul{padding-left:19px;margin:8px 0 22px} .foot li{margin-bottom:7px}
+.reg{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--rule);
+  padding:12px 14px;color:var(--dim);line-height:1.8;overflow-x:auto}
+.reg b{color:var(--ok)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs>
+  <pattern id="pS1" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+    <rect width="1.5" height="5" fill="#000" opacity=".30"></rect></pattern>
+  <pattern id="pS3" width="4" height="4" patternUnits="userSpaceOnUse">
+    <circle cx="1" cy="1" r=".9" fill="#000" opacity=".55"></circle>
+    <circle cx="3" cy="3" r=".9" fill="#000" opacity=".55"></circle></pattern>
+  <pattern id="pS6" width="10" height="10" patternUnits="userSpaceOnUse">
+    <rect width="1.5" height="10" fill="#000" opacity=".30"></rect>
+    <rect width="10" height="1.5" fill="#000" opacity=".30"></rect></pattern>
+  <pattern id="pS7" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+    <rect width="1.5" height="5" fill="#000" opacity=".30"></rect></pattern>
+</defs></svg>
+
+<div class="page">
+
+<h1>Quota Fill Textures</h1>
+<p class="sub">Widget <span class="m">w3v1</span> &middot; round Z &middot; a sweep, not a shortlist</p>
+
+<div class="axis">
+  <b>Axis: what the fill is made of.</b> Everything else is held exactly as round Y left it &mdash;
+  the red-only ramp, the N2/N3 numbers, the session edge line, the 5% barcode, both seats, both
+  countdowns. The only thing that changes between cards is the texture carrying
+  <i>&ldquo;this is a window being consumed&rdquo;</i>. Eight is a sweep: expect to pick a bit of one
+  and a bit of another rather than a winner.
+</div>
+
+<h2>Measured first <em>&mdash; two of the eight are already out on arithmetic</em></h2>
+<p class="lede">Every texture is a partial darkening, so each one costs contrast. The binding fill is
+<b>pro&rsquo;s session blue at 3.53:1</b>, which leaves only 13.6% of mute before it crosses the 3.05:1
+floor for a graphic element. The second constraint is the smallest geometry in the widget: the
+<b>6px session stroke</b>. A texture whose pitch is coarser than that does not exist on the inner
+gauge at all.</p>
+<table class="big">
+  <thead><tr><th>id</th><th>texture</th><th class="n">coverage</th><th class="n">mute</th>
+    <th class="n">worst fill</th><th class="n">on the 6px stroke</th><th>on a ring</th></tr></thead>
+  <tbody id="mtab"></tbody>
+</table>
+
+<h2>The eight <em>&mdash; full widget, plus the same texture on a curved stroke</em></h2>
+<p class="lede">Each card carries a <b>complete Y1 widget</b>, both seats, and beside it the two Y3
+ring glyphs, because several of these textures behave differently on a curve than on a straight
+run &mdash; which is the thing a flat swatch cannot show you.</p>
+<div class="cards" id="cards"></div>
+
+<div class="foot">
+  <h3>Recommendation</h3>
+  <p id="rec"></p>
+  <h3 class="warn">What the measurement threw out, and why that is worth knowing</h3>
+  <p id="out"></p>
+  <h3 class="open">Still open</h3>
+  <ul>
+    <li><b>Texture could carry weekly against session</b> instead of lightness &mdash; one gauge
+    combed, the other solid. That would fix pro&rsquo;s weekly stop sitting at 2.19:1, which round Y
+    found is failing the contrast floor before any texture is applied. It would also spend the
+    texture on a second job, so it is a real trade, not a free win.</li>
+    <li><b>Whether the texture should stop at 60%.</b> Everything here textures the identity zone
+    and the red zone alike. Texturing only the red zone would make the handoff louder, at the cost
+    of the &ldquo;this is a window&rdquo; reading below 60%.</li>
+  </ul>
+  <h3>Settled-element regression <em>&mdash; checked by script against every rendered widget</em></h3>
+  <div class="reg" id="reg">running&hellip;</div>
+</div>
+
+</div>
+<script>
+(function(){
+"use strict";
+var RAMP=['#ff8c7a','#ff6952','#ff4529','#ff2200'];
+var ID={uni:{wk:'#3f8579',se:'#97cdbb',hd:'#d8ece4',kind:'scoped'},
+        pro:{wk:'#31598f',se:'#4c79bc',hd:'#bcd2f0',kind:'all'}};
+function band(v){ return v<60 ? -1 : Math.min(3,Math.floor((v-60)/10)); }
+function hue(v,s,w){ var b=band(v); return b<0?ID[s][w]:RAMP[b]; }
+function head(v,s){ return band(v)<0?ID[s].hd:'#fff0ec'; }
+function num(v){ return v>=100?'FULL':String(Math.round(v)); }
+function el(t,c,h){ var e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e; }
+var NS='http://www.w3.org/2000/svg';
+function sv(t,a){ var e=document.createElementNS(NS,t); for(var k in a) e.setAttribute(k,a[k]); return e; }
+function polar(cx,cy,r,d){ var t=d*Math.PI/180; return [cx+r*Math.cos(t), cy-r*Math.sin(t)]; }
+var uid=0;
+
+var TEX=[
+{id:'S0',nm:'solid',tg:'baseline',cov:'0%',mute:'0%',worst:'3.53',ok:true,six:'n/a',ring:'yes',
+ img:null,anim:false,pat:null,radial:null,
+ note:"The honest zero. Nothing to misread, nothing muted — and nothing saying this is a window rather than a block of paint. It is on the board so every other card has something to be better than."},
+{id:'S1',nm:'diagonal hatch',tg:'incumbent',cov:'30%',mute:'16.5%',worst:'3.09',ok:true,six:'1.5px, ok',ring:'yes',
+ img:'repeating-linear-gradient(135deg,rgba(0,0,0,.30) 0 1.5px,transparent 1.5px 5px)',anim:false,pat:'pS1',radial:null,
+ note:"What round Y shipped. Reads as <b>pending / in progress</b> because that is what it means everywhere else in software. Direction is fixed in screen space, so on the ring it is texture rather than a scale."},
+{id:'S2',nm:'comb, across travel',tg:'',cov:'25%',mute:'15.1%',worst:'3.13',ok:true,six:'1px, ok',ring:'masked',
+ img:'repeating-linear-gradient(90deg,rgba(0,0,0,.34) 0 1px,transparent 1px 4px)',anim:false,pat:null,radial:{pitch:'0.55 1.95',a:'.34'},
+ note:"Teeth run <b>perpendicular to the direction the fill travels</b>, so the texture is a ruler as well as a surface. Speaks the same language as the 5% barcode under the bar. On the ring it has to be drawn radially through a mask, or it stops being perpendicular anywhere but the sides."},
+{id:'S3',nm:'dot grid',tg:'',cov:'16%',mute:'13.1%',worst:'3.17',ok:true,six:'1.5 rows',ring:'yes',
+ img:'radial-gradient(circle at 1px 1px, rgba(0,0,0,.55) .9px, transparent 1.1px), radial-gradient(circle at 3px 3px, rgba(0,0,0,.55) .9px, transparent 1.1px)',
+ size:'4px 4px',anim:false,pat:'pS3',radial:null,
+ note:"Stipple rather than stripe — <b>no direction at all</b>, which makes it the only texture that looks identical on a bar and on a ring. At 4px pitch it puts 1.5 rows across the 6px session stroke; at 5px it puts 1.2, which is a row of dots, not a grid."},
+{id:'S4',nm:'depletion fade',tg:'inverted to survive',cov:'50%',mute:'17.9%',worst:'3.05',ok:true,six:'n/a',ring:'NO',
+ img:'linear-gradient(90deg, rgba(0,0,0,.34) 0%, rgba(0,0,0,0) 100%)',anim:false,pat:null,radial:null,
+ note:"Dark at the origin, clear at the head. <b>It was drawn the other way first and failed</b> — fading toward the head put the dimmest paint exactly on the edge you read, at 2.65:1. Inverted, the leading edge keeps full contrast and only the spent tail dims. It cannot go on a ring: &ldquo;toward the head&rdquo; is an angle there, not a direction."},
+{id:'S5',nm:'5% cells',tg:'',cov:'9%',mute:'8.7%',worst:'3.29',ok:true,six:'1px, ok',ring:'masked',
+ img:'repeating-linear-gradient(90deg, transparent 0 9.6px, #20242c 9.6px 10.6px)',anim:false,pat:null,radial:{pitch:'4.4 0.6',a:'track'},
+ note:"The fill is <b>countable</b>: twenty cells, each exactly 5%, aligned to the barcode below it. The gaps show the track rather than black, so it mutes least of all of them — which is either the point or the problem, depending on how muted you wanted."},
+{id:'S6',nm:'crosshatch',tg:'RULED OUT',cov:'28%',mute:'15.2%',worst:'3.12',ok:false,six:'0.6 crossings',ring:'yes',
+ img:'repeating-linear-gradient(90deg,rgba(0,0,0,.30) 0 1.5px,transparent 1.5px 10px),repeating-linear-gradient(0deg,rgba(0,0,0,.30) 0 1.5px,transparent 1.5px 10px)',anim:false,pat:'pS6',radial:null,
+ note:"At its natural 5px pitch it mutes 28% and lands at 2.78:1. Opened out to the 10px pitch that passes, it puts <b>0.6 crossings across the 6px session stroke</b> — so on the inner gauge there is no crosshatch, just an occasional line. It fails by being <i>either</i> too dark <i>or</i> too coarse, with no setting in between."},
+{id:'S7',nm:'barber pole',tg:'animated',cov:'30%',mute:'16.5%',worst:'3.09',ok:true,six:'1.5px, ok',ring:'yes',
+ img:'repeating-linear-gradient(135deg,rgba(0,0,0,.30) 0 1.5px,transparent 1.5px 5px)',anim:true,pat:'pS7',radial:null,
+ note:"S1 with the stripes moving. This is the <i>actual</i> loading convention, and it is the only card that genuinely says <b>running right now</b> rather than merely <i>consumed</i>. It is also perpetual motion in a widget that is always on screen; it honours <code>prefers-reduced-motion</code>, which covers the accessibility case but not the distraction one."}
+];
+
+var REST=[{seat:'uni',wk:62,se:88,act:true,wkr:'6d 22h',ser:'1h 13m'},
+          {seat:'pro',wk:93,se:41,act:false,wkr:'2d 04h',ser:'3h 48m'}];
+
+function paint(e,c,t){
+  e.style.backgroundColor=c;
+  if(t.img){ e.style.backgroundImage=t.img; if(t.size) e.style.backgroundSize=t.size; }
+  if(t.anim) e.classList.add('bpx');
+}
+function y1(seat,d,t){
+  var s=el('div','seat'), cap=el('div','cap');
+  cap.appendChild(el('span','nm'+(d.act?' act':''),seat+'<i>'+ID[seat].kind+'</i>'));
+  var wv=Math.max(d.wk,d.se), wk=d.wk>=d.se?'WK':'SE';
+  var ws=el('span','worst',num(wv)+'<i>'+wk+'</i>');
+  ws.style.color=hue(wv,seat,wk==='WK'?'wk':'se'); cap.appendChild(ws); s.appendChild(cap);
+  var lin=el('div','lin'), up=el('div','numlane up'), dn=el('div','numlane dn');
+  function nlane(v,w,lane){ var n=el('span',null,num(v));
+    n.style.left=Math.max(5.4,Math.min(94.6,v))+'%'; n.style.color=hue(v,seat,w); lane.appendChild(n); }
+  nlane(d.wk,'wk',up); nlane(d.se,'se',dn);
+  var trk=el('div','trk');
+  var fwk=el('i','fwk'); fwk.style.width=d.wk+'%'; paint(fwk,hue(d.wk,seat,'wk'),t);
+  var sep=el('i','sep'), fse=el('i','fse'); fse.style.width=d.se+'%'; paint(fse,hue(d.se,seat,'se'),t);
+  var hd=el('i','hd'); hd.style.left='calc('+d.se+'% - 1px)'; hd.style.background=head(d.se,seat);
+  trk.appendChild(fwk); trk.appendChild(sep); trk.appendChild(fse); trk.appendChild(hd);
+  lin.appendChild(up); lin.appendChild(trk); lin.appendChild(dn); s.appendChild(lin);
+  s.appendChild(el('div','bc'));
+  s.appendChild(el('div','cd','<span>wk <b>'+d.wkr+'</b></span><span>se <b>'+d.ser+'</b></span>'));
+  return s;
+}
+function ring(seat,d,t){
+  var cx=60,cy=60,g=sv('svg',{width:120,height:120,viewBox:'0 0 120 120'});
+  g.appendChild(sv('circle',{cx:cx,cy:cy,r:46,fill:'none',stroke:'#3a414d','stroke-width':1.5,pathLength:100,'stroke-dasharray':'0.5 4.5'}));
+  [['wk',38,8,d.wk],['se',26,6,d.se]].forEach(function(a){
+    var w=a[0],r=a[1],sw=a[2],v=a[3];
+    g.appendChild(sv('circle',{cx:cx,cy:cy,r:r,fill:'none',stroke:w==='wk'?'#20242c':'#191d24','stroke-width':sw}));
+    g.appendChild(sv('circle',{cx:cx,cy:cy,r:r,fill:'none',stroke:hue(v,seat,w),'stroke-width':sw,
+      pathLength:100,'stroke-dasharray':v+' 100',transform:'rotate(-90 '+cx+' '+cy+')'}));
+    if(t.pat){
+      g.appendChild(sv('circle',{'class':'tx',cx:cx,cy:cy,r:r,fill:'none',stroke:'url(#'+t.pat+')','stroke-width':sw,
+        pathLength:100,'stroke-dasharray':v+' 100',transform:'rotate(-90 '+cx+' '+cy+')'}));
+    } else if(t.radial){
+      var mid='mk'+(uid++), m=sv('mask',{id:mid,maskUnits:'userSpaceOnUse'});
+      m.appendChild(sv('circle',{cx:cx,cy:cy,r:r,fill:'none',stroke:'#fff','stroke-width':sw,
+        pathLength:100,'stroke-dasharray':v+' 100',transform:'rotate(-90 '+cx+' '+cy+')'}));
+      g.appendChild(m);
+      g.appendChild(sv('circle',{'class':'tx',cx:cx,cy:cy,r:r,fill:'none',
+        stroke:t.radial.a==='track'?'#20242c':'rgba(0,0,0,'+t.radial.a+')','stroke-width':sw,
+        pathLength:100,'stroke-dasharray':t.radial.pitch,transform:'rotate(-90 '+cx+' '+cy+')',mask:'url(#'+mid+')'}));
+    }
+  });
+  var ang=90-3.6*d.se, p1=polar(cx,cy,20.5,ang), p2=polar(cx,cy,31.5,ang);
+  g.appendChild(sv('line',{x1:p1[0],y1:p1[1],x2:p2[0],y2:p2[1],stroke:head(d.se,seat),'stroke-width':2}));
+  g.appendChild(sv('text',{x:cx,y:cy+2,'text-anchor':'middle',fill:'#c8cdd8','font-size':16,'font-weight':500,'font-family':"'IBM Plex Mono',monospace"})).textContent=num(d.se);
+  var hp=polar(cx,cy,53,90-3.6*d.wk);
+  g.appendChild(sv('text',{x:hp[0],y:hp[1]+3,'text-anchor':'middle',fill:hue(d.wk,seat,'wk'),'font-size':8.5,'font-family':"'IBM Plex Mono',monospace"})).textContent=num(d.wk);
+  return g;
+}
+function widget(t){
+  var w=el('div','w');
+  w.appendChild(el('div','whd','<span class="t">QUOTA · 2 SEATS</span><span>'+t.id+'</span>'));
+  REST.forEach(function(d){ w.appendChild(y1(d.seat,d,t)); });
+  return w;
+}
+
+var mt=document.getElementById('mtab'), cards=document.getElementById('cards');
+TEX.forEach(function(t){
+  var tr=el('tr');
+  tr.innerHTML='<td>'+t.id+'</td><td>'+t.nm+'</td><td class="n">'+t.cov+'</td><td class="n">'+t.mute+
+    '</td><td class="n '+(t.ok?'pass':'fail')+'">'+t.worst+':1</td><td class="n '+(t.id==='S6'?'fail':'')+'">'+t.six+
+    '</td><td class="'+(t.ring==='NO'?'fail':(t.ring==='masked'?'warn':''))+'">'+t.ring+'</td>';
+  mt.appendChild(tr);
+
+  var c=el('div','card'+(t.id==='S2'?' pick':'')+(t.ok?'':' out'));
+  c.appendChild(el('div','chd','<span class="cid">'+t.id+'</span><span class="cnm">'+t.nm+'</span><span class="ctg">'+t.tg+'</span>'));
+  var body=el('div','cbody');
+  body.appendChild(widget(t));
+  var rr=el('div','rings');
+  if(t.ring==='NO'){
+    var box=el('div'); box.style.cssText='width:120px;height:240px;border:1px dashed var(--rule);display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--mono);font-size:9px;color:var(--bad);padding:8px;line-height:1.6';
+    box.textContent='cannot be drawn on a ring'; rr.appendChild(box);
+  } else {
+    REST.forEach(function(d){ rr.appendChild(ring(d.seat,d,t)); });
+  }
+  rr.appendChild(el('span',null,t.ring==='masked'?'Y3 · radial, via mask':'Y3 · same texture'));
+  body.appendChild(rr);
+  c.appendChild(body);
+  c.appendChild(el('div','cmet','<span>coverage <b>'+t.cov+'</b></span><span>mute <b>'+t.mute+
+    '</b></span><span>worst fill <b>'+t.worst+':1</b></span><span>6px stroke <b>'+t.six+'</b></span>'));
+  c.appendChild(el('div','cnote',t.note));
+  cards.appendChild(c);
+});
+
+document.getElementById('rec').innerHTML=
+ "<b>S2, the perpendicular comb.</b> It is the only texture that does a second job: the teeth run "+
+ "across the direction the fill travels, so the surface is also a scale, and it is the same scale "+
+ "the 5% barcode under the bar is already drawing. That makes the texture consistent with the "+
+ "widget's own vocabulary instead of borrowed from progress bars. It also mutes 15.1% and lands at "+
+ "3.13:1, which is more headroom than the incumbent hatch. <b>S5's 5% cells are the close second "+
+ "and the better idea if you want the fill literally countable</b> — same language, coarser, and "+
+ "it mutes only 8.7%, which may be too little for what you asked for. The honest caveat on both: "+
+ "on a ring they need a mask to stay radial, which is about eight more lines than a pattern and is "+
+ "the only reason S1 is easier to ship.";
+
+document.getElementById('out').innerHTML=
+ "<b>S6, the crosshatch, is out on a squeeze rather than a single number</b>, and that is the useful "+
+ "part. At its natural pitch it mutes 28% and drops pro's session blue to 2.78:1. Opened out until "+
+ "it passes, the pitch reaches 10px — and the session stroke is 6px, so there are 0.6 crossings "+
+ "across it and the crosshatch simply is not there on the inner gauge. No setting satisfies both. "+
+ "<b>S4 was drawn backwards first</b>: fading toward the head is the intuitive direction and it puts "+
+ "the faintest paint on the leading edge, the one part of a gauge anyone actually reads, at 2.65:1. "+
+ "Inverted it survives, but it still cannot go on a ring at all, because on a ring “toward the "+
+ "head” is an angle rather than a direction — which is worth knowing before a form is locked.";
+
+var checks=[
+ ['every card renders a full widget, both seats', function(){
+    var ws=document.querySelectorAll('.card .w'); if(ws.length!==TEX.length) return false;
+    for(var i=0;i<ws.length;i++) if(ws[i].querySelectorAll('.seat').length!==2) return false; return true; }],
+ ['exactly one active-seat marker per widget', function(){
+    var ws=document.querySelectorAll('.card .w');
+    for(var i=0;i<ws.length;i++) if(ws[i].querySelectorAll('.nm.act').length!==1) return false; return true; }],
+ ['seat kind label from kind, never folder', function(){
+    var h=cards.innerHTML; return h.indexOf('>scoped<')>0 && h.indexOf('>all<')>0; }],
+ ['tick barcode under every bar', function(){
+    return document.querySelectorAll('.card .bc').length===TEX.length*2; }],
+ ['weekly AND session countdown on every seat', function(){
+    var n=document.querySelectorAll('.card .cd');
+    for(var i=0;i<n.length;i++){ var x=n[i].textContent; if(x.indexOf('wk')<0||x.indexOf('se')<0) return false; }
+    return n.length===TEX.length*2; }],
+ ['session edge line on every gauge', function(){
+    return document.querySelectorAll('.card .hd').length===TEX.length*2; }],
+ ['N3 head numbers, both lanes, every seat', function(){
+    return document.querySelectorAll('.card .numlane span').length===TEX.length*4; }],
+ ['N2 worst-number per seat', function(){
+    return document.querySelectorAll('.card .worst').length===TEX.length*2; }],
+ ['identity hue below 60, red at and above', function(){
+    return hue(59,'uni','se')==='#97cdbb' && hue(60,'uni','se')==='#ff8c7a'; }],
+ ['every texture actually applied to both fills', function(){
+    var bad=0;
+    TEX.forEach(function(t,i){
+      if(!t.img) return;
+      var w=document.querySelectorAll('.card .w')[i];
+      var f=w.querySelectorAll('.fwk,.fse');
+      for(var j=0;j<f.length;j++) if(!f[j].style.backgroundImage) bad++;
+    });
+    return bad===0; }],
+ ['weekly is never split in half by session', function(){
+    if(document.querySelectorAll('.card .lane').length) return false;
+    var t=document.querySelectorAll('.card .trk');
+    for(var i=0;i<t.length;i++){
+      var a=t[i].querySelector('.fwk'), b=t[i].querySelector('.fse');
+      if(!a||!b) return false;
+      if(a.getBoundingClientRect().bottom > b.getBoundingClientRect().top + 0.5) return false;
+    }
+    return t.length===TEX.length*2; }],
+ ['S0 carries no texture, as the baseline must', function(){
+    var f=document.querySelectorAll('.card .w')[0].querySelectorAll('.fwk,.fse');
+    for(var j=0;j<f.length;j++) if(f[j].style.backgroundImage) return false; return true; }],
+ ['ring texture present wherever the table claims one', function(){
+    var ok=true;
+    TEX.forEach(function(t,i){
+      if(t.ring==='NO') return;
+      var c=document.querySelectorAll('.card')[i];
+      var n=c.querySelectorAll('.rings svg .tx').length;
+      if(t.id==='S0'){ if(n!==0) ok=false; } else if(n!==4) ok=false;
+    });
+    return ok; }]
+];
+var out=[],bad=0;
+checks.forEach(function(c){ var o=false; try{ o=!!c[1](); }catch(e){ o=false; }
+  if(!o) bad++; out.push((o?'<b>PASS</b>':'<span style="color:#e8766a">FAIL</span>')+'  '+c[0]); });
+document.getElementById('reg').innerHTML=out.join('<br>')+'<br><br>'+
+  (bad?'<span style="color:#e8766a">'+bad+' missing.</span>'
+     :'<b>'+checks.length+' / '+checks.length+'</b> — every card is a whole widget, not a swatch.');
+})();
+</script>
+</body>
+</html>

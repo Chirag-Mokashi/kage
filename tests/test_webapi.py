@@ -1413,3 +1413,450 @@ def test_get_today_stamp_followed_only_by_spaces_is_not_a_stamp(monkeypatch):
     result = asyncio.run(webapi.get_today("personal"))
     assert result["todos"] == [{"text": "2026-09-30", "done": False, "date": None, "source": "brief"}]
     assert result["todos"][0]["text"].strip() != ""
+
+
+def test_normalize_quota_live_shape_keeps_session_and_flags_missing_weekly():
+    raw = {"five_hour": {"utilization": 23.0, "resets_at": "2026-10-02T20:20:00Z"}, "seven_day": None}
+    result = webapi._normalize_quota(raw)
+    assert result["session"]["percent"] == 23.0
+    assert result["session"]["resets_at"] == "2026-10-02T20:20:00Z"
+    assert result["session"]["kind"] is None
+    assert result["weekly"] is None
+    assert result["error"] == "no weekly limit in either shape"
+    assert result["source"] == "flat"
+
+
+def test_normalize_quota_limits_shape_records_the_weekly_kind():
+    raw = {"limits": [{"kind": "session", "percent": 4, "resets_at": "a"}, {"kind": "weekly_scoped", "percent": 18, "resets_at": "b"}]}
+    result = webapi._normalize_quota(raw)
+    assert result["seat"] == "uni"
+    assert result["weekly"]["percent"] == 18.0
+    assert result["weekly"]["kind"] == "weekly_scoped"
+    assert result["source"] == "limits"
+    assert result["error"] is None
+
+
+def test_normalize_quota_limits_wins_over_flat_when_both_present():
+    raw = {"limits": [{"kind": "session", "percent": 4, "resets_at": "a"}, {"kind": "weekly_all", "percent": 18, "resets_at": "b"}], "five_hour": {"utilization": 99, "resets_at": "flat"}, "seven_day": {"utilization": 99, "resets_at": "flat"}}
+    result = webapi._normalize_quota(raw)
+    assert result["session"]["resets_at"] == "a"
+    assert result["weekly"]["percent"] == 18.0
+
+
+def test_seat_comes_from_limit_kind_never_a_folder_name():
+    assert webapi._seat({"limits": [{"kind": "weekly_scoped"}]}) == "uni"
+    assert webapi._seat({"limits": [{"kind": "weekly_all"}]}) == "pro"
+    assert webapi._seat({"limits": []}) == "unknown"
+    assert webapi._seat({}) == "unknown"
+    assert webapi._seat({"limits": [{"kind": "session"}]}) == "unknown"
+
+
+def test_normalize_quota_never_raises_on_malformed_input():
+    inputs = [None, 5, "x", [], {}, {"limits": 5}, {"limits": "abc"}, {"limits": [None]}, {"limits": [{"kind": None}]}]
+    for raw in inputs:
+        result = webapi._normalize_quota(raw)
+        assert isinstance(result, dict)
+        assert isinstance(webapi._seat(raw), str)
+
+
+def test_normalize_quota_preserves_a_null_reset_time():
+    raw = {"five_hour": {"utilization": 23.0, "resets_at": None}, "seven_day": None}
+    result = webapi._normalize_quota(raw)
+    assert result["session"]["resets_at"] is None
+
+
+def test_normalize_quota_treats_a_weekly_without_a_number_as_missing():
+    raw = {"five_hour": {"utilization": 1}, "seven_day": {}}
+    result = webapi._normalize_quota(raw)
+    assert result["weekly"] is None
+    assert result["error"] == "no weekly limit in either shape"
+
+
+def test_same_seat_detects_one_account_read_twice():
+    result1 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 4, "resets_at": "a"}, {"kind": "weekly_scoped", "percent": 18, "resets_at": "b"}]})
+    assert webapi._same_seat(result1, result1) is True
+    result2 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 9, "resets_at": "c"}, {"kind": "weekly_all", "percent": 1, "resets_at": "d"}]})
+    assert webapi._same_seat(result1, result2) is False
+    assert webapi._same_seat("x", result1) is False
+
+
+# test_redact_removes_a_known_secret
+def test_redact_removes_a_known_secret():
+    assert webapi._redact("Bearer sk-SECRET tail", "sk-SECRET") == "Bearer <redacted> tail"
+    assert webapi._redact("nothing here", None) == "nothing here"
+    assert webapi._redact("nothing here", "") == "nothing here"
+    assert webapi._redact(12345, None) == "12345"
+
+
+# test_claude_oauth_token_never_returns_the_whole_blob
+def test_claude_oauth_token_never_returns_the_whole_blob(monkeypatch):
+    json_text = '{"claudeAiOauthRENAMED": {"accessToken": "sk-ant-SECRET", "refreshToken": "sk-ant-REFRESH"}}'
+    monkeypatch.setattr(webapi.subprocess, 'check_output', lambda *args, **kwargs: json_text.encode())
+    result = webapi._claude_oauth_token()
+    assert result is None
+    assert result != json_text
+    assert "refreshToken" not in str(result)
+
+
+# test_claude_oauth_token_still_reads_a_normal_blob
+def test_claude_oauth_token_still_reads_a_normal_blob(monkeypatch):
+    json_text = '{"claudeAiOauth": {"accessToken": "sk-ant-REAL"}}'
+    monkeypatch.setattr(webapi.subprocess, 'check_output', lambda *args, **kwargs: json_text.encode())
+    result = webapi._claude_oauth_token()
+    assert result == "sk-ant-REAL"
+    monkeypatch.setattr(webapi.subprocess, 'check_output', lambda *args, **kwargs: b'sk-ant-bare')
+    result = webapi._claude_oauth_token()
+    assert result == "sk-ant-bare"
+
+
+# test_claude_quota_audit_never_contains_the_credential
+def test_claude_quota_audit_never_contains_the_credential(monkeypatch):
+    audit_records = []
+    monkeypatch.setattr(webapi, '_claude_oauth_token', lambda: "sk-ant-oat01-SECRET")
+    def _raise_with_secret(*args, **kwargs):
+        raise ValueError("Invalid header value b'Bearer sk-ant-oat01-SECRET'")
+    monkeypatch.setattr(webapi._http, '_get', _raise_with_secret)
+    monkeypatch.setattr(webapi, '_write_audit', lambda record: audit_records.append(record))
+    result = webapi.get_claude_quota()
+    assert len(audit_records) == 1
+    assert "sk-ant-oat01-SECRET" not in audit_records[0]["reason"]
+    assert "<redacted>" in audit_records[0]["reason"]
+    assert "sk-ant-oat01-SECRET" not in result["reason"]
+    assert not result["available"]
+
+
+# test_claude_quota_audit_keeps_its_other_fields
+def test_claude_quota_audit_keeps_its_other_fields(monkeypatch):
+    audit_records = []
+    monkeypatch.setattr(webapi, '_claude_oauth_token', lambda: "sk-ant-oat01-SECRET")
+    def _raise_with_secret(*args, **kwargs):
+        raise ValueError("Invalid header value b'Bearer sk-ant-oat01-SECRET'")
+    monkeypatch.setattr(webapi._http, '_get', _raise_with_secret)
+    monkeypatch.setattr(webapi, '_write_audit', lambda record: audit_records.append(record))
+    webapi.get_claude_quota()
+    assert audit_records[0]["type"] == "quota_check"
+    assert audit_records[0]["provider"] == "claude"
+    assert audit_records[0]["outcome"] == "error"
+    assert "ts" in audit_records[0]
+
+
+def test_newer_shape_session_survives_old():
+    # older shape used to overwrite newer when newer had no weekly
+    raw = {
+        "limits": [{"kind": "session", "percent": 73, "resets_at": "LIMITS-TRUTH"}],
+        "five_hour": {"utilization": 9.0, "resets_at": "FLAT-STALE"},
+        "seven_day": None,
+    }
+    result = webapi._normalize_quota(raw)
+    assert result["session"] == {"percent": 73.0, "resets_at": "LIMITS-TRUTH", "kind": "session"}
+    assert result["source"] == "limits"
+
+
+def test_one_slot_from_each_shape_reports_mixed():
+    # older shape filled weekly, newer filled session
+    raw = {
+        "limits": [{"kind": "session", "percent": 73, "resets_at": "LIMITS-TRUTH"}],
+        "five_hour": None,
+        "seven_day": {"utilization": 85.0, "resets_at": "FLAT-STALE"},
+    }
+    result = webapi._normalize_quota(raw)
+    assert result["session"] == {"percent": 73.0, "resets_at": "LIMITS-TRUTH", "kind": "session"}
+    assert result["weekly"] == {"percent": 85.0, "resets_at": "FLAT-STALE", "kind": None}
+    assert result["source"] == "mixed"
+
+
+def test_older_shape_filling_both_slots_reports_flat():
+    # older shape filled both slots
+    raw = {
+        "five_hour": {"utilization": 73.0, "resets_at": "FLAT-STALE"},
+        "seven_day": {"utilization": 85.0, "resets_at": "FLAT-STALE"},
+    }
+    result = webapi._normalize_quota(raw)
+    assert result["source"] == "flat"
+    assert result["source"] != "mixed"
+
+
+def test_two_different_accounts_are_never_collapsed():
+    # two results with same numbers but different seat
+    result1 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 0, "resets_at": None}, {"kind": "weekly_scoped", "percent": 0, "resets_at": None}]})
+    result2 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 0, "resets_at": None}, {"kind": "weekly_all", "percent": 0, "resets_at": None}]})
+    assert result1["seat"] == "uni"
+    assert result2["seat"] == "pro"
+    assert not webapi._same_seat(result1, result2)
+    assert not webapi._same_seat(
+        {"seat": "account1", "session": {"percent": 0, "resets_at": None}, "weekly": {"percent": 0, "resets_at": None}},
+        {"seat": "account2", "session": {"percent": 0, "resets_at": None}, "weekly": {"percent": 0, "resets_at": None}},
+    )
+    result3 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 4, "resets_at": "2026-10-02T20:20:00Z"}, {"kind": "weekly_scoped", "percent": 4, "resets_at": "2026-10-02T20:20:00Z"}]})
+    result4 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 4, "resets_at": "2026-10-02T20:20:00Z"}, {"kind": "weekly_all", "percent": 4, "resets_at": "2026-10-02T20:20:00Z"}]})
+    assert not webapi._same_seat(result3, result4)
+
+
+
+
+def test_without_reset_marker_no_duplicate_claimed():
+    # no reset marker, so no duplicate
+    result1 = webapi._normalize_quota({"five_hour": {"utilization": 0, "resets_at": None}, "seven_day": {"utilization": 0, "resets_at": None}})
+    result2 = webapi._normalize_quota({"five_hour": {"utilization": 0, "resets_at": None}, "seven_day": {"utilization": 0, "resets_at": None}})
+    assert result1["seat"] == "unknown"
+    assert result2["seat"] == "unknown"
+    assert result1["weekly"] is not None
+    assert result2["weekly"] is not None
+    assert not webapi._same_seat(result1, result2)
+    result3 = webapi._normalize_quota({"five_hour": {"utilization": 4, "resets_at": "2026-10-02T20:20:00Z"}, "seven_day": {"utilization": 4, "resets_at": "2026-10-02T20:20:00Z"}})
+    result4 = webapi._normalize_quota({"five_hour": {"utilization": 4, "resets_at": "2026-10-02T20:20:00Z"}, "seven_day": {"utilization": 4, "resets_at": "2026-10-02T20:20:00Z"}})
+    assert webapi._same_seat(result3, result4)
+
+
+
+
+def test_no_exception_on_hostile_input():
+    # test _normalize_quota on hostile input
+    for raw in [None, 5, "x", [], {}, {"limits": 5}, {"limits": [None]}, {"limits": [{"kind": None}]}]:
+        result = webapi._normalize_quota(raw)
+        assert isinstance(result, dict)
+        assert result["source"] in ["limits", "flat", "mixed", "none"]
+    # test _same_seat on hostile input
+    for pair in [
+        ("x", {"seat": "unknown", "session": {"percent": 0, "resets_at": None}, "weekly": {"percent": 0, "resets_at": None}}),
+        ({}, {}),
+        (
+            {"session": {"percent": 0}, "weekly": {"percent": 0}},
+            {"session": {"percent": 0}, "weekly": {"percent": 0}},
+        ),
+    ]:
+        assert not webapi._same_seat(*pair)
+
+
+# Test that a pair where only one side identifies itself is never collapsed
+def test_unknown_is_not_a_name():
+    a = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b = {
+        'seat': 'unknown',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is False
+
+    a2 = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b2 = {
+        'seat': 'pro',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a2, b2) is False
+
+    a3 = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b3 = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a3, b3) is True
+
+# Test that two unidentified results can still be recognised as one account
+def test_unidentified_results_can_match():
+    a = {
+        'seat': 'unknown',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b = {
+        'seat': 'unknown',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is True
+
+# Test that a slot of the wrong type answers no instead of raising
+def test_wrong_type_slots_answer_no():
+    a = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b = {
+        'seat': 'uni',
+        'session': 'x',
+        'weekly': 'y',
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is False
+
+    b = {
+        'seat': 'uni',
+        'session': [1],
+        'weekly': 2,
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is False
+
+    b = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': 'z',
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is False
+
+
+
+
+
+# Test that missing keys do not crash the comparison
+def test_missing_keys_do_not_crash():
+    a = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z'},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z'},
+        'source': None,
+        'error': None
+    }
+    b = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z'},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z'},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is True
+
+    a3 = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z'},
+        'weekly': {'resets_at': '2026-10-10T20:20:00Z'},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, a3) is False
+
+
+def test_weekly_not_text_does_not_fill():
+    # Guard against kind that is not text filling the weekly slot
+    assert webapi._normalize_quota({"limits": [{"kind": True}]})["weekly"] is None
+    assert webapi._normalize_quota({"limits": [{"kind": True}]})["seat"] == "unknown"
+    assert webapi._normalize_quota({"limits": [{"kind": 5}]})["weekly"] is None
+    assert webapi._normalize_quota({"limits": [{"kind": 5}]})["seat"] == "unknown"
+
+def test_large_number_does_not_crash():
+    # Guard against whole numbers too large to represent crashing
+    big = 10 ** 400
+    assert webapi._normalize_quota({"five_hour": {"utilization": big}}) is not None
+    assert webapi._normalize_quota({"seven_day": {"utilization": big}}) is not None
+    assert webapi._normalize_quota({"limits": [{"kind": "session", "percent": big}]}) is not None
+    assert webapi._normalize_quota({"limits": [{"kind": "weekly_all", "percent": big}]}) is not None
+    assert webapi._normalize_quota({"limits": [{"kind": "session", "percent": big}]})["session"] is None
+
+def test_unusable_newer_does_not_block_older():
+    # Guard against unusable newer shape blocking older shape
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_all", "percent": None, "resets_at": "2026-10-09T20:20:00Z"}],
+        "seven_day": {"utilization": 3, "resets_at": "2026-10-09T20:20:00Z"}
+    })["weekly"]["percent"] == 3.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "session", "resets_at": "LIMITS"}],
+        "five_hour": {"utilization": 77, "resets_at": "FLAT"},
+        "seven_day": {"utilization": 5, "resets_at": "FLATW"}
+    })["session"]["percent"] == 77.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "session", "resets_at": "LIMITS"}],
+        "five_hour": {"utilization": 77, "resets_at": "FLAT"},
+        "seven_day": {"utilization": 5, "resets_at": "FLATW"}
+    })["session"]["resets_at"] == "FLAT"
+
+def test_newer_first_entry_wins():
+    # Guard against newer shape first entry not winning
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["seat"] == "uni"
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["kind"] == "weekly_scoped"
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["percent"] == 10.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["resets_at"] == "w1"
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": None, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["percent"] == 90.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": None, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["kind"] == "weekly_all"
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "session", "percent": 4, "resets_at": "s1"},
+                   {"kind": "session", "percent": 99, "resets_at": "s2"},
+                   {"kind": "weekly_all", "percent": 50, "resets_at": "w3"}]
+    })["session"]["percent"] == 4.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "session", "percent": 4, "resets_at": "s1"},
+                   {"kind": "session", "percent": 99, "resets_at": "s2"},
+                   {"kind": "weekly_all", "percent": 50, "resets_at": "w3"}]
+    })["session"]["resets_at"] == "s1"
+
+
+def test_unconfigured_or_invalid_input_returns_bare_name():
+    # Defect: invalid input causes exception instead of bare name
+    assert webapi._claude_slot(None) == "Claude Code-credentials"
+    assert webapi._claude_slot("") == "Claude Code-credentials"
+    assert webapi._claude_slot(5) == "Claude Code-credentials"
+    assert webapi._claude_slot(True) == "Claude Code-credentials"
+    assert webapi._claude_slot(b"x") == "Claude Code-credentials"
+    assert webapi._claude_slot([]) == "Claude Code-credentials"
+    assert webapi._claude_slot({}) == "Claude Code-credentials"
+
+# two spellings of one directory must give one name, or the lookup fails for one of them
+def test_equivalent_paths_produce_same_name():
+    # Ensures that different path spellings for the same directory produce the same keychain item name
+    assert webapi._claude_slot("/Users/mokashi/.claude-pro") == webapi._claude_slot("/Users/mokashi/./.claude-pro")
+    assert webapi._claude_slot("/Users/mokashi/.claude-pro") == webapi._claude_slot("/Users/mokashi/.claude-pro/")
+    assert webapi._claude_slot("~/.claude-pro") == webapi._claude_slot(str(webapi.Path.home() / ".claude-pro"))
+
+
+
+def test_known_real_item_names():
+    # Defect: real item names are not correctly derived
+    assert webapi._claude_slot(None) == "Claude Code-credentials"
+    assert webapi._claude_slot("/Users/mokashi/.claude-pro") == "Claude Code-credentials-d1cbf149"
+    assert webapi._claude_slot("/Users/mokashi/.claude-university") == "Claude Code-credentials-43017753"
+    assert webapi._claude_slot("/Users/mokashi/.claude") == "Claude Code-credentials-42f967c7"

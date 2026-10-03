@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orange Ramp And Numbers</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#0c0f14; --panel:#16191f; --panel2:#111419; --rule:#262a33;
+  --text:#c8cdd8; --dim:#767d8b; --faint:#4a505c;
+  --trk:#20242c; --trk2:#191d24; --tick:#3a414d; --tick2:#6b7585;
+  --mint:#97cdbb; --mintd:#3f8579; --blue:#4c79bc; --blued:#31598f;
+  /* bounded darkening ramp, hue 31deg sat 85%, every step >= 3.2:1 */
+  --o1:#f5be84; --o2:#f1a352; --o3:#ed8820; --o4:#c66d10;
+  /* unbounded version, as literally asked */
+  --u1:#edb878; --u2:#d98b3f; --u3:#ab6a2c; --u4:#7d4a1d;
+  /* orange -> red, hue 32->8deg sat 88%, monotonic darkening, all >= 3.4:1 */
+  --r1:#f7c182; --r2:#f49452; --r3:#f15a22; --r4:#d3280d;
+  --warn:#c9a04f; --red:#d1554f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--text);
+  font:15px/1.6 'IBM Plex Sans',system-ui,sans-serif;
+  padding-block:40px;padding-left:24px;padding-right:24px}
+.wrap{max-width:1280px;margin:0 auto}
+h1{font:600 27px/1.2 'IBM Plex Sans',sans-serif;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--dim);margin:0;font-size:14px}
+h2.sec{font:600 19px/1.3 'IBM Plex Sans',sans-serif;margin:42px 0 3px;letter-spacing:-.01em}
+.axis{color:var(--mint);font:500 13px/1.55 'IBM Plex Mono',monospace;margin:5px 0 18px;max-width:94ch}
+
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:24px 0 8px}
+.box{background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:14px 16px}
+.box h3{font:600 10px/1 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 9px}
+.box p{margin:0 0 7px;font-size:13px;line-height:1.55}
+.box p:last-child{margin-bottom:0}
+.box code{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--mint)}
+.box b{color:var(--text);font-weight:500}
+.box.fix{border-color:var(--mint)} .box.fix h3{color:var(--mint)}
+.box.find{border-color:var(--red);background:#1a1214} .box.find h3{color:var(--red)}
+.box.synth{border-color:var(--warn);background:#17150e} .box.synth h3{color:var(--warn)}
+table.m{width:100%;border-collapse:collapse;font:11px/1.5 'IBM Plex Mono',monospace}
+table.m th{text-align:left;color:var(--faint);font-weight:500;padding:0 7px 5px 0;font-size:9.5px;letter-spacing:.05em}
+table.m td{padding:3px 7px 3px 0;color:var(--dim);border-top:1px solid var(--rule)}
+table.m td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.m tr.bad td{color:var(--red)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+
+.legend{display:flex;gap:0;margin:4px 0 22px;max-width:620px;border-radius:3px;overflow:hidden}
+.legend div{flex:1;height:26px;position:relative}
+.legend div span{position:absolute;bottom:-15px;left:50%;transform:translateX(-50%);
+  font:7.5px/1 'IBM Plex Mono',monospace;color:var(--faint);white-space:nowrap}
+.legwrap{margin-bottom:26px}
+
+.rowhdr{display:flex;align-items:baseline;gap:12px;margin:30px 0 2px;flex-wrap:wrap}
+.rowhdr .cid{font:600 12px/1 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--mint)}
+.rowhdr .nm{font:600 16px/1.2 'IBM Plex Sans',sans-serif;color:var(--text)}
+.rowhdr .tg{font:9px/1 'IBM Plex Mono',monospace;letter-spacing:.07em;padding:3px 6px;border-radius:3px;background:#1c222b;color:var(--dim)}
+.rowhdr.pick .tg{background:var(--mint);color:var(--ground)}
+.rowhdr.bad .tg{background:var(--red);color:#fff}
+.rowdesc{font-size:13px;line-height:1.55;color:var(--dim);margin:0 0 4px;max-width:96ch}
+.rowdesc b{color:var(--text);font-weight:500}
+.rowcost{font-size:12px;line-height:1.5;color:var(--faint);margin:0 0 12px;max-width:96ch}
+.rowcost b{color:var(--red);font-weight:500}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(246px,1fr));gap:16px;max-width:790px}
+.slot{display:flex;flex-direction:column;align-items:center;gap:7px}
+.slot .lbl{font:9px/1 'IBM Plex Mono',monospace;letter-spacing:.09em;color:var(--faint)}
+.five{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:18px}
+.ncard{background:var(--panel2);border:1px solid var(--rule);border-radius:9px;padding:15px;display:flex;flex-direction:column;gap:10px}
+.ncard.pick{border-color:var(--mint)}
+.ncard .cid{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--mint)}
+.ncard .cid .nm{color:var(--text);letter-spacing:0;font-weight:500;margin-left:6px}
+.ncard .cid .tg{float:right;font-size:8.5px;letter-spacing:.07em;padding:2px 5px;border-radius:3px;background:#1c222b;color:var(--dim)}
+.ncard.pick .cid .tg{background:var(--mint);color:var(--ground)}
+.fits{font:9px/1.4 'IBM Plex Mono',monospace;color:var(--faint)}
+.fits b{color:var(--mint);font-weight:500}
+.fits.over b{color:var(--red)}
+
+/* ====== widget ====== */
+.w{width:232px;background:var(--panel);border:1px solid var(--rule);border-radius:6px;
+   padding:9px 10px 11px;font:11px/1.4 'IBM Plex Mono',ui-monospace,monospace;
+   font-variant-numeric:tabular-nums;color:var(--text)}
+.whd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+.whd .t{font-size:9.5px;letter-spacing:.13em;color:var(--dim)}
+.whd .c{font-size:9px;color:var(--faint)}
+.seat{margin-bottom:10px}
+.seat:last-child{margin-bottom:0}
+.cap{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.nm2{font-size:9.5px;letter-spacing:.07em;color:var(--dim)}
+.nm2.act{color:var(--text)}
+.nm2.act::before{content:'▸';color:var(--mint);margin-right:3px;margin-left:-7px}
+.nm2 i{font-style:normal;font-size:8px;color:var(--faint);margin-left:3px}
+.v{font-size:9.5px;color:var(--dim);white-space:nowrap}
+.v b{font-weight:500}
+.bc{height:6px;margin-top:2px;
+  background-image:
+    repeating-linear-gradient(90deg,var(--tick2) 0 1px,transparent 1px 25%),
+    repeating-linear-gradient(90deg,var(--tick) 0 1px,transparent 1px 5%);
+  background-size:100% 6px,100% 3px;background-repeat:no-repeat}
+.ov{position:relative;height:15px;background:var(--trk);border-radius:2px;overflow:hidden}
+.ov .wk{position:absolute;top:0;left:0;bottom:5px}
+.ov .se{position:absolute;bottom:0;left:0;height:5px}
+.ov .dv{position:absolute;left:0;right:0;bottom:5px;height:1px;background:#0c0f14;opacity:.8}
+.ov .cut{position:absolute;top:0;bottom:0;left:60%;width:1px;background:#4a505c;opacity:.55}
+.ov .hd{position:absolute;top:0;bottom:0;width:2px;background:#fff6ea;box-shadow:0 0 4px #ffd9a8}
+
+.pair{display:flex;gap:12px;justify-content:center}
+.cell{width:100px;text-align:center}
+.seatcap{font-size:9px;letter-spacing:.07em;color:var(--dim);margin-top:4px}
+.seatcap.act{color:var(--text)}
+.seatcap.act::before{content:'▸';color:var(--mint);margin-right:2px}
+.seatcap i{font-style:normal;color:var(--faint);font-size:8px}
+.nums{font-size:8.5px;color:var(--faint);margin-top:1px}
+.nums b{font-weight:500}
+svg{display:block;margin:0 auto;overflow:visible}
+text{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+
+.g{position:relative;width:100px;height:100px}
+.g .rimn,.g .rimj{position:absolute;inset:0;border-radius:50%}
+.g .rimn{background:repeating-conic-gradient(from -0.5deg,var(--tick) 0 1deg,transparent 1deg 18deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 45px,#000 45px 49px,transparent 49.5px);
+          mask:radial-gradient(circle,transparent 0 45px,#000 45px 49px,transparent 49.5px)}
+.g .rimj{background:repeating-conic-gradient(from -0.9deg,var(--tick2) 0 1.8deg,transparent 1.8deg 90deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 42px,#000 42px 49px,transparent 49.5px);
+          mask:radial-gradient(circle,transparent 0 42px,#000 42px 49px,transparent 49.5px)}
+.arc{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(var(--a) 0 calc(var(--p) * 1%),var(--trk) calc(var(--p) * 1%) 100%);
+  -webkit-mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px));
+          mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px))}
+.mark60{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(transparent 0 59.6%,#5b6472 59.6% 60.4%,transparent 60.4% 100%);
+  -webkit-mask:radial-gradient(circle,transparent 0 34px,#000 34px 46px,transparent 46.5px);
+          mask:radial-gradient(circle,transparent 0 34px,#000 34px 46px,transparent 46.5px)}
+.ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ctr .big{font-size:17px;font-weight:500;letter-spacing:-.02em;line-height:1}
+.ctr .big small{font-size:9px}
+.ctr .lil{font-size:6.5px;letter-spacing:.11em;color:var(--faint);margin-top:3px}
+
+footer{margin-top:42px;border-top:1px solid var(--rule);padding-top:22px}
+footer h2{font:600 15px/1.3 'IBM Plex Sans',sans-serif;margin:0 0 10px}
+footer p{font-size:13.5px;line-height:1.65;color:var(--dim);margin:0 0 11px;max-width:80ch}
+footer b{color:var(--text);font-weight:500}
+footer .hotx{color:var(--red)}
+footer ul{margin:0 0 11px;padding-left:19px;max-width:80ch}
+footer li{font-size:13.5px;line-height:1.6;color:var(--dim);margin-bottom:5px}
+
+/* ---- Part C: live transition ---- */
+.ctrlbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--panel2);
+  border:1px solid var(--rule);border-radius:8px;padding:13px 16px;margin:0 0 20px;max-width:820px}
+.ctrlbar button{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--ground);
+  background:var(--mint);border:none;border-radius:4px;padding:8px 13px;cursor:pointer}
+.ctrlbar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ctrlbar input[type=range]{flex:1;min-width:190px;accent-color:#ed8820}
+.ctrlbar .ro{font:11.5px/1.5 'IBM Plex Mono',monospace;color:var(--dim);white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.ctrlbar .ro b{color:var(--text);font-weight:500}
+.ctrlbar .chip{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;
+  margin-right:5px;border:1px solid #0008}
+.twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;max-width:1240px}
+.animcol{background:var(--panel2);border:1px solid var(--rule);border-radius:9px;padding:16px}
+.animcol.good{border-color:var(--mint)} .animcol.bad{border-color:var(--red)}
+.animcol h4{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.09em;margin:0 0 3px;color:var(--text)}
+.animcol .cr{font:10px/1.5 'IBM Plex Mono',monospace;color:var(--faint);margin:0 0 12px}
+.animcol .cr b{font-weight:500}
+.animcol .cr b.ok{color:var(--mint)} .animcol .cr b.no{color:var(--red)}
+.animrow{display:flex;gap:14px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.animbar{width:100%;margin-bottom:14px}
+@media (prefers-reduced-motion: reduce){.ctrlbar button{opacity:.6}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Orange Ramp And Numbers</h1>
+<p class="sub">Widget <span style="font-family:'IBM Plex Mono',monospace;color:var(--mint)">w3v1</span> &middot; round X &middot; identity hue below 60%, darkening orange above &middot; plus the text-overlap fix and number options</p>
+
+<div class="meta">
+  <div class="box fix">
+    <h3>Your overlap bug — found and measured</h3>
+    <p><code>WK / SE USED</code> at 6.5px with 0.11em tracking needs <b>55.4px</b>. The ring hole
+       is 52px across, and at the label's vertical offset only <b>48.8px</b> is available —
+       <b>it overflowed by 6.6px</b> into the inner arc.</p>
+    <p>Fixed by shortening to <code>WK/SE</code>, which needs <b>23.1px</b>. Every glyph below uses
+       the short form, and every number is width-checked against the chord it sits on rather than
+       eyeballed.</p>
+  </div>
+  <div class="box find">
+    <h3>Darkening works — but not all the way down</h3>
+    <table class="m">
+      <tr><th>ramp</th><th class="n">90-100% contrast</th><th class="n">min &Delta;E deut</th></tr>
+      <tr class="bad"><td>unbounded darkening (as asked)</td><td class="n">2.41:1</td><td class="n">16.1</td></tr>
+      <tr><td>brightening</td><td class="n">10.08:1</td><td class="n">7.2</td></tr>
+      <tr><td><b style="color:var(--mint)">bounded darkening</b></td><td class="n">4.69:1</td><td class="n">14.9</td></tr>
+    </table>
+    <p style="margin-top:9px"><b>Your instinct is right about the channel.</b> Lightness is what
+       survives colour-vision deficiency, which is why a brightening ramp merges its own steps
+       (&Delta;E 7.2) and a darkening one does not.</p>
+    <p>The catch is the panel: pure darkening lands the <b>most urgent band at 2.41:1</b>, under
+       the 3.0 floor, so the worst state becomes the least visible. Bounding the ramp keeps both —
+       it still darkens 10.5:1 &rarr; 4.7:1, visibly.</p>
+  </div>
+  <div class="box synth">
+    <h3>Numbers still invented</h3>
+    <p>Live values are 0% and 15%, which never cross 60%. Demo: <b>uni</b> wk <code>62</code> se
+       <code>88</code>; <b>pro</b> wk <code>93</code> se <code>41</code>.</p>
+    <p>That gives one value in each of the three orange bands plus <b>one below 60% (pro's 41%)</b>,
+       so you can see the identity hue and the ramp in the same widget.</p>
+  </div>
+</div>
+
+<div class="legwrap">
+  <div class="lbl" style="font:9px/1 'IBM Plex Mono',monospace;letter-spacing:.09em;color:var(--faint);margin-bottom:6px">THE RULE — identity hue below 60%, then darkening orange THROUGH to red</div>
+  <div class="legend">
+    <div style="background:#97cdbb"><span>uni &lt;60</span></div>
+    <div style="background:#4c79bc"><span>pro &lt;60</span></div>
+    <div style="background:#f7c182"><span>60&ndash;70</span></div>
+    <div style="background:#f49452"><span>70&ndash;80</span></div>
+    <div style="background:#f15a22"><span>80&ndash;90</span></div>
+    <div style="background:#d3280d"><span>90&ndash;100</span></div>
+  </div>
+  <div style="height:22px"></div>
+  <div class="lbl" style="font:9px/1 'IBM Plex Mono',monospace;letter-spacing:.09em;color:var(--faint);margin-bottom:6px">SUPERSEDED — orange only, kept for comparison as XB</div>
+  <div class="legend" style="opacity:.55">
+    <div style="background:#f5be84"><span>60&ndash;70</span></div>
+    <div style="background:#f1a352"><span>70&ndash;80</span></div>
+    <div style="background:#ed8820"><span>80&ndash;90</span></div>
+    <div style="background:#c66d10"><span>90&ndash;100</span></div>
+  </div>
+</div>
+
+<h2 class="sec">Part A — the ramp</h2>
+<p class="axis">AXIS: how far the orange is allowed to darken. Identity hue below 60% in all three; only the ramp above 60% changes.</p>
+
+<!-- =============== XA =============== -->
+<div class="rowhdr bad"><span class="cid">XA</span><span class="nm">Unbounded darkening — exactly as asked</span><span class="tg">FAILS CONTRAST</span></div>
+<p class="rowdesc">The literal reading: keep darkening all the way to 100%. Steps are cleanly separated under CVD, and the <b>direction of travel is unmistakable</b> — the bar visibly dims as it fills.</p>
+<p class="rowcost">Cost: <b>pro's 93% weekly is <code style="color:inherit">#7d4a1d</code> at 2.41:1</b> — below the 3.0 floor. Look at the pro row in each form: the most urgent bar on the widget is the hardest one to see. That is the whole reason XB exists.</p>
+<div class="three">
+  <div class="slot"><span class="lbl">V1 &middot; BAR</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="seat">
+        <div class="cap"><span class="nm2 act">uni<i>scoped</i></span><span class="v">wk <b style="color:var(--u1)">62</b> se <b style="color:var(--u3)">88</b></span></div>
+        <div class="ov"><i class="cut"></i><i class="wk" style="width:62%;background:var(--u1)"></i><i class="dv"></i><i class="se" style="width:88%;background:var(--u3)"></i></div>
+        <div class="bc"></div>
+      </div>
+      <div class="seat">
+        <div class="cap"><span class="nm2">pro<i>all</i></span><span class="v">wk <b style="color:var(--u4)">93</b> se <b style="color:var(--blue)">41</b></span></div>
+        <div class="ov"><i class="cut"></i><i class="wk" style="width:93%;background:var(--u4)"></i><i class="dv"></i><i class="se" style="width:41%;background:var(--blue)"></i></div>
+        <div class="bc"></div>
+      </div>
+    </div>
+  </div>
+  <div class="slot"><span class="lbl">V2 &middot; HALF RING</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="62" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#edb878" stroke-width="7" pathLength="100" stroke-dasharray="62 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#ab6a2c" stroke-width="5" pathLength="100" stroke-dasharray="88 100"/>
+            <text x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">62/88</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="62" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#7d4a1d" stroke-width="7" pathLength="100" stroke-dasharray="93 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#4c79bc" stroke-width="5" pathLength="100" stroke-dasharray="41 100"/>
+            <text x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">93/41</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slot"><span class="lbl">V3 &middot; FULL RING</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" style="--p:62;--a:var(--u1);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:88;--a:var(--u3);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">62<small>/88</small></span><span class="lil">WK/SE</span></div></div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" style="--p:93;--a:var(--u4);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:41;--a:var(--blue);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">93<small>/41</small></span><span class="lil">WK/SE</span></div></div>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =============== XD =============== -->
+<div class="rowhdr pick"><span class="cid">XD</span><span class="nm">Darkening through to red</span><span class="tg">RECOMMENDED</span></div>
+<p class="rowdesc">The same rule with the hue travelling as well as the lightness: <b>32&deg; orange down to 8&deg; red</b> at 88% saturation. Contrast falls <code>10.85:1 &rarr; 3.41:1</code>, so it darkens the whole way and every band still clears the floor. Steps hold <b>&Delta;E 15.0&ndash;16.1 apart under deuteranopia</b> and sit <b>&Delta;E 41.5 from mint</b>. <b>Hue and lightness now point the same way</b> &mdash; two cues reinforcing one message instead of one doing all the work.</p>
+<p class="rowcost">Cost: <b>red is spent here, so nothing is left for a genuinely terminal state.</b> At exactly 100% a quota is unusable, not merely nearly so, and this ramp has no colour left to say that &mdash; see the note in the footer for the non-colour fix.</p>
+<div class="three">
+  <div class="slot"><span class="lbl">V1 &middot; BAR</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="seat">
+        <div class="cap"><span class="nm2 act">uni<i>scoped</i></span><span class="v">wk <b style="color:var(--r1)">62</b> se <b style="color:var(--r3)">88</b></span></div>
+        <div class="ov"><i class="cut"></i><i class="wk" style="width:62%;background:var(--r1)"></i><i class="dv"></i><i class="se" style="width:88%;background:var(--r3)"></i></div>
+        <div class="bc"></div>
+      </div>
+      <div class="seat">
+        <div class="cap"><span class="nm2">pro<i>all</i></span><span class="v">wk <b style="color:var(--r4)">93</b> se <b style="color:var(--blue)">41</b></span></div>
+        <div class="ov"><i class="cut"></i><i class="wk" style="width:93%;background:var(--r4)"></i><i class="dv"></i><i class="se" style="width:41%;background:var(--blue)"></i></div>
+        <div class="bc"></div>
+      </div>
+    </div>
+  </div>
+  <div class="slot"><span class="lbl">V2 &middot; HALF RING</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="62" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#5b6472" stroke-width="9" pathLength="100" stroke-dasharray="0.5 99.5" stroke-dashoffset="-59.75"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#f7c182" stroke-width="7" pathLength="100" stroke-dasharray="62 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#f15a22" stroke-width="5" pathLength="100" stroke-dasharray="88 100"/>
+            <text x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">62/88</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="62" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#5b6472" stroke-width="9" pathLength="100" stroke-dasharray="0.5 99.5" stroke-dashoffset="-59.75"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#d3280d" stroke-width="7" pathLength="100" stroke-dasharray="93 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#4c79bc" stroke-width="5" pathLength="100" stroke-dasharray="41 100"/>
+            <text x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">93/41</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slot"><span class="lbl">V3 &middot; FULL RING</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" style="--p:62;--a:var(--r1);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:88;--a:var(--r3);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">62<small>/88</small></span><span class="lil">WK/SE</span></div></div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" style="--p:93;--a:var(--r4);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:41;--a:var(--blue);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">93<small>/41</small></span><span class="lil">WK/SE</span></div></div>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =============== XB =============== -->
+<div class="rowhdr"><span class="cid">XB</span><span class="nm">Bounded darkening, orange only</span><span class="tg">superseded by XD</span></div>
+<p class="rowdesc">Same rule, same four bands, <b>hue held at 31&deg; and saturation at 85%</b> so the ramp darkens from <code>10.5:1</code> to <code>4.7:1</code> and stops there. Steps stay <b>&Delta;E 14.9&ndash;18.7 apart under deuteranopia</b>, and the first orange step sits &Delta;E 39.1 from mint so the 60% switch is unmistakable. <b>A faint tick at 60%</b> on the bar and ring shows where the rule fires.</p>
+<p class="rowcost">Cost: <b>the top band is no longer the darkest thing on screen</b>, so "approaching the limit" reads as a hue shift plus a dimming, not a dimming alone. Compare pro's weekly against XA's — more legible, slightly less dramatic.</p>
+<div class="three">
+  <div class="slot"><span class="lbl">V1 &middot; BAR</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="seat">
+        <div class="cap"><span class="nm2 act">uni<i>scoped</i></span><span class="v">wk <b style="color:var(--o1)">62</b> se <b style="color:var(--o3)">88</b></span></div>
+        <div class="ov"><i class="cut"></i><i class="wk" style="width:62%;background:var(--o1)"></i><i class="dv"></i><i class="se" style="width:88%;background:var(--o3)"></i></div>
+        <div class="bc"></div>
+      </div>
+      <div class="seat">
+        <div class="cap"><span class="nm2">pro<i>all</i></span><span class="v">wk <b style="color:var(--o4)">93</b> se <b style="color:var(--blue)">41</b></span></div>
+        <div class="ov"><i class="cut"></i><i class="wk" style="width:93%;background:var(--o4)"></i><i class="dv"></i><i class="se" style="width:41%;background:var(--blue)"></i></div>
+        <div class="bc"></div>
+      </div>
+    </div>
+  </div>
+  <div class="slot"><span class="lbl">V2 &middot; HALF RING</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="62" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#5b6472" stroke-width="9" pathLength="100" stroke-dasharray="0.5 99.5" stroke-dashoffset="-59.75"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#f5be84" stroke-width="7" pathLength="100" stroke-dasharray="62 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#ed8820" stroke-width="5" pathLength="100" stroke-dasharray="88 100"/>
+            <text x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">62/88</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="62" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#5b6472" stroke-width="9" pathLength="100" stroke-dasharray="0.5 99.5" stroke-dashoffset="-59.75"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#c66d10" stroke-width="7" pathLength="100" stroke-dasharray="93 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#4c79bc" stroke-width="5" pathLength="100" stroke-dasharray="41 100"/>
+            <text x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">93/41</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slot"><span class="lbl">V3 &middot; FULL RING</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" style="--p:62;--a:var(--o1);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:88;--a:var(--o3);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">62<small>/88</small></span><span class="lil">WK/SE</span></div></div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" style="--p:93;--a:var(--o4);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:41;--a:var(--blue);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">93<small>/41</small></span><span class="lil">WK/SE</span></div></div>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =============== XC =============== -->
+<div class="rowhdr"><span class="cid">XC</span><span class="nm">Bounded darkening + bright head above 90%</span><span class="tg">non-colour alarm</span></div>
+<p class="rowdesc">XB's ramp, plus a <b>bright hairline at the fill head once a quota passes 90%</b>. Recovers XA's drama without its contrast problem, and does it in a <b>channel that is not colour at all</b> — so it survives any CVD type and reads even in a grayscale screenshot.</p>
+<p class="rowcost">Cost: <b>a fourth visual language</b> on top of fill, hue and ticks, and a 2px line is easy to miss on a half ring where the head sits at an awkward angle. It also only fires in one band, so 60&ndash;90% gets no extra help.</p>
+<div class="three">
+  <div class="slot"><span class="lbl">V1 &middot; BAR</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="seat">
+        <div class="cap"><span class="nm2 act">uni<i>scoped</i></span><span class="v">wk <b style="color:var(--o1)">62</b> se <b style="color:var(--o3)">88</b></span></div>
+        <div class="ov"><i class="cut"></i><i class="wk" style="width:62%;background:var(--o1)"></i><i class="dv"></i><i class="se" style="width:88%;background:var(--o3)"></i></div>
+        <div class="bc"></div>
+      </div>
+      <div class="seat">
+        <div class="cap"><span class="nm2">pro<i>all</i></span><span class="v">wk <b style="color:var(--o4)">93</b> se <b style="color:var(--blue)">41</b></span></div>
+        <div class="ov"><i class="cut"></i><i class="wk" style="width:93%;background:var(--o4)"></i><i class="dv"></i><i class="se" style="width:41%;background:var(--blue)"></i><i class="hd" style="left:93%"></i></div>
+        <div class="bc"></div>
+      </div>
+    </div>
+  </div>
+  <div class="slot"><span class="lbl">V2 &middot; HALF RING</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="62" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#f5be84" stroke-width="7" pathLength="100" stroke-dasharray="62 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#ed8820" stroke-width="5" pathLength="100" stroke-dasharray="88 100"/>
+            <text x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">62/88</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="62" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#c66d10" stroke-width="7" pathLength="100" stroke-dasharray="93 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#4c79bc" stroke-width="5" pathLength="100" stroke-dasharray="41 100"/>
+            <line x1="83.8" y1="38.5" x2="90.4" y2="48.9" stroke="#fff6ea" stroke-width="2.4"/>
+            <text x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">93/41</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slot"><span class="lbl">V3 &middot; FULL RING</span>
+    <div class="w">
+      <div class="whd"><span class="t">QUOTA</span><span class="c">demo</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" style="--p:62;--a:var(--o1);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:88;--a:var(--o3);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">62<small>/88</small></span><span class="lil">WK/SE</span></div></div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" style="--p:93;--a:var(--o4);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:41;--a:var(--blue);--i:26px;--o:32px"></div>
+            <svg width="100" height="100" viewBox="0 0 100 100" style="position:absolute;inset:0">
+              <line x1="35.7" y1="17.2" x2="29.8" y2="9.0" stroke="#fff6ea" stroke-width="2.4"/></svg>
+            <div class="ctr"><span class="big">93<small>/41</small></span><span class="lil">WK/SE</span></div></div>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">Part B — how the number appears</h2>
+<p class="axis">AXIS: what numeric reading the glyph carries. Shown on V3, the tightest case — every label is width-checked against the chord it sits on. Each note says how it maps to the bar and half ring.</p>
+
+<div class="five">
+
+  <div class="ncard">
+    <div class="cid">N1<span class="nm">fraction, fixed</span><span class="tg">the repaired current</span></div>
+    <div class="fits">62/88 needs <b>49.3px</b> of 52.0 &middot; WK/SE needs <b>23.1px</b> of 48.8</div>
+    <div class="stage" style="display:flex;justify-content:center;padding:8px 0">
+      <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+        <div class="arc" style="--p:62;--a:var(--o1);--i:36px;--o:44px"></div>
+        <div class="arc" style="--p:88;--a:var(--o3);--i:26px;--o:32px"></div>
+        <div class="ctr"><span class="big">62<small>/88</small></span><span class="lil">WK/SE</span></div></div>
+    </div>
+    <p class="note" style="font-size:12.5px;line-height:1.55;color:var(--dim);margin:0">Both numbers, slash-separated, with the short label. <b>49.3px of 52.0 available</b> — it fits, but only just.</p>
+    <p class="cost" style="font-size:12px;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:8px">Cost: <b style="color:var(--red)">a three-digit pair breaks it.</b> <code style="font-family:'IBM Plex Mono',monospace">100/100</code> needs 69px and will overflow exactly as <code style="font-family:'IBM Plex Mono',monospace">WK / SE USED</code> did. Maps to the bar fine, where width is free.</p>
+  </div>
+
+  <div class="ncard pick">
+    <div class="cid">N2<span class="nm">worst number, large</span><span class="tg">RECOMMENDED</span></div>
+    <div class="fits">93% needs <b>31.3px</b> of 52.0 &middot; headroom to 3 digits</div>
+    <div class="stage" style="display:flex;justify-content:center;padding:8px 0">
+      <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+        <div class="arc" style="--p:62;--a:var(--o1);--i:36px;--o:44px"></div>
+        <div class="arc" style="--p:88;--a:var(--o3);--i:26px;--o:32px"></div>
+        <div class="ctr"><span class="big" style="font-size:22px;color:var(--o3)">88<small style="font-size:11px">%</small></span><span class="lil">WORST &middot; SE</span></div></div>
+    </div>
+    <p class="note" style="font-size:12.5px;line-height:1.55;color:var(--dim);margin:0">One number: <b>whichever quota is closest to its limit</b>, coloured by its own band, named underneath. The other lives in the caption. <b>Answers "can I work here" with a single glance</b> and never runs out of room.</p>
+    <p class="cost" style="font-size:12px;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:8px">Cost: <b style="color:var(--red)">the displayed quota changes identity as values move</b>, so the big number is not a stable field — it says SESSION now and WEEKLY later. Needs the label read, not just the digits.</p>
+  </div>
+
+  <div class="ncard">
+    <div class="cid">N3<span class="nm">number on each arc head</span><span class="tg">no centre at all</span></div>
+    <div class="fits">two 2-digit labels at 7.5px &middot; <b>no chord constraint</b></div>
+    <div class="stage" style="display:flex;justify-content:center;padding:8px 0">
+      <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+        <div class="arc" style="--p:62;--a:var(--o1);--i:36px;--o:44px"></div>
+        <div class="arc" style="--p:88;--a:var(--o3);--i:26px;--o:32px"></div>
+        <svg width="100" height="100" viewBox="0 0 100 100" style="position:absolute;inset:0">
+          <text x="26.5" y="79.5" fill="#f5be84" font-size="8" font-weight="500" text-anchor="middle">62</text>
+          <text x="41.5" y="23.5" fill="#ed8820" font-size="8" font-weight="500" text-anchor="middle">88</text>
+        </svg>
+        <div class="ctr"><span class="lil" style="margin-top:0">WK / SE</span></div></div>
+    </div>
+    <p class="note" style="font-size:12.5px;line-height:1.55;color:var(--dim);margin:0">Each value sits <b>at the head of its own arc</b>, coloured to match. The centre empties completely, so <b>the chord constraint disappears</b> and nothing can overlap. Attribution is positional, not by label.</p>
+    <p class="cost" style="font-size:12px;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:8px">Cost: <b style="color:var(--red)">the labels move as the values move</b>, and two heads at similar percentages collide with each other. Does not map to the bar at all — a bar head label would sit outside the track.</p>
+  </div>
+
+  <div class="ncard">
+    <div class="cid">N4<span class="nm">headroom, one number</span><span class="tg">inverted</span></div>
+    <div class="fits">12% needs <b>31.3px</b> of 52.0</div>
+    <div class="stage" style="display:flex;justify-content:center;padding:8px 0">
+      <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+        <div class="arc" style="--p:62;--a:var(--o1);--i:36px;--o:44px"></div>
+        <div class="arc" style="--p:88;--a:var(--o3);--i:26px;--o:32px"></div>
+        <div class="ctr"><span class="big" style="font-size:22px">12<small style="font-size:11px">%</small></span><span class="lil">MIN LEFT</span></div></div>
+    </div>
+    <p class="note" style="font-size:12.5px;line-height:1.55;color:var(--dim);margin:0">Round V's X2 text, narrowed to one figure: <b>the smallest headroom across both quotas</b>. "12% left" is the decision, stated as the decision rather than as its complement.</p>
+    <p class="cost" style="font-size:12px;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:8px">Cost: <b style="color:var(--red)">the number counts down while the arcs fill up.</b> That clash was already flagged in round V and the ramp makes it worse — a dark, nearly-closed arc beside a small number reads as two different stories.</p>
+  </div>
+
+  <div class="ncard">
+    <div class="cid">N5<span class="nm">no number, labelled rim scale</span><span class="tg">read it off the gauge</span></div>
+    <div class="fits">rim at r=48 is <b>302px</b> &middot; 3 labels need ~24px total</div>
+    <div class="stage" style="display:flex;justify-content:center;padding:8px 0">
+      <div class="g"><div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+        <div class="arc" style="--p:62;--a:var(--o1);--i:36px;--o:44px"></div>
+        <div class="arc" style="--p:88;--a:var(--o3);--i:26px;--o:32px"></div>
+        <svg width="100" height="100" viewBox="0 0 100 100" style="position:absolute;inset:0">
+          <text x="50" y="7" fill="#6b7585" font-size="5.5" text-anchor="middle">0</text>
+          <text x="95" y="52" fill="#6b7585" font-size="5.5" text-anchor="middle">25</text>
+          <text x="50" y="98" fill="#6b7585" font-size="5.5" text-anchor="middle">50</text>
+          <text x="5" y="52" fill="#6b7585" font-size="5.5" text-anchor="middle">75</text>
+        </svg>
+        <div class="ctr"><span class="lil" style="margin-top:0;color:var(--o3)">60% MARK ▸</span></div></div>
+    </div>
+    <p class="note" style="font-size:12.5px;line-height:1.55;color:var(--dim);margin:0">The <b>other way you asked about</b>: no digits at all, but the rim is labelled 0/25/50/75 so a value is <i>read off the scale</i> like a dial. The 302px rim has ample room — this is the one option the ring's geometry makes genuinely easy.</p>
+    <p class="cost" style="font-size:12px;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:8px">Cost: <b style="color:var(--red)">reading a position is slower and coarser than reading a digit</b>, and you still cannot tell 88 from 90 — which is exactly the band where it matters. Maps to the bar well, where 0/25/50/75 can sit under the barcode.</p>
+  </div>
+
+</div>
+
+
+<h2 class="sec">Part C — watch the transition</h2>
+<p class="axis">AXIS: none — the three ramps in motion, all driven by the same two values. <b style="color:var(--text)">Live, not a GIF.</b> Each quota has its own slider; in play mode <b style="color:var(--text)">session sweeps about 6&times; faster than weekly</b>, roughly the real ratio of a 5-hour window to a 7-day one, so the gap opens and closes while each crosses its own thresholds.</p>
+
+<div class="ctrlbar">
+  <button id="qplay" aria-label="play or pause the sweep">&#9654; play</button>
+  <label class="ro" for="qslw">weekly <b id="qvw">0</b>%</label>
+  <input type="range" id="qslw" min="0" max="100" step="1" value="0" aria-label="weekly percent used">
+  <label class="ro" for="qsls">session <b id="qvs">0</b>%</label>
+  <input type="range" id="qsls" min="0" max="100" step="1" value="0" aria-label="session percent used">
+  <span class="ro">gap <b id="qgap">0</b>pp</span>
+</div>
+<div class="ctrlbar" style="padding:10px 16px">
+  <span class="ro">weekly band <b id="qbw">identity</b> &middot; <span class="chip" id="qcwA"></span>XA <b id="qrwA">9.9:1</b> &middot; <span class="chip" id="qcwB"></span>XB <b id="qrwB">9.9:1</b> &middot; <span class="chip" id="qcwD"></span>XD <b id="qrwD">9.9:1</b></span>
+  <span class="ro">session band <b id="qbs">identity</b> &middot; <span class="chip" id="qcsA"></span>XA <b id="qrsA">9.9:1</b> &middot; <span class="chip" id="qcsB"></span>XB <b id="qrsB">9.9:1</b> &middot; <span class="chip" id="qcsD"></span>XD <b id="qrsD">9.9:1</b></span>
+</div>
+
+<div class="twocol">
+  <div class="animcol bad">
+    <h4>XA &mdash; unbounded orange</h4>
+    <p class="cr">top band <b class="no">2.41:1</b> &middot; under the floor</p>
+      <div class="animbar">
+        <div class="cap"><span class="nm2 act">uni<i>scoped</i></span>
+          <span class="v">wk <b id="a-nw">0</b> &middot; se <b id="a-ns">0</b></span></div>
+        <div class="ov"><i class="cut"></i>
+          <i class="wk" id="a-bw" style="width:0%;background:var(--mint)"></i>
+          <i class="dv"></i>
+          <i class="se" id="a-bs" style="width:0%;background:var(--mint)"></i></div>
+        <div class="bc"></div>
+      </div>
+      <div class="animrow">
+        <div style="text-align:center">
+          <svg width="92" height="58" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#5b6472" stroke-width="9" pathLength="100" stroke-dasharray="0.5 99.5" stroke-dashoffset="-59.75"/>
+            <path id="a-hw" d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#97cdbb" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path id="a-hs" d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="0 100"/>
+            <text id="a-ht" x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">0/0</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+        </div>
+        <div style="text-align:center">
+          <div class="g" style="width:92px;height:92px">
+            <div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" id="a-rw" style="--p:0;--a:var(--mint);--i:33px;--o:40px"></div>
+            <div class="arc" id="a-rs" style="--p:0;--a:var(--mint);--i:24px;--o:29px"></div>
+            <div class="ctr"><span class="big" id="a-rt" style="font-size:15px">0/0</span>
+              <span class="lil">WK/SE</span></div></div>
+        </div>
+      </div>
+  </div>
+  <div class="animcol">
+    <h4>XB &mdash; bounded orange</h4>
+    <p class="cr">top band <b class="ok">4.69:1</b> &middot; hue does not move</p>
+      <div class="animbar">
+        <div class="cap"><span class="nm2 act">uni<i>scoped</i></span>
+          <span class="v">wk <b id="b-nw">0</b> &middot; se <b id="b-ns">0</b></span></div>
+        <div class="ov"><i class="cut"></i>
+          <i class="wk" id="b-bw" style="width:0%;background:var(--mint)"></i>
+          <i class="dv"></i>
+          <i class="se" id="b-bs" style="width:0%;background:var(--mint)"></i></div>
+        <div class="bc"></div>
+      </div>
+      <div class="animrow">
+        <div style="text-align:center">
+          <svg width="92" height="58" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#5b6472" stroke-width="9" pathLength="100" stroke-dasharray="0.5 99.5" stroke-dashoffset="-59.75"/>
+            <path id="b-hw" d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#97cdbb" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path id="b-hs" d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="0 100"/>
+            <text id="b-ht" x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">0/0</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+        </div>
+        <div style="text-align:center">
+          <div class="g" style="width:92px;height:92px">
+            <div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" id="b-rw" style="--p:0;--a:var(--mint);--i:33px;--o:40px"></div>
+            <div class="arc" id="b-rs" style="--p:0;--a:var(--mint);--i:24px;--o:29px"></div>
+            <div class="ctr"><span class="big" id="b-rt" style="font-size:15px">0/0</span>
+              <span class="lil">WK/SE</span></div></div>
+        </div>
+      </div>
+  </div>
+  <div class="animcol good">
+    <h4>XD &mdash; orange through to red</h4>
+    <p class="cr">top band <b class="ok">3.41:1</b> &middot; hue and lightness both move</p>
+      <div class="animbar">
+        <div class="cap"><span class="nm2 act">uni<i>scoped</i></span>
+          <span class="v">wk <b id="d-nw">0</b> &middot; se <b id="d-ns">0</b></span></div>
+        <div class="ov"><i class="cut"></i>
+          <i class="wk" id="d-bw" style="width:0%;background:var(--mint)"></i>
+          <i class="dv"></i>
+          <i class="se" id="d-bs" style="width:0%;background:var(--mint)"></i></div>
+        <div class="bc"></div>
+      </div>
+      <div class="animrow">
+        <div style="text-align:center">
+          <svg width="92" height="58" viewBox="0 0 100 62">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#5b6472" stroke-width="9" pathLength="100" stroke-dasharray="0.5 99.5" stroke-dashoffset="-59.75"/>
+            <path id="d-hw" d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#97cdbb" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path id="d-hs" d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="0 100"/>
+            <text id="d-ht" x="50" y="45" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">0/0</text>
+            <text x="50" y="53" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="0.8">WK/SE</text>
+          </svg>
+        </div>
+        <div style="text-align:center">
+          <div class="g" style="width:92px;height:92px">
+            <div class="rimn"></div><div class="rimj"></div><div class="mark60"></div>
+            <div class="arc" id="d-rw" style="--p:0;--a:var(--mint);--i:33px;--o:40px"></div>
+            <div class="arc" id="d-rs" style="--p:0;--a:var(--mint);--i:24px;--o:29px"></div>
+            <div class="ctr"><span class="big" id="d-rt" style="font-size:15px">0/0</span>
+              <span class="lil">WK/SE</span></div></div>
+        </div>
+      </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var MINT='#97cdbb';
+  var RAMPS={
+    a:['#edb878','#d98b3f','#ab6a2c','#7d4a1d'],
+    b:['#f5be84','#f1a352','#ed8820','#c66d10'],
+    d:['#f7c182','#f49452','#f15a22','#d3280d']
+  };
+  var NAMES=['60-70','70-80','80-90','90-100'];
+  function band(v){ return v<60 ? -1 : Math.min(3, Math.floor((v-60)/10)); }
+  function lin(c){ c/=255; return c<=0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055,2.4); }
+  function lum(h){ return 0.2126*lin(parseInt(h.substr(1,2),16))
+                       +0.7152*lin(parseInt(h.substr(3,2),16))
+                       +0.0722*lin(parseInt(h.substr(5,2),16)); }
+  var PL=lum('#16191f');
+  function cr(h){ var l=lum(h); return ((Math.max(l,PL)+0.05)/(Math.min(l,PL)+0.05)).toFixed(1); }
+  var $=function(id){ return document.getElementById(id); };
+  function paint(tag,wH,wV,sH,sV){
+    $(tag+'-bw').style.width=wV+'%'; $(tag+'-bw').style.background=wH;
+    $(tag+'-bs').style.width=sV+'%'; $(tag+'-bs').style.background=sH;
+    $(tag+'-nw').textContent=wV; $(tag+'-nw').style.color=wH;
+    $(tag+'-ns').textContent=sV; $(tag+'-ns').style.color=sH;
+    $(tag+'-hw').setAttribute('stroke-dasharray',wV+' 100'); $(tag+'-hw').setAttribute('stroke',wH);
+    $(tag+'-hs').setAttribute('stroke-dasharray',sV+' 100'); $(tag+'-hs').setAttribute('stroke',sH);
+    $(tag+'-ht').textContent=wV+'/'+sV;
+    $(tag+'-rw').style.setProperty('--p',wV); $(tag+'-rw').style.setProperty('--a',wH);
+    $(tag+'-rs').style.setProperty('--p',sV); $(tag+'-rs').style.setProperty('--a',sH);
+    $(tag+'-rt').textContent=wV+'/'+sV;
+  }
+  function render(){
+    var wV=+$('qslw').value, sV=+$('qsls').value;
+    var wi=band(wV), si=band(sV);
+    ['a','b','d'].forEach(function(k){
+      var wH = wi<0?MINT:RAMPS[k][wi], sH = si<0?MINT:RAMPS[k][si];
+      paint(k,wH,wV,sH,sV);
+      var K=k.toUpperCase();
+      $('qcw'+K).style.background=wH; $('qrw'+K).textContent=cr(wH)+':1';
+      $('qcs'+K).style.background=sH; $('qrs'+K).textContent=cr(sH)+':1';
+      $('qrw'+K).style.color = parseFloat(cr(wH))<3?'#d1554f':'#767d8b';
+      $('qrs'+K).style.color = parseFloat(cr(sH))<3?'#d1554f':'#767d8b';
+    });
+    $('qvw').textContent=wV; $('qvs').textContent=sV;
+    $('qbw').textContent = wi<0?'identity (<60)':NAMES[wi];
+    $('qbs').textContent = si<0?'identity (<60)':NAMES[si];
+    $('qgap').textContent = Math.abs(sV-wV);
+  }
+  var btn=$('qplay'), timer=null, frame=0;
+  $('qslw').addEventListener('input',function(){ stop(); render(); });
+  $('qsls').addEventListener('input',function(){ stop(); render(); });
+  function stop(){ if(timer){ clearInterval(timer); timer=null; btn.innerHTML='&#9654; play'; } }
+  btn.addEventListener('click',function(){
+    if(timer){ stop(); return; }
+    btn.innerHTML='&#10073;&#10073; pause';
+    timer=setInterval(function(){
+      frame++;
+      $('qsls').value = (+$('qsls').value + 3) % 101;
+      if(frame % 6 === 0) $('qslw').value = (+$('qslw').value + 3) % 101;
+      render();
+    },90);
+  });
+  render();
+})();
+</script>
+
+<footer>
+  <h2>Where this lands</h2>
+  <p><b>XD for the ramp, N2 for the number.</b> Identity hue below 60%, then orange darkening all
+     the way through to red. It gives you the rule you asked for twice over: the lightness falls
+     monotonically (<code style="font-family:'IBM Plex Mono',monospace;color:var(--mint)">10.85:1 &rarr; 3.41:1</code>)
+     <i>and</i> the hue travels 32&deg; &rarr; 8&deg;, so <b>two independent cues point the same
+     way</b> instead of one carrying the whole message. Every band clears the 3.0 floor, steps stay
+     &Delta;E 15+ apart under both colour-vision deficiency types, and the first orange sits
+     &Delta;E 41.5 from mint so the 60% switch is unmistakable.</p>
+  <p>Three things the measurements settled, in order of how much they changed:</p>
+  <ul>
+    <li><b>Lightness is the channel that works</b>, so "darker" was the right instinct — a
+        brightening ramp merged its own steps at &Delta;E 7.2.</li>
+    <li><b>A dark panel bounds how far down you can go.</b> Unbounded darkening put the 90&ndash;100%
+        band at <b>2.41:1</b>, so the worst state became the least visible. XA is still on the board
+        and still animated in Part C precisely so that is visible rather than asserted.</li>
+    <li><b>Adding red buys a second cue for free.</b> XB had to carry everything in lightness alone;
+        XD splits the load across hue and lightness and ends on the colour that already means
+        "stop" without anyone being taught.</li>
+  </ul>
+  <p><span class="hotx">The one thing XD spends that it cannot get back is red itself.</span>
+     At exactly 100% a quota is <i>unusable</i>, not nearly so — and the ramp now has no colour left
+     to say that. Measured options: the project's own burner red
+     <code style="font-family:'IBM Plex Mono',monospace">#d1554f</code> is &Delta;E 22.1 from the top
+     band and would work, but at 4.29:1 it is <b>lighter</b> than the 90&ndash;100% band, which
+     breaks the monotonic darkening; and
+     <code style="font-family:'IBM Plex Mono',monospace">#a8322c</code> sits at <b>2.65:1</b>, under
+     the floor. <b>So the terminal state should not be a colour at all</b> — XC's bright head, a
+     full-bleed track, or replacing the number with a word. That is one small decision, not a round.</p>
+  <p><b>Still open:</b> fill polarity. N2 sidesteps it by showing usage, which the ramp now
+     reinforces — a dark red nearly-full arc reads as danger only if the fill means "spent". That
+     makes usage-fill the coherent choice, but by implication rather than by your decision.</p>
+</footer>
+
+</div>
+</body>
+</html>

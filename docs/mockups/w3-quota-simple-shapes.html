@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simple Shapes And A Bar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#0c0f14; --panel:#16191f; --panel2:#111419; --rule:#262a33;
+  --text:#c8cdd8; --dim:#767d8b; --faint:#4a505c;
+  --trk:#20242c; --trk2:#191d24; --tick:#3a414d; --tick2:#6b7585;
+  --uni:#97cdbb; --unid:#3f8579; --pro:#4c79bc; --hot:#d1554f;
+  --stale:#5c6472; --staled:#333a45;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--text);
+  font:15px/1.6 'IBM Plex Sans',system-ui,sans-serif;
+  padding-block:40px;padding-left:24px;padding-right:24px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 27px/1.2 'IBM Plex Sans',sans-serif;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--dim);margin:0;font-size:14px}
+.axis{color:var(--uni);font:500 13px/1.55 'IBM Plex Mono',monospace;margin:14px 0 0;max-width:90ch}
+
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:24px 0 32px}
+.box{background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:14px 16px}
+.box h3{font:600 10px/1 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 9px}
+.box p{margin:0 0 7px;font-size:13px;line-height:1.55}
+.box p:last-child{margin-bottom:0}
+.box code{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--uni)}
+.box b{color:var(--text);font-weight:500}
+.box.live{border-color:#c9a04f;background:#17150e} .box.live h3{color:#c9a04f}
+.box.win{border-color:var(--uni)} .box.win h3{color:var(--uni)}
+table.bud{width:100%;border-collapse:collapse;font:11.5px/1.5 'IBM Plex Mono',monospace}
+table.bud th{text-align:left;color:var(--faint);font-weight:500;padding:0 8px 5px 0;font-size:10px;letter-spacing:.06em}
+table.bud td{padding:3px 8px 3px 0;color:var(--dim);border-top:1px solid var(--rule)}
+table.bud tr.hi td{color:var(--uni)} table.bud tr.lo td{color:var(--faint)}
+table.bud td.n{text-align:right;font-variant-numeric:tabular-nums}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.card{background:var(--panel2);border:1px solid var(--rule);border-radius:9px;padding:16px;
+  display:flex;flex-direction:column;gap:11px}
+.card.keep{border-color:#3d4654;border-style:dashed}
+.card.pick{border-color:var(--uni)}
+.cid{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--uni)}
+.cid .nm{color:var(--text);letter-spacing:0;font-weight:500;margin-left:7px}
+.cid .tg{float:right;font-size:8.5px;letter-spacing:.08em;padding:2px 5px;border-radius:3px;background:#1c222b;color:var(--dim)}
+.card.pick .cid .tg{background:var(--uni);color:var(--ground)}
+.bcflag{font:9px/1 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)}
+.bcflag b{color:var(--uni);font-weight:500}
+.bcflag.drop b{color:var(--hot)}
+.note{font-size:12.5px;line-height:1.55;color:var(--dim);margin:0}
+.note b{color:var(--text);font-weight:500}
+.cost{font-size:12px;line-height:1.5;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:9px}
+.cost b{color:var(--hot);font-weight:500}
+.stage{display:flex;justify-content:center;padding:12px 0 4px}
+
+/* ====== widget ====== */
+.w{width:232px;background:var(--panel);border:1px solid var(--rule);border-radius:6px;
+   padding:9px 10px 11px;font:11px/1.4 'IBM Plex Mono',ui-monospace,monospace;
+   font-variant-numeric:tabular-nums;color:var(--text)}
+.whd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+.whd .t{font-size:9.5px;letter-spacing:.13em;color:var(--dim)}
+.whd .c{font-size:9px;color:var(--faint)}
+.seat{margin-bottom:10px}
+.seat:last-child{margin-bottom:0}
+.cap{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.cap .nm{font-size:9.5px;letter-spacing:.07em;color:var(--dim)}
+.cap .nm.act{color:var(--text)}
+.cap .nm.act::before{content:'▸';color:var(--uni);margin-right:3px;margin-left:-7px}
+.cap .nm i{font-style:normal;font-size:8px;color:var(--faint);margin-left:3px}
+.cap .v{font-size:9.5px;color:var(--dim);white-space:nowrap}
+.cap .v b{font-weight:500}
+.u{color:var(--uni)} .h{color:var(--hot)} .z{color:var(--faint)} .st{color:var(--stale)}
+.row{display:grid;grid-template-columns:20px 1fr 46px;gap:6px;align-items:center;margin-bottom:3px}
+.row .l{font-size:8.5px;color:var(--faint)}
+.row .v2{font-size:9px;text-align:right;color:var(--dim)}
+.trk{position:relative;height:9px;background:var(--trk);border-radius:1px;overflow:hidden}
+.trk i{position:absolute;top:0;bottom:0;left:0;border-radius:1px}
+.trk.stale{background:var(--staled)}
+.trk.stale i{background:repeating-linear-gradient(135deg,var(--stale) 0 2px,transparent 2px 5px)}
+.bc{height:6px;margin-top:2px;
+  background-image:
+    repeating-linear-gradient(90deg,var(--tick2) 0 1px,transparent 1px 25%),
+    repeating-linear-gradient(90deg,var(--tick) 0 1px,transparent 1px 5%);
+  background-size:100% 6px,100% 3px;background-repeat:no-repeat}
+.bc.ind{margin-left:26px;margin-right:52px}
+.stalebar{font-size:8px;color:var(--stale);margin-top:3px;letter-spacing:.03em}
+.stalebar::before{content:'⚠ ';color:#c9a04f}
+
+/* U2 two-tone */
+.ov{position:relative;height:14px;background:var(--trk);border-radius:2px;overflow:hidden}
+.ov .wk{position:absolute;top:0;left:0;bottom:5px}
+.ov .se{position:absolute;bottom:0;left:0;height:5px}
+.ov .dv{position:absolute;left:0;right:0;bottom:5px;height:1px;background:#0c0f14;opacity:.75}
+.ov.stale{background:var(--staled)}
+
+/* U3 pips */
+.pips{display:grid;grid-template-columns:repeat(20,1fr);gap:2px;height:11px}
+.pips i{background:var(--trk);border-radius:1px}
+.pips i.on{background:var(--uni)}
+.pips i.onh{background:var(--hot)}
+.pips i.ons{background:var(--stale)}
+.pips i.q{box-shadow:inset 0 -2px 0 var(--tick2)}
+
+/* U4 battery */
+.batwrap{display:flex;gap:10px;justify-content:center;align-items:flex-start}
+.batcell{width:100px;text-align:center}
+svg{display:block;margin:0 auto;overflow:visible}
+text{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.sepip{height:4px;background:var(--trk);border-radius:1px;position:relative;margin:4px 6px 0;overflow:hidden}
+.sepip i{position:absolute;top:0;bottom:0;left:0;background:var(--uni)}
+
+/* U5/U6 arcs */
+.pair{display:flex;gap:12px;justify-content:center}
+.cell{width:100px;text-align:center}
+.seatcap{font-size:9px;letter-spacing:.07em;color:var(--dim);margin-top:3px}
+.seatcap.act{color:var(--text)}
+.seatcap.act::before{content:'▸';color:var(--uni);margin-right:2px}
+.seatcap i{font-style:normal;color:var(--faint);font-size:8px}
+.nums{font-size:8.5px;color:var(--faint);margin-top:1px}
+.nums b{font-weight:500}
+
+/* kept circular */
+.g{position:relative;width:100px;height:100px}
+.g .rimn,.g .rimj{position:absolute;inset:0;border-radius:50%}
+.g .rimn{background:repeating-conic-gradient(from -0.5deg,var(--tick) 0 1deg,transparent 1deg 18deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 45px,#000 45px 49px,transparent 49.5px);
+          mask:radial-gradient(circle,transparent 0 45px,#000 45px 49px,transparent 49.5px)}
+.g .rimj{background:repeating-conic-gradient(from -0.9deg,var(--tick2) 0 1.8deg,transparent 1.8deg 90deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 42px,#000 42px 49px,transparent 49.5px);
+          mask:radial-gradient(circle,transparent 0 42px,#000 42px 49px,transparent 49.5px)}
+.g .rimn.sl{background:repeating-conic-gradient(from -0.5deg,var(--staled) 0 1deg,transparent 1deg 18deg)}
+.arc{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(var(--a) 0 calc(var(--p) * 1%),var(--trk) calc(var(--p) * 1%) 100%);
+  -webkit-mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px));
+          mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px))}
+.arc.dash{background:var(--trk2)}
+.ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ctr .big{font-size:15px;font-weight:500;letter-spacing:-.02em;line-height:1}
+.ctr .lil{font-size:6.5px;letter-spacing:.14em;color:var(--faint);margin-top:2px}
+.ctr .mid{font-size:9px;color:var(--dim);line-height:1.1}
+
+footer{margin-top:38px;border-top:1px solid var(--rule);padding-top:22px}
+footer h2{font:600 15px/1.3 'IBM Plex Sans',sans-serif;margin:0 0 10px}
+footer p{font-size:13.5px;line-height:1.65;color:var(--dim);margin:0 0 11px;max-width:78ch}
+footer b{color:var(--text);font-weight:500}
+footer .hotx{color:var(--hot)}
+footer ul{margin:0 0 11px;padding-left:19px;max-width:78ch}
+footer li{font-size:13.5px;line-height:1.6;color:var(--dim);margin-bottom:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Simple Shapes And A Bar</h1>
+<p class="sub">Widget <span style="font-family:'IBM Plex Mono',monospace;color:var(--uni)">w3v1</span> &middot; round U &middot; S1 and S4 kept &middot; <b style="color:#c9a04f">rendered against real state, including one unreadable seat</b></p>
+<p class="axis">AXIS: how simple the shape can get while still carrying both quotas, both resets, and a seat whose data cannot be read. Ordered simplest first.</p>
+
+<div class="meta">
+  <div class="box live">
+    <h3>This is not a mockup state — it happened</h3>
+    <p>At <b>12:35 EDT</b> the Pro seat started returning <code style="color:#c9a04f">HTTP 401</code>.
+       Its stored OAuth access token <b>expired at 06:40</b>; the keychain entry is still present,
+       so this is not a logout, just a dead token. Last good read was <b>10h46m ago</b> (93% weekly).</p>
+    <p><b>The staleness gap I flagged as unowed for four rounds is now the live case</b>, so every
+       variant below renders it instead of describing it. Note the consequence for
+       <code style="color:#c9a04f">claude-pool</code>: it answers a 401 by running
+       <code style="color:#c9a04f">claude -p ok</code> &mdash; <b>spending quota to measure
+       quota</b>. A polling widget must never do that; it must say "stale" and stop.</p>
+  </div>
+  <div class="box win">
+    <h3>Finding — the plain bar is the best SIMPLE form</h3>
+    <table class="bud">
+      <tr><th>form</th><th class="n">scale</th><th class="n">vs bar</th></tr>
+      <tr class="lo"><td>full ring r=40 (S1)</td><td class="n">251px</td><td class="n">1.19&times;</td></tr>
+      <tr class="hi"><td>plain bar, caption above</td><td class="n">212px</td><td class="n">1.00&times;</td></tr>
+      <tr><td>half rings, two nested</td><td class="n">204px</td><td class="n">0.96&times;</td></tr>
+      <tr><td>270&deg; arc r=40</td><td class="n">188px</td><td class="n">0.89&times;</td></tr>
+      <tr><td>single half ring r=44</td><td class="n">138px</td><td class="n">0.65&times;</td></tr>
+      <tr><td>split sector 180&deg; (S4)</td><td class="n">123px</td><td class="n">0.58&times;</td></tr>
+      <tr><td>battery pill, inner fill</td><td class="n">88px</td><td class="n">0.42&times;</td></tr>
+      <tr><td>vertical column h=60</td><td class="n">60px</td><td class="n">0.28&times;</td></tr>
+    </table>
+    <p style="margin-top:9px"><b>Every curved simplification costs resolution.</b> A single
+       half-ring loses 35%; the battery loses 58%. <b>Only S1's full ring beats a plain bar at
+       all</b> &mdash; even a nested half-ring pair falls just short &mdash; which makes "even a bar"
+       a strong instinct, not a fallback.</p>
+  </div>
+  <div class="box">
+    <h3>Correcting myself</h3>
+    <p>Last round I argued from perimeter density and recommended nested squares. The numbers were
+       right; <b>the variable was wrong.</b> Perimeter only matters if you need the length, and
+       at these values &mdash; 0%, 5%, 93% &mdash; <b>nothing needs 300px of scale to read.</b></p>
+    <p>So this round optimises for <b>how few parts the shape has</b>, and reports scale length as
+       a cost rather than a goal. The tick barcode is now a per-variant flag, because some simple
+       shapes genuinely cannot carry it.</p>
+  </div>
+</div>
+
+<div class="grid">
+
+  <!-- ===== U1 ===== -->
+  <div class="card pick">
+    <div class="cid">U1<span class="nm">plain bars</span><span class="tg">RECOMMENDED</span></div>
+    <div class="bcflag">barcode: <b>kept</b>, full 212px, 5% ticks at 10.6px</div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">12:35 &#8635;</span></div>
+      <div class="seat">
+        <div class="cap"><span class="nm act">uni<i>scoped</i></span><span class="v"><b class="u">0%</b> wk &middot; <b class="u">5%</b> se</span></div>
+        <div class="row"><span class="l">wk</span><span class="trk"><i style="width:0%;background:var(--uni)"></i></span><span class="v2">2h24</span></div>
+        <div class="row"><span class="l">se</span><span class="trk"><i style="width:5%;background:var(--uni)"></i></span><span class="v2">4h44</span></div>
+        <div class="bc ind"></div>
+      </div>
+      <div class="seat">
+        <div class="cap"><span class="nm">pro<i>all</i></span><span class="v st">no data</span></div>
+        <div class="row"><span class="l">wk</span><span class="trk stale"><i style="width:93%"></i></span><span class="v2 st">~93%</span></div>
+        <div class="row"><span class="l">se</span><span class="trk stale"></span><span class="v2 st">&mdash;</span></div>
+        <div class="bc ind"></div>
+        <div class="stalebar">stale &middot; last read 10h46m ago &middot; token expired</div>
+      </div>
+    </div></div>
+    <p class="note">The floor, and it holds. Four bars, a caption per seat, the barcode at full width. <b>Stale reads as hatched fill on a darkened track</b> plus a tilde on the number and one warning line — structurally different from any live value, at a glance, with no colour-only cue.</p>
+    <p class="cost">Cost: <b>eight rows for two seats</b>, and four bars means four separate baselines to scan. The least distinctive thing in any round — it looks like every other progress bar.</p>
+  </div>
+
+  <!-- ===== U2 ===== -->
+  <div class="card">
+    <div class="cid">U2<span class="nm">one two-tone bar per seat</span><span class="tg">2 rows</span></div>
+    <div class="bcflag">barcode: <b>kept</b>, full 212px</div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">12:35 &#8635;</span></div>
+      <div class="seat">
+        <div class="cap"><span class="nm act">uni<i>scoped</i></span><span class="v"><b class="u">0</b>/<b class="u">5</b>% &middot; 2h24 &middot; 4h44</span></div>
+        <div class="ov">
+          <i class="wk" style="width:0%;background:var(--uni)"></i>
+          <i class="dv"></i>
+          <i class="se" style="width:5%;background:var(--uni)"></i>
+        </div>
+        <div class="bc"></div>
+      </div>
+      <div class="seat">
+        <div class="cap"><span class="nm">pro<i>all</i></span><span class="v st">~93/&mdash; &middot; no data</span></div>
+        <div class="ov stale">
+          <i class="wk" style="width:93%;background:repeating-linear-gradient(135deg,var(--stale) 0 2px,transparent 2px 5px)"></i>
+          <i class="dv"></i>
+        </div>
+        <div class="bc"></div>
+        <div class="stalebar">stale &middot; last read 10h46m ago</div>
+      </div>
+    </div></div>
+    <p class="note">Halves U1's height: <b>weekly as the tall upper mass, session as the thin lower stripe</b>, hairline-divided, sharing the left origin. Two bars for two seats, full-width barcode under each.</p>
+    <p class="cost">Cost: <b>one outline holding two fills reads as one stacked total</b> at a glance, and an empty lower stripe cannot distinguish a 0% session from no session window — it needs the caption either way.</p>
+  </div>
+
+  <!-- ===== U3 ===== -->
+  <div class="card">
+    <div class="cid">U3<span class="nm">pip rows</span><span class="tg">countable</span></div>
+    <div class="bcflag">barcode: <b>replaced</b> — the pips <i>are</i> the ticks</div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">12:35 &#8635;</span></div>
+      <div class="seat">
+        <div class="cap"><span class="nm act">uni<i>scoped</i></span><span class="v"><b class="u">0%</b> wk &middot; 2h24</span></div>
+        <div class="pips"><i class="q"></i><i></i><i></i><i></i><i class="q"></i><i></i><i></i><i></i><i></i><i class="q"></i><i></i><i></i><i></i><i></i><i class="q"></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="cap" style="margin:5px 0 4px"><span class="nm" style="margin-left:0">&nbsp;</span><span class="v"><b class="u">5%</b> se &middot; 4h44</span></div>
+        <div class="pips"><i class="on q"></i><i></i><i></i><i></i><i class="q"></i><i></i><i></i><i></i><i></i><i class="q"></i><i></i><i></i><i></i><i></i><i class="q"></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="seat" style="margin-top:10px">
+        <div class="cap"><span class="nm">pro<i>all</i></span><span class="v st">~93% wk &middot; no data</span></div>
+        <div class="pips"><i class="ons q"></i><i class="ons"></i><i class="ons"></i><i class="ons"></i><i class="ons q"></i><i class="ons"></i><i class="ons"></i><i class="ons"></i><i class="ons"></i><i class="ons q"></i><i class="ons"></i><i class="ons"></i><i class="ons"></i><i class="ons"></i><i class="ons q"></i><i class="ons"></i><i class="ons"></i><i class="ons"></i><i></i><i></i></div>
+        <div class="stalebar">stale &middot; 18 of 20 pips, last read 10h46m ago</div>
+      </div>
+    </div></div>
+    <p class="note">No shape at all — <b>20 discrete pips, one per 5%</b>, heavier underline at the quarters. The only form in any round you can read <i>exactly</i> by counting rather than estimating, which is what the tick barcode was always reaching for.</p>
+    <p class="cost">Cost: <b>5% is the finest it can ever say.</b> uni's 5% session is one lit pip and its 0% weekly is none — at low values a pip row says almost nothing, and 93% renders as 18 pips with no way to tell it from 90%.</p>
+  </div>
+
+  <!-- ===== U4 ===== -->
+  <div class="card">
+    <div class="cid">U4<span class="nm">battery pill</span><span class="tg">macOS-native</span></div>
+    <div class="bcflag drop">barcode: <b>dropped</b> — no room inside an 88px fill</div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">12:35 &#8635;</span></div>
+      <div class="batwrap">
+        <div class="batcell">
+          <svg width="100" height="44" viewBox="0 0 100 44">
+            <rect x="2" y="6" width="84" height="32" rx="7" fill="none" stroke="#3a414d" stroke-width="1.5"/>
+            <path d="M89 16 L89 28 A5 5 0 0 0 89 16 Z" fill="#3a414d"/>
+            <rect x="5" y="9" width="0" height="26" rx="5" fill="#97cdbb"/>
+            <text x="44" y="25" text-anchor="middle" fill="#c8cdd8" font-size="13" font-weight="500">0%</text>
+            <text x="44" y="33" text-anchor="middle" fill="#4a505c" font-size="5.5" letter-spacing="1.2">WEEKLY</text>
+          </svg>
+          <div class="sepip"><i style="width:5%"></i></div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums">se <b class="u">5%</b> in the pip &middot; 2h24 / 4h44</div>
+        </div>
+        <div class="batcell">
+          <svg width="100" height="44" viewBox="0 0 100 44">
+            <rect x="2" y="6" width="84" height="32" rx="7" fill="none" stroke="#333a45" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <path d="M89 16 L89 28 A5 5 0 0 0 89 16 Z" fill="#333a45"/>
+            <rect x="5" y="9" width="72.5" height="26" rx="5" fill="url(#hatch)"/>
+            <defs><pattern id="hatch" width="5" height="5" patternTransform="rotate(135)" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="0" x2="0" y2="5" stroke="#5c6472" stroke-width="2"/></pattern></defs>
+            <text x="44" y="25" text-anchor="middle" fill="#5c6472" font-size="13" font-weight="500">~93%</text>
+            <text x="44" y="33" text-anchor="middle" fill="#4a505c" font-size="5.5" letter-spacing="1.2">WEEKLY</text>
+          </svg>
+          <div class="sepip" style="background:#333a45"></div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums st">no data &middot; 10h46m ago</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">The simplest <i>recognisable</i> object here, and the one macOS itself reached for &mdash; <b>macOS 27 moved the battery percentage inside the battery outline</b>, which is exactly this. Weekly is the fill with the number inside; session is a thin pip beneath. A dashed outline for the stale seat reads instantly as "not a reading".</p>
+    <p class="cost">Cost: <b>88px of fill, 0.42&times; the plain bar</b>, and no room for ticks at all. A battery also carries a strong borrowed meaning &mdash; <b>full is good, empty is bad</b> &mdash; which is backwards here, where a full bar means quota <i>spent</i>.</p>
+  </div>
+
+  <!-- ===== U5 ===== -->
+  <div class="card">
+    <div class="cid">U5<span class="nm">half-ring pair</span><span class="tg">204px nested</span></div>
+    <div class="bcflag">barcode: <b>kept</b> — radial ticks on the flat rim</div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">12:35 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="60" viewBox="0 0 100 60">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#97cdbb" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="5 100"/>
+            <text x="50" y="48" text-anchor="middle" fill="#c8cdd8" font-size="13" font-weight="500">0 / 5</text>
+            <text x="50" y="57" text-anchor="middle" fill="#4a505c" font-size="5.5" letter-spacing="1.2">WK / SE</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums">2h24 &middot; 4h44</div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="60" viewBox="0 0 100 60">
+            <path d="M6 52 A44 44 0 0 1 94 52" fill="none" stroke="#333a45" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#5c6472" stroke-width="7" pathLength="100" stroke-dasharray="3.2 2.1" stroke-dashoffset="0"/>
+            <path d="M23 52 A27 27 0 0 1 77 52" fill="none" stroke="#191d24" stroke-width="5" stroke-dasharray="3 4"/>
+            <text x="50" y="48" text-anchor="middle" fill="#5c6472" font-size="12" font-weight="500">~93 / &mdash;</text>
+            <text x="50" y="57" text-anchor="middle" fill="#4a505c" font-size="5.5" letter-spacing="1.2">WK / SE</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums st">no data &middot; 10h46m</div>
+        </div>
+      </div>
+      <div class="stalebar" style="text-align:center">pro stale &middot; last read 10h46m ago &middot; token expired 06:40</div>
+    </div></div>
+    <p class="note">S1 cut in half. <b>The flat bottom gives the numbers a real baseline</b> instead of a hole, so <code style="font-family:'IBM Plex Mono',monospace;color:var(--uni)">0 / 5</code> sits on a line rather than floating, and the glyph is 60px tall instead of 100px. Nested, the two arcs total <b>204px</b> at the radii that fit inside the tick rim &mdash; 19% less than S1's full ring, and just short of a plain bar.</p>
+    <p class="cost">Cost: <b>a half-ring's two ends look like a start and a finish that are not there</b> — the left end is 0% and the right is 100%, but both read as "edges of a shape". S1's closed ring has no such ambiguity. The numbers also needed an explicit <code style="font-family:'IBM Plex Mono',monospace;color:inherit">WK / SE</code> label added &mdash; unlike a bar, nothing about an arc says which quota it is.</p>
+  </div>
+
+  <!-- ===== U6 ===== -->
+  <div class="card">
+    <div class="cid">U6<span class="nm">270&deg; arc, classic gauge</span><span class="tg">188px</span></div>
+    <div class="bcflag">barcode: <b>kept</b> — radial ticks over the swept 270&deg;</div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">12:35 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="92" viewBox="0 0 100 92">
+            <path d="M18.1 80.1 A45 45 0 1 1 81.9 80.1" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M21.7 78.3 A40 40 0 1 1 78.3 78.3" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M21.7 78.3 A40 40 0 1 1 78.3 78.3" fill="none" stroke="#97cdbb" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/>
+            <path d="M29.5 70.5 A29 29 0 1 1 70.5 70.5" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M29.5 70.5 A29 29 0 1 1 70.5 70.5" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="5 100"/>
+            <text x="50" y="52" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">0/5</text>
+            <text x="50" y="62" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="1.3">WK / SE</text>
+            <text x="50" y="88" text-anchor="middle" fill="#4a505c" font-size="7">2h24 &middot; 4h44</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="92" viewBox="0 0 100 92">
+            <path d="M18.1 80.1 A45 45 0 1 1 81.9 80.1" fill="none" stroke="#333a45" stroke-width="1.5" pathLength="100" stroke-dasharray="0.6 4.4"/>
+            <path d="M21.7 78.3 A40 40 0 1 1 78.3 78.3" fill="none" stroke="#20242c" stroke-width="7"/>
+            <path d="M21.7 78.3 A40 40 0 1 1 78.3 78.3" fill="none" stroke="#5c6472" stroke-width="7" pathLength="100" stroke-dasharray="3.2 2.1"/>
+            <path d="M29.5 70.5 A29 29 0 1 1 70.5 70.5" fill="none" stroke="#191d24" stroke-width="5" stroke-dasharray="3 4"/>
+            <text x="50" y="52" text-anchor="middle" fill="#5c6472" font-size="13" font-weight="500">~93</text>
+            <text x="50" y="62" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="1.3">NO DATA</text>
+            <text x="50" y="88" text-anchor="middle" fill="#5c6472" font-size="7">10h46m ago</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">The familiar speedometer: <b>a 270&deg; sweep with the gap at the bottom</b>, which is where the reset line goes. Everything lives inside one shape — two nested arcs, the numbers, the eyebrow and the countdown — with no caption underneath at all.</p>
+    <p class="cost">Cost: <b>188px, 0.89&times; a plain bar</b> — it pays 25% of S1's scale for the label slot. At 92px tall it is also the largest glyph here, and the bottom gap means 0% and 100% sit at awkward diagonal angles rather than a clean edge.</p>
+  </div>
+
+  <!-- ===== S1 kept ===== -->
+  <div class="card keep">
+    <div class="cid">S1<span class="nm">two rings + rim ticks</span><span class="tg">kept</span></div>
+    <div class="bcflag">barcode: <b>kept</b> — 302px rim, the longest in any round</div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">12:35 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:5;--a:var(--uni);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">2<small style="font-size:9px">h</small>24</span><span class="lil">WK RESET</span></div></div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums"><b class="u">0%</b> wk &middot; <b class="u">5%</b> se</div>
+        </div>
+        <div class="cell">
+          <div class="g"><div class="rimn sl"></div>
+            <div class="arc" style="--p:93;--a:var(--stale);--i:36px;--o:44px"></div>
+            <div class="arc dash" style="--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big st" style="font-size:13px">~93%</span><span class="lil">NO DATA</span></div></div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums st">stale &middot; 10h46m ago</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Your survivor, now shown with the real stale seat. <b>The rim tick ring finally earns its keep</b> — it desaturates to carry "stale" without touching either gauge, which is exactly the home I said it would be.</p>
+    <p class="cost">Cost: unchanged — the centre still spends the largest type on a countdown rather than on headroom. See X2 from round T for that fix.</p>
+  </div>
+
+  <!-- ===== S4 kept ===== -->
+  <div class="card keep">
+    <div class="cid">S4<span class="nm">split sectors</span><span class="tg">kept</span></div>
+    <div class="bcflag">barcode: <b>kept</b>, but aligned to neither 180&deg; scale</div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">12:35 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g"><div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:34px;--o:44px;clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,50% 100%)"></div>
+            <div class="arc" style="--p:2.5;--a:var(--uni);--i:34px;--o:44px;clip-path:polygon(50% 50%,50% 100%,0 100%,0 0,50% 0);transform:scaleX(-1)"></div>
+            <div class="ctr"><span class="mid" style="font-size:8px;color:var(--faint)">wk | se</span><span class="big" style="font-size:13px">0 | 5</span></div></div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums">2h24 &middot; 4h44</div>
+        </div>
+        <div class="cell">
+          <div class="g"><div class="rimn sl"></div>
+            <div class="arc" style="--p:46.5;--a:var(--stale);--i:34px;--o:44px;clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,50% 100%)"></div>
+            <div class="arc dash" style="--i:34px;--o:44px;clip-path:polygon(50% 50%,50% 100%,0 100%,0 0,50% 0)"></div>
+            <div class="ctr"><span class="mid" style="font-size:8px;color:var(--faint)">wk | se</span><span class="big st" style="font-size:12px">~93 | &mdash;</span></div></div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums st">stale &middot; 10h46m ago</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Kept. Both quotas at one radius, equal resolution — <b>and with today's values that equality costs nothing</b>, because 0% and 5% need no resolution at all.</p>
+    <p class="cost">Cost: <b>123px per quota, the second-shortest scale on this page.</b> Fine at 0 and 5; the problem arrives the first time both seats sit in the 40&ndash;60% band.</p>
+  </div>
+
+</div>
+
+<footer>
+  <h2>Where this lands</h2>
+  <p><b>U1, the plain bar.</b> It has the longest scale of any simple form, it is the only variant
+     that needs no explanation at all, and it handles the stale seat most legibly of the eight —
+     hatched fill on a darkened track, a tilde on the number, one warning line, <b>no cue that
+     depends on colour alone.</b> Given today's real values are 0%, 5% and an unreadable seat, the
+     elaborate shapes are solving a precision problem that does not exist.</p>
+  <p>If you want something more distinctive than a bar, the honest order is <b>U5 half-rings</b>
+     (204px, just under a plain bar, but gains a real baseline for the numbers in exchange for
+     S1's unambiguous closed loop),
+     then <b>U4 battery</b> — the most recognisable object here and the one macOS itself picked,
+     but it costs 58% of the scale and carries a <b>borrowed meaning that is backwards</b>: on a
+     battery, full is good; here, full means spent.</p>
+  <p><span class="hotx">The one I would not build is U3.</span> Pips are the only form you can read
+     exactly, which is seductive — but 5% is also the finest thing they can ever say, and at
+     today's values uni's weekly is zero pips and its session is one. A scale that says nothing at
+     the low end is worse than an approximate one that always says something.</p>
+  <p><b>What the live 401 settles, beyond the renders:</b> staleness is not an edge case to add
+     later — it is one of the two seats, right now, for six hours and counting. Every variant here
+     reserves a place for it, and <b>S1's rim finally has a job.</b> It also locks the earlier
+     decision D2 with a real reason rather than a hypothetical: the widget must render
+     <code style="font-family:'IBM Plex Mono',monospace;color:#c9a04f">stale</code> and stop, never
+     mint a token, because minting one costs a call against the very quota it is reporting.</p>
+</footer>
+
+</div>
+</body>
+</html>

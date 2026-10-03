@@ -67,6 +67,20 @@ class _NoCredentialRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoCredentialRedirect())
 
 
+def _usable_token(value: str | None) -> str | None:
+    """Return a token only if it can be sent as a header value, else None."""
+    # ponytail: http.client only rejects a newline that is not followed by a space or tab, so a folded newline and a null byte both pass its own check; this guard is deliberately stricter and rejects every control character, because a folded newline is a header-injection vector rather than merely a crash; it deliberately does NOT judge whether a value looks like a real credential, since a short key is safe to send and only unhelpful to redact, which is the other function problem; the ceiling is a sanity bound on a stored blob rather than a known format rule
+    if not isinstance(value, str):
+        return None
+    if not value:
+        return None
+    if len(value) > 8192:
+        return None
+    if any(ord(c) < ord(" ") or ord(c) == 0x7f for c in value):
+        return None
+    return value
+
+
 def _post_json(url: str, payload: dict, headers: dict | None = None, timeout: int = 120) -> dict:
     req = urllib.request.Request(
         url,

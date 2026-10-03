@@ -29,6 +29,7 @@ from kage import monitor as _monitor
 from kage import observe as _observe
 from kage import runtime as _runtime
 from kage import warm as _warm
+from kage.http import _usable_token
 from kage.index import _reindex_run
 from kage.privacy import _write_audit
 
@@ -57,20 +58,6 @@ def _cached(key: str, compute):
             return hit[1]
     value = compute()
     _QUOTA_CACHE[key] = (now, value)
-    return value
-
-
-def _usable_token(value: str | None) -> str | None:
-    """Return a token only if it can be sent as a header value, else None."""
-    # ponytail: http.client only rejects a newline that is not followed by a space or tab, so a folded newline and a null byte both pass its own check; this guard is deliberately stricter and rejects every control character, because a folded newline is a header-injection vector rather than merely a crash; it deliberately does NOT judge whether a value looks like a real credential, since a short key is safe to send and only unhelpful to redact, which is the other function problem; the ceiling is a sanity bound on a stored blob rather than a known format rule
-    if not isinstance(value, str):
-        return None
-    if not value:
-        return None
-    if len(value) > 8192:
-        return None
-    if any(ord(c) < ord(" ") or ord(c) == 0x7f for c in value):
-        return None
     return value
 
 

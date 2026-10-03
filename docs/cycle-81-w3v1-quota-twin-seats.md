@@ -719,7 +719,8 @@ S1 and S2 are shared by both forms, which is the §3.7 reasoning: one backend, t
 #### What the second S1b review found — 4 OPEN, decisions already taken
 
 Two independent subagent cold reviews, 2026-10-02/03. Everything below was re-verified by my
-own execution before being written here. **F1 is fixed; these four are not.**
+own execution before being written here. **F1 is fixed, and OPEN-1 + OPEN-2 were fixed
+together on 2026-10-03 (see below). OPEN-3 and OPEN-4 remain.**
 
 ```
 OPEN-1  _claude_slot is fail-OPEN, and its ponytail comment says the opposite.
@@ -734,9 +735,24 @@ OPEN-1  _claude_slot is fail-OPEN, and its ponytail comment says the opposite.
         DECIDED: the error path must never return a name that can match a real item.
         test_unconfigured_or_invalid_input_returns_bare_name currently PINS the bug
         and has to change with it.
+        FIXED 2026-10-03. A non-str now returns "Claude Code-credentials-invalid".
+        That name can never collide with a real derivation (a real suffix is 8
+        lowercase hex characters, and "invalid" is not hex) and matches no real
+        keychain item, so the failure is a false "not logged in" rather than
+        another seat's credential.
 
 OPEN-2  The normalisation is wrong against the vendor. DECIDED: go vendor-exact and
         reject "~" loudly. See "the vendor algorithm" below.
+        FIXED 2026-10-03. expanduser/abspath are gone; the hash is over
+        unicodedata.normalize("NFC", raw) and nothing else, and a config_dir
+        containing "~" returns the same non-matching sentinel. Confirmed against the
+        vendor independently: the fix reproduces 314d7697 for
+        /Users/mokashi/./.claude-pro, the value read out of the binary, which was
+        never given to the model that wrote the code. The three absolute literals in
+        test_known_real_item_names are unchanged by the fix and still pass.
+        The LOUD half of this decision is not here -- a sentinel fails closed but says
+        nothing. It lands with D11's claude_seats validation in S1b, which is the only
+        place a human sees a reason. Do not consider "reject ~ loudly" done until then.
 
 OPEN-3  _redact fails on exactly the exception it exists for. http.client formats the
         bad header with %r, which escapes a newline to the two characters backslash-n.
@@ -870,8 +886,10 @@ not mistaken for a passing check.
 [x] S1a D-A fixed: a limits-derived session survives the flat fallback
 [x] S1a D-B fixed: two idle seats are not reported as one
 [x] F1 fixed: Authorization is not replayed across a cross-origin redirect
-[ ] OPEN-1: _claude_slot's error path cannot return the default account's slot
-[ ] OPEN-2: slot derivation is vendor-exact (raw NFC); config rejects "~" loudly
+[x] OPEN-1: _claude_slot's error path cannot return the default account's slot
+    -- fixed 2026-10-03, 4 mutations caught
+[~] OPEN-2: slot derivation is vendor-exact (raw NFC); config rejects "~" loudly
+    -- derivation fixed 2026-10-03; the loud rejection is D11, still open
 [ ] OPEN-3: _redact survives the real http.client exception, tested against a REAL
     failure rather than a hand-written string
 [ ] OPEN-4: decide whether _claude_oauth_token's non-JSON fallback stays
@@ -905,9 +923,13 @@ not mistaken for a passing check.
 
 **Resume here:**
 
-1. **OPEN-1 + OPEN-2 together** — `_claude_slot`'s fail-open error path and the vendor-exact
-   normalisation. One slice: the two test changes overlap, and both decisions are already
-   taken (see "What the second S1b review found" in §7.2).
+~~1. **OPEN-1 + OPEN-2 together.**~~ **Done, 2026-10-03.** Both test changes landed as
+   predicted: `test_unconfigured_or_invalid_input_returns_bare_name` was pinning the bug and
+   was replaced, and `test_equivalent_paths_produce_same_name` asserted the inverse of the
+   vendor's behaviour and is now `test_two_spellings_of_one_directory_give_two_names`. Four
+   tests for two, all four mutations caught. **D11 inherits the unfinished half** — the
+   sentinel fails closed silently, and nothing yet tells a human why a seat went missing.
+
 2. **OPEN-3 + OPEN-4** — `_redact` against a real `http.client` failure, then decide the
    non-JSON fallback. Security-critical; subagent review.
 3. **S1b proper** — `_claude_oauth_token_for` (a separate function, NOT a parameter: 7 tests

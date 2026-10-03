@@ -12,6 +12,7 @@ import shutil
 import sqlite3
 import subprocess
 import time
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -70,16 +71,14 @@ def _redact(text: str, secret: str | None) -> str:
 
 def _claude_slot(config_dir: str | None) -> str:
     """Return the keychain item name for a Claude configuration directory."""
-    # ponytail: derivation is undocumented and based on matching three real item names on this machine; it fails closed, returning "not logged in" for wrong names, and can be re-checked by comparing against the real item name of a freshly created account
+    # ponytail: the derivation mirrors the vendor binary v2.1.280, which hashes the raw CLAUDE_CONFIG_DIR value NFC-normalised and nothing else; two spellings of one directory therefore give two different names, and a bad one fails closed as a false "not logged in" rather than reaching another account; two vendor inputs are not modelled, OAUTH_FILE_SUFFIX and CLAUDE_SECURESTORAGE_CONFIG_DIR, both inert while unset, and the upgrade path is to read them if either is ever set
     if config_dir is None or config_dir == "":
         return "Claude Code-credentials"
-    try:
-        normalized = config_dir
-        if normalized.startswith("~"):
-            normalized = os.path.expanduser(normalized)
-        normalized = os.path.abspath(normalized)
-    except Exception:
-        return "Claude Code-credentials"
+    if not isinstance(config_dir, str):
+        return "Claude Code-credentials-invalid"
+    if "~" in config_dir:
+        return "Claude Code-credentials-invalid"
+    normalized = unicodedata.normalize("NFC", config_dir)
     hash_obj = hashlib.sha256(normalized.encode("utf-8"))
     hash_hex = hash_obj.hexdigest()
     suffix = hash_hex[:8]

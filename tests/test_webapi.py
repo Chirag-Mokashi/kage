@@ -1835,22 +1835,38 @@ def test_newer_first_entry_wins():
     })["session"]["resets_at"] == "s1"
 
 
-def test_unconfigured_or_invalid_input_returns_bare_name():
-    # Defect: invalid input causes exception instead of bare name
+def test_invalid_input_never_returns_a_real_account_name():
+    # the bare name is the DEFAULT account's real keychain item; returning it on bad input hands back another seat's credential
     assert webapi._claude_slot(None) == "Claude Code-credentials"
     assert webapi._claude_slot("") == "Claude Code-credentials"
-    assert webapi._claude_slot(5) == "Claude Code-credentials"
-    assert webapi._claude_slot(True) == "Claude Code-credentials"
-    assert webapi._claude_slot(b"x") == "Claude Code-credentials"
-    assert webapi._claude_slot([]) == "Claude Code-credentials"
-    assert webapi._claude_slot({}) == "Claude Code-credentials"
+    for val in [5, True, b"x", [], {}, 3.5, webapi.Path("/Users/mokashi/.claude-pro")]:
+        assert webapi._claude_slot(val) == "Claude Code-credentials-invalid"
+        assert webapi._claude_slot(val) != "Claude Code-credentials"
 
-# two spellings of one directory must give one name, or the lookup fails for one of them
-def test_equivalent_paths_produce_same_name():
-    # Ensures that different path spellings for the same directory produce the same keychain item name
-    assert webapi._claude_slot("/Users/mokashi/.claude-pro") == webapi._claude_slot("/Users/mokashi/./.claude-pro")
-    assert webapi._claude_slot("/Users/mokashi/.claude-pro") == webapi._claude_slot("/Users/mokashi/.claude-pro/")
-    assert webapi._claude_slot("~/.claude-pro") == webapi._claude_slot(str(webapi.Path.home() / ".claude-pro"))
+
+def test_two_spellings_of_one_directory_give_two_names():
+    # vendor v2.1.280 hashes the raw value, so a non-canonical spelling fails closed rather than resolving to the same account
+    assert webapi._claude_slot("/Users/mokashi/./.claude-pro") != webapi._claude_slot("/Users/mokashi/.claude-pro")
+    assert webapi._claude_slot("/Users/mokashi/.claude-pro/") != webapi._claude_slot("/Users/mokashi/.claude-pro")
+    assert webapi._claude_slot("/Users/mokashi/.claude-pro/../.claude-pro") != webapi._claude_slot("/Users/mokashi/.claude-pro")
+    assert webapi._claude_slot("/Users/mokashi/./.claude-pro") == "Claude Code-credentials-314d7697"
+
+
+def test_tilde_is_rejected_rather_than_expanded():
+    # expanding it would hash a different string than the vendor does; rejecting it lets config validation say why
+    assert webapi._claude_slot("~/.claude-pro") == "Claude Code-credentials-invalid"
+    assert webapi._claude_slot("~") == "Claude Code-credentials-invalid"
+    assert webapi._claude_slot("/Users/mokashi/~weird") == "Claude Code-credentials-invalid"
+    assert webapi._claude_slot("~/.claude-pro") != webapi._claude_slot(str(webapi.Path.home() / ".claude-pro"))
+
+
+def test_nfd_and_nfc_spellings_agree():
+    # NFC is the one normalisation the vendor does apply, so the two Unicode spellings of one real directory must find one item
+    nfc = "/Users/mokashi/.claude-caf" + chr(0xe9)
+    nfd = "/Users/mokashi/.claude-cafe" + chr(0x301)
+    assert nfc != nfd
+    assert webapi._claude_slot(nfc) == webapi._claude_slot(nfd)
+    assert webapi._claude_slot(nfc) != "Claude Code-credentials"
 
 
 

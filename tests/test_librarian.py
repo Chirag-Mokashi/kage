@@ -1331,3 +1331,19 @@ def test_build_librarian_tool_list_still_uses_write_note_not_approve():
     agent = build_librarian({})
     assert write_note in agent.tools
     assert approve not in agent.tools
+
+
+def test_litellm_target_refuses_a_key_that_cannot_be_a_header(monkeypatch):
+    # librarian hands the key straight to LiteLlm, so neither cloud.complete nor kage.http ever sees it
+    from kage import librarian
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-FAKE-PLACEHOLDER" + chr(10) + " X-Injected: yes")
+    fake_cfg = {"providers": {"openrouter-free": {"type": "openai-compat", "api_key_env": "OPENROUTER_API_KEY", "base_url": "https://openrouter.ai/api/v1", "chat_path": "/chat/completions", "model": "openrouter/free"}}}
+    err = None
+    try:
+        librarian._litellm_target("openrouter-free", fake_cfg)
+    except ValueError as exc:
+        err = str(exc)
+    assert err is not None
+    assert "not a usable header value" in err
+    assert "OPENROUTER_API_KEY" in err
+    assert "sk-FAKE-PLACEHOLDER" not in err

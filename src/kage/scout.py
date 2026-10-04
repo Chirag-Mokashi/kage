@@ -23,6 +23,7 @@ from kage import warm as _warm
 from kage.cli import _disclosure_gate
 from kage.cloud import DEFAULT_PROVIDERS
 from kage.context import _resolve_context
+from kage.http import _usable_token
 from kage.librarian import deposit_to_queue
 from kage.pii import _gate_text
 from kage.retrieval import _search
@@ -169,7 +170,8 @@ def _fetch_github(cfg) -> list[dict]:
     headers = dict(_UA)
     headers["Accept"] = "application/vnd.github+json"
     token = cfg.get("scout", {}).get("github_token", "")
-    if token:
+    # ponytail: an unusable token degrades to an unauthenticated request, which GitHub allows at a lower rate limit, rather than failing the run; the cost is that a malformed token is silently ignored here, and the upgrade path is a startup-time config validation that reports it once
+    if token and _usable_token(token):
         headers["Authorization"] = f"Bearer {token}"
     data = json.loads(_http._get(url, headers=headers))
     results = []
@@ -400,6 +402,8 @@ def _litellm_target(provider: str, cfg: dict) -> tuple[str, str | None, str | No
     ptype = pcfg.get("type", "openai-compat")
     model = f"{_LITELLM_PREFIX.get(ptype, 'openai')}/{pcfg['model']}"
     api_key = os.environ.get(pcfg["api_key_env"]) or None
+    if api_key is not None and _usable_token(api_key) is None:
+        raise ValueError(f"{pcfg['api_key_env']} is not a usable header value")
     if ptype == "openai-compat":
         # kage POSTs to base_url + chat_path; LiteLLM appends '/chat/completions' to api_base,
         # so api_base = base_url + (chat_path minus that suffix). For Chirag's providers the

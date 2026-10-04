@@ -19,6 +19,7 @@ from google.genai import types
 from kage import runtime
 from kage.chunk import _chunk_note
 from kage.cloud import DEFAULT_PROVIDERS
+from kage.http import _usable_token
 from kage.privacy import _write_audit
 
 _LIBRARIAN_LAST_RUN = pathlib.Path.home() / ".kage" / "librarian_last_run"
@@ -1009,6 +1010,8 @@ def _litellm_target(provider: str, cfg: dict) -> tuple[str, str | None, str | No
     ptype = pcfg.get("type", "openai-compat")
     model = f"{_LITELLM_PREFIX.get(ptype, 'openai')}/{pcfg['model']}"
     api_key = os.environ.get(pcfg["api_key_env"]) or None
+    if api_key is not None and _usable_token(api_key) is None:
+        raise ValueError(f"{pcfg['api_key_env']} is not a usable header value")
     if ptype == "openai-compat":
         # kage POSTs to base_url + chat_path; LiteLLM appends '/chat/completions' to api_base,
         # so api_base = base_url + (chat_path minus that suffix).

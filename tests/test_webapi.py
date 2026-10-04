@@ -1878,8 +1878,9 @@ def test_known_real_item_names():
     assert webapi._claude_slot("/Users/mokashi/.claude") == "Claude Code-credentials-42f967c7"
 
 
-def test_redact_survives_a_real_http_client_failure(monkeypatch):
-    # built from a REAL rejected header, not a written-out string: the previous test wrote a newline-free secret, a case that cannot occur, so it passed against broken code
+def test_the_guard_refuses_the_secret_that_produced_a_real_header_failure(monkeypatch):
+    # the secret and the exception are REAL, produced by http.client itself: an earlier hand-written specimen used a newline-free secret, a case that cannot occur, and so passed against broken code
+    # _redact no longer cleans this message and no longer needs to, because _usable_token refuses the secret before any header is built
     import http.client
     import socket
     def _no_network(*a, **k):
@@ -1895,28 +1896,8 @@ def test_redact_survives_a_real_http_client_failure(monkeypatch):
         captured = str(exc)
     assert captured is not None
     assert "sk-ant-oat01-FAKE" in captured
-    cleaned = webapi._redact(captured, secret)
-    assert "sk-ant-oat01-FAKE" not in cleaned
-    assert "sk-ant-oat01-ALSO" not in cleaned
-    assert "<redacted>" in cleaned
-
-
-def test_redact_removes_the_escaped_rendering():
-    # %r turns the newline that made the header invalid into two characters, so the raw secret never matches
-    secret = "AAAAAAAAAA" + chr(10) + "BBBBBBBBBB"
-    escaped = secret.encode("unicode_escape").decode("ascii")
-    assert secret not in escaped
-    cleaned = webapi._redact("value was " + escaped, secret)
-    assert "AAAAAAAAAA" not in cleaned
-    assert "BBBBBBBBBB" not in cleaned
-
-
-def test_redact_removes_one_line_of_a_multiline_secret():
-    # a message may carry only part of a multi-line credential
-    secret = "FIRSTLINE-AAAA" + chr(10) + "SECONDLINE-BBBB"
-    cleaned = webapi._redact("only this: SECONDLINE-BBBB here", secret)
-    assert "SECONDLINE-BBBB" not in cleaned
-    assert "<redacted>" in cleaned
+    assert webapi._usable_token(secret) is None
+    assert webapi._usable_token("sk-ant-oat01-ORDINARY") == "sk-ant-oat01-ORDINARY"
 
 
 def test_usable_token_rejects_what_cannot_be_a_header():
@@ -1929,17 +1910,6 @@ def test_usable_token_rejects_what_cannot_be_a_header():
     assert webapi._usable_token("sk-ant-oat01-NORMAL") == "sk-ant-oat01-NORMAL"
     assert webapi._usable_token("x" * 8192) == "x" * 8192
     assert webapi._usable_token("x" * 8193) is None
-
-
-def test_redact_removes_an_escaped_non_ascii_secret():
-    # a one-line secret has no second line to catch it, so this is the case the escaped-form pass exists for
-    # latin-1 is what http.client encodes a header value as, so this is the rendering a real failure produces
-    secret = "sk-ant-oat01-caf" + chr(0xe9) + "-ABCDEFGH"
-    rendered = repr(secret.encode("latin-1"))
-    assert secret not in rendered
-    cleaned = webapi._redact("Invalid header value " + rendered, secret)
-    assert "ABCDEFGH" not in cleaned
-    assert "<redacted>" in cleaned
 
 
 def test_oauth_token_rejects_a_garbled_multiline_blob(monkeypatch):

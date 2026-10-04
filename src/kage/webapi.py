@@ -63,24 +63,14 @@ def _cached(key: str, compute):
 
 def _redact(text: str, secret: str | None) -> str:
     """Removes a known secret from a message before it is audited or returned."""
-    # ponytail: the escaped form is here because http.client formats a rejected header with %r, which turns the newline that made it invalid into a backslash and an n, so a plain replace of the raw secret never matches the one message this function exists to clean; the per-line pass covers a message that carries only part of a multi-line credential, and the length floor of 8 keeps a short line from redacting ordinary words; the ceiling is that this matches known renderings rather than understanding them, and the real fix is to never put a credential where an exception can reach it
+    # ponytail: this is belt-and-braces only, and it is correct ONLY because every caller validates its credential through _usable_token first, so the value arriving here is single-line and control-character free; a caller that skips that check gets far weaker protection than this function appears to offer, because a re-encoded or escaped rendering is not matched; the floor of 8 stops a one or two character value from redacting ordinary words out of the message, at the cost that a credential shorter than that is never redacted
     if not isinstance(text, str):
         text = str(text)
     if not secret or not isinstance(secret, str):
         return text
-    forms = [
-        secret,
-        secret.encode("unicode_escape").decode("ascii", "replace"),
-        *[
-            line
-            for line in secret.splitlines()
-            if len(line) >= 8
-        ],
-    ]
-    forms = sorted(set(forms), key=lambda x: -len(x))
-    forms = [form for form in forms if len(form) >= 8]
-    for form in forms:
-        text = text.replace(form, "<redacted>")
+    if len(secret) < 8:
+        return text
+    text = text.replace(secret, "<redacted>")
     return text
 
 

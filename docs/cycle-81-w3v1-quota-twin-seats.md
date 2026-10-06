@@ -1015,19 +1015,66 @@ not mistaken for a passing check.
    branch is real but only for a *single-line* non-ASCII secret, so it earned a test rather
    than deletion. **Found on the way: gemini and openrouter never validate their credentials**
    — carried below, not fixed here.
-3. **S1b proper** — `_claude_oauth_token_for` (a separate function, NOT a parameter: 7 tests
-   patch the existing one with a zero-arg lambda and 2 of those guard S1cred), then
-   `get_claude_quota_seats`.
+3. **S1b — piece 1 of 3 DONE 2026-10-06 (`b7df74a`).** `_claude_token_from_slot(slot)` carries
+   the old body with the item name parameterised; `_claude_oauth_token()` keeps its zero-arg
+   signature exactly, `_claude_oauth_token_for(dir)` is the new entry point. Separate function,
+   not a parameter — a default value protects none of the 7 patching tests, because the
+   monkeypatched replacement is what gets called. 3 mutations caught, including the one where
+   the new reader falls back to the default slot and returns the WRONG SEAT'S credential.
+   No keychain was read: every test patches `subprocess.check_output`.
+
+   **RESUME HERE — the two remaining pieces, in this order:**
+   - **3a. `claude_seats` config + validation (D11).** This is also the unfinished half of
+     OPEN-2: `_claude_slot` fails closed for a `~` path but says nothing, so a misconfigured
+     seat goes silently missing. Validation is where a human finally sees a reason. Default
+     `[{"config_dir": null}]` so a fresh install is unchanged (§6 Q1). A non-list, a non-dict
+     entry, a non-string config_dir and a `~` path each fail closed WITH a reason.
+   - **3b. `get_claude_quota_seats()`** per §3.3, with ONE cache key for the whole result
+     (§6 Q2 supersedes D3 — a per-seat dict has no `available`, so `_cached` would silently
+     give every success the 30s error TTL), a per-seat `seat` field in the audit record, and
+     `duplicate: true` when both seats resolve to one account.
+   - **Watch D8 when 3b lands:** the default seat becomes reachable through BOTH
+     `get_claude_quota()` and `get_claude_quota_seats()`, so the cockpit must call exactly one
+     of them or it fetches the same seat twice per poll.
 4. **Answer D4**, now load-bearing because D1 locked to (d) — it owns the headline whenever a
    window is young.
 4. Build bar: S1b -> S2 -> S3 -> S4, seven steps each.
 5. Round H (ring pace placement), then S5 -> S6.
 6. Decide the mockup-commit question (§5.5).
 
-Carried from the cold reviews, not yet applied anywhere: D7 (`Authorization` survives a
-cross-host redirect in `urllib`'s default opener), D8 (the default seat gets fetched twice
-once S1b lands), D11 (`claude_seats` validation), D12 (name the exact path-normalisation
-call — `.resolve()` follows symlinks, which changes the hash), D13 (an explicit "do not
-modify `get_claude_quota`" instruction, since **7** existing tests patch `_claude_oauth_token`
-with a **zero-arg** lambda and a new parameter breaks them -- and two of the seven are the
-credential-redaction tests from S1cred, so the blast radius includes security tests).
+Carried from the cold reviews — status as of 2026-10-06:
+
+| item | state |
+|---|---|
+| D7 — `Authorization` replayed across a cross-host redirect | **DONE**, `af20fda` |
+| D12 — name the exact path-normalisation call | **DONE** — premise falsified; the hash is over the raw NFC value, so there is no normalisation call and symlinks are moot |
+| D13 — do not modify `get_claude_quota` | **SATISFIED**, `b7df74a` — separate function, all 7 patching tests untouched |
+| D8 — the default seat gets fetched twice once S1b lands | **OPEN**, becomes live with 3b |
+| D11 — `claude_seats` validation | **OPEN**, is step 3a |
+
+#### Credential guards — the whole map, and the two sites still open
+
+The header-literal grep that produced "three of eight" could not see a site that hands a
+credential to a library as a *parameter*. Real count is **eleven**; nine are guarded.
+
+```
+GUARDED  webapi.py x3 (claude keychain, gemini file, openrouter env)   S1cred + 60007ce
+GUARDED  cloud.py  x3 via CloudClient.complete                         1ded631
+GUARDED  scout/librarian/monitor _litellm_target x3                    385f5bc
+GUARDED  scout.py:173 GitHub token (degrades to unauthenticated)       385f5bc
+OPEN     arms.py:69 SSE arm Authorization -- marked DORMANT in-file,
+         inert until a refresh_token exists. Not fixed; if that arm is
+         ever revived, it needs _usable_token before the header is built.
+OPEN     _usable_token admits a NON-LATIN-1 token, which http.client then
+         refuses with UnicodeEncodeError -- not in complete()'s except
+         clause, so it still reaches serve.py as an uncaught 502. No
+         credential in that message (only the codepoint and offset), so
+         this is a crash-path defect, not disclosure. The docstring was
+         corrected to stop claiming otherwise (e427b7a); the check itself
+         is not added.
+OPEN     the claude path's reason string for a rejected blob is still
+         "no Claude Code OAuth token (run: claude login)" -- wrong cause,
+         wrong remedy. gemini and openrouter got real reasons in 60007ce;
+         claude did not, because _claude_oauth_token returns str | None
+         with no room for one. Structural, not a one-liner.
+```

@@ -1954,3 +1954,47 @@ def test_openrouter_key_with_a_folded_newline_is_refused(monkeypatch):
     result = webapi.get_openrouter_usage(cfg)
     assert result["available"] is False
     assert "not a usable header value" in result["reason"]
+
+
+def test_token_for_a_config_dir_asks_for_that_dirs_slot(monkeypatch):
+    # the whole point of the new function: a second seat must be read from its own keychain item, never the default one
+    captured = []
+    def fake(*a, **kw):
+        captured.append(a[0])
+        return b"sk-ant-oat01-FAKESEAT"
+    monkeypatch.setattr(webapi.subprocess, "check_output", fake)
+    result = webapi._claude_oauth_token_for("/Users/mokashi/.claude-pro")
+    assert result == "sk-ant-oat01-FAKESEAT"
+    assert captured[0][3] == "Claude Code-credentials-d1cbf149"
+    assert captured[0][3] == webapi._claude_slot("/Users/mokashi/.claude-pro")
+
+
+def test_the_zero_argument_reader_still_asks_for_the_default_slot(monkeypatch):
+    # regression guard: seven tests replace this function with a zero-argument lambda, so its signature and its slot must both stay as they were
+    captured = []
+    def fake(*a, **kw):
+        captured.append(a[0])
+        return b"sk-ant-oat01-FAKESEAT"
+    monkeypatch.setattr(webapi.subprocess, "check_output", fake)
+    result = webapi._claude_oauth_token()
+    assert result == "sk-ant-oat01-FAKESEAT"
+    assert captured[0][3] == "Claude Code-credentials"
+
+
+def test_token_for_a_tilde_path_fails_closed(monkeypatch):
+    # a tilde is rejected by the slot derivation, so the lookup asks for a name no real item can have
+    captured = []
+    def fake(*a, **kw):
+        captured.append(a[0])
+        return b"sk-ant-oat01-FAKESEAT"
+    monkeypatch.setattr(webapi.subprocess, "check_output", fake)
+    webapi._claude_oauth_token_for("~/.claude-pro")
+    assert captured[0][3] == "Claude Code-credentials-invalid"
+    assert captured[0][3] != "Claude Code-credentials"
+
+
+def test_token_for_a_config_dir_inherits_the_usable_token_guard(monkeypatch):
+    # the new entry point must not bypass the control-character guard the default one goes through
+    blob = "NOT-JSON" + chr(10) + "refreshToken=sk-ant-ort01-FAKE"
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: blob.encode())
+    assert webapi._claude_oauth_token_for("/Users/mokashi/.claude-pro") is None

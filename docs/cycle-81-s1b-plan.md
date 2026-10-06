@@ -84,14 +84,19 @@ it agree with the code rather than with reality. One test bug worth recording: l
 version compared a hardcoded `/Users/mokashi/...` against a `Path.home()`-derived path, which
 passes here and **fails on `ubuntu-latest`** where home is `/home/runner`.
 
-### 3.2 `_claude_oauth_token(config_dir: str | None = None) -> str | None`
+### 3.2 ~~`_claude_oauth_token(config_dir=None)`~~ → **`_claude_oauth_token_for(config_dir)`**
 
-**Extends the existing function; the default preserves today's behaviour exactly.** The
-parameter is added with a default of `None`, so all existing call sites keep working unchanged
-and the three-way fall-through token parse is untouched. The only change in the body is which
-slot name is passed to `security find-generic-password`.
+**SUPERSEDED by §6 Q3, which this section contradicted.** Extending the existing function
+with a defaulted parameter does *not* protect the seven tests that patch it, because the
+**monkeypatched replacement is what gets called**, not the real function — a zero-argument
+lambda raises `TypeError` the moment a caller passes `config_dir`. Two of those seven are
+S1cred's credential-redaction tests, so the blast radius includes security tests.
 
-Still never raises; still returns `None` on any failure.
+S1b therefore adds a **separate** `_claude_oauth_token_for(config_dir: str) -> str | None`
+and leaves `_claude_oauth_token`'s signature and body untouched. The duplication is a few
+lines; the alternative is editing a credential path that five tests pin exactly as it is.
+Still never raises; still returns `None` on any failure. Must route its result through
+`_usable_token` like the original does.
 
 ### 3.3 `get_claude_quota_seats() -> dict`
 
@@ -158,9 +163,11 @@ accepted, per F-2.
 [ ] Never log, audit, or return the token or any part of it.                                  
 [ ] config_dir "~/.claude" is rejected with a reason (F-2).                                   
 [ ] ONE cache key for the whole result (§6 Q2, supersedes D3). Per-seat audit record.         
-[ ] Authorization is never replayed across a cross-host redirect (D7).                        
+[x] Authorization is never replayed across a cross-host redirect (D7) -- SHIPPED af20fda.    
 [ ] claude_seats is validated; a bad entry fails closed with a reason (D11).                  
-[ ] The path-normalisation call is named exactly and does not follow symlinks (D12).          
+[x] The path-normalisation call is named exactly (D12) -- RESOLVED, differently than this  
+    item anticipated: the derivation is vendor-exact `unicodedata.normalize("NFC", raw)` with  
+    NO expanduser/abspath/resolve at all, so symlinks are moot. Re-verified 2026-10-06.           
 [ ] get_claude_quota is NOT modified; 7 tests patch its token reader zero-arg (D13).                
 [ ] available is false ONLY when no seat produced a weekly, with a reason.                    
 ```
@@ -233,15 +240,24 @@ precedent, and it went the conservative way.
 ## 7. Carried cold-review items not yet folded into the sections above
 
 ```
-D7   urllib's default opener REPLAYS the Authorization header across a cross-host
-     redirect. The quota call sends a Bearer token; a redirect to a non-Anthropic
-     host would hand it over. Needs an explicit redirect policy, not a default one.
+D7   DONE, shipped af20fda. `_NoCredentialRedirect` in src/kage/http.py drops
+     authorization/proxy-authorization/cookie on any scheme, host or port change,
+     and both _get and _post_json go through an opener carrying it. Reproduced with
+     two loopback servers before the fix; 7 mutations caught.
 D11  claude_seats needs validation -- not a list, an entry that is not a dict, a
      config_dir that is not a string, all fail closed with a reason.
-D12  Name the EXACT normalisation call. The slot hash is over the absolute path
-     STRING, so .resolve() (which follows symlinks) and expanduser()+abspath()
-     can produce different hashes for the same directory. A trailing slash also
-     changes it -- /Users/mokashi/.claude-pro -> d1cbf149 but
-     /Users/mokashi/.claude-pro/ -> f3e85e33. Fails closed if wrong, which is the
-     only reason this is a correctness bug and not a security one.
+D12  DONE, and the premise was wrong. The hash is NOT over an absolute path string --
+     the vendor binary hashes the RAW CLAUDE_CONFIG_DIR value NFC-normalised and
+     nothing else. So there is no normalisation call to name: expanduser, abspath,
+     normpath and resolve were all REMOVED. A "~" now fails closed rather than being
+     expanded. Re-verified against the live code 2026-10-06, and the trailing-slash
+     example above still holds exactly:
+       /Users/mokashi/.claude-pro    -> d1cbf149
+       /Users/mokashi/.claude-pro/   -> f3e85e33
+       /Users/mokashi/./.claude-pro  -> 314d7697
+       ~/.claude-pro                 -> Claude Code-credentials-invalid
+D11  STILL OPEN and is the remaining half of OPEN-2. _claude_slot fails CLOSED for a
+     "~" path (returns a non-matching sentinel) but says nothing, so a misconfigured
+     seat just goes quietly missing. The loud rejection belongs in claude_seats
+     validation, which this slice builds.
 ```

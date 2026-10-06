@@ -90,16 +90,12 @@ def _claude_slot(config_dir: str | None) -> str:
     return f"Claude Code-credentials-{suffix}"
 
 
-def _claude_oauth_token() -> str | None:
-    """Read the Claude Code OAuth token from macOS keychain. Never raises.
-
-    ponytail: undocumented keychain item name and endpoint. Ceiling: Anthropic
-    renames item or removes endpoint → all callers return honest-seam.
-    Upgrade: watch for a public Anthropic quota API and swap the fetcher body.
-    """
+def _claude_token_from_slot(slot: str) -> str | None:
+    """Read and parse the Claude OAuth token stored under one keychain item. Never raises."""
+    # ponytail: undocumented item name and payload shape; the fall-through chain exists because the nested claudeAiOauth form is what was actually observed and the two flat forms are guesses at what a future version might store; ceiling is that Anthropic renames the item or changes the shape, in which case every caller gets an honest seam rather than a wrong token
     try:
         raw = subprocess.check_output(
-            ["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
+            ["security", "find-generic-password", "-s", slot, "-w"],
             stderr=subprocess.DEVNULL, timeout=3,
         ).decode().strip()
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
@@ -125,6 +121,22 @@ def _claude_oauth_token() -> str | None:
         return None
     except (json.JSONDecodeError, TypeError):
         return _usable_token(raw)
+
+
+def _claude_oauth_token() -> str | None:
+    """Read the Claude Code OAuth token from macOS keychain. Never raises.
+
+    ponytail: undocumented keychain item name and endpoint. Ceiling: Anthropic
+    renames item or removes endpoint → all callers return honest-seam.
+    Upgrade: watch for a public Anthropic quota API and swap the fetcher body.
+    """
+    return _claude_token_from_slot("Claude Code-credentials")
+
+
+def _claude_oauth_token_for(config_dir: str | None) -> str | None:
+    """Read the Claude OAuth token for one configuration directory. Never raises."""
+    # ponytail: a separate function rather than a parameter on the one above, because seven tests replace that one with a zero-argument lambda and two of them are credential-redaction tests, so adding a parameter would break them where the real function never runs
+    return _claude_token_from_slot(_claude_slot(config_dir))
 
 
 def _is_safe_url(url: str) -> bool:

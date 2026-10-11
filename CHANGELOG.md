@@ -26,6 +26,58 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.72.0] — 2026-10-10
+
+**Partial-status release, the same pattern as `0.60.0`/`0.61.0`/`0.69.0`/`0.71.0`:**
+Cycle 59 Stage 59.3 is complete; Cycle 81 rode along unfinished because commit order
+forces it, and its own docs still read PITCH / partly built. Nothing in Cycle 81 is
+claimed as shipped here.
+
+**Cycle 59 Stage 59.3 — markdown tables in the cockpit renderer.** `renderMarkdown` gains
+GFM-shaped table support: a `tblDelim`-gated Phase A detector, a `_cells` splitter that
+honours `\|` escapes, per-cell inline formatting in Phase B, and a Phase C emitter that
+clamps every row to the header's column count and wraps the table in a
+`.tablewrap` scroll container. Phase B's extraction was proved **behaviour-neutral across
+all 176 corpus documents (0 changed)** before anything table-shaped was added. CSS lands on
+**both** `.answer` and `.mbrief`, which is not cosmetic — scoping it to `.answer` alone left
+tables unstyled in the morning brief, an INVARIANT ENUMERATION failure of exactly the shape
+Cycle 80 recorded one cycle earlier.
+
+**Eight independent cold reviews, and the last one forced a revert.** The first six found
+the *gate* defective, always in one shape: an assertion or a verdict that could not fail,
+verified by an instrument whose own coverage was never verified — reviews 4, 5, 6 and 7 each
+found the defect inside the previous round's fix. Review 7 then found the first genuine
+renderer defect of the cycle, and review 8 found that it was not a defect at all: the
+"fix" destroyed table content on any table holding an all-dash placeholder row (2,455
+divergences across a 20,000-document differential fuzz, never emitting *more* content than
+before), and the behaviour it corrected is **GFM-conformant per cmark-gfm and mistune**.
+Reverted. The justification had been "0 of 396 corpus tables affected" — a correct
+measurement whose own instrument, eight lines above it in the probe's header, says the
+corpus cannot answer questions about model output.
+
+**Security.** Five live-XSS implementations were found across reviews 6-8, every one passing
+the then-current case suite: header cell from the raw unescaped line, then the same bug
+rotated to the last header cell, the last body cell, rows after the first, and finally
+interior columns. The root cause was the rule, not the instances — `§4.3` said each construct
+gets "an escape check: **a table cell**", singular, and the suite had positive evidence for
+exactly one cell position. The rule is now an enumerated axis
+(`{header, body} x {first, middle, last} x {escape, format}`) that names its own remaining
+edges rather than waiting for them to be discovered. **99 renderer cases; all 17 known wrong
+implementations die, each by exactly one case.** The shipped renderer was correct throughout
+— every finding was in the evidence, not the code.
+
+**The dev-workflow gate bent twice, both logged.** Local authored the renderer, the CSS and
+every test row; cloud's reviews caught defects by *execution* that reading would have missed,
+including an inverted condition that would have emptied every table body and a bounds guard
+that dropped the last row of every table ending at end-of-input. Two narrow exceptions were
+granted for mechanical delivery failures — the harness's raw-interpolation contract, and four
+missing closing brackets — after re-dispatches degenerated rather than converged.
+
+**Known and written down rather than fixed:** the new CSS has zero test coverage, including
+the `.mbrief` rule that counteracts an `overflow-wrap` value another test enforces; the
+fence x table axis has zero coverage; `--selfcheck` is a smoke test and is now described as
+one, after four stronger phrasings were each falsified by the next review.
+
 ## [0.71.0] — 2026-09-29
 
 Two cycles, shipped together because commit order forces it: Cycle 59 Stage 59.2 landed

@@ -1,6 +1,10 @@
 # Cycle 59 — Cockpit markdown correctness: finishing what Cycle 55 started
 
-*Status: **Stages 59 and 59.1 SHIPPED, released as v0.70.1 (2026-09-27)** (59 landed 2026-08-12 under an unrelated commit message, `baa2081`; 59.1 landed 2026-09-27, `03f1205`). **Stage 59.2 SHIPPED 2026-09-29, released as v0.71.0** (`db15f52`, alongside Cycle 80's Orbit workbench) — built, tested, and cleared by a consolidated pre-commit security cold review (§9.8d). *This line was flipped separately from that release ritual, and the reason is worth keeping: this doc was held modified in the working tree by the concurrent Stage 59.3 planning work, so the ritual physically could not update it. A cycle doc under active edit by another session is invisible to the ritual's step 5 — the same class of gap that lets a status line ship stale, arriving by a different route.* **Stage 59.3 (tables) is PITCH, not started — READY TO BUILD, no open blockers.** Three execution-based passes on 2026-09-29 (§9.10, §9.11, §9.12): the plan carries literal Phase A/B/C code verified against the real renderer, fourteen literal test tuples each confirmed to kill a named wrong implementation, a DoD criterion rewritten around the 171-file corpus, a promoted and positive-controlled corpus differ, and a **16/16 clean escape battery whose detector was itself negative-controlled** — satisfying CLAUDE.md's mandatory security review for this `.innerHTML`-bound surface on measurement rather than argument. **Ten deliberately-wrong implementations were built across the three passes; every one passes all 57 existing tests**, which is the standing argument for why this stage's own cases are the only real gate. Three of the session's instruments were themselves broken and produced confident false results before being caught — see §9.12.
+*Status: **Stages 59 and 59.1 SHIPPED, released as v0.70.1 (2026-09-27)** (59 landed 2026-08-12 under an unrelated commit message, `baa2081`; 59.1 landed 2026-09-27, `03f1205`). **Stage 59.2 SHIPPED 2026-09-29, released as v0.71.0** (`db15f52`, alongside Cycle 80's Orbit workbench) — built, tested, and cleared by a consolidated pre-commit security cold review (§9.8d). *This line was flipped separately from that release ritual, and the reason is worth keeping: this doc was held modified in the working tree by the concurrent Stage 59.3 planning work, so the ritual physically could not update it. A cycle doc under active edit by another session is invisible to the ritual's step 5 — the same class of gap that lets a status line ship stale, arriving by a different route.* **Stage 59.3 (tables) SHIPPED 2026-10-10, released as v0.72.0** — a partial-status release, since Cycle 81's unfinished work rides along on the same commit history. The gate was repaired first (§9.14), because the stage was blocked on it and not on the code. All four chunks landed under the 7-step gate: Phase B's extraction proved **behaviour-neutral across all 176 corpus documents (0 changed)** before anything table-shaped was added, then Phase A + Phase C + the CSS. **99 renderer cases pass (57 pre-existing + 42 new), full suite 1683 passed / 5 xfailed, `ruff` clean.** The probe reports **398 rendered tables against 398 detected in source, 0 content diffs, 0 mismatches, 0 non-rectangular, 0 unwrapped, 0 splitter leaks, 0 exceptions** over 176 files. *(This number moves when this doc does, because the corpus includes this doc: 393/393 before §9.20, 394 once §9.20's evidence table existed, then 395, 396, 397 and 398 as §9.21, §9.22 and §9.23 gained their tables. §9.16 and §9.19 keep 393 as the figure those reviews measured — historical, not stale; an earlier draft of this sentence attributed them to §9.18, which contains no 393 at all, asserted without grepping it.)* Local authored the renderer, the CSS and the test rows — **with one logged exception in §9.21 where cloud supplied the escape form, a literal backtick line and the placement for two rows** (an earlier version of this sentence said "every line", which that exception makes false); cloud reviewed each and caught three real defects before they landed — one fatal (`segment` referenced out of scope, `ReferenceError` on every call), one a regression *outside* the feature (a retyped `bqMatch` regex silently corrupted to `/^\s*>&gt; ?(.*)/`, which would have broken blockquotes), and one a dropped per-cell `.trim()`. **Doc test counts are unchanged at 1678/44 and deliberately so** — the 42 new cases are data rows inside an existing loop-driven test, not new `def test_*`.
+
+**Two independent cold reviews then found this doc's own "green" overstated (§9.16), and the fixes are §9.17.** The security axis held under a from-scratch, negative-controlled battery. The *gate* did not: it was content-blind (a renderer dropping the last row of every table passed), its waiver dropped criterion 2 rather than asserting it, and `--selfcheck` did not cover two of the four repairs it was offered as evidence for — so §9.14's "each repair is mutation-tested" was **false** as written. A third defect was user-visible: `renderMarkdown` has **three** call sites and the new CSS was scoped to the two inside `.answer`, leaving tables unstyled in the `.mbrief` morning brief — an **INVARIANT ENUMERATION RULE** failure of exactly the shape Cycle 80 recorded, one cycle later. All repaired and positive-controlled. **A fourth round then found the same defect class a fourth time** (§9.20): `--selfcheck` covers the shared helpers but not the driver or the Python wrapper, the default verdict branch had no non-vacuity floor, 85.1% of rendered bytes go uncompared in table-bearing documents, and an eleventh wrong implementation passed all 84 cases. **Chirag's call on 2026-10-08 was to stop repairing the instrument**: the eleventh mutant now has a mutation-verified case, the default branch has a mutation-verified floor, and the four remaining gate limits are written down in §9.20 rather than fixed. The stage ships on the renderer's own evidence — 87 cases, three security batteries, and differential mirrors re-measured at 300k rows and 250k cells with zero disagreements — none of which comes from the corpus probe. **A fifth review then found the same class a fifth time — inside §9.20's own fix** (§9.21): the floor was armed by a bare literal in the driver, outside the surface `--selfcheck` executes, and the comment above it claimed the opposite. Fixed by binding the corpus polarity inside the checked surface plus a host-language pin on the driver's call shape; the previously-surviving mutant is now caught. That review also found **two wrong implementations that survived all 85 cases** — a per-column formatter and a double-format-per-cell, the latter reintroducing Stage 59.1's own D4 bug class. Both are now killed: two dispatches failed on the harness's own raw-interpolation contract, so **Chirag granted a narrow, logged Cycle-55-style gate exception on 2026-10-09** for cloud to supply the escaping and placement while the labels and assertions stayed local's. **87 cases, and the three known wrong implementations die on a clean diagonal, each killed by exactly one case.** **A sixth review then falsified §9.20's central argument by measurement** (§9.22): eleven further wrong implementations passed all 87 cases and six passed the probe too, **one of them a live XSS** through unescaped header cells — because every case used body cells, none used a 2x2 grid, and none pinned the wrapper on a single-column table. Five cases were added under the normal gate, no exception taken. **A seventh review then found the first real defect in the shipped renderer that any round has produced** (§9.23): two adjacent tables merged into one with a visible `---` row, invisible to the probe because its source-side mirror carried the identical rule. Fixed, at a measured cost of **0 of 396 corpus tables**. It also found **four further live-XSS implementations** surviving all 92 cases — because three of the four header cases put their payload in cell index 0 and the fourth used content that renders identically either way. **The fix was the rule, not the instance:** §4.3's "an escape check: a table cell" is now the enumerated axis {header, body} x {first, middle, last} x {escape, format}, and the four new cases were generated from it. **An eighth review then found that this round's renderer change was itself the worst defect of the cycle** (§9.24): it destroyed table content on any table holding an all-dash placeholder row — 2,455 divergences across a 20,000-document fuzz — **and the behaviour it ‘fixed’ is GFM-conformant per cmark-gfm and mistune**. **Reverted**; the tree sits at the renderer that survived seven reviews, and whether to diverge from GFM deliberately is now an open decision for Chirag. That review also found a **fifteenth wrong implementation, a live XSS in interior table columns**, generated from the four empty `middle` cells of §9.23's own axis — closed by four cases under a second logged gate exception. **99 cases; 17 of 17 known wrong implementations die; the renderer passes cleanly.** Still open: zero CSS test coverage, zero fence x table coverage, and four unwritten mistake-log rounds. **This status line is itself a correction of the one written before those reviews ran.**
+
+*Superseded status, kept because the reason it was wrong is the finding:* a fourth independent review (§9.13, 2026-09-30) found **three blockers, all in the gate rather than the code**: five *more* wrong implementations pass the complete 71-case suite *and* the promoted probe (the worst duplicates and merges the preceding paragraph on the exact glued population §3's flush exists to protect); the probe never implements DoD assertion 2, so a stage rendering **zero tables** reports a clean `PASS`; and assertion 5 counts opening tags rather than checking containment, so an unclosed wrapper passes. It also found assertion 4 still aimed at the wrong artifact after three re-scopes, and two stale numbers. The candidate **code** survived everything thrown at it — 57/57, 14/14, 38/38 adversarial payloads inert against a negative-controlled detector, 0 exceptions over 174 documents. *Superseded status, kept for the record: this line read "READY TO BUILD, no open blockers" between §9.12 and §9.13.* Three execution-based passes on 2026-09-29 (§9.10, §9.11, §9.12): the plan carries literal Phase A/B/C code verified against the real renderer, fourteen literal test tuples each confirmed to kill a named wrong implementation, a DoD criterion rewritten around the 171-file corpus, a promoted and positive-controlled corpus differ, and a **16/16 clean escape battery whose detector was itself negative-controlled** — satisfying CLAUDE.md's mandatory security review for this `.innerHTML`-bound surface on measurement rather than argument. **Ten deliberately-wrong implementations were built across the three passes; every one passes all 57 existing tests**, which is the standing argument for why this stage's own cases are the only real gate. Three of the session's instruments were themselves broken and produced confident false results before being caught — see §9.12.
 
 *(Superseded status, kept for the record: this line read "NOT yet ready to build" between §9.11 and §9.12.)* Two execution-based cold reviews on 2026-09-29. §9.10 converted §3 from prose to literal Phase A/B/C code, §4.2's five English labels to eleven literal tuples with a discrimination matrix, and DoD criterion 4 to the 171-file corpus; it measured the candidate at 11/11 new, 57/57 existing, 0 exceptions over 171 documents. §9.11 — an independent context, forbidden from reusing that harness — then found **five more defects, three of them blockers, every one in the plan rather than in the candidate code**: a Phase A block that never specified its own control flow, two further wrong implementations passing all 68 cases, a DoD assertion wrong for the third consecutive time, a mis-summed measurement (17 → 25), and a population-validity gap. All five are now fixed in the doc. **The standing finding across both reviews: ten deliberately-wrong implementations were built and every one passes all 57 existing cases** — the shipped suite protects against none of them, and the first eleven new cases missed three. **One blocker is not a doc edit and remains open: the mandatory security battery for this `.innerHTML`-bound surface could not be executed** (an environment classifier refused all script execution for the rest of that session), so §9.10's escape clearance is withdrawn, not carried.***
 
@@ -579,7 +583,7 @@ Both themes must be handled via the existing custom properties (`--edge-2`, `--f
 
 ### 4.1 The existing suite is the floor
 
-`tests/test_cockpit_render.py` currently holds 13 cases plus the escape-before-substitute structural guard, and extracts the real function from `cockpit.html` between the `CYCLE55-RENDERER-START` / `END` markers. **Every existing case must still pass at every stage** — including the ones that pin Cycle 55's seven fixed bugs. No case is edited to accommodate a new implementation; if a case genuinely encodes wrong expected behaviour, that is a finding to raise, not a line to change.
+`tests/test_cockpit_render.py` held 13 cases plus the escape-before-substitute structural guard when this was written; **it holds 96 as of 2026-10-10** (39 labelled `59.3`), and extracts the real function from `cockpit.html` between the `CYCLE55-RENDERER-START` / `END` markers. **Every existing case must still pass at every stage** — including the ones that pin Cycle 55's seven fixed bugs. No case is edited to accommodate a new implementation; if a case genuinely encodes wrong expected behaviour, that is a finding to raise, not a line to change.
 
 ### 4.2 New cases per stage
 
@@ -763,7 +767,45 @@ Each stage adds cases to the same file, in the same table-driven `(label, js_inp
    ["|---|"]),
   ```
 
-  **Cases 12-14 were added by cold review #6 (§9.11) and verified in §9.12** — each passes the candidate *and* kills the variant it was written for (`blank-term`, `head-raw`, `no-advance` respectively), as does case 1's new `must_not_contain` against `standalone-if`. All fourteen cases in this list are now confirmed non-decorative by execution.
+  **Cases 15-19 were added by the §9.14 gate repair, one per survivor §9.13 B1 found.** Each is predicted from the *measured* output of the variant it kills, not from reasoning about it. Cases 15 and 16 are the load-bearing two — they are the only ones whose variant corrupts real repo-shaped content.
+
+  ```python
+  ("59.3 a table between two paragraphs duplicates neither",
+   "Here are the results:\\n| a | b |\\n|---|---|\\n| 1 | 2 |\\nand that is all.",
+   ['<p>Here are the results:</p><div class="tablewrap">', "</div><p>and that is all.</p>"],
+   ["</div><p>Here are the results:"]),
+
+  ("59.3 an indented table gains no leading empty column",
+   "  | a | b |\\n  |---|---|\\n  | 1 | 2 |",
+   ["<tr><th>a</th><th>b</th></tr>", "<tr><td>1</td><td>2</td></tr>"],
+   ["<th></th>", "<td></td>"]),
+
+  ("59.3 the scroll wrapper is closed",
+   "| a | b |\\n|---|---|\\n| 1 | 2 |",
+   ['<div class="tablewrap"><table>', "</tbody></table></div>"],
+   []),
+
+  ("59.3 a row of empty cells is not a delimiter row",
+   "| a | b |\\n|  |  |\\n| 1 | 2 |",
+   ["<p>"],
+   ["<table"]),
+
+  ("59.3 a header not starting with a pipe is still a table",
+   "a | b\\n|---|---|\\n| 1 | 2 |",
+   ["<th>a</th><th>b</th>", "<td>1</td><td>2</td>"],
+   ["|---|"]),
+  ```
+
+  **Why each one is not decoration, stated as the variant it kills.** 15: `no-null` merges the preceding paragraph with the following one *and* re-emits it after the table, so its first `<p>` is not `<p>Here are the results:</p>` and `</div>` is followed by the merged text — cases 5/6 miss this because neither has a *trailing* paragraph, which is the whole mechanism. 16: `no-row-trim` leaves the indent in place, so `_cells` never strips the leading `|` and every row gains an empty first cell — and stays rectangular, which is why the probe passes it. 17: `unclosed-wrap` emits `</tbody></table>` with no `</div>`; the probe's repaired criterion 5 now catches this on the corpus too, so this case and that assertion are deliberate belt-and-braces on the one invariant nothing else checked. 18: `loose-delim2` accepts `|  |  |` as a delimiter and renders a table out of three prose lines — zero corpus effect, so a unit case is the *only* possible gate. 19: pins §3's deliberate choice that `isTable` does not require a leading pipe; `head-start-pipe` drops a GFM-valid table into a paragraph. **If that decision is ever reversed, case 19 inverts — it is a decision record, not an invariant.**
+
+  **Cases 12-14 were added by cold review #6 (§9.11) and verified in §9.12** — each passes the candidate *and* kills the variant it was written for (`blank-term`, `head-raw`, `no-advance` respectively), as does case 1's new `must_not_contain` against `standalone-if`. All fourteen cases in this list were confirmed non-decorative by execution at that time.
+
+  > **Currency note (2026-10-09).** §4.2 writes out **19** 59.3-labelled tuples; the shipped
+  > suite now carries **42**, so **23 are not written out here** — every case added in rounds 4
+  > through 8. §4.2's stated contract is *"spelled out here as literal tuples rather than labels,
+  > so a different implementer produces the same expected output"*, and that contract is
+  > currently met for 45% of the stage. **`tests/test_cockpit_render.py` is authoritative;** this
+  > list is a design record, not a mirror.
 
   **Which wrong implementation each case kills** (the 59.2 convention — a case that kills nothing is decoration):
 
@@ -793,11 +835,18 @@ Each stage adds cases to the same file, in the same table-driven `(label, js_inp
 
 ### 4.3 Security cases are re-run, not assumed
 
-The adversarial cases stay and are re-run at every stage. Additionally, each new construct gets its own escape check: a table cell, a blockquote, and a fence info-string each carrying `<img src=x onerror=alert(1)>` must render inert. New segment types are new opportunities to reintroduce an injection path, and "escape-first makes this impossible" is a claim to *test* at each stage, not to assert once.
+The adversarial cases stay and are re-run at every stage. Additionally, each new construct gets its own escape check **at every structurally distinct position it has, not at one of them**: for a table that is the enumerated axis **{header, body} x {first, middle, last} x {escape, format}**, not "a table cell" — *(that singular phrasing is what this sentence said until 2026-10-10, and it is the rule that produced the header XSS §9.22 fixed and the four further XSS survivors §9.23 found. Generate cases from the enumeration, not from the last wrong implementation anyone thought of.
+**And the enumeration is not complete either — round 8 generated a live XSS from its four empty
+`middle` cells, so it shipped 8/12 covered.** Positions are now full. What this axis still does
+**not** reach, named so the next gap is a known one rather than a discovered one: the wrapper
+element, multi-table documents and adjacency, the delimiter row's own parsing (strictness and
+alignment colons), the fence x table interaction, blockquote and list nesting, `<thead>`/`<tbody>`
+structure, ragged rows, and **row** position as distinct from cell position. A rule that enumerates
+one dimension well is still a rule with edges.)* a table cell, a blockquote, and a fence info-string each carrying `<img src=x onerror=alert(1)>` must render inert. New segment types are new opportunities to reintroduce an injection path, and "escape-first makes this impossible" is a claim to *test* at each stage, not to assert once.
 
 ### 4.4 Corpus regression check
 
-Before/after every stage, run all 99 corpus documents through both the old and new renderer and diff. The pass condition is that no document renders *worse*. This is the check that would have caught D1 before Cycle 55 shipped, and it costs one script run.
+Before/after every stage, run every corpus document through both the old and new renderer and diff. **The 99-document corpus named here no longer exists** — see the provenance caveat at §9.11 D5; the probe now sweeps the **176** tracked `*.md` files instead, which is a different population and a weaker claim about model output. The pass condition is that no document renders *worse*. This is the check that would have caught D1 before Cycle 55 shipped, and it costs one script run.
 
 ### 4.5 An honest bound on this cycle's own tooling
 
@@ -836,17 +885,26 @@ No stage in this cycle introduces `innerHTML` on un-escaped text, a sanitizer de
 
 | File | Stages | Change |
 |---|---|---|
-| `src/kage/static/cockpit.html` | all | `renderMarkdown` between the existing `CYCLE55-RENDERER-*` markers; `.answer` CSS block |
-| `tests/test_cockpit_render.py` | all | New cases appended per stage; existing 13 untouched |
+| `src/kage/static/cockpit.html` | all | `renderMarkdown` between the existing `CYCLE55-RENDERER-*` markers; **plus five CSS rules, three of which target `.mbrief`, not only `.answer`** — that distinction is the §9.17 INVARIANT ENUMERATION failure and this row understated it until 2026-10-10 |
+| `tests/test_cockpit_render.py` | all | New cases appended per stage; existing 13 untouched. **99 cases as of 2026-10-10, 42 of them `59.3`** |
+| `scripts/probes/probe_cockpit_render_corpus.py` | 59.3 | **The stage's gate, and its largest artifact — ~670 changed lines**, omitted from this table until 2026-10-10. Note it sits **outside CI's `ruff` scope**, which is `ruff check src/kage`, so "`ruff` clean" for this file is checked by hand and not enforced |
 | `scripts/cockpit_markdown_live_test*.py` | — | Committed as evidence; not part of the pytest suite (`testpaths = ["tests"]` already prevents collection — the Cycle 55 CI fix) |
 | `scripts/markdown_corpus_frequency.py` | — | Committed; the §4.4 regression check |
-| `CHANGELOG.md`, `README.md`, `CLAUDE.md` | final | Release records. **Note:** README and CLAUDE.md both currently read "1413 tests across 32 test files" while the suite is at 1430 (Cycle 58) — stale, and to be corrected with whichever stage lands last. |
+| `CHANGELOG.md`, `README.md`, `CLAUDE.md` | final | Release records. **Note, superseded:** when this row was written README and CLAUDE.md read "1413 tests across 32 test files" against a suite of 1430. Both now read **1678 across 44**, which `tests/test_docs_current.py` enforces, and the real suite is **1683 passed / 5 xfailed** — the documented 1678/44 gap is the deliberate AST-count convention, not drift. |
 
 No Python source changes. No new dependencies. No new files in `src/`.
 
 ---
 
 ## 8. Definition of done (per stage)
+
+> **Stage 59.3 verdict, 2026-10-10 (v0.72.0).** 1 ✅ 99 cases pass, all 57 pre-existing
+> included. 2 ✅ full suite 1683 passed / 5 xfailed, and the AST `def test_*` total is
+> **unchanged at 1678/44 by design** — the 42 new cases are data rows inside an existing
+> loop-driven test, not new functions. 3 ✅ `uvx ruff@0.16.2 check src/kage` clean.
+> 4 ✅ probe `PASS: true`, 398/398 tables over 176 files, 0 content diffs, 0 exceptions;
+> `--selfcheck` 43/43. **Not claimed:** the CSS has no test coverage and the fence x table
+> axis has none — both recorded in §9.22-§9.24 rather than ticked.
 
 A stage is done when:
 
@@ -879,9 +937,11 @@ Pinned measurements at `db15f52`, all re-derivable by the same harness:
 | rows still mismatched | 3 (all genuine source typos) |
 | tables containing `\|` | 19 (5.1%), across 31 rows |
 | tables glued to a non-blank preceding line | 18 (4.9%) |
-| delimiter rows using an alignment marker | 17 |
+| delimiter rows using an alignment marker | 25 |
 
-The stage passes criterion 4 when, over those 171 files:
+**Every file and table count in this section is qualified by the commit it was taken at, and none of them is a pass condition (§9.13 M2/M3).** The table above is `db15f52`. The corpus grows: `git ls-files '*.md'` returned **171 at `db15f52`**, 174 on 2026-09-30, and **176 at `e427b7a`** — and the probe reads the *worktree*, so uncommitted doc edits move it again (391 source tables on 2026-10-06 against 385 in the committed tree at the same HEAD). An implementer who re-runs a number quoted here and gets a different one has not found a regression. Re-derive at the commit under test; that is what the probe does, and it is why it pins no literals.
+
+The stage passes criterion 4 when, over the corpus as it stands at the commit under test:
 
 1. **Zero exceptions** on any document (the assertion that turned 59.2's F3 from hypothesis into four throwing documents).
 2. **The table count matches a count re-derived from the same commit**, never a number copied from this document. A *drop* means detection regressed; a *rise* means the delimiter regex loosened and is claiming content that is not a table — both are failures, so this is an equality check, not a floor.
@@ -909,7 +969,9 @@ The mandated edge pipes also **reject** two GFM-valid forms this corpus contains
 
 **It deliberately pins no counts.** Every figure is re-derived per run, because the corpus includes *this pitch* — the trap that produced two wrong DoD assertions already (assertions 2 and 4). Compare old-vs-new at the commit under test; never against a number remembered from this document.
 
-**Executed and validated (§9.12).** Against an unmodified `cockpit.html` it reports 171 files / 0 changed / 0 exceptions — which is also precisely what a dead probe would print, so that run alone is not evidence. The positive control is `--base db15f52^` (the renderer before Stage 59.2 landed): **143 changed / 28 identical**, confirming it detects real differences. Run that control whenever the probe's verdict is going to be load-bearing.
+**Executed and validated (§9.12), then repaired (§9.13).** Against an unmodified `cockpit.html` it reports 0 changed / 0 exceptions — which is also precisely what a dead probe would print, so that run alone is not evidence. The positive control is `--base db15f52^` (the renderer before Stage 59.2 landed), and it reproduces at every commit tried while the file count drifts with the corpus: **143/28** as first run, **145/29** on 2026-09-30, **147/29** at `e427b7a`. Run that control whenever the probe's verdict is going to be load-bearing.
+
+**Three of its assertions could not fail, and are now repaired (§9.13 B2/B3/M1).** Criterion 2 was reported as a bare number and compared to nothing, so a stage rendering *zero tables* returned a clean `PASS`; criterion 5 counted opening tags instead of checking containment, so an unclosed wrapper passed; criterion 4 was aimed at a two-character `\|` that a naive splitter never emits — it consumes the escape and leaves a *trailing backslash*. The probe now derives its source-side table count from a fence state machine copied verbatim from the shipped renderer (a hand-written approximation measured 368 against an independent instrument's 369, because it honoured `~~~` and indented openers and the renderer does neither), checks `<div class="tablewrap"><table>…</table></div>` as a unit, accumulates unsigned, and flags both splitter artifacts. **`--selfcheck` runs all three against the outputs of the wrong implementations that used to pass** — 20 checks at the time of writing, **43 as of 2026-10-09** — and each repair is mutation-tested: reverting it fails exactly its own check and no other. A flag (**called `--tables-not-implemented` here, renamed `--expect-zero-tables` in §9.17; the old name no longer exists**) waives criterion 2 for the Phase-B-only intermediate, named loudly because passing it asserts that rendering no tables is intended at that commit.
 5. Any new element has CSS in both themes.
 6. `node --check` passes on the cockpit's inline script blocks (the Cycle 55 wiring lesson). **Not to be read as protection (§9.8b):** all six implementations built during that review — including the one that throws a `TypeError` on real stored content — pass `node --check`. It is a syntax gate; the node-executed `CASES` harness is strictly stronger, and criterion 4's zero-exceptions sweep is what actually catches a runtime throw.
 7. The escape-first structural guard test still passes — **and note this criterion can fail a genuinely correct implementation (§9.8b F5).** `test_render_markdown_escapes_before_any_replace` compares the first textual occurrence of `escapeHtml(` against the first `.replace(` anywhere in the extracted function. A leading-whitespace helper written with `.replace()` and declared above `const escaped = escapeHtml(raw);` is functionally identical and equally safe, yet trips an assertion whose message claims "this is the invariant the whole function's safety depends on" — a false security alarm costing a full review round-trip. §3's Phase A block therefore specifies both mitigations (declare the helper *after* that line, and use `.match()`).
@@ -1155,6 +1217,637 @@ OK  case 14  consumed delimiter never reappears  candidate pass   no-advance    
 **Corpus differ promoted and validated.** `scripts/probes/probe_cockpit_render_corpus.py` runs clean. Its first run reported 171 files / 0 changed / 0 exceptions — which is also exactly what a dead probe prints, since `cockpit.html` is unmodified and old and new are the same file. Positive control against `db15f52^` (the renderer before Stage 59.2 landed) returns **143 changed / 28 identical**, proving it detects real differences. One real bug was found and fixed by reading before it ever ran: dynamic `import()` of a bare absolute path, which is not portable.
 
 **Verdict: the plan is ready to build.** No open blocker remains. The code shipped must still come from local under the 7-step gate — the candidate in §3 is a reference for review, never a diff to transcribe.
+
+*Superseded by §9.13 the next day. The verdict was wrong, and the reason it was wrong is the finding: §9.12 closed on the survivor set being empty after cases 12–14, having tested only the survivors it already knew about.*
+
+### 9.13 — Stage 59.3, fourth independent subagent, execution-based (2026-09-30)
+
+**Verdict: NOT ready to build. Three blockers, all in the gate, none in the code.** The candidate survived everything: 57/57 existing, 14/14 new on a from-scratch instrument, 38 independently-written adversarial payloads inert against a negative-controlled detector (which fired 25/38 with `escapeHtml` neutered), 0 exceptions and 0 foreign tags across the whole corpus, `node --check` clean, and no catastrophic backtracking (740 ms on 100K cells, linear).
+
+**B1 — five more wrong implementations pass the complete 71-case suite *and* the probe.** Each differs from §3's candidate in exactly one way; all are 57/57 + 14/14 with `PASS: true, exit 0`.
+
+| variant | the one change | what it does |
+|---|---|---|
+| `no-null` | flush pushes but omits `currentSegment = null` | **duplicates** the preceding block and **merges** it with the following paragraph |
+| `no-row-trim` | `let s = row` instead of `row.trim()` | every indented table gains a spurious leading empty column, and stays rectangular |
+| `unclosed-wrap` | emits `</tbody></table>` with no `</div>` | `.innerHTML` auto-nests the rest of the message inside the `overflow-x` box |
+| `loose-delim2` | `/^\s*\|[\s:\|-]*\|\s*$/` | reads `\|  \|  \|` — a row of empty cells — as a delimiter row |
+| `head-start-pipe` | requires the header to start with `\|` | silently drops a GFM-valid headerless-pipe table into a paragraph |
+
+`no-null` is the severest and lands on exactly the 18-table glued population §3's flush exists to protect. Cases 5/6 assert `contains("<p>some text</p><div class=\"tablewrap\">")`, which stays true while the text is *also* duplicated — the same `must_contain`-only shape as §9.11's `standalone-if`. The last two have zero corpus effect, which is §9.11 D5's own warning arriving in practice: this corpus is repo prose, not model output.
+
+**B2 — the probe never implemented criterion 2, so an inert stage passed.** With the table branch disabled, everything else identical: `rc=0, tables: 0, PASS: True`. Every table assertion is vacuously satisfied by zero tables. Second route, same class: the assertions are string-coupled to exact markup, so `<table class="md">` also reports `tables: 0` and passes.
+
+**B3 — criterion 5 was an opening-tag census, not a containment check.** `unclosed-wrap` has `wraps === t` and passed. Secondary: `+= (t - wraps)` is *signed* and summed across documents, so one document's surplus cancels another's real deficit.
+
+**M1 — criterion 4 does not detect the defect its own rationale names.** Measured: `naive-split` installed, `docs_with_escaped_pipe_in_cell: 0, PASS: True`. A naive split *consumes* the `\|` and leaves a trailing backslash; the two-character sequence is what a *correct* splitter that forgot to unescape produces (`no-unescape` → 2 docs). Third re-scope, still aimed at the wrong artifact. The `<code>` exclusion itself was unit-tested in eight directions and is right in all eight.
+
+**M2/M3 — stale numbers.** §8's pinned table still read `17` alignment rows where §9.11 had already corrected it to `25`, inside the block whose own text says "never a number copied from this document." And the 171-file corpus and §9.12's 143/28 control are quoted as pass conditions with no commit qualifier; both had already drifted.
+
+**Minor:** a tracked-but-unreadable file was skipped silently while still counted in `files`; assertion 6 has no instrument; Phase B's per-cell `shelf`/`key` costs one `Math.random()` + one `new RegExp` per cell (323 ms at 20K cells, irrelevant at real table sizes); `||` over a two-column delimiter silently yields one column.
+
+**Could not reproduce:** §9.12's "171 files" and "143/28" (measured 174 and 145/29 — fully explained by three `.md` files landing since, but neither figure carried a commit); and §9.10's 50,954 / 3,432 line counts, under a different fence definition, with nothing resting on them.
+
+### 9.14 — the gate repair (2026-10-06, this session)
+
+§9.13's own "smallest set of changes that would unblock" list, executed. **The probe's three dead assertions are repaired and each is mutation-tested.**
+
+- **Criterion 2** is now an equality: rendered `<table>` count against a source-side detector, per document. Its fence state machine is copied **verbatim** from the shipped renderer, and that is load-bearing — a hand-written approximation measured **368** where §9.13's independent instrument measured **369**, because it honoured `~~~`, indented openers and arbitrary info strings, none of which the renderer does. Mirroring the real rule reproduces **369 at `db15f52` exactly**, which is the first time this number has been derived twice by instruments with no shared ancestry.
+- **Criterion 5** matches `<div class="tablewrap"><table>…</table></div>` as a unit, and accumulates with `Math.abs`.
+- **Criterion 4** flags both splitter artifacts — a `\|` surviving outside a code span *and* a cell ending in a backslash — with the `<code>` exemption unchanged.
+- **Unreadable files** are now reported rather than silently skipped.
+
+**`--selfcheck` makes the gate's own correctness checkable** (20 assertions over the wrong variants' real outputs, `rc=1` on any failure), and **`--tables-not-implemented`** waives criterion 2 for the Phase-B-only intermediate, where zero tables is intended.
+
+> **Both claims in that sentence were wrong, and §9.16 measured it.** `--selfcheck` loaded only the shared helpers, not the driver, so it covered neither criterion 2's equality nor criterion 5's unsigned accumulator — and 3 of the 20 assertions tested JavaScript arithmetic on literals, touching no probe code. `--tables-not-implemented` did not assert zero tables as its own help text claimed; it dropped the check unconditionally, passing a renderer that emitted every table twice. §9.17 replaces both. **This paragraph is kept rather than edited because the failure it records — offering a check as evidence for a repair it structurally cannot reach — is the finding.**
+
+Verified, not asserted: reverting criterion 5 to the census fails `unclosed NOT wrapped` and nothing else; reverting criterion 4 to `\|`-only fails `naive-split trailing backslash` and nothing else; reverting the fence rule to the loose approximation fails the three fence checks and nothing else. Against today's unbuilt renderer the probe now reports `tables: 0, source_tables: 391, PASS: false, rc=1` — **the blocker it previously could not see.** `ruff` clean.
+
+**B1 closed the same day, by the five cases.** Each of §9.13's survivors was rebuilt against the *applied* renderer and killed by exactly the case written for it, with the candidate clean at 19/19:
+
+```
+candidate         failures=0
+no-null           KILLED by "a table between two paragraphs duplicates neither"
+no-row-trim       KILLED by "an indented table gains no leading empty column"
+unclosed-wrap     KILLED by "the scroll wrapper is closed"  (+ case 15, over-detection)
+loose-delim2      KILLED by "a row of empty cells is not a delimiter row"
+head-start-pipe   KILLED by "a header not starting with a pipe is still a table"
+```
+
+### 9.15 — Stage 59.3 execution under the 7-step gate (2026-10-06)
+
+Four dispatches, local authoring, cloud reviewing each before it was applied through Bash anchor-replacement with a uniqueness assert — never Edit/Write.
+
+**Chunk 1, Phase B extraction.** Rejected once: local copied the map callback's `fence`/`hr` **guard clause** into the new `inlineFormat`, where `segment` is not in scope — a `ReferenceError` on every call. Re-dispatched naming the defect; the second attempt was byte-identical to the original on all 11 rule lines and all 27 comments. **Proved inert before proceeding: 0 of 176 documents changed.**
+
+**Chunk 2, `_cells` + Phase A.** Rejected once, for **two** defects. Local **corrupted `bqMatch`** to `/^\s*>&gt; ?(.*)/` while retyping a line it had been told to reproduce exactly — a regression in an unrelated, already-shipped feature — and omitted the per-cell `.trim()`, which would have rendered every cell as `<td> 1 </td>`. The first was a *spec* failure: asking local to retype existing lines creates a transcription hazard for no benefit. Re-specified so the block replaces one single line and never touches the three existing consts; clean on the second pass.
+
+**Chunk 3, Phase B dispatch + Phase C.** Accepted with one noted divergence from §3: local wrote `(segment.rows[r][c] || '')` where the plan specifies `=== undefined ? '' :`. For string cells these are identical — `''` and `undefined` both yield `''`, and `"0"` is truthy — so it is not a defect, but it is a latent trap if a cell ever stops being a string. **Recorded rather than silently accepted.**
+
+**Chunk 4, CSS.** Rejected once: `margin-bottom: 14px` where every sibling block uses `0 0 11px`. Also a spec failure — I asked local to *infer* the value from sibling rules, which is a reasoning task handed to the component least able to do it. Restated as a literal value; clean.
+
+**Chunk 5, the 19 test rows.** Split into two dispatches to stay under the ~110-line output ceiling. **The four-backslash escaping survived intact** — the exact translation step that produced 59.2's only real defects — verified by AST value-comparison against the independently executed case set, not by reading. One boundary artifact (a dropped trailing comma on the first half's last tuple) was a seam my own chunking created.
+
+**Verification that the tests are real, not decoration:** reverting the `currentSegment = null` fix in the shipped file makes `pytest tests/test_cockpit_render.py` fail, and restoring it makes it pass.
+
+**The standing finding of this cycle is now closed for tables.** Every deliberately-wrong implementation built across this cycle's review passes passes all 57 pre-existing cases — not one of them is caught by the suite that existed before this stage. The **27** stage-specific cases are the only real gate, and each one is confirmed to kill something. *(No total is given for the number of wrong implementations: the count is spread across nine review sections written by different contexts, and this cycle has already shipped two fabricated counts. If the number is wanted, compute it from §9.10–§9.16 rather than carrying this sentence's word for it.)*
+
+### 9.16 — two independent subagent reviews of the built stage (2026-10-06)
+
+Run at Chirag's request after §9.15 declared the stage green. Scoped deliberately so the gate was reviewed by someone who had not written it — **the author of §9.14 repaired the probe and then used the repaired probe as the evidence that the stage passes, which is self-review.** Both passes were read-only; the repo was hash-verified unchanged afterwards.
+
+**Pass A — the gate. Verdict: not trustworthy.** The headline numbers all reproduced (393/393; 369 at `db15f52` re-derived by a from-scratch counter; the fence mirror survived 35 hand-picked adversarial inputs **and 30,000 randomized documents with zero disagreements**). The gate around them did not.
+
+- **The gate was content-blind.** A renderer dropping the last row of every table, or reversing every row's cells, passed with `PASS: true`. Count, rectangularity and wrapping were all still satisfied.
+- **`--tables-not-implemented` was a blanket waiver, and its own help text said otherwise** — it claimed to assert that zero tables is intended, while the code simply dropped the term from `PASS`. A renderer emitting every table **twice** passed under it. Third confidently-wrong fail-safety comment this repo has logged, after `arm_reaches_network` and the Orbit loader.
+- **`--selfcheck` did not cover two of the four repairs it was offered as evidence for.** `HELPERS` was shared; `DRIVER` was not. Deleting the entire criterion-2 repair left selfcheck 20/20 green. §9.14's claim that "each repair is mutation-tested" was **false** for criterion 2 and for the `Math.abs` half of criterion 5.
+- **`checks: 20` was a recalled literal** — delete an assertion and it still printed 20 — in the one field advertised as the gate's integrity evidence, under a repo rule reading *"Every count in this ritual is computed, never recalled."* Three of the 20 asserted JavaScript arithmetic on literals and touched no probe code.
+- **The trailing-backslash arm added to criterion 4 was a false-alarm generator**: a cell documenting `C:\Users\` reports a splitter leak against a *correct* splitter, with a live Vivobook cycle full of such paths. The third false alarm this one criterion has produced.
+- Minor: empty corpus returned PASS; non-UTF-8 was silently mangled and counted as swept; `git ls-files` output was split on whitespace; the probe's docstring claimed it catches "every failure review #7 built" where measured it catches **1 of 5**.
+
+**Pass B — renderer, tests, security. Verdict: safe on the security axis.** An independently written battery of 34 payloads with its own DOM-walking allowlist detector, **negative-controlled at 20/34** against a neutered `escapeHtml`: **0 escapes, 0 foreign tags, 0 `on*` handlers, 0 non-http hrefs.** Shield-token smuggling is structurally unreachable — `_cells` runs in Phase A, before any shelf exists. The four-backslash case is genuinely `| \| None |` at runtime, not a tautology. All 19 cases kill at least one mutant across a 26-mutant matrix; 11 are the sole killer of something. `.answer .tablewrap` genuinely contains a 2761px table at 1280px viewport, and the page's horizontal overflow below ~1020px is pre-existing, proven against a no-table control.
+
+It also found three real defects:
+
+- **`non_rectangular_tables` was vacuous** — the same class §9.14 swept criteria 2/4/5 for, left in place on criterion 3. Phase C's inner loop is bounded by `head.length`, so `td === th * tr` is true by construction. Proof: the renderer **does** silently drop cells on two real corpus documents (one of them this doc) while the probe reported `0`.
+- **The CSS missed a consumer.** `renderMarkdown` has **three** call sites; only two are inside `.answer`. Line 1266 writes into `.mbrief`, where a table measured `td_border 0px, td_pad 1px, overflow visible`. This is an **INVARIANT ENUMERATION RULE failure** — one `grep -n "renderMarkdown("` lists all three — and it is the same shape Cycle 80 logged for `/kage/today`'s two consumers, repeated one cycle later by the author of that very entry. Verifying the CSS in a real browser did not catch it, because the check was aimed at the surface being thought about rather than at the enumerated set.
+- **Four more single-change wrong implementations passed all 76 cases.** The one that matters is `strict-dashes`: §3's explicit decision that *"the load-bearing part is the required pipes, not the dash count"* had **zero coverage**, and the corpus cannot supply it because `|-|-|` is a model-output shape, not repo prose — §9.11 D5's warning arriving in practice.
+
+Recorded, not fixed: 50 KB of pipes in one cell is an ~805 ms main-thread freeze whose output is entirely discarded by the header-bounded loop (linear, no backtracking; ~4000× costlier per byte than any other character); two adjacent tables with no blank line merge with the delimiter rendered as data (GFM-conformant); `lines[i + 1] !== undefined` is dead, since `TBL_DELIM.test(undefined)` tests the string `"undefined"`.
+
+### 9.17 — the second gate repair (2026-10-06)
+
+**The probe was restructured so that the thing being checked and the thing checking it cannot drift apart.** Every assertion now lives in one `auditDocument` function inside `HELPERS`, which the corpus run and `--selfcheck` both execute — the split between them is what allowed two repairs to go uncovered.
+
+- **Content is now checked.** Per table, rendered row count against source row count, and every cell's plain text against the source cell's expected text. Positive-controlled against five content-destroying renderers built from the real file: dropped last row, reversed cells, duplicated tables, untrimmed cells, and an inert branch — **all five caught**, where the previous gate passed the first two.
+- **Criterion 3 rebuilt.** It compares the rendered shape against the *source* shape under the documented clamp, and reports `source_cells_dropped` as an honest diagnostic (**2** on this corpus, one of them in this doc) instead of a number that could only ever restate that Phase C has a fixed loop.
+- **`--expect-zero-tables` replaces the waiver**, and asserts rather than waives: the inert stage passes under it, the double-render **fails** under it.
+- **`checks` is counted, not recalled** (26), the three arithmetic-on-literals assertions are gone, and the trailing-backslash arm is **deleted** — the naive-split artifact is covered by a unit case, where it costs nothing and cannot fire on a Windows path.
+- Empty corpus is now an error; mojibake is detected (`readFileSync` substitutes U+FFFD rather than throwing); `git ls-files -z` fixes paths containing spaces.
+
+**One assertion was written and then removed as unsatisfiable, which is itself a finding.** A "surplus wrapper" check could not be made to fail: `wrappedTables` only matches a wrapper containing a `<table>`, so it can never exceed the table count, and the cross-document cancellation §9.13 worried about is unreachable in either direction. `Math.abs` stays as costless defence; asserting on it would have been exactly the decoration pass A flagged.
+
+**The content checker's own first version produced ten false alarms on the real corpus**, and the cause is worth keeping: it applied the five inline rules sequentially to the whole cell, so `**bold**` *inside a code span* came back as `bold` and `_save … import_` lost underscores the renderer correctly leaves alone. That is the Stage 59.1 bug class — a later rule matching inside what an earlier rule produced — **reintroduced in the instrument built to check it.** Fixed by shielding exactly as the renderer does, with a word-character token, because the renderer's key is `k` + base36 and a non-word token would let the `_` rule match where the renderer does not. Now **0 content diffs across 176 files**.
+
+**Four cases added (20-23)**, each verified to pass the candidate and kill its variant: `strict-dashes` (pins §3's single-dash decision), `no-trailpipe-escguard`, `delim-no-end-anchor`, `len-gt-1`. The `.mbrief` scoping fix is measured in a real browser — both surfaces now report identical computed values.
+
+**State at the close of §9.17: 80 renderer cases (57 + 23), probe PASS, `--selfcheck` 26/26.** Superseded by §9.19 — a third review then found the content check could be switched off by one newline.
+
+### 9.18 — third round, two independent subagents (2026-10-06)
+
+Requested after §9.17 declared the stage green a second time. Both read-only; repo hash-verified unchanged.
+
+**Pass A — the gate. Verdict: wrong a third time, in the same shape.** `auditDocument` used **two recognizers that never met**: `renderedTables()` counted `/<table>/g`, `parseRendered()` demanded an exact byte shape. When they disagreed, `n = Math.min(src.length, got.length)` was 0, **the content loop never executed, and every content assertion evaporated silently.**
+
+```
+drop last row, markup byte-exact            -> PASS=False  (correct)
+drop last row + ONE newline after <table>   -> PASS=True   content_diffs=0
++ every cell replaced by XXX                -> PASS=True   content_diffs=0
+```
+
+And the verdict wiring *still* sat outside `--selfcheck`: deleting the `content_diffs` term from the Python `PASS` expression made the probe **print ten real content diffs and report PASS**, with selfcheck green. That is verbatim the defect §9.17 claimed to close. Also: `--expect-zero-tables` asserted zero occurrences of one literal string, so `<table class="md">` satisfied it; criterion 4 — the probe's entire stated purpose — was never in `PASS`, so a renderer replacing every paragraph with garbage passed; and the text-only comparison let a renderer **hijack every link href in every cell** and downgrade `<strong>` to `<em>` while staying green.
+
+What it could *not* break is worth as much: **`expectedText` vs the real `inlineFormat` — 500,000 differential iterations, 0 disagreements**, positive-controlled. The cell-at-a-time vs document-at-a-time escaping asymmetry is genuinely equivalent. The fence mirror: **120,000 random adversarial documents, 0 disagreements**. Shield-token collision degrades in the safe direction.
+
+**Pass B — regression. Verdict: all nine prior findings genuinely closed**, each rebuilt from scratch and killed by a real assertion; **13 of 23 cases are the sole killer of a mutant**. But it found two defects no earlier pass had built a mutant for:
+
+- **N1, a real renderer bug and a regression against HEAD.** The body loop `while (lines[j].includes('|'))` swallows *any* following line containing a pipe — a heading, a list item, an ordinary sentence. Measured: `## A | B heading` became a table row; `- use \`x | y\` here` was eaten and its backtick leaked. **The probe is structurally blind to it** because `sourceTables` ran the identical loop, so the error cancelled; and no unit case covered it. §3's *"body termination needs no guard: 0 prose lines absorbed"* is true of repo prose and false of model output — §9.11 D5's warning arriving in practice.
+- **N2, a regression introduced by §9.17's own `.mbrief` fix.** `.mbrief` inherits `overflow-wrap: anywhere` (Cycle 74), which collapses min-content width to one character, so `overflow-x: auto` never engages there. Measured at the real 204px rail width: the 6-column table went from 136px to **271px** tall and the panel began clipping. Fixing the unstyled table created a shredded one.
+
+Also recorded: `source_cells_dropped: 2` was reported but never failed, and one of the two was **this doc's own table** — the `loose-delim2` row's character class `[\s:|-]` contains a raw pipe, so its third column was truncated in the surface the doc describes.
+
+### 9.19 — the third gate repair, and the two renderer fixes (2026-10-06)
+
+**N1 — body termination now requires a leading pipe** (`/^\s*\|/`). Measured cost before choosing it: **0 of 393 corpus tables** have a body row without one. The trade — a fully pipe-less GFM table loses its body — is consistent with the two GFM-valid forms §8 already documents rejecting. Verified: heading, list (code span intact), `hr` and pipe-bearing prose after a table all render correctly again.
+
+**N2 — `.mbrief .tablewrap { overflow-wrap: normal; }`.** Measured in Chromium at 204px: wrapper now scrolls (`scrollWidth 307 > clientWidth 204`), table height 55px against 91px without it, panel no longer clips, no page-level horizontal scroll in either state.
+
+**The gate, restructured so the recurring defect is structurally impossible.** Everything that decides `PASS` — the per-document audit, the accumulation, **and the verdict expression itself** — lives in `HELPERS` and is executed by both the corpus run and `--selfcheck`. Python now only prints what JS decided. Specifically:
+
+- **The two recognizers are reconciled** (`shape_mismatch`): if the structural parser cannot see every table the counter can, the content checks are not running and the gate says so.
+- **Cell comparison is HTML-level, not text-level** — a hijacked `href` and a `<strong>`→`<em>` downgrade are both caught.
+- **Criterion 4's automatable half is asserted**: a document containing no table must render byte-identically old-vs-new. Its sixth sub-assertion (human-read diff) is now declared as *not* automated rather than implied.
+- **`--expect-zero-tables` asserts four things**, including that nothing changed — so a renderer emitting `<table class="md">` cannot satisfy it by going unrecognised.
+- **The assertion floor is computed from the source** and catches an assertion that exists but never runs (`if (false) eq(...)` → caught). It does **not** catch an assertion deleted outright, because the source count falls with it; that limit is stated in the code rather than papered over.
+
+Positive-controlled end to end. Six renderers that fooled the previous gate — newline-shape, newline + dropped row, hijacked hrefs, `strong`→`em`, destroyed paragraphs, dropped fences — **all now fail**. Five mutations of the probe's own wiring, including the exact §9.18 defect, are each caught by `--selfcheck`.
+
+**Four cases added (24-27)**, each verified to kill its mutant: a heading after a table, a pipe-bearing sentence after a table (this one also kills a *heading-only* guard, proving the two are not redundant), a table emitted exactly once, and alignment markers recorded as deliberately unrendered.
+
+**Final state: 84 renderer cases (57 + 27), `--selfcheck` 40/40 with a computed floor, probe PASS with HTML-level content checking, `source_cells_dropped` down from 2 to 1** — the survivor is in `docs/blueprint.md`, a genuine source defect in a file another session holds modified, reported rather than touched.
+
+### 9.20 — fourth round, and the decision to stop repairing the gate (review 2026-10-06, resolved 2026-10-08)
+
+A fourth independent, execution-based subagent review ran after §9.19's repair. **It found the
+same defect class for the fourth consecutive time**, which is what made this a decision rather
+than another repair.
+
+**What it found:**
+
+- **`--selfcheck` covers `HELPERS` but not `DRIVER` or the Python wrapper.** Five mutations to
+  the driver and the Python exit-code path were introduced and the self-check stayed green.
+- **The default verdict branch had no non-vacuity floor.** `table_count_mismatch` is empty when
+  rendered === source, which is also true when *both are zero*. §9.17 added the floor to the
+  `--expect-zero-tables` branch only.
+- **85.1% of rendered bytes are unchecked in table-bearing documents.** Content comparison is
+  scoped to table regions; everything outside them is compared only for the document having
+  *changed*, not for what it changed into.
+- **`<script>` injected into 102 of 176 documents passes**, with output byte-identical to a
+  clean run. This is a gap in *the probe*, not in the renderer: the escape-first invariant is
+  independently proven by `test_render_markdown_escapes_before_any_replace` and by three
+  security batteries (0 escapes; the most recent over 105 renders in a real Chromium DOM).
+  The probe simply cannot see it.
+- **An eleventh wrong implementation**, not killed by any of the then-84 cases: one
+  `inlineFormat` per *row* instead of per *cell*, producing interleaved, malformed
+  `<td><strong>x</td><td>y</strong></td>`.
+
+**The decision (Chirag, 2026-10-08): fix renderer-side, record the gate's limits, ship.**
+The alternative was a fifth repair of the instrument. The argument for stopping is that
+**the stage does not rest on the probe.** What 59.3 rests on is listed under "evidence" below,
+and none of it comes from the corpus probe.
+
+**What was done:**
+
+1. **The eleventh wrong implementation now has a case.** `"59.3 bold markers span cells and
+   must not be split"` — input `| **x | y** |`, asserting `<td>**x</td>` and `<td>y**</td>`
+   present and `<strong>`/`</strong>` absent. Written by local under the 7-step gate; cloud's
+   review caught two defects (a doubled trailing comma, and `must_contain` entries that did
+   not pin the cell boundaries, so a renderer merging both cells into one would also have
+   passed), both named and re-dispatched rather than fixed by cloud. **Mutation-verified:**
+   against the real renderer it passes; against the per-row mutant it fails on *both*
+   assertion lists independently. **85 cases now (57 pre-existing + 28).**
+2. **The default verdict branch has a non-vacuity floor**, `source_tables > 0`, gated on a new
+   `requireTables` parameter — because `verdict()` judges both a whole corpus (where zero
+   tables means the run proved nothing) and a single document (where a table-free document is
+   an ordinary, correct pass). The corpus driver passes `true`; the per-document self-check
+   helper passes `false`. **Both polarities have fixtures**, and the floor was mutation-tested
+   by deleting it: `--selfcheck` goes red with
+   `corpus floor: table-free corpus does NOT pass: got true, want false`. **42 assertions, 42
+   in source, 0 failures.** The first draft of this floor was *ungated* and the self-check
+   caught it — the fixture `table-free document unchanged passes` went red, correctly.
+
+**The limits that remain, stated rather than fixed — this is the cost of the decision:**
+
+- `--selfcheck` still does not cover `DRIVER` or the Python wrapper. Mutations there are
+  invisible to it.
+- 85.1% of rendered bytes in table-bearing documents remain uncompared.
+- The probe cannot detect markup injected outside a table region.
+- `source_cells_dropped: 1` on the real corpus is **deliberately not a failure term.** A source
+  row carrying more cells than its header has the excess dropped, which is GFM-correct
+  behaviour; the counter is informational and has its own fixture.
+
+**Anyone extending this probe should assume it is weak in these four specific ways and verify
+against the renderer's own evidence, not against a green PASS line.**
+
+**Evidence Stage 59.3 actually rests on** — none of it from the corpus probe:
+
+| source | result |
+|---|---|
+| renderer cases | **85 pass**, zero identical kill-sets across the 28 new ones |
+| full suite | **1683 passed, 5 xfailed** (doc counts unchanged at 1678/44 — the cases are data rows in an existing loop-driven test) |
+| security | 3 independent batteries, **0 escapes**; latest over 105 renders in a real Chromium DOM |
+| `_cells` vs `srcCells` mirror | **300k random adversarial rows, 0 disagreements** (re-measured 2026-10-08 by the fifth review) |
+| `inlineFormat(escapeHtml(x))` vs `expectedHtml(x)` | **250k random cells, 0 disagreements** (re-measured 2026-10-08) |
+| `ruff` | clean |
+
+### 9.21 — fifth round, on the §9.20 work itself (2026-10-08/09, independent subagent, execution-based)
+
+A fifth independent review was run on §9.20's own three parts. **Its verdict on the decision
+was: upheld — no gap it found in the probe threatens the renderer**, confirmed by 20 adjacency
+stress inputs all producing tag-balanced, correctly-nested HTML. But it found the same defect
+class a **fifth** time, inside the fix.
+
+**F1 — the floor's wiring was outside `--selfcheck`. FIXED.** §9.20's floor was armed by a bare
+literal `true` in `DRIVER`, which `--selfcheck` does not execute. Five weakenings of the floor's
+*logic* went red; **passing `false` from the driver stayed green.** Measured on a real 74-file
+table-free corpus: wired → `PASS=False`, exit 1; one token unwired → `PASS=True`, exit 0. Worse,
+the comment directly above it asserted the opposite — *"Both polarities have fixtures below"* —
+so the artifact warned against the defect it contained.
+
+Fixed by binding the corpus polarity **once, inside `HELPERS`**, in a new `corpusVerdict(out,
+expectZeroTables)` that the driver calls with no flag, plus a fixture on the binding itself, plus
+a host-language pin in `_selfcheck()` on the driver's call *shape* — the one line no JavaScript
+fixture can reach. Mutation sweep after the fix, all five previously-run mutants plus the
+survivor:
+
+| mutation | `--selfcheck` |
+|---|---|
+| baseline | **green** |
+| driver bypasses `corpusVerdict` | **red** *(was green — the survivor)* |
+| `corpusVerdict` passes `false` | **red** |
+| floor `> 0` → `>= 0` | **red** |
+| fixture made unreachable via `if (false)` | **red** (via the computed assertion count) |
+
+**The first version of that host-language pin was itself a can't-*pass* check** — it grepped
+`DRIVER` whole for `verdict(out,`, and `DRIVER` is composed as `imports + HELPERS + loop`, so it
+matched the function *definition* and failed on a clean tree. A can't-pass check inside the
+repair of a can't-fail one. It now strips `HELPERS` first **and asserts the strip removed
+something**, so it cannot go vacuous if the composition changes. 43 assertions, 43 in source.
+
+**F2 — two wrong implementations survived all 85 cases. FIXED, under a logged gate exception.** Both reproduced
+locally, both differing from the real renderer on real input, so neither is an equivalent mutant:
+
+- **per-COLUMN `inlineFormat`** emits the *exact* malformed HTML the new case exists to kill,
+  transposed across rows: `| a |\n|---|\n| **x |\n| y** |` → `<td><strong>x</td></tr><tr><td>y</strong></td>`.
+  The new case uses a **single-body-row** table, so it is structurally blind to its own bug
+  rotated 90°.
+- **double `inlineFormat` per cell** reintroduces **the Stage 59.1 D4 bug class this cycle exists
+  to fix**, inside the new surface: `` | `x _y_ z` | `` → `<td><code>x <em>y</em> z</code></td>`,
+  and a link's text italicised through its own href underscores.
+
+This also qualifies a claim §9.20 leans on: *"zero identical kill-sets across the 28"* measures
+non-**redundancy**, not **adequacy**, and §9.20 used it as if it measured the latter. Since
+§9.20's argument is *"the stage rests on the cases, not the probe"*, that ground is softer than
+written until these two cases exist.
+
+**The gate bent here, for the second time in this project's history, and the shape is identical
+to Cycle 55's.** Two dispatches under the 7-step gate both failed on the same two *mechanical*
+points — emitting `\\n` rather than `\n` for the harness's raw-interpolation contract, and
+transcribing a markdown line containing backticks instead of describing it. Local fixed the one
+*design* defect it was given (a duplicate label) on the first re-dispatch, which is the evidence
+that the failure was delivery and not reasoning. **Chirag granted a narrow exception on
+2026-10-09**, recorded here: cloud supplied only the escape form, the literal
+backtick line and the placement; **the labels and both assertion lists are local's own**, taken
+from the dispatch that produced them correctly.
+
+**Mistake-log gap, recorded because it is itself the finding.** An earlier draft of this
+paragraph claimed the exception was *"logged here and in the mistake log."* **It was not** --
+the sixth review checked `~/.kage/memory` and found 59.3's correction notes run faithfully
+through 2026-10-06 (chunks 1-5, the cold-review round, the third round) and then **stop,
+exactly at the rounds that most needed them — three of them as of §9.23**: §9.20's dispatch (two cloud-caught defects)
+and §9.21's gate exception. A gate exception justified as *"mechanical, not reasoning"* is
+precisely the datum Layer 6 exists to consume, and CLAUDE.md calls the log *"the deliverable;
+the code is the byproduct."* The entries for both rounds are drafted and **await Chirag running
+them** -- they are writes to `~/.kage/memory`, which cloud does not perform unasked. Until then
+this is an open gap, not a completed step.
+
+The exception's own justification is uncomfortable and worth recording: the trap local kept
+hitting is **F7 below** — the harness interpolates `js_input` raw instead of through
+`json.dumps`. The gate bent around a defect in kage's own test harness, not around a limitation
+of the 14B model. Fixing F7 would remove the trap, and is not done here because all 87 inputs use
+the `\\n` form that `json.dumps` would render as a literal backslash-n.
+
+**Result — 87 cases, and the three known wrong implementations now die on a clean diagonal,
+each case killing exactly one:**
+
+| case | REAL | per-ROW | per-COLUMN | DOUBLE |
+|---|---|---|---|---|
+| `bold markers span cells` | pass | **FAIL** | pass | pass |
+| `bold markers span rows` | pass | pass | **FAIL** | pass |
+| `inline code span contains underscores` | pass | pass | pass | **FAIL** |
+
+No redundancy, and §9.20's *"the cases are the solid ground"* argument now holds for the three
+implementations anyone has thought of. It says nothing about a fourth.
+
+**F3 — a wrong cross-reference in the status line. FIXED.** It said §9.18 and §9.19 keep `393`;
+`393` is actually at §9.16 and §9.19, and §9.18 contains none. The attribution was asserted
+without grepping it — the class
+[[feedback_repo_history_claims_are_computed]] exists for.
+
+**Provenance correction.** §9.20's evidence table previously cited *500k/240k differential
+iterations* and *120k fence-mirror documents*. Those are **inherited from earlier rounds and have
+no artifacts in the repo**; the fifth review could not reproduce them. They are replaced with
+figures it measured itself (300k `_cells` rows, 250k `inlineFormat` cells, 0 disagreements in
+both). Still inherited and **not independently verified**, flagged here rather than left reading
+as measured: *"five mutations survived `--selfcheck`"* (which five was never recorded), the
+*three security batteries / 105 Chromium renders*, *"zero identical kill-sets across the 28"*
+(the mutant population is not recorded, so it is not reproducible), and Phase B's *"0 of 176
+documents changed"* (that intermediate state no longer exists). `ruff` was also unverifiable by
+the reviewer — `ruff` is not in the venv; it is run via `uvx ruff@0.16.2`, which was clean in-session.
+
+**Also found, recorded not fixed:**
+
+- **`docs/blueprint.md:1303` is the `source_cells_dropped: 1` document**, and the dropped cell is
+  `*(SUPERSEDED by #103: editor-file-path signal DROPPED → 3 signals / 5-level cascade;
+  per-invocation in v0.)*`. A cockpit reader sees that decision **without its supersession
+  notice**. Renderer correct, source doc malformed — and that file is held uncommitted by a
+  concurrent session, so it is Chirag's to edit.
+- **A delimiter row wider than the header silently drops columns** (`| a |` / `|---|---|` /
+  `| 1 | 2 |` renders one column and discards `2`). GFM would not recognise a table at all. No
+  case covers header/delimiter width mismatch. *The kage behaviour was executed; the GFM
+  comparison is from the spec, not an executed GFM implementation.*
+- **`"59.3 table cell XSS renders inert"` does not exercise the table path** — it passes with the
+  table branch disabled, asserting only `&lt;img` present / `<img ` absent, which holds for
+  paragraph output. **[recounted 2026-10-09]** 7 of **35** pass with tables disabled, and **two**
+  are odd rather than one: this case, and `"59.3 a heading after a table is not swallowed as a
+  row"`, whose `<h3>` assertion holds vacuously without the table branch. The other five are
+  correctly-shaped *negative* cases. The header-XSS case added in round 6 **does** exercise the
+  table path — it asserts on `<th>`.
+- **`"alignment markers are parsed but deliberately not rendered"` overstates its label** —
+  nothing parses alignment; there is no `align` field on the segment. The assertion is fine.
+- **Pre-existing: the harness interpolates case inputs unquoted** (`tests/test_cockpit_render.py`,
+  the `check(..., "{js_input}", ...)` f-string). A case containing a double quote would silently
+  change meaning or break the generated script. `json.dumps` is the fix. Not introduced here, and
+  it is the same raw-interpolation contract the two failed dispatches above tripped over.
+
+### 9.22 — sixth round, and the case suite rebuilt around it (2026-10-09, independent subagent, execution-based)
+
+A sixth independent review was run on §9.21's own fixes. **It falsified §9.20's central
+argument by measurement**, which is the finding that matters.
+
+**F1 — the cases were NOT the solid ground.** §9.20 justified stopping gate repair with *"the
+stage rests on the cases, not the probe."* The reviewer built **eleven** further wrong
+implementations: **all eleven passed all 87 cases, and six passed the corpus probe as well.**
+One was a **live XSS** — header cells taken from the raw, unescaped line, so
+`| <img src=x onerror=alert(1)> | b |` reaches `.innerHTML` as a real `<img>` element inside
+`<th>`.
+
+The structural reason, which is the generalisable part:
+
+- **Every case used BODY cells.** Rotate the per-ROW or DOUBLE mutants into the **header** and
+  all 87 went green. §4.3 had enumerated the escape check as *"a table cell"* — singular. A
+  table has two cell kinds and only `<td>` ever had one.
+- **No case used a table with ≥2 rows AND ≥2 columns.** `span cells` is 2x1, `span rows` is
+  1x2. That one missing cell of the grid is where "format only the first body row" and "format
+  only the first two columns" both lived.
+- **No case asserted the wrapper on a single-column table**, so an omitted `</div>` passed both
+  gates — the one invariant §4.2 case 17 and the probe's containment check both exist for.
+
+**Fixed: five cases added, suite now 92.** Written by local under the gate across three
+dispatches; cloud's review caught two defects by **execution, not reading** — a
+single-body-row input that let its own target mutant survive, and a `must_not_contain` of
+`</tbody></table>` which is a substring of the real output, i.e. a case that could never pass.
+Both were design defects, so both went back to local; **no gate exception was needed or taken
+in this round.** A third dispatch failure was traced to cloud's spec asking local to re-emit
+three tuples it had already produced correctly — pure transcription, which the dev-workflow
+skill names as the thing that produces noise. Narrowing the ask to only what changed fixed it.
+
+**Result, measured against nine wrong implementations:**
+
+| wrong implementation | killed by |
+|---|---|
+| header taken from the raw unescaped line (**XSS**) | `img tag is escaped in headers` |
+| one `inlineFormat` per header row | `header markdown is split per cell` |
+| double `inlineFormat` on the header | `code span is not reprocessed` |
+| inline phase on the first body row only | `last cell is formatted` |
+| inline phase on the first two columns only | `last cell is formatted` |
+| `</div>` dropped on single-column tables | `wrapper div is closed` |
+| one `inlineFormat` per body row | `bold markers span cells` |
+| double `inlineFormat` per body cell | `inline code span contains underscores` |
+| one `inlineFormat` per body column | `bold markers span rows` |
+
+**9 of 9 killed; the real renderer passes all 92 cleanly.** The honest reading is still the one
+§9.21 gave: this is a floor, not a ceiling. Nine is the number anyone has thought of.
+
+**F2 — two one-line bypasses still disarm the verdict with `--selfcheck` green**, measured:
+aliasing `corpusVerdict` under another parameter name walks past the literal-match pin, and a
+single line appended to `DRIVER` after the call (`out.verdict.PASS = …`) makes the probe print
+**two real content diffs and exit 0**. That is review #9's D2 reproduced verbatim. **The
+mechanism gap was already disclosed; the defect was that the probe's own comments asserted a
+property it does not have** — the same thing §9.21 F1 found and said it had fixed. The
+comments are now corrected rather than the mechanism: the file's header records six failures
+instead of three, and states plainly that a green `--selfcheck` is evidence about `HELPERS`
+only.
+
+**F3 — a false claim in this document, removed.** §9.21 stated the gate exception was *"logged
+here and in the mistake log."* It was not. See the mistake-log gap recorded in §9.21.
+
+**Also corrected:** the `scripts/probes/README.md` positive control still said *"must return
+143 changed / 28 identical"* when the real figure is **153/23 over 176 files** — an operator
+running the documented control would have read a healthy probe as broken; it now says the
+figures drift and must be recomputed, and explains why that control correctly reports
+`PASS: false`. §4.2's literal-tuple list covers **19 of 42** shipped 59.3 cases and says
+so. The DoD paragraph naming `--tables-not-implemented` now records that the flag was renamed
+to `--expect-zero-tables` in §9.17. The "7 of 28 pass with tables disabled" recount is **7 of
+35, with two odd cases rather than one**.
+
+**Open, not fixed: the new CSS has zero test coverage.** Deleting all five table rules leaves
+all 92 cases, the probe and the full suite green. The sharpest instance is §9.19's own N2 fix,
+`.mbrief .tablewrap { overflow-wrap: normal; }`, which exists solely to counteract
+`.mbrief { overflow-wrap: anywhere }` — and `tests/test_cockpit_scrollbars.py:14` **enforces
+the rule it counteracts** while nothing pins the counter. Verified by deleting it: suite green,
+and the measured 136px -> 271px clipping regression returns. Cycle 74 built exactly this
+pattern and Stage 59.3 did not use it. Four dispatches produced three different shapes, the
+third with correct logic and the wrong failure-message style; **this is the one item of round 6
+left open**, and it is a decision for Chirag rather than a quiet cloud fix.
+
+### 9.23 — seventh round: a real renderer bug, four more XSS survivors, and the rule behind both (2026-10-10)
+
+**This round found the first genuine defect in the shipped renderer that any of the seven
+reviews has produced.** Everything before it was about the gate.
+
+**R1 — two adjacent tables merged into one, with a visible `---` row. ⚠️ FIX REVERTED 2026-10-10 — SEE §9.24. IT WAS NOT A BUG AND THE FIX DESTROYED CONTENT.** The paragraphs below are kept as written because the error is the record. Reproduced:
+
+```
+| a | b |          ->  one table, body containing
+|---|---|              <tr><td>1</td><td>2</td></tr>
+| 1 | 2 |              <tr><td>c</td><td>d</td></tr>
+| c | d |              <tr><td>---</td><td>---</td></tr>   <- on screen
+|---|---|              <tr><td>3</td><td>4</td></tr>
+| 3 | 4 |
+```
+
+The body loop had no delimiter-row stop. **The probe was structurally blind to it** because
+`sourceTables` carries the identical rule, so both sides cancelled — the file's own
+"a rule wrong the same way on both sides cancels" caveat, firing for real.
+
+Fixed by stopping the body loop before a line that begins a new table — either the line itself
+is a delimiter row, or the line after it is, which makes it the next table's header. **Cost
+measured before choosing it, the same way N1 was: 0 of 396 corpus tables are affected.**
+*(That inference was invalid and §9.24 explains why: the probe's own header, eight lines above
+the code this figure comes from, says the corpus cannot settle questions about model output,
+which is the renderer's actual input population.)* Local
+authored it across three dispatches; cloud's review caught two defects **by execution** — an
+inverted leading-pipe test that would have emptied every table body, and a bounds guard written
+as a conjunction that **dropped the last body row of every table whose final row is the last
+line of input**, leaking it as a paragraph. Verified after: six adjacency shapes correct,
+including three tables in a row, and the corpus unchanged at 397/397 with 0 content diffs.
+
+**R2 — four more live-XSS implementations survived all 92 cases.** §9.22 killed the header XSS
+with a payload in `head[0]`; rotate the same bug one cell right or one row down and nothing saw
+it. The measured root cause is the part worth keeping:
+
+> Of all 92 cases, only four put markup in a header row, and **three were at index 0**. The
+> fourth touched index 1 with content (`**a`, `b**`) that renders **identically whether or not
+> it went through `inlineFormat`**. So the suite's positive evidence that a header cell is
+> escaped and formatted covered **exactly one cell**.
+
+`"59.3 header markdown is split per cell"` was therefore a negative case presented as the
+positive one: two benign mutants passed all 92 and differed on `| a | **b** |`.
+
+**R3 — the rule, not the instance. §4.3 rewritten.** The review's sharpest point was that
+rounds 4-7 each closed the instance and left the rule that generated it. §4.3 said each
+construct gets "an escape check: **a table cell**" — singular. §9.22 diagnosed that exact
+sentence as the cause of the header XSS, fixed the cases, and left the sentence standing. It
+now reads as an enumerated axis — **{header, body} x {first, middle, last} x {escape, format}**
+— with the instruction to generate cases from the enumeration rather than from the last wrong
+implementation anyone thought of. **The four cases added this round were generated that way,
+not from the mutants**, and they killed mutants nobody had built when they were written.
+
+**Result: 96 cases, and all fourteen known wrong implementations die.**
+
+| wrong implementation | killed by |
+|---|---|
+| header[0] from raw (XSS) | `img tag is escaped in headers` |
+| **last header cell from raw (XSS)** | **`last header cell escaped`** |
+| **last body cell from raw (XSS)** | **`second row cell escaped`** |
+| **body rows after the first from raw (XSS)** | **`second row cell escaped`** |
+| **only header[0] formatted** | **`last header cell formatted`** |
+| **adjacent tables swallowed** | **`tables remain separate`** |
+| one `inlineFormat` per header row | `header markdown is split per cell` |
+| double `inlineFormat` on the header | `code span is not reprocessed` |
+| first body row only / first two columns only | `last cell is formatted` |
+| `</div>` dropped on single-column tables | `wrapper div is closed` |
+| one per body row / double per cell / one per body column | the three §9.21-§9.22 diagonal cases |
+
+**R4 — "a green `--selfcheck` is evidence about `HELPERS` only" was also too strong. CORRECTED.**
+That was the third rewrite of the probe's self-description and the third to overclaim. Round 7
+mutated **16 points inside `HELPERS` and 14 survived green at 43/43**, including **four terms of
+the `PASS` expression itself**. Dropping the `new_throws` term makes a renderer that *throws* on
+a corpus document report `PASS: true`, demonstrated against the real `HELPERS` as control. The
+comment now states what is actually true — 43 fixtures pin 43 behaviours — and records that
+every stronger phrasing so far has been falsified by the next review.
+
+**R5 — two false statements of mine, corrected.** The status line said *"Local authored every
+line of the renderer, the CSS and the test rows"*, which §9.21's own gate exception makes false.
+And §9.21 said the mistake-log gap covered *"the two rounds that most needed them"*; as of this
+round it is **three**, and round 7's own entry is also unwritten.
+
+**One review finding was a false positive, checked before acting on it.** Round 7 reported that
+§9.22's claim *"§4.2 ... now says so"* was false, having grepped §4.2 for `"19 of"` and `"of 35"`.
+The currency note is present at §4.2 and reads *"writes out **19** 59.3-labelled tuples; the
+shipped suite now carries **35**"* — different wording, same fact. A literal-string grep with the
+wrong literal: the instrument class these reviews exist to catch, in a review.
+
+**Open, carried forward:** the CSS still has zero test coverage (§9.22), **the fence x table axis
+has zero coverage** — no case renders a table inside a fenced block, which is how this repo's own
+docs are written, and the renderer gets it right with nothing pinning it — and eight further
+non-XSS survivors are named in round 7's report (delimiter-row strictness, backslash unescape,
+header-only tables, row caps). Fourteen is the number anyone has thought of.
+
+### 9.24 — eighth round: the worst finding of the cycle, and it was mine (2026-10-10)
+
+**Round 7's renderer "fix" destroyed table content on realistic model output. It has been
+reverted.** `cockpit.html` is back to the body loop that survived seven reviews.
+
+**The regression.** Any table containing an all-dash row — how a model writes a placeholder or
+a separator — lost its entire body:
+
+```
+| metric | before | after |     OLD and GFM: one table, 3 body rows, correct
+|---|---|---|                   ROUND 7:  <tbody></tbody>, then a SECOND table whose
+| a | 1 | 2 |                             headers are the data row "a | 1 | 2",
+| - | - | - |   <- all-dash               and the all-dash row deleted outright
+| b | 3 | 4 |
+```
+
+A 20,000-document differential fuzz found **2,455 divergences, every one the same family**, and
+the new code never emitted *more* table content than the old — monotonically content-reducing
+at every point of difference. Reproduced independently before reverting.
+
+**The gate caught it and was ignored, because nothing ran it on the right input.** Fed that
+document, this cycle's own probe returns `"table 0: 0 rows rendered, 3 in source"` and
+`PASS: false`. It stayed green only because no tracked `.md` contains the shape.
+
+**The thing being "fixed" was not a bug.** Round 8 ran §9.23's exact reproduction through
+**cmark-gfm — the reference implementation GitHub uses** — and it emits one table with four
+body rows, the third being `<td>---</td>`. `mistune` agrees. Per the GFM tables spec a table
+breaks at a blank line or another block structure; a delimiter-shaped line mid-table is an
+ordinary data row. **The change was a deliberate divergence from the spec, shipped as a bug
+fix, with no record that every reference implementation disagreed.** The case pinning it
+(`59.3 tables remain separate`) is removed.
+
+**Why the justification failed, which is the lesson.** §9.23 defended the change with *"0 of
+396 corpus tables are affected."* The probe's own header, **eight lines above the code that
+figure comes from**, says: *"Anything about model output. The corpus is hand-written repo
+markdown, a different population from what the cockpit renders."* The measurement was correct
+and the inference did not follow. This is the same error class this cycle has catalogued seven
+times, committed while citing the instrument that warns against it.
+
+**OPEN DECISION, Chirag's, not taken here.** Should the renderer diverge from GFM so a `---`
+row never renders? A narrower rule could get the adjacent-table case without the content loss —
+fire only when the delimiter row is followed by a line that is itself a header **and** the
+preceding table already has a body row. The tree currently sits at **GFM-conformant behaviour**,
+which is the safe default and the state that survived seven reviews.
+
+---
+
+**A fifteenth wrong implementation, a live XSS, survived all 96 cases. FIXED, four cases added.**
+Interior table columns taken from the raw unescaped line: `| 1 | <img src=x onerror=alert(1)> | 3 |`
+reaches `.innerHTML` as a real element.
+
+It was generated from the hole in **§9.23's own new axis**. Measured: of 39 table cases exactly
+**one** used ≥3 columns, and all four XSS payloads sat in 2-column tables — index 0 or 1, first
+or last. **All four `middle` cells of `{header, body} x {first, middle, last}` were empty**: the
+rule shipped 8/12 complete, and the first mutant anyone generated from its empty cells was a
+live injection.
+
+Four cases close them — `middle header cell escaped`, `middle header cell formatting preserved`,
+`middle body cell escaped`, `middle body cell formatting preserved`. **99 cases; 17 of 17 known
+wrong implementations die; the renderer passes cleanly.** All three positions are now covered
+for both cell kinds and both operations.
+
+**Gate exception, the second in this cycle and logged as such.** Local produced all four
+tuples correctly — labels, inputs, and both assertion lists — with one mechanical defect
+repeated four times: a missing `]` closing each `must_not_contain`. A narrowed re-dispatch
+asking only for that correction **degenerated into placeholder tuples with invented payloads**,
+the second time a keep-everything-fix-one-detail ask has collapsed that way. **Chirag granted a
+narrow exception on 2026-10-10**: cloud supplied four closing brackets and the placement, nothing
+else.
+
+**§4.3's axis is still incomplete and that is now written down.** It covers cell position x
+operation. It does not cover the wrapper, multi-table documents, the delimiter row's own
+parsing, the fence x table interaction, blockquote and list nesting, `<thead>`/`<tbody>`
+structure, or ragged rows. Two of the four cases §9.23 attributed to the axis do not fit it:
+`second row cell escaped` is a *row*-position case the rule does not contain, and
+`tables remain separate` was generated from the instance being fixed — and has since been
+removed with the revert.
+
+**The probe's self-description overclaimed for a fourth time.** Round 8 found **6 of 7
+`HELPERS` mutations survive green at 43/43**, including one that severs the splitter-leak wiring
+from the verdict entirely, and one restricting the leak scan to `<td>` — *the same header-vs-body
+blindness as the XSS, inside the probe*. A "check only table 0 of each document" mutation
+blinds **296 of 398 tables (74%)** with `PASS: true`.
+
+**What round 8 verified as correct:** all 17 mutants die on a clean diagonal, each by exactly
+its named case; 1683 passed / 5 xfailed; 43/43 self-check with the computed floor matching;
+398/398 tables over 176 files with 0 diffs; `ruff` clean; the renderer throws on none of 20,000
+adversarial documents; round 7's two caught defects are genuinely absent from the shipped code;
+and §9.23's rebuttal of round 7's false positive was itself correct.
+
+**Carried forward, unfixed:** zero CSS test coverage · zero fence x table coverage · the probe's
+oracle (`sourceTables`) and the shipped renderer are back in agreement only because the change
+was reverted · the mistake log now has **four** unwritten rounds.
 
 ---
 

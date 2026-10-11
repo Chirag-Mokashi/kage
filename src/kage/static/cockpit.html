@@ -351,6 +351,11 @@
   .answer hr { margin: 14px 0; border: none; border-top: 1px solid var(--edge-2); }
   .answer blockquote { margin: 0 0 11px; padding-left: 10px; border-left: 2px solid var(--edge-2); color: var(--ink-2); }
   .answer li > ul, .answer li > ol { margin: 4px 0 0 0; }
+  .answer .tablewrap, .mbrief .tablewrap { margin: 0 0 11px; overflow-x: auto; }
+  .mbrief .tablewrap { overflow-wrap: normal; }
+  .answer table, .mbrief table { border-collapse: collapse; font-size: 12px; }
+  .answer th, .answer td, .mbrief th, .mbrief td { border: 1px solid var(--edge-2); padding: 4px 8px; text-align: left; vertical-align: top; }
+  .answer th, .mbrief th { color: var(--ink-2); font-weight: 600; }
   .answer ol { margin: 0 0 11px; padding-left: 18px; } .answer code { font-family: var(--mono); font-size: 12.5px; background: var(--edge-2); padding: 1px 4px; border-radius: 3px; } .answer pre { margin: 0 0 11px; padding: 8px 10px; background: var(--edge-2); border-radius: 6px; overflow-x: auto; } .answer pre code { background: none; padding: 0; } .answer em { font-style: italic; } .answer h3 { font-size: 15px; font-weight: 700; margin: 14px 0 6px; } .answer h4 { font-size: 13.5px; font-weight: 700; margin: 12px 0 5px; }
   .caret { display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; border-radius: 1px; animation: blink 1.1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -1929,6 +1934,17 @@
       return l.match(/^\s*/)[0].split('').reduce((a, ch) => a + (ch === '\t' ? 4 : 1), 0);
     }
 
+    function _cells(row) {
+      row = row.trim();
+      if (row[0] === '|') row = row.slice(1);
+      if (row.length > 0 && row[row.length - 1] === '|' && !(row[row.length - 2] === '\\' && row[row.length - 1] === '|')) row = row.slice(0, -1);
+      const cells = row.split(/(?<!\\)\|/);
+      return cells.map(cell => {
+        const trimmed = cell.trim();
+        return trimmed.split('\\|').join('|');
+      });
+    }
+
     // Phase A: Segment the text
     const segments = [];
     let currentSegment = null;
@@ -1968,7 +1984,26 @@
         const hrMatch = line.match(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/);
         const bqMatch = line.match(/^\s*&gt; ?(.*)/);
         const h3Match = line.match(/^#{1,3} (.+)/);
-        if (hrMatch) {
+        const tblDelim = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
+        const isTable = line.includes('|') && lines[i + 1] !== undefined && tblDelim.test(lines[i + 1]);
+        if (isTable) {
+          // Flush unconditionally: this branch pushes directly onto `segments`, so a
+          // pending segment would otherwise land after the table.
+          if (currentSegment) {
+            segments.push(currentSegment);
+            currentSegment = null;
+          }
+          const head = _cells(line);
+          const rows = [];
+          let j = i + 2;
+          while (j < lines.length && /^[\s]*\|/.test(lines[j])) {
+            rows.push(_cells(lines[j]));
+            j++;
+          }
+          segments.push({ type: 'table', head: head, rows: rows });
+          currentSegmentText = '';
+          i = j - 1;
+        } else if (hrMatch) {
           // Flush unconditionally: this branch pushes directly, so a pending segment
           // would otherwise be appended after the <hr> at end-of-loop.
           if (currentSegment) {
@@ -2057,13 +2092,7 @@
     }
 
     // Phase B: Inline-substitute
-    const processedSegments = segments.map(segment => {
-      if (segment.type === 'fence' || segment.type === 'hr') {
-        return segment;
-      }
-
-      let text = segment.text;
-
+    function inlineFormat(text) {
       // One shelf per segment. Every rule that emits HTML parks it here and leaves an
       // inert token behind, so no later rule can ever match inside HTML an earlier rule
       // produced. Restore below is a single global regex pass repeated to a fixed point --
@@ -2117,7 +2146,16 @@
         text = text.replace(tokenRe, (m, i) => shelf[Number(i)]);
       } while (text !== prevText);
 
-      return { ...segment, text };
+      return text;
+    }
+    const processedSegments = segments.map(segment => {
+      if (segment.type === 'fence' || segment.type === 'hr') {
+        return segment;
+      }
+      if (segment.type === 'table') {
+        return { ...segment, head: segment.head.map(e => inlineFormat(e)), rows: segment.rows.map(row => row.map(e => inlineFormat(e))) };
+      }
+      return { ...segment, text: inlineFormat(segment.text) };
     });
 
     // Phase C: Wrap, merge, join
@@ -2182,6 +2220,20 @@
         result += '<hr>';
       } else if (segment.type === 'blockquote') {
         result += '<blockquote>' + segment.text + '</blockquote>';
+      } else if (segment.type === 'table') {
+        let html = '<div class="tablewrap"><table><thead><tr>';
+        for (let c = 0; c < segment.head.length; c++) {
+          html += '<th>' + segment.head[c] + '</th>';
+        }
+        html += '</tr></thead><tbody>';
+        for (let r = 0; r < segment.rows.length; r++) {
+          html += '<tr>';
+          for (let c = 0; c < segment.head.length; c++) {
+            html += '<td>' + (segment.rows[r][c] || '') + '</td>';
+          }
+          html += '</tr>';
+        }
+        result += html + '</tbody></table></div>';
       }
     }
 

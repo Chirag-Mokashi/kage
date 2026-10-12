@@ -646,7 +646,8 @@ regressions, and a mandatory security cold review (XSS-adjacent, innerHTML-bound
 escape-invariant bypass and one bounded, low-severity content-integrity limitation (a shield-token
 restore that matches by pattern, not by binding to its origin call — named, not fixed, in the
 cycle doc). Full account: `docs/cycle-59-cockpit-markdown-correctness.md`'s status line. Stage
-59.2 (nested lists, `<hr>`, blockquote) and 59.3 (tables) remain genuinely unbuilt.*
+59.2 (nested lists, `<hr>`, blockquote) shipped in **v0.71.0** and Stage 59.3 (tables) in
+**v0.72.0, 2026-10-12** — all four stages of Cycle 59 are now complete.*
 
 ### C59 (as found 2026-09-18) — Stage 59 of Cycle 59 is ALREADY SHIPPED; its pitch still says "not started"
 
@@ -670,6 +671,11 @@ extending for the rest):
 | 59.1 | D4 inline code w/ `_` · D5 dunders · D6 italic flanking | **all BROKEN** |
 | 59.2 | D7 nested lists · D8 `hr`, blockquote | **all BROKEN** |
 | 59.3 | D8 tables | **BROKEN** |
+
+> **Resolved — every row above is a 2026-09-18 snapshot and all four are now fixed.** 59 and
+> 59.1 shipped in v0.70.1, 59.2 in v0.71.0, 59.3 in **v0.72.0 (2026-10-12)**. The table is kept
+> as the dated measurement it was, not corrected in place. See
+> `docs/cycle-59-cockpit-markdown-correctness.md`.
 
 Actual current output, worth keeping because it is worse than the pitch described:
 
@@ -696,9 +702,16 @@ split it and produce a false 'still broken'"* — that is D4/D5 being worked aro
 test harness a month ago. See [[project_renderMarkdown_langtag_fence_bug]], which is now
 partly stale: the lang-tag half is fixed.
 
-- [ ] **`renderMarkdown` has 2 test functions total** (`tests/test_cockpit_render.py`) against
+- [x] ~~**`renderMarkdown` has 2 test functions total** (`tests/test_cockpit_render.py`) against
   nine documented defect classes. Whatever stage runs next should raise that floor; the
-  node-extraction probe is the cheap harness for it.
+  node-extraction probe is the cheap harness for it.~~ **CLOSED by Cycle 59 Stage 59.3,
+  v0.72.0 (2026-10-12).** Still 2 `def test_*` by design — the floor that moved is the case
+  count inside them: **13 → 99**, of which 42 are Stage 59.3's. The node-extraction probe was
+  promoted to `scripts/probes/probe_cockpit_render_corpus.py` and is the stage's gate.
+  Measured rather than asserted: **all 17 known wrong implementations die, each by exactly one
+  case**, five of them live-XSS variants found across eight cold reviews. Two coverage gaps are
+  recorded as still open in `docs/cycle-59-cockpit-markdown-correctness.md` §9.22-§9.24 — the
+  new CSS has no test coverage, and the fence × table axis has none.
 
 ### C73 — built, tested, live in the shipped tree, and absent from the CHANGELOG
 

@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+"""Pick whichever Claude account still has headroom, and launch into it.
+
+The primary seat is preferred: the secondary seat's organisation policy
+disables some Claude Code features, so it serves as an overflow pool rather
+than a default.
+
+Because the secondary config dir's `projects` is a symlink back to the default
+folder, both accounts read and write the same transcripts -- so `claude-pool run
+--resume <id>` continues the *same conversation* on the other account. A switch
+costs ~4s of wall clock and loses no context (measured 2026-09-19).
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+HOME = Path.home()
+STATE = HOME / ".kage" / "state"
+USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+
+# config_dir None means "leave CLAUDE_CONFIG_DIR unset". It is NOT the same as
+# setting it to ~/.claude: the keychain slot name appends sha256(path)[:8] only
+# when the env var is set at all, so an explicit ~/.claude looks for slot
+# -42f967c7, which does not exist, and Claude Code reports "not logged in".
+POOLS = [
+    ("pro", None, "Claude Code-credentials"),
+    ("uni", HOME / ".claude-university", "Claude Code-credentials-43017753"),
+]
+
+
+def _env_for(config_dir):
+    env = dict(os.environ)
+    if config_dir is None:
+        env.pop("CLAUDE_CONFIG_DIR", None)
+    else:
+        env["CLAUDE_CONFIG_DIR"] = str(config_dir)
+    return env
+
+
+def _token(slot):
+    r = subprocess.run(
+        ["security", "find-generic-password", "-s", slot, "-w"],
+        capture_output=True, text=True,
+    )
+    if r.returncode != 0:
+        return None
+    try:
+        return json.loads(r.stdout)["claudeAiOauth"]["accessToken"]
+    except (ValueError, KeyError):
+        return None
+
+
+def _refresh(config_dir):
+    """Force Claude Code to refresh an expired access token into the keychain.
+
+    Stored tokens expire and the usage endpoint then 401s; only the CLI itself
+    can mint a new one. Costs one trivial inference call (~4s).
+    """
+    try:
+        subprocess.run(
+            ["claude", "-p", "ok"], env=_env_for(config_dir), timeout=90,
+            stdin=subprocess.DEVNULL, capture_output=True,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def quota(slot, config_dir, _retried=False):
+    token = _token(slot)
+    if not token:
+        return {"error": "no keychain entry"}
+    req = urllib.request.Request(
+        USAGE_URL,
+        headers={"Authorization": f"Bearer {token}",
+                 "anthropic-beta": "oauth-2025-04-20"},
+    )
+    try:
+        data = json.load(urllib.request.urlopen(req, timeout=20))
+    except urllib.error.HTTPError as e:
+        if e.code == 401 and not _retried:
+            _refresh(config_dir)
+            return quota(slot, config_dir, _retried=True)
+        return {"error": f"HTTP {e.code}"}
+    except Exception as e:
+        return {"error": str(e)}
+    out = {}
+    for lim in data.get("limits", []):
+        out[lim.get("kind")] = {
+            "percent": lim.get("percent"),
+            "resets_at": lim.get("resets_at"),
+        }
+    return out
+
+
+def _pct(q, kind):
+    v = q.get(kind)
+    return v["percent"] if v and v["percent"] is not None else 0
+
+
+def exhausted(q):
+    if "error" in q:
+        return True
+    session = _pct(q, "session")
+    weekly = max(_pct(q, "weekly_all"), _pct(q, "weekly_scoped"))
+    return session >= 100 or weekly >= 100
+
+
+def read_all():
+    return [(name, cfg, quota(slot, cfg)) for name, cfg, slot in POOLS]
+
+
+def _local(iso):
+    if not iso:
+        return "?"
+    try:
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    except ValueError:
+        return iso
+    return dt.astimezone().strftime("%a %d %b %H:%M")
+
+
+def cmd_status():
+    for name, _cfg, q in read_all():
+        if "error" in q:
+            print(f"{name.upper():4} ERROR: {q['error']}")
+            continue
+        flag = "  <- EXHAUSTED" if exhausted(q) else ""
+        print(f"{name.upper():4}{flag}")
+        for kind in ("session", "weekly_all", "weekly_scoped"):
+            if kind in q:
+                print(f"       {kind:14} {_pct(q, kind):3}%   resets "
+                      f"{_local(q[kind]['resets_at'])}")
+    return 0
+
+
+def cmd_run(args):
+    pools = read_all()
+    for name, cfg, q in pools:
+        if not exhausted(q):
+            print(f"[claude-pool] -> {name.upper()}", file=sys.stderr)
+            os.execvpe("claude", ["claude"] + args, _env_for(cfg))
+    # Decided policy: stop rather than launch into a wall, and arm the ping so
+    # you do not have to remember to check back.
+    print("[claude-pool] BOTH POOLS EXHAUSTED - not launching.", file=sys.stderr)
+    cmd_status()
+    cmd_arm()
+    return 1
+
+
+def _soonest_reset():
+    best = None
+    for _name, _cfg, q in read_all():
+        for kind in ("session", "weekly_all", "weekly_scoped"):
+            v = q.get(kind)
+            if not v or not v.get("resets_at"):
+                continue
+            try:
+                dt = datetime.fromisoformat(v["resets_at"].replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if dt > datetime.now(timezone.utc) and (best is None or dt < best):
+                best = dt
+    return best
+
+
+def notify(title, message):
+    topic_file = STATE / "ntfy-topic.txt"
+    if not topic_file.exists():
+        return False
+    topic = topic_file.read_text().strip()
+    # Deliberately contentless: ntfy.sh is a public relay, so no numbers,
+    # no account names, no identifiers -- just the fact that something reset.
+    req = urllib.request.Request(
+        f"https://ntfy.sh/{topic}", data=message.encode(),
+        headers={"Title": title, "Tags": "bell"},
+    )
+    try:
+        urllib.request.urlopen(req, timeout=15)
+        return True
+    except Exception:
+        return False
+
+
+def cmd_ping():
+    ok = notify("kage quota", "A Claude limit window has reset.")
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "quota-ping.log").open("a") as f:
+        f.write(f"{datetime.now().astimezone():%Y-%m-%dT%H:%M:%S%z} "
+                f"reset ping sent={ok}\n")
+    return 0 if ok else 1
+
+
+def cmd_arm():
+    when = _soonest_reset()
+    if when is None:
+        print("[claude-pool] no future reset found; nothing armed", file=sys.stderr)
+        return 1
+    local = when.astimezone()
+    label = "dev.kage.quota.ping"
+    plist = HOME / "Library" / "LaunchAgents" / f"{label}.plist"
+    plist.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>{label}</string>
+  <key>ProgramArguments</key>
+  <array><string>{Path(__file__).resolve()}</string><string>ping</string></array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Day</key><integer>{local.day}</integer>
+    <key>Hour</key><integer>{local.hour}</integer>
+    <key>Minute</key><integer>{local.minute}</integer>
+  </dict>
+</dict></plist>
+""")
+    uid = os.getuid()
+    subprocess.run(["launchctl", "bootout", f"gui/{uid}/{label}"],
+                   capture_output=True)
+    subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(plist)],
+                   capture_output=True)
+    print(f"[claude-pool] ping armed for {local:%a %d %b %H:%M %Z}", file=sys.stderr)
+    return 0
+
+
+CACHE = STATE / "pool-cache.json"
+
+
+def current_pool():
+    """Which pool THIS process is bound to, read from its own environment."""
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR")
+    if not cfg:
+        return "pro"
+    if cfg.rstrip("/").endswith(".claude-university"):
+        return "uni"
+    return "?"
+
+
+def _auth(config_dir):
+    try:
+        r = subprocess.run(["claude", "auth", "status"], env=_env_for(config_dir),
+                           capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=60)
+        d = json.loads(r.stdout)
+        return d.get("email", "?"), d.get("subscriptionType", "?")
+    except Exception:
+        return "?", "?"
+
+
+def cmd_refresh():
+    """Write the cache the statusline reads. Slow (network + subprocess) by
+    design -- never called on the statusline's own render path."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    out = {"ts": time.time()}
+    for name, cfg, slot in POOLS:
+        email, plan = _auth(cfg)
+        q = quota(slot, cfg)
+        out[name] = {
+            "email": email, "plan": plan,
+            "session": _pct(q, "session"),
+            "weekly": max(_pct(q, "weekly_all"), _pct(q, "weekly_scoped")),
+            "error": q.get("error"),
+        }
+    CACHE.write_text(json.dumps(out))
+    return 0
+
+
+def cmd_statusline():
+    sys.stdin.read()  # Claude Code pipes session JSON in; we key off env instead.
+    pool = current_pool()
+    # PRO cyan / UNI magenta: a switch has to be obvious without reading words.
+    colour = {"pro": "\033[36m", "uni": "\033[35m"}.get(pool, "\033[31m")
+    reset = "\033[0m"
+    dim = "\033[2m"
+
+    info = {}
+    stale = True
+    if CACHE.exists():
+        try:
+            c = json.loads(CACHE.read_text())
+            info = c.get(pool, {})
+            stale = (time.time() - c.get("ts", 0)) > 60
+        except (ValueError, OSError):
+            pass
+    if stale:
+        # Refresh out of band so the statusline never blocks on the network.
+        try:
+            subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "refresh"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+
+    email = info.get("email", "...")
+    if info.get("error"):
+        body = f"{email} {dim}(quota: {info['error']}){reset}"
+    else:
+        body = (f"{email}  {dim}session {info.get('session','?')}%"
+                f" · weekly {info.get('weekly','?')}%{reset}")
+    mark = "" if not stale else f" {dim}~{reset}"
+    print(f"{colour}● {pool.upper()}{reset}  {body}{mark}")
+    return 0
+
+
+def _account_from_disk(config_dir):
+    """Account identity without spawning anything -- this runs on every session
+    start, so `claude auth status` (~1s) is too slow to be in the path."""
+    p = (Path(config_dir) / ".claude.json") if config_dir else (HOME / ".claude.json")
+    try:
+        oa = json.loads(p.read_text()).get("oauthAccount") or {}
+    except (OSError, ValueError):
+        return {}
+    return {
+        "email": oa.get("emailAddress", "?"),
+        "org": oa.get("organizationName", "?"),
+        "plan": oa.get("organizationType", "?"),
+        "role": oa.get("organizationRole", "?"),
+    }
+
+
+def _git(cwd):
+    def run(*args):
+        try:
+            r = subprocess.run(["git", *args], cwd=cwd, capture_output=True,
+                               text=True, timeout=5)
+            return r.stdout.strip() if r.returncode == 0 else None
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    return {
+        "repo": run("rev-parse", "--show-toplevel"),
+        "branch": run("branch", "--show-current"),
+        "head": run("log", "--oneline", "-1"),
+    }
+
+
+def cmd_report():
+    """SessionStart hook: announce which account this session is on.
+
+    The IDE's Claude panel is a webview and renders no statusline, so without
+    this a switched session looks identical to an unswitched one.
+    """
+    try:
+        sys.stdin.read()
+    except Exception:
+        pass
+    pool = current_pool()
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR") or str(HOME / ".claude") + "  (default, var unset)"
+    acct = _account_from_disk(os.environ.get("CLAUDE_CONFIG_DIR"))
+    cwd = os.getcwd()
+    g = _git(cwd)
+    now = datetime.now().astimezone()
+
+    line = (f"● {pool.upper()}  {acct.get('email','?')}  |  {acct.get('org','?')} "
+            f"({acct.get('plan','?')})  |  {now:%Y-%m-%d %H:%M %Z}")
+    if g["branch"]:
+        line += f"  |  {Path(g['repo'] or cwd).name}@{g['branch']}"
+
+    detail = [
+        f"account:    {acct.get('email','?')}  ({acct.get('plan','?')}, role {acct.get('role','?')})",
+        f"org:        {acct.get('org','?')}",
+        f"pool:       {pool.upper()}",
+        f"config dir: {cfg}",
+        f"cwd:        {cwd}",
+        f"repo:       {g['repo'] or '(not a git repo)'}",
+        f"branch:     {g['branch'] or '-'}",
+        f"head:       {g['head'] or '-'}",
+        f"time:       {now:%Y-%m-%d %H:%M:%S %Z}",
+        f"session id: {os.environ.get('CLAUDE_CODE_SESSION_ID', '?')}",
+    ]
+    print(json.dumps({
+        "systemMessage": line,
+        "hookSpecificOutput": {
+            "hookEventName": "SessionStart",
+            "additionalContext": "Session technical context (from SessionStart hook):\n"
+                                 + "\n".join(detail),
+        },
+    }))
+    return 0
+
+
+def cmd_selfcheck():
+    q = lambda s, w, kind="weekly_all": {   # noqa: E731
+        "session": {"percent": s, "resets_at": None},
+        kind: {"percent": w, "resets_at": None},
+    }
+    assert not exhausted(q(0, 0)), "empty pool must not read as exhausted"
+    assert not exhausted(q(99, 99)), "99% is not exhausted"
+    assert exhausted(q(100, 0)), "session at 100 must exhaust"
+    assert exhausted(q(0, 100)), "weekly_all at 100 must exhaust"
+    assert exhausted(q(0, 100, "weekly_scoped")), "weekly_scoped must be read too"
+    assert exhausted({"error": "HTTP 401"}), "unreadable pool must fail closed"
+    # A missing window must not silently read as 0 and mask a full one.
+    assert exhausted({"session": {"percent": 100, "resets_at": None}})
+    # Pro must come first, and must launch with CLAUDE_CONFIG_DIR *unset* --
+    # setting it to ~/.claude points at keychain slot -42f967c7, which does
+    # not exist, and Claude Code then reports "not logged in".
+    assert POOLS[0][0] == "pro" and POOLS[0][1] is None, "pro must be first/unset"
+    assert "CLAUDE_CONFIG_DIR" not in _env_for(None)
+    assert _env_for(HOME / ".claude-university")["CLAUDE_CONFIG_DIR"].endswith(
+        ".claude-university")
+    print("selfcheck: 9/9 OK")
+    return 0
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        print("usage: claude-pool {status|run [claude args...]|ping|arm|notify MSG}")
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "status":
+        return cmd_status()
+    if cmd == "run":
+        return cmd_run(rest)
+    if cmd == "ping":
+        return cmd_ping()
+    if cmd == "arm":
+        return cmd_arm()
+    if cmd == "selfcheck":
+        return cmd_selfcheck()
+    if cmd == "report":
+        return cmd_report()
+    if cmd == "refresh":
+        return cmd_refresh()
+    if cmd == "statusline":
+        return cmd_statusline()
+    if cmd == "notify":
+        return 0 if notify("kage", " ".join(rest) or "ping") else 1
+    print(f"unknown command: {cmd}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

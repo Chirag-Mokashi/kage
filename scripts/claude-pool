@@ -68,14 +68,19 @@ def quota(slot, config_dir):
     )
     try:
         data = json.load(urllib.request.urlopen(req, timeout=20))
+        limits = data.get("limits")
+        if not isinstance(limits, list):
+            return {"error": "unrecognised usage response shape"}
         out = {}
-        for lim in data.get("limits", []):
+        for lim in limits:
             if not isinstance(lim, dict):
                 continue
             out[lim.get("kind")] = {
                 "percent": lim.get("percent"),
                 "resets_at": lim.get("resets_at"),
             }
+        if not out:
+            return {"error": "unrecognised usage response shape"}
         return out
     except urllib.error.HTTPError as e:
         if e.code == 401:
@@ -87,7 +92,12 @@ def quota(slot, config_dir):
 
 def _pct(q, kind):
     v = q.get(kind)
-    return v["percent"] if v and v["percent"] is not None else 0
+    if not v or not isinstance(v, dict):
+        return 0
+    try:
+        return float(v["percent"]) if v["percent"] is not None else 0
+    except (TypeError, ValueError):
+        return 0
 
 
 def exhausted(q):
@@ -331,7 +341,12 @@ def _account_from_disk(config_dir):
     start, so `claude auth status` (~1s) is too slow to be in the path."""
     p = (Path(config_dir) / ".claude.json") if config_dir else (HOME / ".claude.json")
     try:
-        oa = json.loads(p.read_text()).get("oauthAccount") or {}
+        oa = json.loads(p.read_text())
+        if not isinstance(oa, dict):
+            return {}
+        oa = oa.get("oauthAccount") or {}
+        if not isinstance(oa, dict):
+            return {}
     except (OSError, ValueError):
         return {}
     return {

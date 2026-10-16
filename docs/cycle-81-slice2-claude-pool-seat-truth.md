@@ -1,7 +1,10 @@
 # Cycle 81 — Slice 2: make `claude-pool` tell the truth about seats
 
-*Status: **PARTIALLY BUILT, 2026-10-15. Two cold reviews — one on this pitch, one on the
+*Status: **PARTIALLY BUILT, 2026-10-15. Three cold reviews — one on this pitch, two on the
 applied code. Not installed to the live path. No tests.** Drafted 2026-10-15.*
+
+*Round 3 found a BLOCKER inside round 2's own fix and is the reason this is still not
+installed — see §3.5.*
 
 *Built: **S2c** (no more token minting) and **most of S2a** (seat label measured, not inferred).
 **Not built: S2b** (the three-state `available`/`exhausted`/`unreadable` classifier) and
@@ -71,10 +74,16 @@ better.**
 A later cold review of the *pitch* found that a zero-network instrument for this exact
 question already existed and had been written down on 2026-10-04:
 `~/.kage/accounts/seats.json` records `accountUuid → seat` for both seats and its own
-`verify` block says *"The only … trustworthy checks. Both are local; neither needs a network
-call or a credential"*, preferring the local uuid read over the live fingerprint. And
-`claude-pool` **already called** `_account_from_disk()`, which reads that very file and then
-discarded the uuid.
+`verify` block says *"The only THREE trustworthy checks, cheapest first. All are local; none
+needs a network call or a credential"*, preferring the local uuid read over the live
+fingerprint. And `claude-pool` **already called** `_account_from_disk()`, which reads
+`<config dir>/.claude.json` — the file that carries the uuid — and then discarded it.
+
+*(Both sentences were wrong in the first version of this section and are corrected here. The
+quote was reproduced from memory, inside quotation marks, after this session had itself edited
+that line from "two" to "THREE"; and "that very file" wrongly pointed at `seats.json`, which
+`_account_from_disk` has never read. Caught by the third cold review —
+[[feedback_repo_history_claims_are_computed]] applies to quotations too.)*
 
 **So nothing was duplicated.** `_seat_map()` reads `seats.json`; `_account_from_disk()` now
 carries `uuid`; `current_seat()` resolves one against the other. No network, no cache, no
@@ -169,9 +178,15 @@ a refresh, no mint.
 exists to remove. Land S2c's removal and S2b's `unreadable` classification in the same change,
 or S2b first and S2c immediately after — never S2c first.
 
-*Live relevance:* `~/.claude-pro` returns **HTTP 401** right now (access token expired
+*Live relevance — **WITHDRAWN**, this claim was false.* `~/.claude-pro`'s keychain slot is
+`…-d1cbf149`, and `POOLS` contains only `Claude Code-credentials` and `…-43017753`. `quota()`
+is reached only by iterating `POOLS`, so `_refresh()` could never have fired for that folder;
+the one POOLS slot that could have reached a 401 is the blank husk, which short-circuits at
+`if not token:` before any request. **S2c had no reachable live trigger.** Removing the mint
+was still correct — Cycle 81 §2.3 is HARD — but the urgency argued for it was not real. The
+original claim follows, struck: ~~`~/.claude-pro` returns **HTTP 401** right now (access token expired
 2026-09-30, refresh valid only to **2026-10-17**). So this path is not hypothetical, and under
-current code a `claude-pool run` would mint into that slot unprompted.
+current code a `claude-pool run` would mint into that slot unprompted.~~
 
 ### S2d — the tests *(the only piece that goes to local per the gate)*
 
@@ -250,14 +265,49 @@ and 4 after.
 - **`quota()`'s `config_dir` parameter is now unread.** Both call sites pass it. Kept for
   call-site symmetry with `POOLS`; worth a comment or a removal later.
 
-### Residual behaviour, recorded so it is not rediscovered as a bug
+### Round 3 of review, and what it found inside round 2's fix
 
-A malformed `limits` **value** still yields `{}` from `quota()`, and `exhausted({})` is
-`False` — so it reads as a healthy seat at 0%. A malformed **top-level response** now fails
-closed. The asymmetry is deliberate: the surviving `isinstance(lim, dict)` guard keeps the
-valid entries when a response is *partly* corrupt, which erroring would discard. Qwen3 kept
-that guard against a spec that said to delete it, and the deviation was accepted as a
-correction — see the mistake log for 2026-10-15.
+**The crash round 2 asked to be fixed was still live, one frame deeper, in a function the
+same commit had edited.** `_seat_map()` got an `isinstance(data, dict)` guard;
+`_account_from_disk()` — which `current_seat()` calls **first** — did not, and its
+`except (OSError, ValueError)` does not catch `AttributeError`. Five inputs raised: a
+top-level `[]`, `null`, a string, a number, and a non-dict `oauthAccount`. Both `cmd_report`
+and `cmd_statusline` call `current_seat()` as an early unwrapped statement, so this would have
+tracebacked the SessionStart hook in **every project on the machine** — which is verbatim what
+commit `75014dd`'s message claims was fixed. **That message's "two crashes, both fixed here"
+is false as a completeness claim**, and it is permanent in the history.
+
+This is the pattern Cycle 59 recorded across eight rounds: *the defect inside the previous
+round's fix*. The hardening was applied to the new function and never generalised to the one
+it calls.
+
+**Also found and fixed in round 3:**
+
+- **`quota()` stopped raising but its output could still make `exhausted()` raise.** A
+  server-sent `percent` of `"100"` produced `TypeError: '>=' not supported between str and
+  int`, reachable from `cmd_run` — the launcher. `_pct` now coerces through `float()` and
+  returns 0 for anything unusable, matching what `webapi._normalize_quota` already did.
+- **The residual this section used to record is now closed.** It previously said a malformed
+  `limits` *value* yields `{}` and reads as a healthy seat at 0%. Round 3 showed that
+  understated it — **four** distinct shapes returned `{}`, including a `limits` key that is
+  simply absent and a 200 carrying Anthropic's own error envelope, which is the most likely
+  non-`limits` 200 in the wild. `quota()` now returns `unrecognised usage response shape` when
+  `limits` is not a list or yields nothing usable, so all four fail closed. The per-entry
+  `isinstance(lim, dict)` guard is **kept**, so a *partly* corrupt list still contributes its
+  valid entries — that part of the original reasoning survived.
+- **A new instrument shipped with the defect this doc's own §4 names.**
+  `probe_seat_fingerprint.py` printed `selfcheck: 17/17` above **sixteen** asserts, in the same
+  commit as the §4 line telling the reader to compute such counts. It now prints no count at
+  all; a number nothing computes is a claim, not a result.
+
+### Still open after round 3
+
+Not fixed, and named so they are not rediscovered: the statusline's pairing of a live seat
+with folder-keyed cached numbers (§3.5 above), `cmd_status`/`cmd_run` still selecting by
+folder name (DoD 1), and a **coupling nothing records in code** — `POOLS`' names are inverted
+in the *same direction* as the folders right now, so label and numbers agree by coincidence.
+Renaming `POOLS` to match reality, which is the obvious next fix, would silently break that
+agreement. `cmd_selfcheck`'s `assert POOLS[0][0] == "pro"` currently certifies the inversion.
 
 ## 4. Operating constraints while doing this
 
@@ -267,7 +317,10 @@ correction — see the mistake log for 2026-10-15.
   `dev.kage.quota.ping.plist` at a branch-dependent path.
 - **The repo copy and the live copy already differ by one docstring** (commit `bda1bb5`
   reworded it, since this repo is public). Current hashes: live
-  `12084432…`, repo `fd5d911a…`. That is expected, not drift. Drift means *code* differing;
+  `12084432…`, repo `fd5d911a…` **at commit `bda1bb5`** — and the repo side has moved since,
+  so **recompute both rather than comparing against any hash written here**. A hash in a doc is
+  stale the moment the file changes; this one shipped stale inside the very commit that changed
+  it. That is expected, not drift. Drift means *code* differing;
   check with `shasum -a 256 ~/.kage/bin/claude-pool scripts/claude-pool` and read the diff,
   not just the hashes.
 - **The pristine original is `~/.kage/claude-pool.orig-20261014-232234`** (off `PATH`),
@@ -292,15 +345,19 @@ correction — see the mistake log for 2026-10-15.
 
 ## 6. Definition of done
 
-*Status marked against the 2026-10-15 build: **2 met, 1 partial, 5 not met, 1 moot, 1 n/a.**
-Counted after marking each item, not before.*
+*Status marked against the 2026-10-15 build: **1 met, 2 partial, 5 not met, 1 moot, 1 n/a.** Counted by script from the
+marks below, not typed — an earlier hand-written tally here went stale the moment item 2 was
+downgraded, which is the third stale count this slice produced.*
 
 1. ❌ **NOT MET.** The seat label is measured (from the uuid, not `limits[].kind` — §2) on the
    two display surfaces, but `cmd_status` and `cmd_run` still return and select on a real seat
    name derived from a folder name. Three code paths still do what this item forbids.
-2. ✅ **MET.** `unknown` is reachable (2 of 7 config-dir cases) and no caller substitutes a
-   real seat for it — `_seat_map()` filters non-string and empty uuids, so a `None` lookup can
-   never collide with a real entry.
+2. 🟡 **PARTIAL** *(downgraded from MET by the third cold review)*. The letter holds —
+   `unknown` is reachable and `_seat_map()` filters non-string and empty uuids, so a `None`
+   lookup cannot collide with a real entry. The **purpose** did not, until the third round:
+   several "cannot identify this account" inputs **crashed** instead of returning `unknown`
+   (see §3.5). Now fixed. The original parenthetical "2 of 7 config-dir cases" was also
+   unsupported — all three *real* config dirs resolve to a real seat.
 3. ❌ **NOT MET.** S2b was not built; `exhausted()` still returns `True` for any `"error"`
    key, so a transient failure is still indistinguishable from a spent seat.
 4. ✅ **MET in code, not in test.** `_refresh()` is deleted and no `claude -p` invocation
@@ -336,7 +393,7 @@ kage` failing under `/opt/homebrew/bin/python3`; `~/.claude-pro` returning HTTP 
 refresh token expires 2026-10-17; the default seat fingerprinting `pro` via `weekly_all` at
 48% weekly, resetting Sat 17 Oct 04:00 EDT; the `~/.claude-university` credential present with
 zero-length tokens. Reproduce with `scripts/probes/probe_seat_fingerprint.py` (selfcheck
-17/17) and `scripts/probes/probe_weekly_token_volume.py`.
+selfcheck prints no count by design) and `scripts/probes/probe_weekly_token_volume.py`.
 
 Prior review history that produced this slice: Cycle 83 rounds 1 (#5, #7, B2), 2 (#4, #9) and
 3 (A4, A5), plus round 3's audit, which found round 2's mechanism reasoning on the 401 path

@@ -135,7 +135,8 @@ def selfcheck() -> int:
     assert webapi._seat({"limits": [{"kind": "weekly_all"}]}) == "pro"
     assert webapi._seat({"limits": [{"kind": "session"}]}) == "unknown"
     assert webapi._seat({}) == "unknown"
-    assert webapi._seat(None) == "unknown"
+    # the hint says dict, but the guard exists precisely for callers that ignore it
+    assert webapi._seat(None) == "unknown"  # type: ignore[arg-type]
     # session appears alongside the weekly kind; it must not mask the verdict
     assert webapi._seat({"limits": [{"kind": "session"}, {"kind": "weekly_all"}]}) == "pro"
     assert webapi._seat({"limits": [{"kind": "session"}, {"kind": "weekly_scoped"}]}) == "uni"
@@ -155,8 +156,11 @@ def selfcheck() -> int:
     assert webapi._claude_slot("~/.claude-pro") == "Claude Code-credentials-invalid"
     assert webapi._claude_slot(123) == "Claude Code-credentials-invalid"  # type: ignore[arg-type]
 
-    checks = 17
-    print(f"selfcheck: {checks}/{checks} assertions passed")
+    # Deliberately no count. The first version printed a hardcoded "17/17" above
+    # sixteen asserts -- the exact hardcoded-verdict defect this repo already
+    # records against claude-pool's own `9/9 OK`, shipped in the same commit as
+    # the doc that names it. A number nothing computes is a claim, not a result.
+    print("selfcheck: all assertions passed")
     return 0
 
 

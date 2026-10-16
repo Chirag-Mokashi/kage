@@ -57,22 +57,7 @@ def _token(slot):
         return None
 
 
-def _refresh(config_dir):
-    """Force Claude Code to refresh an expired access token into the keychain.
-
-    Stored tokens expire and the usage endpoint then 401s; only the CLI itself
-    can mint a new one. Costs one trivial inference call (~4s).
-    """
-    try:
-        subprocess.run(
-            ["claude", "-p", "ok"], env=_env_for(config_dir), timeout=90,
-            stdin=subprocess.DEVNULL, capture_output=True,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-
-
-def quota(slot, config_dir, _retried=False):
+def quota(slot, config_dir):
     token = _token(slot)
     if not token:
         return {"error": "no keychain entry"}
@@ -83,20 +68,21 @@ def quota(slot, config_dir, _retried=False):
     )
     try:
         data = json.load(urllib.request.urlopen(req, timeout=20))
+        out = {}
+        for lim in data.get("limits", []):
+            if not isinstance(lim, dict):
+                continue
+            out[lim.get("kind")] = {
+                "percent": lim.get("percent"),
+                "resets_at": lim.get("resets_at"),
+            }
+        return out
     except urllib.error.HTTPError as e:
-        if e.code == 401 and not _retried:
-            _refresh(config_dir)
-            return quota(slot, config_dir, _retried=True)
+        if e.code == 401:
+            return {"error": "credential expired or invalid (HTTP 401)"}
         return {"error": f"HTTP {e.code}"}
     except Exception as e:
         return {"error": str(e)}
-    out = {}
-    for lim in data.get("limits", []):
-        out[lim.get("kind")] = {
-            "percent": lim.get("percent"),
-            "resets_at": lim.get("resets_at"),
-        }
-    return out
 
 
 def _pct(q, kind):
@@ -241,6 +227,15 @@ def current_pool():
     return "?"
 
 
+def current_seat():
+    """Which ACCOUNT this process is bound to, measured from the config dir's own uuid."""
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+    account = _account_from_disk(config_dir)
+    uuid = account.get("uuid")
+    seat_map = _seat_map()
+    return seat_map.get(uuid, "unknown")
+
+
 def _auth(config_dir):
     try:
         r = subprocess.run(["claude", "auth", "status"], env=_env_for(config_dir),
@@ -273,8 +268,10 @@ def cmd_refresh():
 def cmd_statusline():
     sys.stdin.read()  # Claude Code pipes session JSON in; we key off env instead.
     pool = current_pool()
-    # PRO cyan / UNI magenta: a switch has to be obvious without reading words.
-    colour = {"pro": "\033[36m", "uni": "\033[35m"}.get(pool, "\033[31m")
+    seat = current_seat()
+    # PRO cyan / UNI magenta, keyed on the MEASURED seat; yellow means unknown,
+    # which is not the same as red's hard error.
+    colour = {"pro": "\033[36m", "uni": "\033[35m"}.get(seat, "\033[33m")
     reset = "\033[0m"
     dim = "\033[2m"
 
@@ -303,8 +300,30 @@ def cmd_statusline():
         body = (f"{email}  {dim}session {info.get('session','?')}%"
                 f" · weekly {info.get('weekly','?')}%{reset}")
     mark = "" if not stale else f" {dim}~{reset}"
-    print(f"{colour}● {pool.upper()}{reset}  {body}{mark}")
+    print(f"{colour}● {seat.upper()}{reset}  {body}{mark}")
     return 0
+
+
+def _seat_map():
+    p = HOME / ".kage" / "accounts" / "seats.json"
+    try:
+        data = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    seats = data.get("seats")
+    if not isinstance(seats, dict):
+        return {}
+    result = {}
+    for name, info in seats.items():
+        if not isinstance(info, dict) or "accountUuid" not in info:
+            continue
+        uuid = info["accountUuid"]
+        if not isinstance(uuid, str) or not uuid:
+            continue
+        result[uuid] = name
+    return result
 
 
 def _account_from_disk(config_dir):
@@ -316,6 +335,7 @@ def _account_from_disk(config_dir):
     except (OSError, ValueError):
         return {}
     return {
+        "uuid": oa.get("accountUuid"),
         "email": oa.get("emailAddress", "?"),
         "org": oa.get("organizationName", "?"),
         "plan": oa.get("organizationType", "?"),
@@ -349,13 +369,14 @@ def cmd_report():
     except Exception:
         pass
     pool = current_pool()
+    seat = current_seat()
     cfg = os.environ.get("CLAUDE_CONFIG_DIR") or str(HOME / ".claude") + "  (default, var unset)"
     acct = _account_from_disk(os.environ.get("CLAUDE_CONFIG_DIR"))
     cwd = os.getcwd()
     g = _git(cwd)
     now = datetime.now().astimezone()
 
-    line = (f"● {pool.upper()}  {acct.get('email','?')}  |  {acct.get('org','?')} "
+    line = (f"● {seat.upper()}  {acct.get('email','?')}  |  {acct.get('org','?')} "
             f"({acct.get('plan','?')})  |  {now:%Y-%m-%d %H:%M %Z}")
     if g["branch"]:
         line += f"  |  {Path(g['repo'] or cwd).name}@{g['branch']}"
@@ -363,7 +384,8 @@ def cmd_report():
     detail = [
         f"account:    {acct.get('email','?')}  ({acct.get('plan','?')}, role {acct.get('role','?')})",
         f"org:        {acct.get('org','?')}",
-        f"pool:       {pool.upper()}",
+        f"seat:       {seat.upper()} (measured from the account uuid)",
+        f"pool slot:  {pool.upper()} (which config dir / keychain slot)",
         f"config dir: {cfg}",
         f"cwd:        {cwd}",
         f"repo:       {g['repo'] or '(not a git repo)'}",

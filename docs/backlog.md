@@ -2494,3 +2494,75 @@ re-verified.
 `docs/awareness-brainstorm-2026-08-10.md` (source of the confabulation bug), memory's
 `project_pending_test_probe_punchlist.md` (the 2026-08-04 sweep this file's "Known bugs"
 section is drawn from).*
+
+---
+
+## Found 2026-10-16 — `claude-pool` seat truth: what four cold reviews left open
+
+Context: `docs/cycle-81-slice2-claude-pool-seat-truth.md`. The seat label now derives from the
+account uuid rather than a folder name, the forbidden token mint is gone, and the code is
+**installed** to `~/.kage/bin/claude-pool` and covered by `tests/test_claude_pool_seat.py`
+(58 tests, mutation-proven). These are the items deliberately **not** closed.
+
+### Open, in rough priority order
+
+- [ ] **`exhausted()` still conflates "cannot read" with "spent" (S2b, DoD 3).** Any transient
+  failure — a 401, a 20s timeout, a wifi blip — marks a seat exhausted, which silently spends
+  the seat the policy is trying to preserve. **And with the new fail-closed `quota()`, this is
+  now worse than before**: `cmd_run` *refuses to launch* where the old code launched, under a
+  false `BOTH POOLS EXHAUSTED` headline, with `cmd_arm()` finding no reset to wait for. A
+  quota preference has become a launch gate. Needs the three-state
+  `available`/`exhausted`/`unreadable` classifier, plus a decision: **when every pool is
+  unreadable, launch anyway or refuse?** (recommend launch-with-warning) and **what happens
+  when one is exhausted and one unreadable**, which is today's literal state and has no rule.
+
+- [ ] **`cmd_status` and `cmd_run` still label and select by `POOLS` folder name (DoD 1).**
+  Only the two display surfaces were converted. `cmd_run` is not a display bug — it is the
+  decision about which account gets billed, made by iterating `POOLS` in folder order. Today
+  that prints the inverted label, because the default folder holds uni while `POOLS[0]` is
+  named `"pro"`.
+
+- [ ] **A coupling nothing records in code.** `POOLS`' names are currently inverted in the
+  *same direction* as the folders, so the statusline's label and its numbers agree. They agree
+  **by construction** (the cache key and the config dir carry the same mapping), not by luck —
+  but renaming `POOLS` to match reality, which is the obvious fix for the item above, breaks
+  that agreement. `cmd_selfcheck`'s `assert POOLS[0][0] == "pro"` fails loudly if anyone tries,
+  which is the only thing recording it.
+
+- [ ] **The statusline can pair a live-measured seat with stale cached numbers.** `seat` is read
+  live; `email`/`session`/`weekly` come from `pool-cache.json`. A stale cache can show one
+  account's label beside another's figures. Self-corrects on the next render (>60s staleness
+  spawns a refresh), so it is a transient, not a standing state. Fix if it ever bites: compare
+  the cache's `email` against the seat's and suppress the numbers on mismatch.
+
+- [ ] **No marker exists for "this config dir has no cache entry."** With
+  `CLAUDE_CONFIG_DIR=~/.claude-pro`, `current_pool()` returns `"?"`, the cache lookup misses,
+  and the line renders `session ?% · weekly ?%` with **no** `~` staleness marker — because the
+  cache genuinely is not stale, it simply has no row. `~/.claude-pro`'s keychain slot
+  (`…-d1cbf149`) exists but is **not in `POOLS` at all.
+
+- [ ] **`cmd_selfcheck` prints a hardcoded `9/9 OK` above ten asserts (DoD 8).** It also covers
+  none of the seat path — it passed identically through all four review rounds and every fix,
+  so it is evidence of nothing. Compute the count, or delete the line.
+
+- [ ] **Two redundant guards, found by mutation testing, not by reading.** Removing
+  `quota()`'s `isinstance(limits, list)` check and `_pct()`'s `isinstance(v, dict)` guard both
+  leave the suite green, because in each case a later check or the existing `except` already
+  catches that shape. Both are deletable with no behavioural change.
+
+### Not a defect, but time-boxed
+
+- [ ] **`~/.claude-pro`'s refresh token expires 2026-10-17.** After that the Pro seat needs a
+  full `/login` rather than a folder switch. Relevant only if the dual-seat plan in
+  `docs/cycle-84-session-handover-brief.md` §3 is wanted — running uni and pro *concurrently*
+  rather than switching, since uni's org policy blocks Remote Control and workflows.
+
+### The durable lesson from this slice
+
+Four cold-review rounds, and **each one found the defect inside the previous round's fix** —
+the Cycle 59 pattern, reproduced. Round 2 found a crash; the fix for it created the same crash
+one frame deeper; round 3's fix for *that* introduced an `OverflowError`, a `nan` fail-open and
+a display regression. What stopped the cycle was not a fifth review: it was writing the tests.
+`cmd_selfcheck` passed through every round unchanged, which is exactly why it caught nothing.
+**When a review round finds a guard missing, enumerate every function on that call path rather
+than patching the one the reviewer named** — a crash class lives in a path, not in a function.

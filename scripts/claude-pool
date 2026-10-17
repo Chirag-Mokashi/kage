@@ -94,9 +94,17 @@ def _pct(q, kind):
     v = q.get(kind)
     if not v or not isinstance(v, dict):
         return 0
+    percent = v.get("percent")
+    if percent is None:
+        return 0
     try:
-        return float(v["percent"]) if v["percent"] is not None else 0
-    except (TypeError, ValueError):
+        value = float(percent)
+        if value != value:
+            return 0
+        if value.is_integer():
+            return int(value)
+        return value
+    except (TypeError, ValueError, OverflowError):
         return 0
 
 
@@ -242,6 +250,8 @@ def current_seat():
     config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
     account = _account_from_disk(config_dir)
     uuid = account.get("uuid")
+    if not isinstance(uuid, str) or not uuid:
+        return "unknown"
     seat_map = _seat_map()
     return seat_map.get(uuid, "unknown")
 

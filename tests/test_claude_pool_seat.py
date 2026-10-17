@@ -151,7 +151,6 @@ def test_current_seat_non_string_uuid_is_unknown(cp, tmp_path, monkeypatch):
     assert cp.current_seat() == "unknown"
 
 
-@pytest.mark.xfail(strict=True, reason="current_seat uses the uuid as a dict key without checking it is hashable; a list or dict accountUuid raises TypeError and tracebacks the SessionStart hook")
 @pytest.mark.parametrize("body", ['{"oauthAccount": {"accountUuid": []}}', '{"oauthAccount": {"accountUuid": {}}}'])
 def test_current_seat_unhashable_uuid_is_unknown(cp, tmp_path, monkeypatch, body):
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
@@ -206,18 +205,15 @@ def test_pct_garbage_string_is_zero(cp):
     assert cp._pct({"s": {"percent": "zz"}}, "s") == 0
 
 
-@pytest.mark.xfail(strict=True, reason="_pct subscripts v['percent'] after checking only the type, so a dict entry without a percent key raises KeyError")
 def test_pct_missing_percent_key_is_zero(cp):
     assert cp._pct({"s": {"resets_at": None}}, "s") == 0
 
 
-@pytest.mark.xfail(strict=True, reason="_pct catches only TypeError and ValueError; float() on a very large int raises OverflowError, which webapi._normalize_quota does catch")
 def test_pct_huge_int_is_zero(cp):
     huge_int = int("9" * 400)
     assert cp._pct({"s": {"percent": huge_int}}, "s") == 0
 
 
-@pytest.mark.xfail(strict=True, reason="a NaN percent returns NaN, and every comparison against it is False, so a seat with a NaN usage reading reads as available")
 def test_pct_nan_is_zero(cp):
     assert cp._pct({"s": {"percent": float("nan")}}, "s") == 0
 
@@ -282,3 +278,13 @@ def test_quota_no_token_is_an_error(cp, monkeypatch):
     result = cp.quota("slot", None)
     assert result == {"error": "no keychain entry"}
     assert cp.exhausted(result) is True
+
+
+def test_pct_returns_an_int_for_a_whole_number(cp):
+    assert isinstance(cp._pct({"s": {"percent": 48}}, "s"), int)
+    assert cp._pct({"s": {"percent": 48}}, "s") == 48
+    assert cp._pct({"s": {"percent": 99.5}}, "s") == 99.5
+
+
+def test_exhausted_treats_infinity_as_spent(cp):
+    assert cp.exhausted({"session": {"percent": float("inf")}}) is True

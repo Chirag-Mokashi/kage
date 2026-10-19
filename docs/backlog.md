@@ -12,6 +12,58 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## The todo widget has no data pipeline and never had one (found 2026-10-18)
+
+*Not a regression — a gap nobody had named. Blocks the stated goal of "the todo widget shows
+real data from Canvas, mail and calendar, split by identity."*
+
+Orbit's W1 widget and the rails cockpit's morning brief both read
+`~/.kage/state/morning/<identity>.md`. **Nothing writes it:**
+
+```
+git log -S "state/morning" -- src/     ->  empty, no commit has ever added a producer
+~/.kage/state/morning/personal.md      ->  hand-written, 5 todos, last touched 2026-09-15
+```
+
+Cycle 79/80 built the display. Cycle 85 built the PII rail. The part in the middle — the thing
+that turns a real source into todos — does not exist. Also, `~/.kage/config.json` has **no
+`arms` key at all** and `identities.json` **does not exist**, so there is currently no
+configured source to read and no axis to split on.
+
+### Source survey, measured 2026-10-18 — do not re-derive
+
+| source | state |
+|---|---|
+| **Calendar** | `~/Library/Calendars/`: **0 bundles, 0 accounts, 0 `.ics`**. `calendar_write.py` is write-only by design (Cycle 26 requested create-only access). No read command in config. **An empty source** — deferred. |
+| **Mail** | **59,643 messages, 6 accounts (5 real + 1 dead), 50 mailboxes.** Read path proven; see below. Chosen as the first source. |
+| **Canvas** | REST token not obtained. The token is a credential and belongs in the vault via `kage sensitive add`, entered locally. |
+
+### Mail read path — proven, and better than the documented one
+
+`~/Library/Mail/V10/MailData/Envelope Index` is plain SQLite and is **directly readable**: no
+Mail.app, no AppleScript, no OAuth, no TCC automation prompt. Verified with Mail.app **not
+running** — 59,641 messages, 59,544 with real subject text. A todo row (subject, date,
+mailbox) needs **no message body**, so the 59,643 `.emlx` files stay closed.
+
+**Schema trap:** `messages.subject` and `messages.mailbox` are **INTEGER foreign keys**, not
+text. Reading `messages.subject` directly yields row ids like `40318`, and a test asserting
+"a subject is present" passes on that junk. Join `subjects.ROWID` / `mailboxes.ROWID`.
+
+**Freshness:** the on-disk store only advances while Mail.app runs — 12 days stale at
+measurement. A consumer must surface its own staleness rather than imply live data.
+
+### No metadata signal currently identifies a todo
+
+| signal | count | note |
+|---|---|---|
+| `flagged` | 15 | newest is **2026-01-18**; rest run back to 2019 — flags are not used as a todo mechanism |
+| unread, 14d | 102 (93 minus list mail) | promotional/social noise dominates |
+| `is_urgent` | 4 of 59,642 | effectively unused |
+
+Agreed direction anyway: build the producer with `flagged AND recent` as v1. It yields **0 rows
+today by design** — the predicate is one line, a classifier can replace it later without
+touching the pipeline, and flagging one email becomes a five-second end-to-end acceptance test.
+
 ## README's per-file test tree has drifted on 5 files nobody noticed (found 2026-10-18)
 
 *Found during Cycle 85's release ritual. **Pre-existing** — all five were already wrong at the

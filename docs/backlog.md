@@ -12,6 +12,214 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## README's per-file test tree has drifted on 5 files nobody noticed (found 2026-10-18)
+
+*Found during Cycle 85's release ritual. **Pre-existing** — all five were already wrong at the
+commit Cycle 85 branched from, and Cycle 85 touched none of these files.*
+
+`tests/test_docs_current.py` enforces the **total** and that every test file is *named* in the
+tree, but not the per-file counts, so those rot silently:
+
+| file | README says | reality |
+|---|---|---|
+| `test_webapi.py` | 127 | **168** |
+| `test_scout.py` | 99 | 101 |
+| `test_monitor.py` | 72 | 73 |
+| `test_librarian.py` | 69 | 70 |
+| `test_seams.py` | 22 | 25 |
+
+Not fixed here deliberately: the release ritual scopes the per-file tree to "only the files
+this cycle touched," and sweeping five other cycles' bookkeeping into an unrelated release
+commit is exactly the mixing that rule exists to prevent. The real fix is to stop relying on
+anyone noticing — extend `test_docs_current.py` to assert each `├── test_*.py  N tests` line
+against its own AST count, which is the natural home for it and would have caught all five the
+day they drifted.
+
+## Cycle 85's name stage: 12 mutations survive, one guard is unreachable, no FM deadline (found 2026-10-18)
+
+*All three from the whole-cycle cold review. The feature is **default off**, so none of this is
+live today — but all of it becomes live the moment `gate_name_detection` is turned on.*
+
+**1. Twelve mutations survive, on axes nothing tests.** 26 mutations were run during the cycle
+and all were killed; a 25-mutation sweep by a fresh reviewer found 12 more that live. The ones
+that matter:
+
+| mutation | why it matters |
+|---|---|
+| `--schema` path → `/nope.json` | the whole stage silently becomes `exit-N`; **nothing fails** |
+| the detection prompt → `"Say hello."` | the prompt is the entire basis of the slice's accuracy and has **zero** coverage |
+| `gate_name_budget` ignored | the key appears once in the repo, in no test, with no type validation |
+| `[:512]` carried truncation removed | see item 3 |
+| both `answer_stream` provenance branches | neither streaming branch has a provenance test |
+| ANSI stripping removed; `names`-is-a-list check removed; `_validate_names` dedup removed | each is a real guard with no test |
+
+Two existing tests are weaker than their names claim: `test_raw_argv_pins_the_invocation`
+asserts five flag *names* appear and pins neither the schema path, the prompt, nor argument
+order; and `test_stage_status_is_optional`'s `assert isinstance(mapping, dict)` is
+**unconditionally true** — it cannot fail.
+
+**2. The rule-4 filter in `_person_patterns` is provably unreachable.** It drops a candidate
+that is a substring of an existing mapping key. Brute-forced over every substring of real
+placeholder keys (`[PERSON_1]`, `[EMAIL_12]`, `[CREDIT_DEBIT_CARD_1]`, …): **zero** survive
+`_validate_names`, because every such substring is either bracket-bearing or matches
+`[A-Z0-9_]+`. Since carried names are now re-validated too, nothing can reach it. It reads as a
+live guard and is dead code. Its test only reaches it by monkeypatching past validation, so
+killing that mutation gives no evidence about the shipped path. Decide: delete it, or keep it
+as defence-in-depth with a comment saying it is unreachable by construction.
+
+**3. The carried-name batch cap is disabled by construction.** `gate.py` calls
+`fm._validate_names(carried, max_names=len(carried) + 1)`, which makes `len(kept) > max_names`
+unsatisfiable. The real limit is the separate `[:512]`, which has no test and silently drops
+carried names 513+ under status `ok`. The cycle doc's "F4/F7 fixed" row is corrected to
+"partly".
+
+**4. No request-level deadline on the FM calls.** `_person_patterns` never forwards a timeout
+(30s default per call) and there is no `gate_name_timeout` to match `gate_name_budget`.
+`_finish_buffered` makes `2 + len(history)` calls, so a 10-turn conversation is ~12 spawns —
+a ~6 minute worst case on a path with no ceiling. Cycle 66's `agent_request_timeout` covers
+`/v1/agent` only. Measured healthy cost is ~1.0s/call, so this bites only when `fm` wedges,
+which is the state a deadline exists for.
+
+**5. Minor:** the word-boundary rule is all-or-nothing, so a name with one non-alphanumeric end
+loses the boundary at *both* ends — `["Iyer Jr."]` against `"SandIyer Jr. and"` masks mid-word.
+Not a leak (`restore()` round-trips) but it corrupts the prompt the model reads. A per-end
+conditional fixes it and passes the suite unchanged, which is itself the problem: nothing pins
+the current form. Also, `two_pass_gate`'s docstring still documents exactly two passes and
+never mentions Pass 3.
+
+## `runtime.config.data` is dereferenced as a dict at ~40 sites and can return a non-dict (found 2026-10-18)
+
+*Found while fixing Cycle 85 S2's F3. **Pre-existing and repo-wide** — S2 did not introduce it,
+it merely added the 41st site and was forced to guard itself locally.*
+
+`Config.data` (`config.py:25-30`) catches `OSError`/`ValueError` and returns `{}`. But a
+`config.json` holding `[]`, `null`, `3` or a bare quoted string is **valid JSON** — it parses,
+returns a non-dict, and every `.get(...)` on it raises `AttributeError`. Measured: 16 direct
+`config.data.get(` sites plus 24 that bind `cfg = runtime.config.data` and then `.get` it.
+
+```
+config.json = "[]"   ->  AttributeError: 'list' object has no attribute 'get'
+```
+
+**The one-line fix at the source is not obviously correct, which is why this is a decision and
+not a chore.** Making `Config.data` return `{}` for a non-dict would fix all ~40 sites at once —
+but it converts a loud crash into *silent empty-config behaviour*, which is worse almost
+everywhere: a user whose config is a JSON array would silently get every default instead of an
+error naming the problem. The gate is the exception, because D2 requires it to fail open, which
+is why `gate.py` carries its own `isinstance` guard rather than waiting for this.
+
+Options, none chosen: (a) normalize in `Config.data` and accept silent defaults; (b) validate
+loudly once at startup and in `kage doctor`, leaving `data` as-is; (c) leave it, and guard only
+at sites that must not crash. **(b) is the likely answer** — it keeps the loud failure while
+giving it one honest place to be reported — but it needs its own slice.
+
+## Pass 3 partial-masks overlapping (non-nested) names, under status `ok` (found 2026-10-18)
+
+*Cycle 85 S2 cold review, finding F5. Reachable only when `gate_name_detection` is on, which
+is **default off** today.*
+
+`_person_patterns` sorts candidates longest-first, which is a correct topological order for
+**containment** (`"Iyer"` inside `"Meenakshi Iyer"`) and only for containment. Two candidates
+that *overlap* without nesting still partial-mask:
+
+```
+FM returns ["Maria Lopez", "Anna Maria"];  text = "Anna Maria Lopez called"
+  ->  'Anna [PERSON_1] called'   {'[PERSON_1]': 'Maria Lopez'}   status 'ok'
+```
+
+Same shape as the F1 defect S2 fixed, and the same consequence: part of a person's name
+reaches the cloud while provenance reports a successful mask. **Sorting cannot fix this
+class** — it needs either a single alternation compiled in one pass, or an interval merge over
+the match spans before substitution. Lower reachability than F1 (requires FM to emit two
+genuinely overlapping spans in one response), which is the only reason it was not fixed in S2.
+
+## Pass 3 may miss names when text and detector disagree on Unicode normalisation (found 2026-10-18)
+
+*Cycle 85 S2 cold review, finding F8. **Unmeasured** — flagged as a measurement gap, not a
+proven defect.*
+
+A name returned in NFC will not match text stored as NFD (`"José Álvarez"`), and the stage
+reports `ok`. `guard.neutralize` NFKC-normalizes its input; `gate.two_pass_gate` does not.
+This matters most on `pii._gate_text`, the Monitor AX daemon path, because macOS AX and
+filesystem text are frequently NFD. **What is not known:** whether `fm` emits NFC, NFD, or
+passes through whatever it was given. Measure that before deciding whether to normalize, and
+note that normalizing the *text* would change what the gate returns to every caller, so the
+likely fix is normalizing only the comparison, not the payload.
+
+## `privacy review` [v]ault is one keystroke to an irreversible silent pattern (found 2026-10-17)
+
+**Confirmed 2026-10-17** by reading `gate.vault_queue_entry()` (`src/kage/gate.py:202`):
+
+```python
+add_pattern(label, re.escape(entry["value"]))
+```
+
+Pressing **[v]** in `kage privacy review` writes that value into the **vault**, which Pass 1
+applies **silently** — label never leaks, output is `[REDACTED_N]`, no queue entry, no
+explanation anywhere. And `re.escape` adds **no word boundary**.
+
+So vaulting the value `Rose` once makes every future `Rosemary`, in every gated text, render
+as `[REDACTED_1]mary` **forever**, with nothing in the system able to say why. The reviewer
+sees one keystroke; the consequence is permanent, global and invisible.
+
+**Fix, which needs no biometric and works over SSH:** a typed confirmation that **shows the
+exact pattern about to be added** before writing it. Optionally anchor short values with word
+boundaries, though that is a behaviour change to think about separately.
+
+**Why it is not in Cycle 85:** that cycle chose (D3) never to queue `PERSON` hits, so names
+cannot reach this path from the name stage. The defect is **pre-existing and applies to every
+other PII type already queued** — it is not created by Cycle 85 and should not be bundled into
+it. See `docs/action-presence-classification.md` §8, which found it while classifying actions
+by whether they need a human present.
+
+---
+
+## Touch ID is available and unused — record of where it would and would not help (found 2026-10-17)
+
+**Not a defect — a capability note, so it is not re-researched from scratch.** Touch ID is
+enrolled on this Mac and UV-capable, but measured ceilings rule it out for most of kage:
+a launchd daemon can never use it (`-1004`), over SSH it raises a sheet on the physical screen
+with **no timeout** and hangs indefinitely, and a persistent Secure Enclave key cannot be
+stored (`-34018`). Full mechanics in the `reference_touchid_local_auth_ceiling` memory note.
+
+**Where it would genuinely fit, if ever:** presence-at-the-moment-of-consequence for the three
+actions classified UV-worthy in `docs/action-presence-classification.md` §7 — `privacy review`
+[v]ault, `allow add`, `identity set-class`. All interactive, none in a daemon.
+
+**Why it is not scheduled:** the marginal gain is narrow (someone with shell access to an
+already-unlocked Mac), and the real weak joint is *who is allowed to ask* — an ad-hoc-signed
+interpreter can be invoked by any local process. Closing that needs caller-code pinning or a
+root-owned execute-only binary. Revisit only if a threat appears that this actually closes.
+
+---
+
+## No notification pipeline — a degraded state waits to be noticed (found 2026-10-17)
+
+**Confirmed 2026-10-17**, while settling Cycle 85's D2. kage can *record* that something
+degraded — `audit.jsonl`, a provenance field, a `kage doctor` row — but it has no way to
+**tell Chirag** without him going and looking. Every indicator is pull, none is push.
+
+This surfaced because Cycle 85's FM name stage is deliberately **fail-open**: when `fm` is
+unavailable the gate proceeds with Pass 1+2 and names go unmasked that one time. That is the
+right availability trade (the licence is versioned — `fm license --status` reports
+*"FM1 version 1.1"* — so an OS bump needs interactive acceptance, and fail-closed would take
+the whole broker offline until Chirag is at the keyboard). But it means a privacy-relevant
+degradation can persist silently until someone happens to run `kage doctor`.
+
+The same gap applies to every existing fail-open path: `arm_reaches_network` (above),
+`_scout_triage`, the Scout deposit warnings, a dead SearXNG reporting `reachable: yes`.
+
+**Not scoped.** Candidate surfaces already exist and are unevaluated against each other: the
+cockpit (pull, already there), `ntfy`/Telegram to the Pixel (Cycle 69/70 already proved SSH
+reach), a Claude Code mod toast, macOS `osascript display notification`, or the morning brief
+— which has no producer today, so it would need one first.
+
+**Why it is deferred rather than folded into Cycle 85:** routing is a different mechanism from
+detecting, it needs its own decision about which surfaces and how noisy, and Cycle 85 is
+deliberately one slice. Indicators ship there; delivery is this item.
+
+---
+
 ## `arm_reaches_network` is fail-OPEN for any arm absent from config (found 2026-09-28)
 
 **Confirmed live 2026-09-28**, while cold-reviewing `cycle-80`. `~/.kage/config.json` has **no

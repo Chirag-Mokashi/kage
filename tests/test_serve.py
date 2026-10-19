@@ -26,7 +26,7 @@ def live_server(monkeypatch):
             "question": question, "history": history,
             "identity": identity, "project": project, "destination": destination,
         })
-        return {"answer": "FAKE ANSWER", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False, "client_device": client_device}
+        return {"answer": "FAKE ANSWER", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False, "name_detection": "not-gated", "client_device": client_device}
 
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 
@@ -705,7 +705,7 @@ def test_serve_chat_completions_model_auto_overrides_destination(live_server, mo
 def test_serve_chat_completions_masked_turn_never_persists_egress_diff(live_server, monkeypatch):
     base_url, calls = live_server
     async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context="", client_device=""):
-        return {"answer": "the answer", "sources": ["note1"], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 1, "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "realsecret@example.test"}], "screen_context_used": False, "client_device": client_device}
+        return {"answer": "the answer", "sources": ["note1"], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 1, "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "realsecret@example.test"}], "screen_context_used": False, "name_detection": "not-gated", "client_device": client_device}
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
     import kage.session as _session_mod
     captured_record_args = {}
@@ -1199,3 +1199,14 @@ def test_serve_index_unknown_layout_falls_back_to_cockpit_html(live_server, monk
     assert response.getcode() == 200
     assert "RAILS PAGE" in body
     assert "ORBIT PAGE" not in body
+
+
+def test_serve_chat_completions_carries_the_name_detection_field(live_server):
+    base_url, calls = live_server
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "hello"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp["kage_provenance"]["name_detection"] == "not-gated"

@@ -26,6 +26,73 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.73.0] — 2026-10-18
+
+**Cycle 85 — an FM name stage in the two-pass gate.** The privacy gate could never find a
+person's name. Its 33 `_PII_PATTERNS` all match *structured* values — identity documents,
+phone formats, cards, credentials — and no regex finds a name, so "Dr. Meenakshi Iyer asked
+about the deadline" reached a cloud provider with the address masked and the person not. This
+cycle adds a third pass that can, using Apple's on-device `fm` CLI, and ships it **off by
+default** behind a new `gate_name_detection` key.
+
+Every flag in the locked invocation (`fm respond -g --no-stream -m system --schema`) is
+load-bearing. Greedy sampling makes the detector deterministic by construction rather than by
+hope — it was measured disagreeing with itself 1-in-198 under default sampling. The prompt's
+explicit "organisations, products, places and course codes are NOT person names" is mandatory,
+not polish: the generated schema marks the array required, so without it the model returns the
+nearest proper noun rather than nothing. A side-by-side re-run of the same 66-case corpus
+through the old and new invocations (396 live calls) is what settled the design — the shipped
+one misses 0 of 61 names and over-flags 2, the old one misses 2 and over-flags 0, and for a
+*privacy* gate the first trade is the right one.
+
+**FM's return value is treated as untrusted input**, which was the correction the pitch's own
+cold review most needed. Three defects were reproduced live before the design changed: a
+surname masking ahead of the full name, leaving the given name in cleartext while the mapping
+reported success; an empty string compiling to a regex that matches at every position; and a
+returned token lifted from inside an existing placeholder, producing a permanently unresolvable
+`[PERSON_1]`. Names are now shape-validated, capped, and sorted longest-first before any one
+becomes a pattern, and the pattern is word-boundary wrapped **only when both ends are
+alphanumeric** — the all-or-nothing form was measured making `"Iyer Jr."` structurally
+unmatchable, which let a shorter nested name partial-mask it.
+
+Two decisions are worth recording. A detected PERSON is **never queued and never
+allowlistable** (D3) — not on a privacy argument but on asymmetric reversibility: adding the
+queue entry later is one line, while un-writing months of an accumulated contact graph is
+impossible. And the stage **fails open** (D2), because `fm`'s licence is versioned and an OS
+bump needs fresh interactive acceptance; fail-closed would hard-block every gated dispatch in
+kage until someone was at the keyboard. Degradation is therefore announced rather than
+inferred: a `gate_name_stage_unavailable` audit record covering all 22 call sites (the only
+indicator at the 19 with no provenance surface), a `name_detection` provenance field at all 4
+provenance sites, and a `kage doctor` row shown only when the flag is on.
+
+**Four cold reviews, and the two whole-cycle ones found that every HIGH defect was a design
+error rather than generated code.** Three shared one root cause: `None` meant both "ran and
+found nothing" and "did not run", so a batch over the name cap and an empty input each
+reported `ok` while masking nothing and writing no audit record — firing on exactly the
+large, name-dense inputs the cycle names as its coverage gap. A fourth had a *returned* error
+preserve carry-forward while a *raise* dropped it, un-masking a name the gate had masked on an
+earlier turn. A fifth found `fm_names_schema.json` untracked by git, which would have left the
+stage permanently broken on a fresh clone with no test noticing.
+
+The reviews also falsified **eleven factual claims in the cycle's own pitch**, all corrected in
+place: a "re-grepped every provenance-emitting dict" assertion written after grepping a single
+file (which is how the `serve.py` provenance dict was missed — both reviews caught it
+independently), a claim that `Config.data` returns `{}` under every failure (a valid-JSON
+non-object parses fine and returns a non-dict, which made the gate *raise* with the flag off),
+a context-ceiling measurement whose artifact no longer exists and which did not reproduce, and
+eight smaller count and line-number errors. Flag-off behaviour was then *measured* rather than
+asserted: a 600-document differential against the previous code across three config states,
+**0 divergences** in both the returned tuple and the queue rows written.
+
+26 mutations are killed, each tied to a test. The whole-cycle review found 12 more that
+survive — including the detection prompt itself and the `--schema` path, both with no coverage
+— and those, an unreachable rule-4 guard, a carried-name cap disabled by construction, and the
+absence of a request-level FM deadline are all recorded in `docs/backlog.md` rather than
+quietly shipped. One Definition-of-Done item is left unticked: there is no gate-level test that
+over-budget text skips the stage and emits the audit record.
+
+1759 tests across 45 test files. See `docs/cycle-85-fm-name-stage-in-the-gate.md`.
+
 ## [0.72.0] — 2026-10-10
 
 **Partial-status release, the same pattern as `0.60.0`/`0.61.0`/`0.69.0`/`0.71.0`:**

@@ -91,6 +91,14 @@ def doctor() -> None:
     free_gb = shutil.disk_usage(runtime.config.home if runtime.config.home.exists() else Path.home()).free / 1e9
     checks.append((free_gb >= 1.0, f"disk space ({free_gb:.1f} GB free)", "low disk — free up space"))
 
+    # Only checked when the stage is switched on: most machines have no FM licence and this
+    # would read as a failure on a feature they are not using.
+    _name_cfg = runtime.config.data
+    if isinstance(_name_cfg, dict) and _name_cfg.get("gate_name_detection", False):
+        from kage import fm as _fm
+        fm_ok, fm_detail = _fm.license_status()
+        checks.append((fm_ok, f"FM name detection licence ({fm_detail})", "run: fm license   -- the name stage is ON and will fail open without it"))
+
     typer.echo("\nkage doctor — checking your setup\n")
     all_ok = True
     for ok, label, fix in checks:

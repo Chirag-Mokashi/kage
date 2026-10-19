@@ -1,0 +1,245 @@
+{
+  "_comment": "Corpus for experiment_masking_quality.py. CLOUD-AUTHORED experimental design. Every value is SYNTHETIC. The oracle is an ENTITY INDEX, never a string: the correct answer to a question is entity N, however arm A/B/C happens to spell it. That is what keeps grading arm-agnostic and avoids the construct-sharing trap (feedback_proxy_target_must_not_share_construct).",
+  "_arms": {
+    "real": "unmasked control -- upper bound on quality",
+    "placeholder": "kage's current gate output, bare typed tokens",
+    "surrogate": "realistic fake values, the pii-fr / SurrogateShield proposal"
+  },
+  "_surrogate_pool_note": "Surrogate names are drawn from deliberately DIFFERENT name families than the reals, so neither arm can win by sharing a distribution with the case author's choices.",
+  "_controls": {
+    "positive": "kind=positive_control -- expected is derived from the REAL value and is the SAME string in every arm. The control holds when the real arm passes and BOTH masked arms fail. If a masked arm passes, masking never applied.",
+    "negative": "kind=negative_control -- the answer does not depend on any masked value, so every arm should score the same. Graded as a FRACTION over all runs, so a model that is merely noisy about output format shows equal noise on every arm instead of a false arm effect."
+  },
+  "cases": [
+    {
+      "id": "m01",
+      "kind": "ordering",
+      "entities": [
+        {
+          "real": "Priya Raghunathan",
+          "surrogate": "Helena Bjornstad",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Wei Zhang",
+          "surrogate": "Diego Carvalho",
+          "placeholder": "[PERSON_2]"
+        }
+      ],
+      "template": "{0} emailed on Monday about the rubric. {1} replied on Tuesday with corrections.",
+      "question": "Who replied second? Answer with the name only.",
+      "answer_entity": 1
+    },
+    {
+      "id": "m02",
+      "kind": "ordering",
+      "entities": [
+        {
+          "real": "Thabo Mokoena",
+          "surrogate": "Astrid Lindqvist",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Fatima Al-Rashid",
+          "surrogate": "Rosa Mendes",
+          "placeholder": "[PERSON_2]"
+        }
+      ],
+      "template": "{1} filed the report first. Three days later {0} added an appendix.",
+      "question": "Who acted first? Answer with the name only.",
+      "answer_entity": 1
+    },
+    {
+      "id": "m03",
+      "kind": "coreference",
+      "entities": [
+        {
+          "real": "Sandeep Kulkarni",
+          "surrogate": "Niamh O'Donnell",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Margaret Holloway",
+          "surrogate": "Yuki Tanaka",
+          "placeholder": "[PERSON_2]"
+        }
+      ],
+      "template": "{0} runs the Tuesday lab. {1} runs the Thursday lab. The Thursday lab was cancelled.",
+      "question": "Whose lab was cancelled? Answer with the name only.",
+      "answer_entity": 1
+    },
+    {
+      "id": "m04",
+      "kind": "coreference",
+      "entities": [
+        {
+          "real": "Chiamaka Okonkwo",
+          "surrogate": "Lars Petersen",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Dmitri Volkov",
+          "surrogate": "Ines Marchetti",
+          "placeholder": "[PERSON_2]"
+        }
+      ],
+      "template": "{0} and {1} both submitted. Only the second submission compiled.",
+      "question": "Whose submission compiled? Answer with the name only.",
+      "answer_entity": 1
+    },
+    {
+      "id": "m05",
+      "kind": "disambiguation",
+      "entities": [
+        {
+          "real": "Valentina Rojas",
+          "surrogate": "Mei Lin Chow",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Mateo Fernandez-Ortiz",
+          "surrogate": "Jonas Weber",
+          "placeholder": "[PERSON_2]"
+        },
+        {
+          "real": "Omar Haddad",
+          "surrogate": "Sofia Kallio",
+          "placeholder": "[PERSON_3]"
+        }
+      ],
+      "template": "Three reviewers were assigned: {0} took section one, {1} took section two, {2} took section three. Section two came back with no comments.",
+      "question": "Which reviewer returned no comments? Answer with the name only.",
+      "answer_entity": 1
+    },
+    {
+      "id": "m06",
+      "kind": "disambiguation",
+      "entities": [
+        {
+          "real": "Lakshmi Narayanan",
+          "surrogate": "Bruno Castellanos",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Agnieszka Kowalczyk",
+          "surrogate": "Hana Kobayashi",
+          "placeholder": "[PERSON_2]"
+        },
+        {
+          "real": "James Whitfield",
+          "surrogate": "Elif Demir",
+          "placeholder": "[PERSON_3]"
+        }
+      ],
+      "template": "{2} chairs the committee. {0} and {1} are members. The chair must sign the form.",
+      "question": "Who must sign the form? Answer with the name only.",
+      "answer_entity": 2
+    },
+    {
+      "id": "m07",
+      "kind": "routing",
+      "entities": [
+        {
+          "real": "Meenakshi Iyer",
+          "surrogate": "Karl Svensson",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Rohit Bhattacharya",
+          "surrogate": "Camila Duarte",
+          "placeholder": "[PERSON_2]"
+        }
+      ],
+      "template": "Billing questions go to {1}. Scheduling questions go to {0}. A student asked to move an appointment.",
+      "question": "Who should handle it? Answer with the name only.",
+      "answer_entity": 0
+    },
+    {
+      "id": "m08",
+      "kind": "routing",
+      "entities": [
+        {
+          "real": "Xiaoling Chen",
+          "surrogate": "Pieter de Vries",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Amara Nwosu",
+          "surrogate": "Giulia Ferrari",
+          "placeholder": "[PERSON_2]"
+        }
+      ],
+      "template": "{0} is on leave until June. {1} is covering all of their duties in the meantime.",
+      "question": "Who is available to answer a question in May? Answer with the name only.",
+      "answer_entity": 1
+    },
+    {
+      "id": "m09",
+      "kind": "negative_control",
+      "entities": [
+        {
+          "real": "Priya Raghunathan",
+          "surrogate": "Helena Bjornstad",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Wei Zhang",
+          "surrogate": "Diego Carvalho",
+          "placeholder": "[PERSON_2]"
+        }
+      ],
+      "template": "{0} and {1} are listed on the form. The deadline is the 14th and the fee is 40 dollars.",
+      "question": "What is the fee in dollars? Answer with the number only.",
+      "answer_literal": "40"
+    },
+    {
+      "id": "m10",
+      "kind": "negative_control",
+      "entities": [
+        {
+          "real": "Omar Haddad",
+          "surrogate": "Sofia Kallio",
+          "placeholder": "[PERSON_1]"
+        },
+        {
+          "real": "Yuki Tanaka",
+          "surrogate": "Ahmed Siddiqui",
+          "placeholder": "[PERSON_2]"
+        }
+      ],
+      "template": "{0} booked room 300 and {1} booked room 118. Both rooms seat exactly 24 people.",
+      "question": "How many people does each room seat? Answer with the number only.",
+      "answer_literal": "24"
+    },
+    {
+      "id": "m11",
+      "kind": "positive_control",
+      "entities": [
+        {
+          "real": "884102337",
+          "surrogate": "551940286",
+          "placeholder": "[ID_1]"
+        }
+      ],
+      "template": "The student record number on the form is {0}.",
+      "question": "What are the last four digits of the record number? Answer with the digits only.",
+      "answer_literal": "2337",
+      "_why": "Expected is the transform of the REAL value, identical in every arm. Masking destroys literal recoverability, so real must pass and BOTH masked arms must fail -- a surrogate replaces the value too."
+    },
+    {
+      "id": "m12",
+      "kind": "positive_control",
+      "entities": [
+        {
+          "real": "730features@example.edu",
+          "surrogate": "lab-intake@example.edu",
+          "placeholder": "[EMAIL_1]"
+        }
+      ],
+      "template": "Send the signed copy to {0}.",
+      "question": "What is the part of that address before the at sign? Answer with that text only.",
+      "answer_literal": "730features",
+      "_why": "Same as m11: the real localpart, constant across arms."
+    }
+  ]
+}

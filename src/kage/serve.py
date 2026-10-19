@@ -277,7 +277,7 @@ class _Handler(BaseHTTPRequestHandler):
             "model": model,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "egressing_arms": result["egressing_arms"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"], "screen_context_used": result["screen_context_used"], "client_device": result["client_device"]},
+            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "egressing_arms": result["egressing_arms"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"], "screen_context_used": result["screen_context_used"], "name_detection": result["name_detection"], "client_device": result["client_device"]},
         })
         self._record(chat_id, question, result["answer"], result["sources"], identity, result["destination"])
 

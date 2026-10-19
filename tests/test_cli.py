@@ -7824,7 +7824,7 @@ def test_serve_chat_completions_threads_declared_identity(monkeypatch):
 
     async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context="", client_device=""):
         calls.append({"identity": identity})
-        return {"answer": "OK", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False, "client_device": client_device}
+        return {"answer": "OK", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False, "name_detection": "not-gated", "client_device": client_device}
 
     monkeypatch.setattr(_serve.engine, "answer_once", fake_answer_once)
     _serve._Handler.cfg = {}
@@ -8168,3 +8168,16 @@ def test_save_keeps_correction_note_when_active_model_lookup_raises(monkeypatch,
     text = note_path.read_text()
     assert "a correction note that must survive" in text
     assert "cloud_model" not in text
+
+
+def test_doctor_hides_the_fm_licence_row_when_name_detection_is_off(home):
+    r = run(["doctor"], home)
+    assert "FM name detection" not in r.stdout
+
+
+def test_doctor_shows_the_fm_licence_row_when_name_detection_is_on(home):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    r = run(["doctor"], home)
+    # presence only, never the verdict: CI runs on Linux where fm does not exist, so the row
+    # correctly reads as a failure there and asserting returncode would be machine-dependent
+    assert "FM name detection licence" in r.stdout

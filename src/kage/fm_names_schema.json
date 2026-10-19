@@ -1,0 +1,20 @@
+{
+  "additionalProperties" : false,
+  "type" : "object",
+  "x-order" : [
+    "names"
+  ],
+  "required" : [
+    "names"
+  ],
+  "title" : "NameList",
+  "properties" : {
+    "names" : {
+      "type" : "array",
+      "items" : {
+        "type" : "string"
+      },
+      "description" : "every person name appearing in the text"
+    }
+  }
+}

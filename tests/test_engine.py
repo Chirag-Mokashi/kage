@@ -351,3 +351,12 @@ def test_answer_once_local_non_network_arm_still_zero_masked(monkeypatch):
     result = asyncio.run(engine.answer_once("test question", [], "personal", None, {}, "ollama"))
     assert result["masked_count"] == 0
     assert result["egress_diff"] == []
+
+
+def test_a_local_turn_reports_the_name_stage_as_not_gated(monkeypatch):
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli, "_detect_arms", lambda *a, **kw: [])
+    monkeypatch.setattr(answer, "_answer", lambda *a, **kw: ["ANSWER"])
+    # a local turn never calls two_pass_gate at all, so "off" would be a different claim
+    result = asyncio.run(engine.answer_once("q", [], "personal", None, {}, "ollama"))
+    assert result["name_detection"] == "not-gated"

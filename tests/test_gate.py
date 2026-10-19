@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 import pytest
-from kage import runtime, gate
+from kage import fm, gate, runtime
 from kage.config import Config
 
 @pytest.fixture
@@ -171,3 +171,184 @@ def test_vault_and_skip_concurrent_different_ids_both_persist(home, monkeypatch)
     skip_entry = next((e for e in queue if e["id"] == "skip-id"), None)
     assert vault_entry["status"] == "vaulted"
     assert skip_entry["status"] == "skipped"
+
+
+def test_name_stage_is_off_when_the_flag_is_absent(home, monkeypatch):
+    calls = []
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (calls.append(text), (["Meenakshi Iyer"], None))[1])
+    status = {}
+    masked, mapping = gate.two_pass_gate("Meenakshi Iyer wrote in", source="t", stage_status=status)
+    assert calls == []
+    assert status["name_detection"] == "off"
+    assert masked == "Meenakshi Iyer wrote in"
+
+
+def test_longer_name_is_masked_before_a_shorter_one_inside_it(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    calls = []
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (calls.append(text), (["Iyer", "Meenakshi Iyer"], None))[1])
+    status = {}
+    masked, mapping = gate.two_pass_gate("Meenakshi Iyer met Iyer", source="t", stage_status=status)
+    assert calls == ["Meenakshi Iyer met Iyer"]
+    assert mapping["[PERSON_1]"] == "Meenakshi Iyer"
+    assert "Meenakshi" not in masked
+    # the ordering defect: a surname masking first leaves the given name in cleartext
+
+
+def test_a_person_is_never_written_to_the_privacy_queue(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    calls = []
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (calls.append(text), (["Meenakshi Iyer"], None))[1])
+    status = {}
+    masked, mapping = gate.two_pass_gate("Meenakshi Iyer wrote in", source="t", stage_status=status)
+    assert calls == ["Meenakshi Iyer wrote in"]
+    assert "[PERSON_1]" in masked
+    queue = gate.load_queue()
+    assert not any(entry.get("type") == "PERSON" for entry in queue)
+
+
+def test_a_raising_name_stage_degrades_instead_of_blocking(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    def fm_names(text, budget=20000, timeout=30.0):
+        raise RuntimeError("fm exploded")
+    monkeypatch.setattr(fm, "fm_names", fm_names)
+    status = {}
+    masked, mapping = gate.two_pass_gate("Meenakshi Iyer at m.iyer@example.test", source="t", stage_status=status)
+    assert status["name_detection"] == "error-RuntimeError"
+    assert "[EMAIL_1]" in masked
+
+
+def test_a_name_found_earlier_is_still_masked_when_the_detector_fails(home, monkeypatch):
+    # carry-forward is what bounds the miss rate exactly when the detector is unavailable
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: ([], "timeout"))
+    status = {}
+    masked, mapping = gate.two_pass_gate("Wei Zhang sent it", source="t", existing_mapping={"[PERSON_1]": "Wei Zhang"}, stage_status=status)
+    assert status["name_detection"] == "timeout"
+    assert "[PERSON_1]" in masked
+    assert "Wei" not in masked
+
+
+def test_stage_status_is_optional(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (["Meenakshi Iyer"], None))
+    masked, mapping = gate.two_pass_gate("Meenakshi Iyer wrote in", source="t")
+    assert "[PERSON_1]" in masked
+    assert isinstance(mapping, dict)
+
+
+def test_a_candidate_matching_an_existing_placeholder_is_dropped(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (["EMAIL_1"], None))
+    masked, mapping = gate.two_pass_gate("write to m.iyer@example.test today", source="t")
+    assert "[EMAIL_1]" in masked
+    assert not any(key.startswith("[PERSON_") for key in mapping.keys())
+
+
+def test_add_allow_refuses_a_person(home, monkeypatch):
+    with pytest.raises(ValueError):
+        gate.add_allow("PERSON", "Meenakshi Iyer")
+    assert gate.allowlist_values() == set()
+
+
+def test_add_allow_still_accepts_an_ordinary_label(home, monkeypatch):
+    gate.add_allow("PUBLIC", "octocat@github.test")
+    assert "octocat@github.test" in gate.allowlist_values()
+
+
+def test_a_name_on_the_allowlist_under_another_label_is_still_masked(home, monkeypatch):
+    gate.add_allow("PUBLIC", "Meenakshi Iyer")
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (["Meenakshi Iyer"], None))
+    masked, mapping = gate.two_pass_gate("Meenakshi Iyer wrote in", source="t")
+    assert "[PERSON_1]" in masked
+    assert "Meenakshi" not in masked
+
+
+def test_a_name_whose_edge_is_not_a_word_character_is_still_masked(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (["Iyer Jr.", "Iyer"], None))
+    masked, mapping = gate.two_pass_gate("Iyer Jr. signed the form", source="t")
+    assert mapping["[PERSON_1]"] == "Iyer Jr."
+    # a trailing \b after "Jr." can never match, which would let the shorter "Iyer" partial-mask it
+    assert masked == "[PERSON_1] signed the form"
+
+
+def test_a_config_file_holding_a_non_object_does_not_raise(home, monkeypatch):
+    (home / "config.json").write_text("[]")
+    status = {}
+    masked, mapping = gate.two_pass_gate("write to m.iyer@example.test", source="t", stage_status=status)
+    assert status["name_detection"] == "off"
+    assert "[EMAIL_1]" in masked
+
+
+def test_a_carried_value_that_is_too_short_is_dropped(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: ([], "timeout"))
+    masked, mapping = gate.two_pass_gate("a cat sat on a mat", source="t", existing_mapping={"[PERSON_1]": "a"})
+    assert masked == "a cat sat on a mat"
+
+
+def test_a_short_name_does_not_mask_a_longer_word_containing_it(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (["Ann"], None))
+    masked, mapping = gate.two_pass_gate("Announcement: Ann wrote in", source="t")
+    # without a word boundary, re.escape("Ann") also masks the "Ann" inside "Announcement"
+    assert masked == "Announcement: [PERSON_1] wrote in"
+    assert mapping["[PERSON_1]"] == "Ann"
+
+
+def test_a_degraded_name_stage_writes_an_audit_record(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: ([], "timeout"))
+    masked, mapping = gate.two_pass_gate("Wei Zhang wrote in", source="chat")
+    lines = runtime.config.audit_path.read_text().splitlines() if runtime.config.audit_path.exists() else []
+    types = [json.loads(line)["type"] for line in lines]
+    assert "gate_name_stage_unavailable" in types
+    record = json.loads(lines[0])
+    assert record["status"] == "timeout"
+    assert record["source"] == "chat"
+
+
+def test_a_healthy_name_stage_writes_no_audit_record(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: (["Wei Zhang"], None))
+    masked, mapping = gate.two_pass_gate("Wei Zhang wrote in", source="chat")
+    lines = runtime.config.audit_path.read_text().splitlines() if runtime.config.audit_path.exists() else []
+    types = [json.loads(line)["type"] for line in lines]
+    assert "gate_name_stage_unavailable" not in types
+
+
+def test_the_name_stage_being_off_writes_no_audit_record(home, monkeypatch):
+    monkeypatch.setattr(fm, "fm_names", lambda text, budget=20000, timeout=30.0: ([], "timeout"))
+    masked, mapping = gate.two_pass_gate("Wei Zhang wrote in", source="chat")
+    lines = runtime.config.audit_path.read_text().splitlines() if runtime.config.audit_path.exists() else []
+    types = [json.loads(line)["type"] for line in lines]
+    assert "gate_name_stage_unavailable" not in types
+
+
+def test_an_empty_later_call_does_not_erase_an_earlier_failure(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    def flaky(text, budget=20000, timeout=30.0):
+        if text:
+            return ([], "timeout")
+        else:
+            return ([], "not-run")
+    monkeypatch.setattr(fm, "fm_names", flaky)
+    status = {}
+    gate.two_pass_gate("Wei Zhang sent it", source="chat", stage_status=status)
+    gate.two_pass_gate("", source="chat", stage_status=status)
+    # the three real gate calls share one dict and the last is `context`, empty on most turns
+    assert status["name_detection"] == "timeout"
+
+
+def test_carry_forward_survives_a_raising_detector(home, monkeypatch):
+    (home / "config.json").write_text(json.dumps({"gate_name_detection": True}))
+    def boom(text, budget=20000, timeout=30.0):
+        raise RuntimeError("fm exploded")
+    monkeypatch.setattr(fm, "fm_names", boom)
+    status = {}
+    masked, mapping = gate.two_pass_gate("Wei Zhang sent it", source="chat", existing_mapping={"[PERSON_1]": "Wei Zhang"}, stage_status=status)
+    # a soft error keeps carry-forward; a raise must not silently un-mask an earlier name
+    assert masked == "[PERSON_1] sent it"
+    assert status["name_detection"] == "error-RuntimeError"

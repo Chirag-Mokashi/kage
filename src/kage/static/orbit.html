@@ -1049,7 +1049,7 @@
       ghost.classList.add("ghost");
       var xb=ghost.querySelector(".x"); if(xb) xb.remove();
       document.body.appendChild(ghost);
-      var gw=CAT[kind].w, ghh=ghost.offsetHeight;
+      var gw=CAT[kind].width, ghh=ghost.offsetHeight;
       var others=rects(null);
       var cHeld=null;
       /* the ghost is pulled toward the slot by the same spring, so the magnetic grab is

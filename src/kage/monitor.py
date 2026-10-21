@@ -24,6 +24,7 @@ from kage import privacy as _privacy
 from kage import runtime
 from kage.arms import _INTERNAL_ARMS, _SHELL_INTERPRETERS, _call_internal_arm
 from kage.cloud import DEFAULT_PROVIDERS
+from kage.http import _usable_token
 from kage.pii import _gate_text
 
 # ── DB helpers ────────────────────────────────────────────────────────────────
@@ -533,6 +534,8 @@ def _litellm_target(provider: str, cfg: dict) -> tuple[str, str | None, str | No
     ptype = pcfg.get("type", "openai-compat")
     model = f"{_LITELLM_PREFIX.get(ptype, 'openai')}/{pcfg['model']}"
     api_key = os.environ.get(pcfg["api_key_env"]) or None
+    if api_key is not None and _usable_token(api_key) is None:
+        raise ValueError(f"{pcfg['api_key_env']} is not a usable header value")
     if ptype == "openai-compat":
         api_base = pcfg["base_url"] + pcfg.get("chat_path", "/chat/completions").removesuffix("/chat/completions")
     else:

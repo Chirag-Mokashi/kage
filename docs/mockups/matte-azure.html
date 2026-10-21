@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matte Azure Options</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890; --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72),0 7px 16px -8px rgba(0,0,0,.5);
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --good:#5fb3a3;
+    --sage:#97cdbb; --tan:#b6917d; --brick:#d1554f; --grey:#828890;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1160px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 22px; max-width:72ch; }
+  code,.m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  .finding { border:1px solid var(--rim); border-left:2px solid var(--warn); background:var(--glass);
+             border-radius:3px; padding:11px 13px; margin:0 0 14px; max-width:82ch; }
+  .finding.g { border-left-color:var(--good); }
+  .finding b { color:var(--warn); } .finding.g b { color:var(--good); }
+  .finding p { margin:0; color:var(--ink-2); font-size:12.5px; }
+  .finding p+p { margin-top:6px; }
+  .finding .m { color:var(--ink); }
+
+  h2 { font-size:14.5px; margin:30px 0 3px; color:var(--accent); font-weight:600; }
+  .h2d { color:var(--muted); font-size:12px; margin:0 0 14px; max-width:78ch; }
+
+  .opts { display:grid; grid-template-columns:repeat(auto-fill,minmax(268px,1fr)); gap:15px; }
+  .o { border:1px solid var(--rim); border-radius:4px; background:var(--glass-2);
+       box-shadow:var(--shadow); padding:11px 12px; }
+  .o.win { border-left:2px solid var(--good); }
+  .oh { display:flex; align-items:baseline; gap:7px; margin-bottom:2px; }
+  .ok { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); }
+  .on { font-size:13px; font-weight:600; }
+  .ohx { font-family:var(--mono); font-size:10.5px; color:var(--ink-2); margin-left:auto; }
+  .ostat { font-family:var(--mono); font-size:9.5px; color:var(--muted); margin-bottom:8px; display:block; }
+  .ostat b { color:var(--good); font-weight:600; }
+  .quad { display:flex; gap:3px; margin-bottom:8px; }
+  .quad i { flex:1; height:20px; border-radius:2px; display:block; }
+  .demo { background:var(--glass); border:1px solid var(--rim); border-radius:3px; padding:7px 8px; }
+  .r { display:flex; gap:7px; align-items:baseline; padding:2px 0; }
+  .r i { width:8px; height:8px; border-radius:50%; margin-top:4px; flex:0 0 auto; box-sizing:border-box; }
+  .r .t { flex:1; font-size:12px; color:var(--ink); }
+  .r .k { font-family:var(--mono); font-size:10px; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .r .k.late { color:var(--ink); font-weight:600; }
+  .r.dn .t { color:var(--faint); text-decoration:line-through; }
+  .onote { color:var(--muted); font-size:11.5px; margin:8px 0 0; }
+
+  .bigdots { display:flex; gap:14px; align-items:center; margin:2px 0 9px; }
+  .bd { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .bd i { width:22px; height:22px; border-radius:50%; display:block; box-sizing:border-box; }
+  .bd span { font-family:var(--mono); font-size:8.5px; color:var(--faint); letter-spacing:.05em; text-transform:uppercase; }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:4px; }
+  th { text-align:left; font-family:var(--mono); font-size:9.5px; letter-spacing:.09em; text-transform:uppercase;
+       color:var(--faint); font-weight:400; border-bottom:1px solid var(--edge-2); padding:5px 8px 5px 0; }
+  td { padding:5px 8px 5px 0; border-bottom:1px solid var(--edge-2); }
+  td.n { font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right; }
+  td.sw i { width:20px; height:12px; border-radius:2px; display:inline-block; vertical-align:middle; }
+  tr.hi td { color:var(--ink); }
+  .pill { font-family:var(--mono); font-size:9.5px; padding:1px 5px; border-radius:2px;
+          border:1px solid var(--edge-2); color:var(--muted); }
+  .pill.g { color:var(--good); border-color:var(--good); }
+  .pill.r { color:var(--alert); border-color:var(--alert); }
+
+  .sec { margin-top:32px; border-top:1px solid var(--edge-2); padding-top:18px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  .meth { color:var(--muted); font-size:11.5px; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Matte Azure Options</h1>
+  <p class="sub">Azure for personal, taken darker and mattier — with the one constraint that governs it
+  all: on a near-black ground, darker means <i>less</i> contrast, not more.</p>
+
+  <div class="finding">
+    <p><b>Every genuinely dark azure falls below the floor.</b> Against
+    <span class="m">#0b0c0f</span>, a dot is a non-text element, so the WCAG floor is
+    <span class="m">3:1</span> — not 4.5:1. Even at that relaxed bar, the whole dark band fails:
+    <span class="m">#0e53b3</span> reaches <span class="m">2.71:1</span>,
+    <span class="m">#1f55a2</span> <span class="m">2.68:1</span>,
+    <span class="m">#2b5896</span> <span class="m">2.74:1</span>. Contrast only clears 3:1 once
+    lightness passes about <span class="m">0.50</span>, which is no longer dark.</p>
+    <p>So a dark filled dot is not available. Two things are, and they are better than a compromise.</p>
+  </div>
+
+  <div class="finding g">
+    <p><b>The inversion is the useful part.</b> Those same dark azures score
+    <span class="m">5.99–6.15:1</span> against the light theme's <span class="m">#e9ebf1</span> — far
+    better than any bright blue managed. The dark azure you want is not wrong; it is the
+    <b>light-theme twin</b>, which the palette needs anyway.</p>
+  </div>
+
+  <h2>Option 1 — the ring</h2>
+  <p class="h2d">A hollow dot: dark matte fill, lighter rim. Only the rim has to clear the floor, so the
+  dot <i>reads</i> dark and matte while staying legible. It also gives the identity marker a second
+  visual channel — filled vs hollow — which no flat colour can.</p>
+
+  <div class="opts">
+    <div class="o win">
+      <div class="oh"><span class="ok">R1</span><span class="on">Deep azure ring</span><span class="ohx">#1f55a2 / #5b8fd0</span></div>
+      <span class="ostat">fill 2.68:1 · rim <b>5.85:1</b> · the rim carries legibility</span>
+      <div class="bigdots">
+        <div class="bd"><i style="background:#1f55a2;border:3px solid #5b8fd0"></i><span>ring</span></div>
+        <div class="bd"><i style="background:#5b8fd0"></i><span>filled</span></div>
+        <div class="bd"><i style="background:#1f55a2"></i><span>fill only</span></div>
+      </div>
+      <div class="quad"><i style="background:#1f55a2"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i><i style="background:var(--grey)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#1f55a2;border:2px solid #5b8fd0"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r"><i style="background:var(--grey)"></i><span class="t">Clean up scratch notes</span><span class="k">—</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote"><b>My pick.</b> Genuinely dark and matte at a glance, and more legible than any
+      flat matte azure below.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">R2</span><span class="on">Slate-navy ring</span><span class="ohx">#22405f / #6d9fd6</span></div>
+      <span class="ostat">fill 1.83:1 · rim <b>7.06:1</b> · the mattest of the three</span>
+      <div class="bigdots">
+        <div class="bd"><i style="background:#22405f;border:3px solid #6d9fd6"></i><span>ring</span></div>
+        <div class="bd"><i style="background:#6d9fd6"></i><span>filled</span></div>
+        <div class="bd"><i style="background:#22405f"></i><span>fill only</span></div>
+      </div>
+      <div class="quad"><i style="background:#22405f"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i><i style="background:var(--grey)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#22405f;border:2px solid #6d9fd6"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r"><i style="background:var(--grey)"></i><span class="t">Clean up scratch notes</span><span class="k">—</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">Deepest, most muted feel. The fill is almost invisible at 8px, so the rim is
+      doing nearly all the work — closer to an outline than a ring.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">R3</span><span class="on">Azure on periwinkle</span><span class="ohx">#1c4a86 / #6d7dce</span></div>
+      <span class="ostat">fill 2.21:1 · rim <b>5.10:1</b> · rim reuses B6</span>
+      <div class="bigdots">
+        <div class="bd"><i style="background:#1c4a86;border:3px solid #6d7dce"></i><span>ring</span></div>
+        <div class="bd"><i style="background:#6d7dce"></i><span>filled</span></div>
+        <div class="bd"><i style="background:#1c4a86"></i><span>fill only</span></div>
+      </div>
+      <div class="quad"><i style="background:#1c4a86"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i><i style="background:var(--grey)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#1c4a86;border:2px solid #6d7dce"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r"><i style="background:var(--grey)"></i><span class="t">Clean up scratch notes</span><span class="k">—</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">Leans violet. Useful if you might still switch to periwinkle later — the rim is
+      already that colour.</p>
+    </div>
+  </div>
+
+  <h2>Option 2 — flat matte</h2>
+  <p class="h2d">If a single flat colour is preferable to a ring. These are as desaturated as the floor
+  permits while staying one solid fill. All four sit in the 4.4–4.8:1 band, noticeably quieter than the
+  <code>#2e7ff9</code> you liked at 5.14:1 and far less glossy.</p>
+
+  <div class="opts">
+    <div class="o win">
+      <div class="oh"><span class="ok">M1</span><span class="on">Matte indigo-azure</span><span class="ohx">#5b76c2</span></div>
+      <span class="ostat">4.48:1 dark · 3.66:1 light · sep <b>57.4</b> — best separated matte</span>
+      <div class="bigdots"><div class="bd"><i style="background:#5b76c2"></i><span>#5b76c2</span></div>
+        <div class="bd"><i style="background:#2e7ff9"></i><span>vs azure</span></div></div>
+      <div class="quad"><i style="background:#5b76c2"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i><i style="background:var(--grey)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#5b76c2"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r"><i style="background:var(--grey)"></i><span class="t">Clean up scratch notes</span><span class="k">—</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote"><b>Best flat option.</b> Also the best light-theme number on this page at 3.66:1.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">M2</span><span class="on">Matte azure</span><span class="ohx">#4c80bc</span></div>
+      <span class="ostat">4.77:1 dark · 3.44:1 light · sep 47.2 — truest azure hue</span>
+      <div class="bigdots"><div class="bd"><i style="background:#4c80bc"></i><span>#4c80bc</span></div>
+        <div class="bd"><i style="background:#2e7ff9"></i><span>vs azure</span></div></div>
+      <div class="quad"><i style="background:#4c80bc"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i><i style="background:var(--grey)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#4c80bc"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r"><i style="background:var(--grey)"></i><span class="t">Clean up scratch notes</span><span class="k">—</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">Closest in hue to the azure you picked, just drained of gloss. Highest contrast of
+      the flat four.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">M3</span><span class="on">Dusty azure</span><span class="ohx">#4c79bc</span></div>
+      <span class="ostat">4.44:1 dark · 3.69:1 light · sep 50.8</span>
+      <div class="bigdots"><div class="bd"><i style="background:#4c79bc"></i><span>#4c79bc</span></div>
+        <div class="bd"><i style="background:#2e7ff9"></i><span>vs azure</span></div></div>
+      <div class="quad"><i style="background:#4c79bc"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i><i style="background:var(--grey)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#4c79bc"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r"><i style="background:var(--grey)"></i><span class="t">Clean up scratch notes</span><span class="k">—</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">A shade cooler than M2. Practically a twin — pick on hue preference, not numbers.</p>
+    </div>
+
+    <div class="o">
+      <div class="oh"><span class="ok">M4</span><span class="on">Soft slate-azure</span><span class="ohx">#6179bb</span></div>
+      <span class="ostat">4.62:1 dark · 3.55:1 light · sep 48.6 — quietest</span>
+      <div class="bigdots"><div class="bd"><i style="background:#6179bb"></i><span>#6179bb</span></div>
+        <div class="bd"><i style="background:#2e7ff9"></i><span>vs azure</span></div></div>
+      <div class="quad"><i style="background:#6179bb"></i><i style="background:var(--sage)"></i><i style="background:var(--tan)"></i><i style="background:var(--brick)"></i><i style="background:var(--grey)"></i></div>
+      <div class="demo">
+        <div class="r"><i style="background:var(--sage)"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+        <div class="r"><i style="background:var(--tan)"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+        <div class="r"><i style="background:#6179bb"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+        <div class="r"><i style="background:var(--grey)"></i><span class="t">Clean up scratch notes</span><span class="k">—</span></div>
+        <div class="r dn"><i style="background:var(--brick)"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+      </div>
+      <p class="onote">The most restrained. Closest to kage's existing character, and the closest to the
+      slate it replaces — which cuts both ways.</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>Everything measured</h2>
+    <table>
+      <tr><th></th><th>hex</th><th>name</th><th class="n">dark</th><th class="n">light</th><th class="n">sep</th><th></th></tr>
+      <tr class="hi"><td class="sw"><i style="background:#1f55a2;border:2px solid #5b8fd0"></i></td><td><code>#1f55a2</code>+rim</td><td>R1 deep azure ring</td><td class="n">5.85*</td><td class="n">—</td><td class="n">78.5</td><td><span class="pill g">recommended</span></td></tr>
+      <tr class="hi"><td class="sw"><i style="background:#5b76c2"></i></td><td><code>#5b76c2</code></td><td>M1 matte indigo-azure</td><td class="n">4.48</td><td class="n">3.66</td><td class="n">57.4</td><td><span class="pill g">best flat</span></td></tr>
+      <tr><td class="sw"><i style="background:#4c80bc"></i></td><td><code>#4c80bc</code></td><td>M2 matte azure</td><td class="n">4.77</td><td class="n">3.44</td><td class="n">47.2</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#4c79bc"></i></td><td><code>#4c79bc</code></td><td>M3 dusty azure</td><td class="n">4.44</td><td class="n">3.69</td><td class="n">50.8</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#6179bb"></i></td><td><code>#6179bb</code></td><td>M4 soft slate-azure</td><td class="n">4.62</td><td class="n">3.55</td><td class="n">48.6</td><td></td></tr>
+      <tr><td class="sw"><i style="background:#2e7ff9"></i></td><td><code>#2e7ff9</code></td><td>azure (your starting point)</td><td class="n">5.14</td><td class="n">3.19</td><td class="n">76.5</td><td><span class="pill">baseline</span></td></tr>
+      <tr><td class="sw"><i style="background:#1f55a2"></i></td><td><code>#1f55a2</code></td><td>dark azure, flat fill</td><td class="n">2.68</td><td class="n">6.12</td><td class="n">78.5</td><td><span class="pill r">below 3:1 on dark</span></td></tr>
+      <tr><td class="sw"><i style="background:#0e53b3"></i></td><td><code>#0e53b3</code></td><td>darker azure, flat fill</td><td class="n">2.71</td><td class="n">6.06</td><td class="n">86.6</td><td><span class="pill r">below 3:1 on dark</span></td></tr>
+    </table>
+    <p class="meth">*R1's figure is the <b>rim</b> contrast, which is what carries legibility on a ring;
+    its fill is 2.68:1 by design. Separation is worst-case distance to sage, tan, brick, grey,
+    <code>--warn</code>, <code>--alert</code> and <code>--accent</code> across normal, deuteranopia and
+    protanopia vision.</p>
+  </div>
+
+  <div class="sec">
+    <h2>Recommendation</h2>
+    <ul>
+      <li><b>R1 — the deep azure ring</b> (<code>#1f55a2</code> fill, <code>#5b8fd0</code> rim). It is
+      the only way to get a genuinely dark, matte azure without going under the contrast floor, and the
+      rim gives you a spare channel: filled versus hollow can later encode something else — read-only
+      identities, for instance, which is a distinction <code>family</code> and <code>burner</code>
+      already need.</li>
+      <li><b>M1 — <code>#5b76c2</code></b> if a ring feels like too much machinery for a 8px dot.
+      Best-separated flat matte, and the strongest light-theme number on the page.</li>
+      <li><b>Take the dark azure anyway — as the light-theme twin.</b> <code>#1f55a2</code> scores
+      6.12:1 on <code>#e9ebf1</code>. The palette needs a darkened sibling per identity regardless, so
+      the colour you were reaching for has a home; it is just on the other theme.</li>
+    </ul>
+    <p class="meth">Method: hue 200–226 swept across six saturations and seven lightnesses, contrast
+    measured against <code>#0b0c0f</code> and <code>#e9ebf1</code> by WCAG relative luminance, CVD via
+    the Viénot-1999 approximation. The 3:1 figure is WCAG 2.x's non-text contrast minimum, which is the
+    correct bar for a dot rather than the 4.5:1 text bar.</p>
+  </div>
+
+</div>
+</body>
+</html>

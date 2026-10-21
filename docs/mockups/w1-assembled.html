@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W1 Assembled</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890; --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72),0 7px 16px -8px rgba(0,0,0,.5);
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --good:#5fb3a3;
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f;   --id-none:#828890;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c; --id-burner:#a83f3a; --id-none:#5f646d;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+      --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c; --id-burner:#a83f3a; --id-none:#5f646d;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1260px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 6px; max-width:76ch; }
+  .try { color:var(--good); font-size:12.5px; margin:0 0 20px; }
+  code,.m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:13px; align-items:center; margin:0 0 24px;
+            padding:9px 12px; border:1px solid var(--rim); border-radius:3px; background:var(--glass); }
+  .lg { display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:10.5px; color:var(--ink-2); }
+  .lg i { width:9px; height:9px; border-radius:50%; display:block; }
+  .lg em { font-style:normal; color:var(--faint); font-size:9.5px; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,300px)); gap:26px 24px; justify-content:start; }
+  .cell { display:flex; flex-direction:column; gap:8px; width:300px; }
+  .cap .vk { font-family:var(--mono); font-size:9.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .cap .vn { font-size:13px; font-weight:600; display:block; }
+  .cap .vd { font-size:11.5px; color:var(--muted); line-height:1.45; display:block; }
+
+  .rail { padding:12px; border:1px dashed var(--edge-2); border-radius:4px; }
+  .card { background:var(--glass-2); border:1px solid var(--rim); border-top-color:var(--rim-top);
+          border-radius:4px; box-shadow:var(--shadow); padding:10px 11px; }
+  .hd { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+        margin-bottom:8px; border-bottom:1px solid var(--edge-2); padding-bottom:6px; }
+  .ttl { font-family:var(--mono); font-size:10.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .dte { font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+         letter-spacing:.05em; text-transform:uppercase; color:var(--ink-2); }
+
+  .newday { display:flex; align-items:center; gap:7px; margin-bottom:8px; padding:5px 7px;
+            border:1px solid var(--rim); border-left:2px solid var(--accent); border-radius:2px;
+            background:var(--glass); font-family:var(--mono); font-size:9.5px;
+            letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); }
+  .newday b { color:var(--accent); font-weight:600; }
+  .newday .ack { margin-left:auto; color:var(--faint); border:1px solid var(--edge-2);
+                 border-radius:2px; padding:0 5px; cursor:pointer; transition:all .12s; }
+  .newday .ack:hover { color:var(--accent); border-color:var(--accent); background:rgba(255,255,255,.04); }
+
+  .zone { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin:10px 0 4px; display:flex; align-items:center; gap:6px; }
+  .zone:first-child { margin-top:0; }
+  .zone::after { content:""; flex:1; height:1px; background:var(--edge-2); }
+  .zone b { color:var(--ink-2); font-weight:400; }
+  .zone.pend b { color:var(--ink); font-weight:600; }
+
+  .r { display:flex; gap:7px; align-items:baseline; padding:3px 0; cursor:pointer;
+       border-radius:2px; transition:background .12s; }
+  .r:hover { background:rgba(255,255,255,.035); }
+  .r .bx { flex:0 0 auto; width:11px; height:11px; margin-top:3px; border-radius:2px;
+           border:1px solid var(--muted); position:relative; transition:all .12s; }
+  .r:hover .bx { border-color:var(--accent); }
+  .r .tx { flex:1 1 auto; overflow-wrap:anywhere; color:var(--ink); font-size:12.5px; }
+  .r .kd { flex:0 0 auto; font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+           color:var(--muted); white-space:nowrap; }
+  .r .kd.late { color:var(--ink); font-weight:600; }
+  .r.dn .bx { background:var(--accent-2); border-color:var(--accent-2); }
+  .r.dn .bx::after { content:"✓"; position:absolute; inset:0; font-size:8px; line-height:9px;
+                     text-align:center; color:var(--bg); font-weight:700; }
+  .r.dn .tx { color:var(--faint); text-decoration:line-through; }
+  .r.soon .tx { color:var(--ink-2); }
+  .r.moved { animation:slidein .32s ease; }
+  @keyframes slidein { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:none} }
+  .bang { color:var(--ink); font-weight:700; font-family:var(--mono); font-size:11px; }
+  .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; margin-top:4px; box-sizing:border-box; }
+  .ip{background:var(--id-personal)} .is{background:var(--id-school)} .if{background:var(--id-family)}
+  .ib{background:var(--id-burner)}   .ig{background:var(--id-none)}
+  .ho { background:transparent !important; border:2px solid; }
+  .ho.if{border-color:var(--id-family)} .ho.ib{border-color:var(--id-burner)}
+
+  /* ---------- THE WEEK CALENDAR ---------- */
+  .week { margin-top:10px; padding-top:8px; border-top:1px solid var(--edge-2); }
+  .week.top { margin-top:0; padding-top:0; border-top:0; margin-bottom:10px;
+              padding-bottom:8px; border-bottom:1px solid var(--edge-2); }
+  .week.mid { margin:10px 0 4px; padding:8px 0; border-top:1px solid var(--edge-2);
+              border-bottom:1px solid var(--edge-2); }
+  .wlab { font-family:var(--mono); font-size:9px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin-bottom:6px; display:flex; justify-content:space-between; }
+  .wlab em { font-style:normal; color:var(--accent-2); }
+  .strip { display:flex; gap:3px; }
+  .sc { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0;
+        cursor:pointer; border-radius:2px; padding:2px 0 1px; transition:background .12s; }
+  .sc:hover { background:rgba(255,255,255,.05); }
+  .sc.sel { background:rgba(255,255,255,.085); }
+  .sc .sl { font-family:var(--mono); font-size:8.5px; text-transform:uppercase; color:var(--faint);
+            font-variant-numeric:tabular-nums; }
+  .sc.sel .sl { color:var(--ink); }
+  .sc.today { border-bottom:1px solid var(--accent); }
+  .sc.today .sl { color:var(--accent); }
+  .bay { min-height:23px; display:flex; align-items:center; justify-content:center; width:100%; }
+  .pips { display:flex; flex-wrap:wrap; gap:1.5px; justify-content:center; align-content:center; }
+  .pips b { width:10px; height:10px; border-radius:50%; display:flex; align-items:center;
+            justify-content:center; font-family:var(--mono); font-size:6.5px; font-weight:700;
+            color:var(--bg); line-height:1; }
+  .clear { width:6px; height:1px; background:var(--edge-2); display:block; }
+
+  /* day detail panel, revealed on click */
+  .daydetail { display:none; margin-top:8px; padding:7px 8px; border:1px solid var(--rim);
+               border-left:2px solid var(--accent); border-radius:2px; background:var(--glass);
+               animation:fade .2s ease; }
+  .daydetail.open { display:block; }
+  @keyframes fade { from{opacity:0} to{opacity:1} }
+  .ddh { font-family:var(--mono); font-size:9px; letter-spacing:.08em; text-transform:uppercase;
+         color:var(--accent); margin-bottom:4px; display:flex; justify-content:space-between; }
+  .ddh .cl { color:var(--faint); cursor:pointer; }
+  .ddh .cl:hover { color:var(--ink-2); }
+  .ddempty { font-size:11.5px; color:var(--faint); font-style:italic; }
+
+  .sec { margin-top:38px; border-top:1px solid var(--edge-2); padding-top:20px; }
+  .sec h3 { font-size:14px; margin:0 0 10px; color:var(--accent); font-weight:600; }
+  .sec h3+h3 { margin-top:22px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  @media (max-width:680px){ .grid{grid-template-columns:1fr} .cell,.rail{width:100%;max-width:300px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>W1 Assembled</h1>
+  <p class="sub">The complete widget: four zones <b>plus</b> the week calendar, which I dropped last round.
+  Three placements for the calendar — and clicking a day now shows that day's items, which is the point
+  of having it.</p>
+  <p class="try">Click any day in a week strip to see what is on it. Click <span class="m">ack</span> to fold pending into today. Click a row to check it off.</p>
+
+  <div class="legend">
+    <span class="lg"><i class="ip"></i>personal <em>· dusty azure</em></span>
+    <span class="lg"><i class="is"></i>school <em>· sage</em></span>
+    <span class="lg"><i class="if"></i>family <em>· tan</em></span>
+    <span class="lg"><i class="ib"></i>burner <em>· brick</em></span>
+    <span class="lg"><i class="ig"></i>unassigned <em>· grey</em></span>
+    <span class="lg" style="margin-left:auto"><em>one dot per identity · digit = its count</em></span>
+  </div>
+
+  <div class="grid">
+
+    <!-- ============ V1 — calendar at the bottom ============ -->
+    <div class="cell">
+      <span class="cap"><span class="vk">V1</span><span class="vn">Calendar at the bottom</span>
+      <span class="vd">List first, week as a summary underneath. Nothing is ever hidden.</span></span>
+      <div class="rail"><div class="card" data-widget>
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="newday" data-banner>New day · <b>2 pending</b><span class="ack" data-ack>ack</span></div>
+        <div data-pendzone>
+          <div class="zone pend">Pending from before <b>· 2</b></div>
+          <div class="r" data-pend><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+          <div class="r" data-pend><span class="dot ig"></span><span class="tx">Reply to the housing email</span><span class="kd late">−3d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone" data-todayzone>Today <b>· 1</b></div>
+        <div data-todaybody>
+          <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+
+        <div class="week">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="strip" data-strip>
+            <span class="sc" data-day="Sun 28"><span class="bay"><span class="pips"><b class="if">1</b></span></span><span class="sl">28</span></span>
+            <span class="sc" data-day="Mon 29"><span class="bay"><span class="clear"></span></span><span class="sl">29</span></span>
+            <span class="sc" data-day="Tue 30"><span class="bay"><span class="pips"><b class="ip">1</b></span></span><span class="sl">30</span></span>
+            <span class="sc" data-day="Wed 1 Oct"><span class="bay"><span class="pips"><b class="is">2</b><b class="ig">1</b></span></span><span class="sl">1</span></span>
+            <span class="sc" data-day="Thu 2 Oct"><span class="bay"><span class="clear"></span></span><span class="sl">2</span></span>
+            <span class="sc" data-day="Fri 3 Oct"><span class="bay"><span class="pips"><b class="is">1</b><b class="ip">1</b></span></span><span class="sl">3</span></span>
+            <span class="sc" data-day="Sat 4 Oct"><span class="bay"><span class="clear"></span></span><span class="sl">4</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ============ V2 — calendar at the top ============ -->
+    <div class="cell">
+      <span class="cap"><span class="vk">V2</span><span class="vn">Calendar at the top</span>
+      <span class="vd">Week first, then today's detail. You see the shape of the week before the tasks.</span></span>
+      <div class="rail"><div class="card" data-widget>
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="week top">
+          <div class="wlab"><span>This week</span><em>tap a day</em></div>
+          <div class="strip" data-strip>
+            <span class="sc today" data-day="Sat 27 · today"><span class="bay"><span class="pips"><b class="is">1</b><b class="ig">1</b></span></span><span class="sl">27</span></span>
+            <span class="sc" data-day="Sun 28"><span class="bay"><span class="pips"><b class="if">1</b></span></span><span class="sl">28</span></span>
+            <span class="sc" data-day="Mon 29"><span class="bay"><span class="clear"></span></span><span class="sl">29</span></span>
+            <span class="sc" data-day="Tue 30"><span class="bay"><span class="pips"><b class="ip">1</b></span></span><span class="sl">30</span></span>
+            <span class="sc" data-day="Wed 1 Oct"><span class="bay"><span class="pips"><b class="is">2</b><b class="ig">1</b></span></span><span class="sl">1</span></span>
+            <span class="sc" data-day="Thu 2 Oct"><span class="bay"><span class="clear"></span></span><span class="sl">2</span></span>
+            <span class="sc" data-day="Fri 3 Oct"><span class="bay"><span class="pips"><b class="is">1</b><b class="ip">1</b></span></span><span class="sl">3</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+        <div class="newday" data-banner>New day · <b>2 pending</b><span class="ack" data-ack>ack</span></div>
+        <div data-pendzone>
+          <div class="zone pend">Pending from before <b>· 2</b></div>
+          <div class="r" data-pend><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+          <div class="r" data-pend><span class="dot ig"></span><span class="tx">Reply to the housing email</span><span class="kd late">−3d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone" data-todayzone>Today <b>· 1</b></div>
+        <div data-todaybody>
+          <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ V3 — calendar as the bridge ============ -->
+    <div class="cell">
+      <span class="cap"><span class="vk">V3</span><span class="vn">Calendar as the bridge</span>
+      <span class="vd">Sits exactly where today ends and the future begins — it <i>is</i> the "coming up" header.</span></span>
+      <div class="rail"><div class="card" data-widget>
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="newday" data-banner>New day · <b>2 pending</b><span class="ack" data-ack>ack</span></div>
+        <div data-pendzone>
+          <div class="zone pend">Pending from before <b>· 2</b></div>
+          <div class="r" data-pend><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+          <div class="r" data-pend><span class="dot ig"></span><span class="tx">Reply to the housing email</span><span class="kd late">−3d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone" data-todayzone>Today <b>· 1</b></div>
+        <div data-todaybody>
+          <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        </div>
+
+        <div class="week mid">
+          <div class="wlab"><span>Ahead</span><em>tap a day</em></div>
+          <div class="strip" data-strip>
+            <span class="sc" data-day="Sun 28"><span class="bay"><span class="pips"><b class="if">1</b></span></span><span class="sl">28</span></span>
+            <span class="sc" data-day="Mon 29"><span class="bay"><span class="clear"></span></span><span class="sl">29</span></span>
+            <span class="sc" data-day="Tue 30"><span class="bay"><span class="pips"><b class="ip">1</b></span></span><span class="sl">30</span></span>
+            <span class="sc" data-day="Wed 1 Oct"><span class="bay"><span class="pips"><b class="is">2</b><b class="ig">1</b></span></span><span class="sl">1</span></span>
+            <span class="sc" data-day="Thu 2 Oct"><span class="bay"><span class="clear"></span></span><span class="sl">2</span></span>
+            <span class="sc" data-day="Fri 3 Oct"><span class="bay"><span class="pips"><b class="is">1</b><b class="ip">1</b></span></span><span class="sl">3</span></span>
+            <span class="sc" data-day="Sat 4 Oct"><span class="bay"><span class="clear"></span></span><span class="sl">4</span></span>
+          </div>
+          <div class="daydetail" data-detail></div>
+        </div>
+
+        <div class="zone">Start now <b>· 1</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="zone">Other <b>· 1</b></div>
+        <div class="r soon"><span class="dot ig"></span><span class="tx">Clean up scratch notes</span><span class="kd">—</span><span class="bx"></span></div>
+      </div></div>
+    </div>
+
+  </div>
+
+  <div class="sec">
+    <h3>Recommendation</h3>
+    <ul>
+      <li><b>V3 — the calendar as the bridge.</b> Putting it between Today and what follows makes it do
+      structural work rather than decorate: everything above the strip is now, everything below is later,
+      and the strip is the seam. It also lets "Coming up" shrink to a bare <b>Start now</b> label, since
+      the calendar already showed you the week — which nets out shorter than V1 despite having more parts.</li>
+      <li><b>V1 if you want the list to lead.</b> Safest reading order, week as a footer summary. This is
+      the conservative pick and nothing about it is wrong.</li>
+      <li><b>V2 puts the week first</b>, which is right if your morning question is "how heavy is this
+      week" rather than "what do I do now." It also has to include today in the strip, so today's count
+      appears twice — once as a pip, once as the list — which is mild redundancy.</li>
+    </ul>
+
+    <h3>What tapping a day does</h3>
+    <ul>
+      <li>It <b>reveals</b>, never filters. The day's items appear in a panel below the strip and the main
+      list stays put. That was the flaw in the earlier F2: selecting a day hid everything else, which is
+      fine when you remember the strip exists and bad on a cold morning.</li>
+      <li>A clear day says so explicitly rather than showing an empty panel — the honest-empty rule this
+      project already applies to arm results.</li>
+      <li><b>This is also the seam for W3.</b> When calendar events join, they slot into the same day
+      panel as another row. The strip already aggregates by identity, and an event has an identity, so
+      nothing about the shape has to change.</li>
+    </ul>
+
+    <h3>Still open</h3>
+    <ul>
+      <li><b>Does the week count remaining items or all items?</b> A day showing <code>2</code> that is
+      actually two-done reads as work when it is not. Remaining is almost certainly right, but it means
+      the strip changes as you check things off — which is good feedback, and worth confirming you want.</li>
+      <li><b>Seven days from today, or the calendar week?</b> V1 and V3 show the next seven days rolling;
+      V2 shows Sat-to-Fri containing today. Rolling is more useful, aligned is more familiar.</li>
+      <li><b>The <code>ack</code> still makes v1 not purely read-only</b> — last-acknowledged day is
+      persisted state.</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+  var DAYS = {
+    'Sat 27 · today': [['is','Finish DS assignment','0d']],
+    'Sun 28':    [['if','Call about the weekend plan','+1d']],
+    'Mon 29':    [],
+    'Tue 30':    [['ip','Pay the phone bill','+3d']],
+    'Wed 1 Oct': [['is','CS5610 project milestone','+4d'],['is','Quiz 3 — graphs','+4d'],['ig','Reply to the housing email','+4d']],
+    'Thu 2 Oct': [],
+    'Fri 3 Oct': [['is','Email advisor about electives','+6d'],['ip','Read the Dockview docs','+6d']],
+    'Sat 4 Oct': []
+  };
+  function esc(s){ return s.replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+
+  document.addEventListener('click', function (e) {
+    var ack = e.target.closest('[data-ack]');
+    if (ack) {
+      var card = ack.closest('[data-widget]');
+      var pz = card.querySelector('[data-pendzone]');
+      var tb = card.querySelector('[data-todaybody]');
+      var tz = card.querySelector('[data-todayzone]');
+      var bn = card.querySelector('[data-banner]');
+      pz.querySelectorAll('[data-pend]').forEach(function (row) {
+        row.removeAttribute('data-pend'); row.classList.add('moved');
+        tb.insertBefore(row, tb.firstChild);
+      });
+      tz.innerHTML = 'Today <b>· ' + tb.querySelectorAll('.r').length + '</b>';
+      pz.style.display = 'none';
+      bn.style.transition = 'opacity .2s'; bn.style.opacity = '0';
+      setTimeout(function(){ bn.style.display = 'none'; }, 200);
+      return;
+    }
+
+    var close = e.target.closest('.cl');
+    if (close) {
+      var det = close.closest('[data-detail]');
+      det.classList.remove('open');
+      det.closest('.week').querySelectorAll('.sc').forEach(function(d){ d.classList.remove('sel'); });
+      return;
+    }
+
+    var day = e.target.closest('.sc');
+    if (day) {
+      var week = day.closest('.week');
+      var detail = week.querySelector('[data-detail]');
+      var label = day.getAttribute('data-day');
+      var wasSel = day.classList.contains('sel');
+      week.querySelectorAll('.sc').forEach(function(d){ d.classList.remove('sel'); });
+      if (wasSel) { detail.classList.remove('open'); return; }
+      day.classList.add('sel');
+      var items = DAYS[label] || [];
+      var html = '<div class="ddh"><span>' + esc(label) + '</span><span class="cl">close</span></div>';
+      if (!items.length) {
+        html += '<div class="ddempty">Nothing due this day.</div>';
+      } else {
+        items.forEach(function (it) {
+          html += '<div class="r"><span class="dot ' + it[0] + '"></span><span class="tx">' +
+                  esc(it[1]) + '</span><span class="kd">' + esc(it[2]) + '</span><span class="bx"></span></div>';
+        });
+      }
+      detail.innerHTML = html;
+      detail.classList.add('open');
+      return;
+    }
+
+    var row = e.target.closest('.r');
+    if (row && row.querySelector('.bx')) row.classList.toggle('dn');
+  });
+</script>
+</body>
+</html>

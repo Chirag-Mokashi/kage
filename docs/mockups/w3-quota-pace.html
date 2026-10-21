@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quota Pace Alternates</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --sans:'Inter',system-ui,-apple-system,sans-serif;
+  --page:#0d0f13; --panel:#16191f; --trk:#20242c;
+  --text:#dfe3ea; --dim:#99a0ad; --faint:#6b7280; --tick:#39404b;
+  --edge:#242932; --ok:#8ddba9; --bad:#ff6952;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font-family:var(--sans);
+     padding:28px 20px 80px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-family:var(--mono);font-size:15px;letter-spacing:2px;text-transform:uppercase;
+   margin:0 0 4px;color:#eef1f6}
+.axis{font-size:12.5px;color:var(--dim);margin:0 0 6px;max-width:72ch}
+.axis b{color:var(--text);font-weight:600}
+h2{font-family:var(--mono);font-size:11px;letter-spacing:1.6px;text-transform:uppercase;
+   color:var(--faint);margin:34px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--edge)}
+.note{font-size:12px;color:var(--dim);margin:0 0 14px;max-width:74ch}
+.note code,code{font-family:var(--mono);font-size:11.5px;color:#cfd5df}
+
+/* ---- the grid of alternates ---- */
+.row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.cell{display:flex;flex-direction:column;gap:7px}
+.cap{font-family:var(--mono);font-size:10.5px;letter-spacing:1.1px}
+.cap b{color:#eef1f6;font-weight:600}
+.cap span{color:var(--faint);text-transform:none;letter-spacing:.3px}
+.meta{font-family:var(--mono);font-size:9.5px;color:var(--faint);letter-spacing:.4px}
+
+/* ---- the widget ---- */
+.w{width:232px;background:var(--panel);border:1px solid var(--edge);border-radius:7px;
+   padding:9px 14px 10px}   /* 14px matches cockpit.html's real .widget padding -> 204px */
+.whd{display:flex;align-items:baseline;justify-content:space-between;
+     padding-bottom:6px;margin-bottom:7px;border-bottom:1px solid var(--edge)}
+.whd .t{font-family:var(--mono);font-size:9.5px;letter-spacing:1.7px;color:var(--faint)}
+.whd .a{font-family:var(--mono);font-size:9px;letter-spacing:.6px;color:var(--dim)}
+.whd .a i{font-style:normal;color:var(--ok)}
+
+.seat{padding:1px 0}
+.seat+.seat{margin-top:7px;padding-top:7px;border-top:1px solid var(--edge)}
+.shd{display:flex;align-items:baseline;gap:5px;margin-bottom:4px}
+.shd .nm{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.4px}
+.shd .kd{font-family:var(--mono);font-size:8.5px;color:var(--faint);letter-spacing:.5px}
+.shd .sp{flex:1}
+.shd .big{font-family:var(--mono);font-size:19px;font-weight:600;line-height:1;
+          font-variant-numeric:tabular-nums}
+.shd .bw{font-family:var(--mono);font-size:8px;color:var(--faint);letter-spacing:.8px;
+         margin-left:2px;vertical-align:3px}
+.shd .led{width:5px;height:5px;border-radius:50%;background:var(--tick);flex:0 0 5px;
+          align-self:center;transition:background .3s ease}
+.shd .led.on{background:var(--ok);box-shadow:0 0 4px rgba(141,219,169,.55)}
+
+.gr{display:flex;align-items:center;gap:6px;height:12px;overflow:hidden}
+.gtrk{position:relative;height:7px;background:var(--trk);border-radius:2px;overflow:hidden;
+      transition:background-color .45s ease}
+.gtrk i.f{position:absolute;left:0;top:0;bottom:0;border-radius:2px;
+          transition:width .45s cubic-bezier(.4,0,.2,1),background-color .45s ease}
+.gtrk i.gh{position:absolute;left:0;top:0;bottom:0;border-radius:2px;opacity:.26;
+           transition:width .45s cubic-bezier(.4,0,.2,1)}
+.gtrk i.el{position:absolute;top:-1px;bottom:-1px;width:1.5px;background:#eef1f6;
+           border-radius:1px;opacity:.9;transition:left .45s cubic-bezier(.4,0,.2,1)}
+.gtrk i.hd{position:absolute;top:0;bottom:0;width:2px;border-radius:1px;
+           transition:left .45s cubic-bezier(.4,0,.2,1),background-color .45s ease}
+.gn{font-family:var(--mono);font-size:8.5px;font-variant-numeric:tabular-nums;
+    color:var(--text);width:22px;text-align:right;flex:0 0 22px}
+.gp{font-family:var(--mono);font-size:8px;font-variant-numeric:tabular-nums;
+    width:24px;text-align:right;flex:0 0 24px;letter-spacing:-.2px}
+.gt{font-family:var(--mono);font-size:8px;color:var(--faint);letter-spacing:.3px;
+    white-space:nowrap;overflow:hidden}
+.gt u{text-decoration:none;color:var(--dim)}
+.bcw{height:4px;margin-top:3px;
+     background:repeating-linear-gradient(90deg,var(--tick) 0 .6px,transparent .6px 6.2px)}
+
+/* ---- controls ---- */
+.ctl{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:14px 0 4px}
+button{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;
+  background:#1d212a;color:#dfe3ea;border:1px solid #2f3540;border-radius:5px;
+  padding:7px 12px;cursor:pointer;transition:background .18s,border-color .18s}
+button:hover{background:#262c37;border-color:#3d4450}
+button:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.read{font-family:var(--mono);font-size:10px;color:var(--faint)}
+.read b{color:var(--text);font-weight:600}
+
+/* ---- tables ---- */
+table{border-collapse:collapse;font-family:var(--mono);font-size:11px;margin:4px 0 6px}
+th,td{text-align:left;padding:3px 13px 3px 0;border-bottom:1px solid #1d2128;white-space:nowrap}
+th{color:var(--faint);font-weight:500;letter-spacing:.5px;font-size:10px;text-transform:uppercase}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:22px;height:10px;border-radius:2px;vertical-align:-1px;
+    margin-right:6px;border:1px solid rgba(255,255,255,.1)}
+.good{color:var(--ok)} .warn{color:var(--bad)}
+
+/* ---- regression ---- */
+#reg{font-family:var(--mono);font-size:10.5px;line-height:1.85;margin-top:8px}
+#reg div span{display:inline-block;width:48px;font-weight:600}
+.P{color:var(--ok)} .F{color:var(--bad)}
+.rec{border-left:2px solid var(--ok);padding:2px 0 2px 13px;margin:12px 0 0;
+     font-size:12.5px;color:var(--dim);max-width:76ch}
+.rec b{color:var(--text)}
+.con{border-left:2px solid var(--bad);padding:2px 0 2px 13px;margin:10px 0 0;
+     font-size:12.5px;color:var(--dim);max-width:76ch}
+@media (max-width:520px){ .row{gap:14px} body{padding:20px 16px 60px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Quota pace — round P</h1>
+<p class="axis">Axis: <b>where pace lands.</b> Everything else is held constant — in all five,
+the fill carries <b>identity permanently</b> and the track carries the <b>state band</b>
+(Few's structure, polarity intact). What varies is only how
+<code>pace = used% ÷ elapsed%</code> is expressed.</p>
+<p class="axis">Pace is the thing the widget never computed. It has both numbers already —
+how much is gone, and how long is left — and multiplying them answers the question you
+actually open this for: <b>will I run out before it resets.</b></p>
+
+<h2>The five</h2>
+<p class="note">Each renders as a complete widget, not a swatch. Demo data is the same in all
+five, so differences are the treatment and nothing else. <code>P5</code> is the honest
+baseline — the design as it stands today, with only the palette fix applied.</p>
+<div class="row" id="cards"></div>
+
+<h2>Transitions</h2>
+<p class="note">The decision depends on movement: a band change you cannot see happen is a
+band change you will miss. <b>Play</b> runs a realistic hour — both seats accrue usage while
+both countdowns drain, so the fill, the band, and the markers all move against each other.
+<b>Switch seat</b> moves the active LED.</p>
+<div class="ctl">
+  <button id="play" data-act="play">▶ Play an hour</button>
+  <button data-act="step">Step +5 min</button>
+  <button data-act="reset">Reset</button>
+  <button data-act="swap">⇄ Switch seat</button>
+  <span class="read" id="clock">t +0m · active <b>uni</b></span>
+</div>
+<div class="row" id="live"></div>
+
+<h2>Why the band deepens — re-derived after a cold review</h2>
+<p class="note">Few's spec says ranges go dark-for-poor to light-for-good as intensities of a
+single hue, and on <code>#16191f</code> that turns out to be <em>right</em> — provided the
+ramp is genuinely monotonic and the fill is measured against the <em>fixed</em> palette. An
+earlier version of this round concluded the opposite, from a table that mixed units and used
+the old palette. The fill has to survive every band it sits on; that floor decides.</p>
+<div id="bandtbl"></div>
+
+<h2>The palette fix this forces</h2>
+<p class="note">Once identity lives in the fill permanently, every identity tone must clear
+the <code>3.05:1</code> large-graphic floor on the <em>hottest</em> band.
+<code>#31598f</code> never did — it was at 2.19:1 on the plain track, before any of this.
+It has been carried, flagged, for six rounds. This round it has to move.</p>
+<div id="paltbl"></div>
+
+<h2>Settled-element regression</h2>
+<div id="reg"></div>
+
+<h2>Recommendation</h2>
+<div class="rec" id="recbox"></div>
+<div class="con" id="conbox"></div>
+
+</div>
+<script>
+(function(){
+'use strict';
+
+/* Measuring quota must never SPEND quota: minting a token to read a token is the
+   one thing this widget may not do. Count every network call so a future edit
+   that adds one fails a check instead of shipping quietly. */
+var NET=0;
+if(window.fetch){ var _f=window.fetch;
+  window.fetch=function(){ NET++; return _f.apply(this,arguments); }; }
+if(window.XMLHttpRequest){ var _o=XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open=function(){ NET++; return _o.apply(this,arguments); }; }
+if(navigator.sendBeacon){ var _b=navigator.sendBeacon.bind(navigator);
+  navigator.sendBeacon=function(){ NET++; return _b.apply(null,arguments); }; }
+
+/* ---------------- palette ---------------- */
+var PANEL='#16191f', TRK='#20242c';
+/* identity now permanent in the fill. pro lifted off the 2.19:1 floor breach. */
+var ID={
+  uni:{wk:'#3f8579', se:'#97cdbb', hd:'#d8ece4', kind:'scoped'},
+  pro:{wk:'#5475a8', se:'#8fb4e8', hd:'#d6e6ff', kind:'all'}
+};
+var OLD_PRO={wk:'#31598f',se:'#4c79bc'};
+/* isoluminant toward red: Y held at the track, hue carries the state */
+/* DEEP-mono. Few's own polarity (darker = worse) PRESERVED, not inverted.
+   L* ramp 14.1 -> 11.5 -> 9.5 -> 8.5, monotonic. Re-derived 2026-10-02 after
+   the first comparison was found to have run on the pre-fix palette. */
+var BANDS=[
+ {id:'B0',hex:'#20242c',nm:'on pace or better'},
+ {id:'B1',hex:'#2a1a1f',nm:'slightly over'},
+ {id:'B2',hex:'#301016',nm:'over'},
+ {id:'B3',hex:'#36060d',nm:'will not last'}
+];
+
+/* ---------------- colour maths ---------------- */
+function srgb(h){h=h.replace('#','');return [0,2,4].map(function(i){return parseInt(h.substr(i,2),16)/255;});}
+function lin(c){return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+function Y(h){var p=srgb(h).map(lin);return 0.2126*p[0]+0.7152*p[1]+0.0722*p[2];}
+function CR(a,b){var x=Y(a),y=Y(b),hi=Math.max(x,y),lo=Math.min(x,y);return (hi+0.05)/(lo+0.05);}
+function mix(c,a,on){
+  var A=srgb(c),B=srgb(on);
+  return '#'+[0,1,2].map(function(i){
+    var v=Math.round(255*(A[i]*(1-a)+B[i]*a));
+    return (v<16?'0':'')+v.toString(16);
+  }).join('');
+}
+function xyz(h){var p=srgb(h).map(lin);return [0.4124*p[0]+0.3576*p[1]+0.1805*p[2],
+  0.2126*p[0]+0.7152*p[1]+0.0722*p[2],0.0193*p[0]+0.1192*p[1]+0.9505*p[2]];}
+function lab(h){var c=xyz(h),Xn=0.95047,Yn=1,Zn=1.08883;
+  function f(t){return t>0.008856?Math.pow(t,1/3):7.787*t+16/116;}
+  var fx=f(c[0]/Xn),fy=f(c[1]/Yn),fz=f(c[2]/Zn);
+  return [116*fy-16,500*(fx-fy),200*(fy-fz)];}
+function dE(a,b){var p=lab(a),q=lab(b);
+  return Math.sqrt(Math.pow(p[0]-q[0],2)+Math.pow(p[1]-q[1],2)+Math.pow(p[2]-q[2],2));}
+
+function rgbOf(h){ var c=srgb(h);
+  return 'rgb('+c.map(function(x){return Math.round(x*255);}).join(', ')+')'; }
+/* Vienot/Brettel/Mollon 1999 -- the real simulation. An earlier version of the
+   palette note printed PLAIN dE and labelled it CVD, which overstated the margin. */
+function cvd(h,kind){
+  var pp=srgb(h).map(lin), r=pp[0],g=pp[1],b=pp[2];
+  var L=17.8824*r+43.5161*g+4.11935*b,
+      M=3.45565*r+27.1554*g+3.86714*b,
+      S=0.0299566*r+0.184309*g+1.46709*b;
+  if(kind==='deut') M=0.494207*L+1.24827*S; else L=2.02344*M-2.52581*S;
+  var o=[0.080944*L-0.130504*M+0.116721*S,
+         -0.0102485*L+0.0540194*M-0.113615*S,
+         -0.000365294*L-0.00412163*M+0.693513*S];
+  return '#'+o.map(function(c){
+    c=Math.max(0,Math.min(1,c));
+    c=c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;
+    var v=Math.round(c*255); return (v<16?'0':'')+v.toString(16); }).join('');
+}
+
+/* ---------------- D2 checkerboard, one source for CSS and SVG ---------------- */
+var D2={gap:0.16,tile:4,rects:[[0,0,2,2],[2,2,2,2]]};
+function tileURL(c2){
+  var b='';
+  D2.rects.forEach(function(r){
+    b+='<rect x="'+r[0]+'" y="'+r[1]+'" width="'+r[2]+'" height="'+r[3]+'" fill="'+c2+'"/>';
+  });
+  var x='<svg xmlns="http://www.w3.org/2000/svg" width="'+D2.tile+'" height="'+D2.tile+
+        '" viewBox="0 0 '+D2.tile+' '+D2.tile+'" shape-rendering="crispEdges">'+b+'</svg>';
+  return 'url("data:image/svg+xml,'+encodeURIComponent(x)+'")';
+}
+function paint(node,hex,bandHex){
+  node.style.background=hex;
+  node.style.backgroundImage=tileURL(mix(hex,D2.gap,bandHex));
+  node.style.backgroundSize=D2.tile+'px '+D2.tile+'px';
+  node.style.imageRendering='pixelated';
+}
+
+/* One seat read twice is indistinguishable from two seats by label alone.
+   Identical percentages AND identical resets is the tell. */
+function dupSeat(rows){
+  if(!rows || rows.length<2) return false;
+  var a=rows[0], b=rows[1];
+  return a.wk===b.wk && a.se===b.se && a.wkr===b.wkr && a.ser===b.ser;
+}
+
+/* ---------------- windows + pace ---------------- */
+var WIN={wk:7*24*60, se:5*60};
+var PACE_FLOOR=0.10;           /* below 10% elapsed, pace is noise -- clamp to B0 */
+function paceOf(used,remMin,win){
+  var el=(win-remMin)/win;
+  if(el<=0) return {el:0,pace:0,band:0,young:true};
+  var p=(used/100)/el;
+  var young = el < PACE_FLOOR;
+  var b = young ? 0 : (p<1 ? 0 : p<1.25 ? 1 : p<1.6 ? 2 : 3);
+  return {el:el,pace:p,band:b,young:young};
+}
+function projOf(used,remMin,win){
+  var el=(win-remMin)/win;
+  return el<=0?100:Math.min(100,used/el);
+}
+function hhmm(m){
+  m=Math.max(0,Math.round(m));
+  var d=Math.floor(m/1440), h=Math.floor((m%1440)/60), mi=m%60;
+  if(d>0) return d+'d '+(h<10?'0':'')+h+'h';
+  return h+'h '+(mi<10?'0':'')+mi+'m';
+}
+function num(v){ return v>=100?'FULL':String(Math.round(v)); }
+function paceStr(q){
+  if(q.young) return '--';
+  return (q.pace>=10? Math.round(q.pace) : q.pace.toFixed(1))+'×';
+}
+
+/* ---------------- data ---------------- */
+function seed(){
+  return [
+    {seat:'uni', wk:62, se:88, wkRem:9960, seRem:73},
+    {seat:'pro', wk:93, se:41, wkRem:3120, seRem:228}
+  ];
+}
+var ACTIVE='uni';
+
+/* ---------------- dom ---------------- */
+function el(t,c,h){var n=document.createElement(t);if(c)n.className=c;
+  if(h!==undefined&&h!==null)n.innerHTML=h;return n;}
+
+/* variant: 'band' | 'marker' | 'number' | 'ghost' | 'pct' */
+function gaugeRow(seatId,which,v,remMin,variant){
+  var win=WIN[which], q=paceOf(v,remMin,win);
+  var bandHex = variant==='pct'
+      ? TRK
+      : BANDS[q.band].hex;
+
+  var r=el('div','gr');
+  var t=el('div','gtrk');
+  /* width budget: 232 - 2*10 padding = 212 content. number 22 + gap 6 = 28.
+     countdown column needs ~62. marker/number variants pay from the track. */
+  /* budget is 204px, NOT 232 -- cockpit .widget padding is 13px 14px (28px total).
+     number variant: 88 + 22 + 24 + 46 + 3*6 gaps = 198, 6px slack. */
+  var trackW = variant==='number' ? 88 : 116;
+  t.style.width=trackW+'px'; t.style.flex='0 0 '+trackW+'px';
+  t.style.backgroundColor=bandHex;
+
+  if(variant==='ghost'){
+    var g=el('i','gh'); g.style.width=projOf(v,remMin,win)+'%';
+    g.style.background=ID[seatId][which]; t.appendChild(g);
+  }
+  var f=el('i','f'); f.style.width=Math.min(100,v)+'%';
+  paint(f,ID[seatId][which],bandHex); t.appendChild(f);
+
+  if(which==='se'){
+    var hd=el('i','hd'); hd.style.left='calc('+Math.min(100,v)+'% - 1px)';
+    hd.style.background=ID[seatId].hd; t.appendChild(hd);
+  }
+  if(variant==='marker'){
+    var e=el('i','el'); e.style.left='calc('+(q.el*100).toFixed(2)+'% - .75px)';
+    t.appendChild(e);
+  }
+  r.appendChild(t);
+  r.appendChild(el('div','gn',num(v)));
+  if(variant==='number'){
+    var p=el('div','gp',paceStr(q));
+    p.style.color = q.band>=2 ? '#ff8c7a' : (q.band===1 ? '#d8b48a' : 'var(--faint)');
+    r.appendChild(p);
+  }
+  r.appendChild(el('div','gt','<u>'+which+'</u> '+hhmm(remMin)));
+  return r;
+}
+
+function seatBlock(d,variant){
+  var s=el('div','seat');
+  var hd=el('div','shd');
+  var led=el('div','led'+(d.seat===ACTIVE?' on':''));
+  led.setAttribute('aria-hidden','true');
+  hd.appendChild(led);
+  var nm=el('div','nm',d.seat); nm.style.color=ID[d.seat].se; hd.appendChild(nm);
+  hd.appendChild(el('div','kd',ID[d.seat].kind));
+  hd.appendChild(el('div','sp'));
+
+  /* N2: the worst gauge, by PACE now -- not by raw percent */
+  var qw=paceOf(d.wk,d.wkRem,WIN.wk), qs=paceOf(d.se,d.seRem,WIN.se);
+  /* A floored (young) window keeps a huge raw pace but band 0. Letting it win the
+     tiebreak puts "--" in the loudest slot for no reason -- so young windows are
+     excluded unless BOTH are young. Fixes what would otherwise force D4. */
+  var worstIsWk;
+  if(variant==='pct'){ worstIsWk = d.wk>=d.se; }
+  else if(qw.young!==qs.young){ worstIsWk = qs.young; }
+  else { worstIsWk = qw.band>qs.band ||
+                     (qw.band===qs.band && qw.pace>=qs.pace); }
+  var wv = worstIsWk?d.wk:d.se, wq = worstIsWk?qw:qs;
+  /* D1 = (d), locked 2026-10-02: the headline IS the pace multiple, not a percent.
+     FULL still wins at >=100 -- a spent window is a terminal state, and a pace of
+     1.0x would otherwise hide it. */
+  var headline = variant==='pct' ? num(wv)
+               : (wv>=100 ? 'FULL' : paceStr(wq));
+  var big=el('div','big',headline);
+  big.style.color = variant==='pct'
+      ? (wv>=60 ? '#ff4529' : ID[d.seat][worstIsWk?'wk':'se'])
+      : (wq.band>=2 ? '#ff6952' : wq.band===1 ? '#e0b184' : 'var(--text)');
+  big.appendChild(el('span','bw',worstIsWk?'wk':'se'));
+  hd.appendChild(big);
+  s.appendChild(hd);
+
+  s.appendChild(gaugeRow(d.seat,'wk',d.wk,d.wkRem,variant));
+  s.appendChild(gaugeRow(d.seat,'se',d.se,d.seRem,variant));
+  s.appendChild(el('div','bcw'));
+  return s;
+}
+
+function widget(data,variant){
+  var w=el('div','w');
+  var h=el('div','whd');
+  h.appendChild(el('div','t','QUOTA'));
+  h.appendChild(el('div','a','active <i>'+ACTIVE+'</i>'));
+  w.appendChild(h);
+  data.forEach(function(d){ w.appendChild(seatBlock(d,variant)); });
+  return w;
+}
+
+/* ---------------- the five alternates ---------------- */
+var VARIANTS=[
+ {id:'P1',nm:'band only',      v:'band',  note:'state is the track, nothing else'},
+ {id:'P2',nm:'elapsed marker', v:'marker',note:'white tick = where you’d be on pace'},
+ {id:'P3',nm:'pace number',    v:'number',note:'literal multiple, costs 24px of track'},
+ {id:'P4',nm:'projection',     v:'ghost', note:'faded fill = where it lands at reset'},
+ {id:'P5',nm:'no pace',        v:'pct',   note:'baseline — percent drives colour'}
+];
+
+function renderCards(){
+  var host=document.getElementById('cards'); host.textContent='';
+  VARIANTS.forEach(function(V){
+    var c=el('div','cell');
+    c.appendChild(el('div','cap','<b>'+V.id+'</b> <span>'+V.nm+'</span>'));
+    c.appendChild(widget(seed(),V.v));
+    c.appendChild(el('div','meta',V.note));
+    host.appendChild(c);
+  });
+}
+
+/* ---------------- live / transitions ---------------- */
+var state=seed(), T=0, timer=null;
+function renderLive(){
+  var host=document.getElementById('live'); host.textContent='';
+  [['P2','elapsed marker'],['P1','band only']].forEach(function(p,i){
+    var V=VARIANTS.filter(function(x){return x.id===p[0];})[0];
+    var c=el('div','cell');
+    c.appendChild(el('div','cap','<b>'+p[0]+'</b> <span>'+p[1]+', live</span>'));
+    c.appendChild(widget(state,V.v));
+    host.appendChild(c);
+  });
+  var q=paceOf(state[0].wk,state[0].wkRem,WIN.wk);
+  document.getElementById('clock').innerHTML =
+    't +'+T+'m · active <b>'+ACTIVE+'</b> · uni wk pace '+paceStr(q);
+}
+function step(mins){
+  T+=mins;
+  state.forEach(function(d,i){
+    /* both countdowns drain; usage accrues at a per-seat rate */
+    d.wkRem=Math.max(0,d.wkRem-mins);
+    d.seRem=Math.max(0,d.seRem-mins);
+    d.wk=Math.min(100,d.wk+(i===0?0.09:0.05)*mins);
+    d.se=Math.min(100,d.se+(i===0?0.22:0.40)*mins);
+    if(d.seRem===0){ d.seRem=WIN.se; d.se=0; }   /* session window rolls over */
+  });
+  renderLive();
+}
+function reset(){ state=seed(); T=0; stop(); renderLive(); }
+function stop(){ if(timer){clearInterval(timer);timer=null;}
+  var b=document.getElementById('play'); if(b) b.textContent='▶ Play an hour'; }
+
+document.addEventListener('click',function(ev){
+  var t=ev.target&&ev.target.closest?ev.target.closest('[data-act]'):null;
+  if(!t) return;
+  var a=t.getAttribute('data-act');
+  if(a==='swap'){ ACTIVE = ACTIVE==='uni'?'pro':'uni'; renderCards(); renderLive(); return; }
+  if(a==='step'){ stop(); step(5); return; }
+  if(a==='reset'){ reset(); return; }
+  if(a==='play'){
+    if(timer){ stop(); return; }
+    t.textContent='‖ Pause';
+    timer=setInterval(function(){
+      if(T>=60){ stop(); return; }
+      step(5);
+    },420);
+  }
+});
+
+/* ---------------- measurement tables ---------------- */
+function bandTable(){
+  var FILLS=[['uni wk',ID.uni.wk],['uni se',ID.uni.se],['pro wk',ID.pro.wk],['pro se',ID.pro.se]];
+  function worstOn(b){ return Math.min.apply(null,FILLS.map(function(f){return CR(f[1],b);})); }
+  var schemes=[
+    {nm:'HOT — brighten toward red',
+     b:['#20242c','#4a2228','#73262c','#a02a2e']},
+    {nm:'ISO — the first attempt, withdrawn',
+     b:['#20242c','#2b2230','#36202e','#431d29']},
+    {nm:'DEEP-mono — Few’s polarity kept (SHIPPED)',
+     b:BANDS.map(function(x){return x.hex;})}
+  ];
+  var h='<table><tr><th>scheme</th><th>bands</th><th>adjacent ΔE</th>'+
+        '<th>worst fill</th><th>L* ramp</th><th>mono</th><th>verdict</th></tr>';
+  schemes.forEach(function(sc){
+    var steps=[],worst=99,Ls=[];
+    for(var i=0;i<sc.b.length;i++){
+      worst=Math.min(worst,worstOn(sc.b[i]));
+      Ls.push(lab(sc.b[i])[0]);
+      if(i) steps.push(dE(sc.b[i],sc.b[i-1]).toFixed(1));
+    }
+    var mono=true; for(var j=1;j<Ls.length;j++){ if(Ls[j]>=Ls[j-1]) mono=false; }
+    var sep=Math.min.apply(null,steps.map(Number));
+    var good = worst>=3.05 && sep>=4 && mono;
+    h+='<tr><td>'+sc.nm+'</td><td>'+
+       sc.b.map(function(x){return '<span class="sw" style="background:'+x+'"></span>';}).join('')+
+       '</td><td class="n">'+steps.join(' · ')+'</td><td class="n">'+worst.toFixed(2)+':1</td>'+
+       '<td class="n">'+Ls.map(function(x){return x.toFixed(1);}).join(' → ')+'</td>'+
+       '<td class="'+(mono?'good':'warn')+'">'+(mono?'yes':'NO')+'</td>'+
+       '<td class="'+(good?'good':'warn')+'">'+(good?'survives':
+         (worst<3.05?'fill below 3.05':!mono?'L* not monotonic':'bands too close'))+
+       '</td></tr>';
+  });
+  h+='</table><p class="note">All three in one unit this time. The first version of this '+
+     'table mixed contrast ratios with ΔE <em>and</em> ran on the pre-fix palette, which '+
+     'is what made the withdrawn ISO scheme look like the only survivor. ISO was also '+
+     'misnamed: its L* <em>rises</em> 14.1 → 16.7, so those bands brighten as they heat. '+
+     'Re-derived 2026-10-02 after a cold review caught both errors. CIE76 ΔE is unreliable '+
+     'below L*≈15, where every candidate lives — so the ranking is driven by the '+
+     'fill floor, which is luminance and exact.</p>';
+  document.getElementById('bandtbl').innerHTML=h;
+}
+function palTable(){
+  var hot=BANDS[BANDS.length-1].hex;
+  var rows=[['uni wk',ID.uni.wk,ID.uni.wk],['uni se',ID.uni.se,ID.uni.se],
+            ['pro wk',OLD_PRO.wk,ID.pro.wk],['pro se',OLD_PRO.se,ID.pro.se]];
+  var h='<table><tr><th>tone</th><th>was</th><th>now</th><th>on track</th>'+
+        '<th>on hottest band</th><th>floor 3.05</th></tr>';
+  rows.forEach(function(r){
+    var c=CR(r[2],hot), tr=CR(r[2],TRK);
+    h+='<tr><td>'+r[0]+'</td>'+
+       '<td><span class="sw" style="background:'+r[1]+'"></span><code>'+r[1]+'</code></td>'+
+       '<td><span class="sw" style="background:'+r[2]+'"></span><code>'+r[2]+'</code></td>'+
+       '<td class="n">'+tr.toFixed(2)+':1</td><td class="n">'+c.toFixed(2)+':1</td>'+
+       '<td class="'+(c>=3.05?'good':'warn')+'">'+(c>=3.05?'clears':'BELOW')+'</td></tr>';
+  });
+  function cdE(a,b,k){ return dE(cvd(a,k),cvd(b,k)); }
+  h+='</table><p class="note">Identity separation under colour-vision deficiency, now that '+
+     'hue carries identity permanently — real Viénot/Brettel/Mollon 1999 '+
+     'simulation, not plain ΔE: <b>deuteranopia</b> wk ΔE '+
+     cdE(ID.uni.wk,ID.pro.wk,'deut').toFixed(1)+' / se ΔE '+
+     cdE(ID.uni.se,ID.pro.se,'deut').toFixed(1)+' · <b>protanopia</b> wk ΔE '+
+     cdE(ID.uni.wk,ID.pro.wk,'prot').toFixed(1)+' / se ΔE '+
+     cdE(ID.uni.se,ID.pro.se,'prot').toFixed(1)+'. Plain ΔE between the seats is '+
+     dE(ID.uni.se,ID.pro.se).toFixed(1)+' — the number NOT to quote here.</p>';
+  document.getElementById('paltbl').innerHTML=h;
+}
+
+/* ---------------- regression: the settled-element list ---------------- */
+function q(s){ return document.querySelectorAll(s); }
+var CHECKS=[
+ ['both seats render in every alternate', function(){
+    return q('#cards .w').length===5 && q('#cards .w .seat').length===10; }],
+ ['seat kind comes from kind, never a folder name', function(){
+    var t=document.getElementById('cards').textContent;
+    return t.indexOf('scoped')>-1 && t.indexOf('all')>-1 &&
+           t.indexOf('.claude')===-1 && t.indexOf('claude-pro')===-1; }],
+ ['weekly AND session gauge on every seat, every alternate', function(){
+    return q('#cards .gr').length===20; }],
+ ['weekly and session never share a lane', function(){
+    var ok=true;
+    q('#cards .seat').forEach(function(s){
+      var r=s.querySelectorAll('.gr');
+      if(r.length!==2) ok=false;
+      else if(r[0].getBoundingClientRect().top>=r[1].getBoundingClientRect().top) ok=false;
+    });
+    return ok; }],
+ ['session edge line on every session gauge', function(){
+    return q('#cards .gr .hd').length===10; }],
+ ['N3 head number on every gauge', function(){
+    return q('#cards .gn').length===20; }],
+ ['N2 worst-number once per seat', function(){
+    return q('#cards .big').length===10; }],
+ ['tick barcode present on every seat', function(){
+    return q('#cards .bcw').length===10; }],
+ ['D2 checkerboard on every live fill', function(){
+    var n=0; q('#cards .gr .f').forEach(function(f){
+      if((f.style.backgroundImage||'').indexOf('svg')>-1) n++; });
+    return n===20; }],
+ ['identity hue is PERMANENT, not only below 60', function(){
+    /* uni wk sits at 62 -- under the old rule it would have been red */
+    var f=q('#cards .w')[0].querySelectorAll('.gr .f')[0];
+    return (f.style.background||'').indexOf('63, 133, 121')>-1 ||
+           (f.style.background||'').toLowerCase().indexOf('#3f8579')>-1; }],
+ ['every identity tone clears 3.05:1 on the hottest band', function(){
+    var hot=BANDS[BANDS.length-1].hex;
+    return [ID.uni.wk,ID.uni.se,ID.pro.wk,ID.pro.se]
+      .every(function(c){ return CR(c,hot)>=3.05; }); }],
+ ['no band differs from the track by >1.15:1 (the fill must survive it)', function(){
+    return BANDS.every(function(b){ return CR(b.hex,TRK)<=1.15; }); }],
+ ['adjacent bands still separate by dE >= 4', function(){
+    for(var i=1;i<BANDS.length;i++){
+      if(dE(BANDS[i].hex,BANDS[i-1].hex)<4) return false; }
+    return true; }],
+ ['pace floor holds: a young window never shows a band', function(){
+    return paceOf(62,9960,WIN.wk).band===0 && paceOf(62,9960,WIN.wk).young===true; }],
+ ['pace floor is not a blanket mute: a mature window still bands', function(){
+    return paceOf(93,3120,WIN.wk).band>=1; }],
+ ['P5 baseline genuinely ignores pace (EVERY track stays neutral)', function(){
+    /* was a tautology: CR(x?TRK:TRK,TRK)===1 is unconditionally true. Now asserts
+       every P5 track actually equals the neutral track colour. */
+    var w=q('#cards .w')[4], ts=w.querySelectorAll('.gtrk'), want=rgbOf(TRK), n=0;
+    if(!ts.length) return false;
+    for(var i=0;i<ts.length;i++){
+      if(getComputedStyle(ts[i]).backgroundColor!==want) return false;
+      n++; }
+    return n===4; }],
+ ['no row overflows the real 204px content box, and nothing is clipped', function(){
+    /* The old version summed child widths inside a flex row with overflow:hidden,
+       which cannot exceed the row -- the container was the blindfold. A squeezed
+       child reports scrollWidth > clientWidth, so THAT is the real instrument. */
+    var bad=0;
+    q('#cards .gr').forEach(function(r){
+      if(r.getBoundingClientRect().width>204.5) bad++;
+      r.childNodes.forEach(function(c){
+        if(c.scrollWidth && c.scrollWidth > Math.ceil(c.clientWidth)+1) bad++; });
+    });
+    return bad===0; }],
+ ['exactly one seat is marked active, in every alternate', function(){
+    return q('#cards .led.on').length===5; }],
+ ['the marker encodes position, not colour (P2 tick is neutral)', function(){
+    var t=q('#cards .w')[1].querySelector('.gtrk .el');
+    return !!t && getComputedStyle(t).backgroundColor==='rgb(238, 241, 246)'; }],
+ ['widget still fits the 232px rail', function(){
+    return Array.prototype.every.call(q('#cards .w'),function(w){
+      return w.getBoundingClientRect().width<=232.5; }); }],
+ ['the widget never touches the network (no token can be minted)', function(){
+    return NET===0; }],
+ ['one seat read twice is detected, never drawn as two seats', function(){
+    /* 2026-10-02: ~/.claude-university and ~/.claude-pro both hold the PRO seat.
+       A reader polling the folder-named pair gets one seat twice. Identical
+       percent+reset pairs are the only signal -- folder names have lied 4x. */
+    return dupSeat([{wk:93,se:41,wkr:3120,ser:228},
+                    {wk:93,se:41,wkr:3120,ser:228}])===true &&
+           dupSeat(seed())===false; }]
+];
+function regress(){
+  var host=document.getElementById('reg'); host.textContent='';
+  var pass=0;
+  CHECKS.forEach(function(c){
+    var ok=false; try{ ok=!!c[1](); }catch(e){ ok=false; }
+    if(ok) pass++;
+    var d=el('div',null,'<span class="'+(ok?'P':'F')+'">'+(ok?'PASS':'FAIL')+'</span>'+c[0]);
+    host.appendChild(d);
+  });
+  host.appendChild(el('div','meta','— '+pass+'/'+CHECKS.length+' · re-runs on every state change'));
+}
+
+/* ---------------- recommendation ---------------- */
+function recommend(){
+  var d=seed()[1];
+  var qs=paceOf(d.se,d.seRem,WIN.se);
+  document.getElementById('recbox').innerHTML =
+   '<b>P3, the pace number — chosen by Chirag 2026-10-02.</b> N2 carries the pace '+
+   'multiple now too (D1 = d), so the loudest element and the question the widget exists to '+
+   'answer are the same thing. Recorded for the next reader: the recommendation here was P2 '+
+   'and it lost. Its argument, unchanged — '+
+   '<span style="opacity:.72">it encodes pace as <b>distance between two things on one '+
+   'baseline</b> — the fill end and the tick — which is position on a common scale, the '+
+   'encoding Cleveland &amp; McGill rank first and the only one here that costs zero width and '+
+   'zero colour. It also survives the young-window problem for free: at 1% elapsed the tick sits '+
+   'hard left and the gap is simply visible, where P3’s number would read a meaningless '+
+   '<code>52×</code>. Keep the band under it (P1) as the glance layer — band for '+
+   '“is anything wrong”, marker for “how wrong”. P3 is the one to drop: it '+
+   'costs 24px of track, the thing this widget has least of.</span>';
+  document.getElementById('conbox').innerHTML =
+   '<b>One concern.</b> The marker introduces a second moving part per gauge, and on the session '+
+   'window it moves fast — a 5-hour window advances the tick ~0.3% a minute while the fill '+
+   'barely stirs. Watch the live panel for a minute: if the tick reads as drifting noise rather '+
+   'than a reference, it belongs on the weekly gauge only, where it moves 137× slower. '+
+   'The demo data is also mock — <code>pro se</code> at '+d.se+'% with '+hhmm(d.seRem)+
+   ' left is a '+paceStr(qs)+' pace, and whether that is realistic for your actual usage is '+
+   'something only the live endpoint can answer.';
+}
+
+renderCards(); renderLive(); bandTable(); palTable(); recommend(); regress();
+window.addEventListener('click',function(){ setTimeout(regress,500); });
+})();
+</script>
+</body>
+</html>

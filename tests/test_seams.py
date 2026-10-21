@@ -225,3 +225,56 @@ def test_register_arm_custom_transport():
     assert _arms._TRANSPORT_HANDLERS["test-transport"] is fake_handler
     del _arms.ARM_KEYWORDS["test-arm2"]
     del _arms._TRANSPORT_HANDLERS["test-transport"]
+
+
+def test_complete_refuses_a_key_that_cannot_be_a_header(monkeypatch):
+    # the raw key used to reach an uncaught ValueError, which serve.py then wrote to audit.jsonl and returned in the 502 body
+    calls = []
+    def fake_dispatch(_pcfg, key, _system, _messages):
+        calls.append(key)
+        return "ok"
+    monkeypatch.setenv("KAGE_TEST_KEY", "sk-FAKE-PLACEHOLDER" + chr(10) + " X-Injected: yes")
+    _cloud.register_provider_type("guard-type-test", fake_dispatch)
+    try:
+        err = None
+        try:
+            _cloud.CloudClient().complete("guard-provider-test", "sys", [{"role": "user", "content": "q"}], {"providers": {"guard-provider-test": {"type": "guard-type-test", "api_key_env": "KAGE_TEST_KEY"}}})
+        except _cloud.CloudError as exc:
+            err = str(exc)
+        assert err is not None
+        assert "not a usable header value" in err
+        assert "sk-FAKE-PLACEHOLDER" not in err
+        assert calls == []
+    finally:
+        del _cloud._PROVIDER_REGISTRY["guard-type-test"]
+
+
+def test_complete_still_accepts_an_ordinary_key(monkeypatch):
+    # the guard must not reject a normal credential
+    calls = []
+    def fake_dispatch(_pcfg, key, _system, _messages):
+        calls.append(key)
+        return "ok"
+    monkeypatch.setenv("KAGE_TEST_KEY", "sk-or-v1-ORDINARY-KEY")
+    _cloud.register_provider_type("ok-type-test", fake_dispatch)
+    try:
+        result = _cloud.CloudClient().complete("ok-provider-test", "sys", [{"role": "user", "content": "q"}], {"providers": {"ok-provider-test": {"type": "ok-type-test", "api_key_env": "KAGE_TEST_KEY"}}})
+        assert result == "ok"
+        assert calls == ["sk-or-v1-ORDINARY-KEY"]
+    finally:
+        del _cloud._PROVIDER_REGISTRY["ok-type-test"]
+
+
+def test_complete_still_works_for_a_provider_with_no_key():
+    # a provider with no api_key_env legitimately sends no credential, and the guard must not break it
+    calls = []
+    def fake_dispatch(_pcfg, key, _system, _messages):
+        calls.append(key)
+        return "ok"
+    _cloud.register_provider_type("nokey-type-test", fake_dispatch)
+    try:
+        result = _cloud.CloudClient().complete("nokey-provider-test", "sys", [{"role": "user", "content": "q"}], {"providers": {"nokey-provider-test": {"type": "nokey-type-test"}}})
+        assert result == "ok"
+        assert calls == [""]
+    finally:
+        del _cloud._PROVIDER_REGISTRY["nokey-type-test"]

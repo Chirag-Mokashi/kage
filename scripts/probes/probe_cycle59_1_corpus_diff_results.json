@@ -1,0 +1,31 @@
+{
+  "corpus_size": 4,
+  "identical": 3,
+  "changed_ok": 0,
+  "flagged": [
+    {
+      "id": "turn:owui-cockpit-v7v2j2m9nxf:7",
+      "reasons": [
+        "fewer tags in new output: {'em': (2, 0)}"
+      ],
+      "old_len": 3677,
+      "new_len": 3663,
+      "old_tags": {
+        "em": 2,
+        "strong": 22,
+        "code": 11,
+        "a": 0
+      },
+      "new_tags": {
+        "em": 0,
+        "strong": 22,
+        "code": 11,
+        "a": 0
+      }
+    }
+  ],
+  "human_judgment": {
+    "turn:owui-cockpit-v7v2j2m9nxf:7": "NOT a regression -- this is the D4 fix working correctly. Old output was the malformed <code><em>battery</em>low<em>switch</em>off</code> from the identifier _battery_low_switch_off inside inline code (the exact bug Stage 59.1 exists to close). New output correctly emits zero spurious <em> tags. Verified by rendering both versions and reading the actual HTML around each em tag, per the pitch section 4.5 mandate that this diff is read by a human, not reduced to a pass/fail count."
+  },
+  "note_corpus_size": "Corpus is 4 documents (session_turns has 8 total rows, 4 role=assistant), not the 99 the original 2026-08-11 pitch measured (82 session_turns + 8 Scout + 9 Monitor). Likely explained by a DB migration since then (~/.kage/memory.pre-backfill-20260909 and _backup_20260829_premigrate directories exist). Worth a fresh corpus-frequency re-run before Stage 59.2/59.3, not a blocker for this check."
+}

@@ -26,7 +26,7 @@ def live_server(monkeypatch):
             "question": question, "history": history,
             "identity": identity, "project": project, "destination": destination,
         })
-        return {"answer": "FAKE ANSWER", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False, "client_device": client_device}
+        return {"answer": "FAKE ANSWER", "sources": [], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 0, "egress_diff": [], "screen_context_used": False, "name_detection": "not-gated", "client_device": client_device}
 
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
 
@@ -705,7 +705,7 @@ def test_serve_chat_completions_model_auto_overrides_destination(live_server, mo
 def test_serve_chat_completions_masked_turn_never_persists_egress_diff(live_server, monkeypatch):
     base_url, calls = live_server
     async def fake_answer_once(question, history, identity, project, cfg, destination, screen_context="", client_device=""):
-        return {"answer": "the answer", "sources": ["note1"], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 1, "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "realsecret@example.test"}], "screen_context_used": False, "client_device": client_device}
+        return {"answer": "the answer", "sources": ["note1"], "provider": "local:test", "withheld_count": 0, "destination": destination, "arm_names": [], "egressing_arms": [], "warm_facts_count": 0, "masked_count": 1, "egress_diff": [{"placeholder": "[EMAIL_1]", "value": "realsecret@example.test"}], "screen_context_used": False, "name_detection": "not-gated", "client_device": client_device}
     monkeypatch.setattr(serve.engine, "answer_once", fake_answer_once)
     import kage.session as _session_mod
     captured_record_args = {}
@@ -1138,3 +1138,75 @@ def test_serve_failure_logging_guard_does_not_break_client_response(live_server,
     assert exc_info.value.code == 502
     error_body = json.loads(exc_info.value.read().decode())
     assert "simulated provider failure" in error_body["error"]
+
+
+def test_serve_index_default_layout_serves_cockpit_html(live_server, monkeypatch, tmp_path):
+    """Proves default layout serves cockpit.html."""
+    (tmp_path / "cockpit.html").write_text("RAILS PAGE __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT PAGE __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    monkeypatch.setattr(serve._Handler, "cfg", {})
+    base_url, _ = live_server
+    response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+    body = response.read().decode()
+    assert response.getcode() == 200
+    assert "RAILS PAGE" in body
+    assert "ORBIT PAGE" not in body
+
+
+def test_serve_index_rails_layout_serves_cockpit_html(live_server, monkeypatch, tmp_path):
+    """Proves 'rails' layout serves cockpit.html."""
+    (tmp_path / "cockpit.html").write_text("RAILS PAGE __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT PAGE __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    monkeypatch.setattr(serve._Handler, "cfg", {"cockpit_layout": "rails"})
+    base_url, _ = live_server
+    response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+    body = response.read().decode()
+    assert response.getcode() == 200
+    assert "RAILS PAGE" in body
+    assert "ORBIT PAGE" not in body
+
+
+def test_serve_index_orbit_layout_serves_orbit_html(live_server, monkeypatch, tmp_path):
+    """Proves 'orbit' layout serves orbit.html with proper substitutions and headers."""
+    (tmp_path / "cockpit.html").write_text("RAILS PAGE __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT PAGE __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    monkeypatch.setattr(serve._Handler, "cfg", {"cockpit_layout": "orbit"})
+    base_url, _ = live_server
+    response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+    body = response.read().decode()
+    assert response.getcode() == 200
+    assert "ORBIT PAGE" in body
+    assert "RAILS PAGE" not in body
+    assert "__KAGE_TOKEN__" not in body
+    assert "testtoken123" in body
+    csp = response.headers.get("Content-Security-Policy", "")
+    assert "default-src 'self'" in csp
+    assert "object-src 'none'" in csp
+
+
+def test_serve_index_unknown_layout_falls_back_to_cockpit_html(live_server, monkeypatch, tmp_path):
+    """Proves unknown layout falls back to cockpit.html."""
+    (tmp_path / "cockpit.html").write_text("RAILS PAGE __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT PAGE __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    monkeypatch.setattr(serve._Handler, "cfg", {"cockpit_layout": "banana"})
+    base_url, _ = live_server
+    response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+    body = response.read().decode()
+    assert response.getcode() == 200
+    assert "RAILS PAGE" in body
+    assert "ORBIT PAGE" not in body
+
+
+def test_serve_chat_completions_carries_the_name_detection_field(live_server):
+    base_url, calls = live_server
+    body = json.dumps({"model": "kage", "messages": [{"role": "user", "content": "hello"}]}).encode()
+    req = urllib.request.Request(
+        f"{base_url}/v1/chat/completions", data=body,
+        headers={"Authorization": "Bearer testtoken123", "Content-Type": "application/json"},
+    )
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp["kage_provenance"]["name_detection"] == "not-gated"

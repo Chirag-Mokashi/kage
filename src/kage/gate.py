@@ -26,6 +26,18 @@ _UN_ALLOWLISTABLE = frozenset({
     "PASSWORD_FIELD", "CVV",
 })
 
+# ponytail: a detected person name is never written to the privacy queue and never
+# allowlistable -- the queue would become a timestamped cleartext register of everyone
+# Chirag interacts with. Upgrade path: a salted hash, once anyone actually wants to
+# allowlist a name.
+_NEVER_QUEUED = frozenset({"PERSON"})
+
+_STAGE_RANK = {"off": 0, "not-run": 1, "ok": 2}
+
+
+def _stage_rank(status: str) -> int:
+    return _STAGE_RANK.get(status, 3)
+
 def _normalize(value: str) -> str:
     return value.strip().lower()
 
@@ -48,6 +60,8 @@ def save_allowlist(data: dict) -> None:
     runtime._chmod600(path)
 
 def add_allow(label: str, value: str) -> None:
+    if label.upper() in _NEVER_QUEUED:
+        raise ValueError(f"Cannot allowlist {label.upper()} values -- a detected person name is never allowlistable.")
     # guard: reject values whose detected PII type must never reach cloud
     _, _test_map = substitute(value, _PII_PATTERNS)
     for _ph in _test_map:
@@ -136,7 +150,42 @@ def _load_vault() -> dict:
     except (json.JSONDecodeError, FileNotFoundError, OSError):
         return {"patterns": []}
 
-def two_pass_gate(text: str, *, source: str = "", existing_mapping: dict | None = None) -> tuple[str, dict]:
+def _person_patterns(text: str, mapping: dict[str, str], *, budget: int) -> tuple[list[dict], str]:
+    import re
+
+    from kage import fm
+    carried = []
+    for key, value in mapping.items():
+        if key.startswith("[PERSON_"):
+            carried.append(value)
+    # carry-forward must survive a RAISE too, not only a returned error string -- a hard
+    # failure here would otherwise un-mask a name that was masked on an earlier turn
+    try:
+        found, error = fm.fm_names(text, budget=budget)
+    except Exception as exc:
+        found, error = [], f"error-{type(exc).__name__}"
+    status = "ok" if error is None else error
+    # ponytail: carried names are re-validated for shape; the cap truncates to the longest 512
+    # rather than rejecting the batch, because rejecting would silently unmask everyone
+    candidates = fm._validate_names(carried, max_names=len(carried) + 1)[:512] + found
+    filtered = []
+    for candidate in candidates:
+        if any(candidate in key for key in mapping):
+            continue
+        filtered.append(candidate)
+    filtered = sorted(set(filtered), key=lambda x: (-len(x), x))
+    # ponytail: \b only where both ends are alphanumeric. A trailing \b after "Jr." can never
+    # match, which would make the LONGEST name unmatchable and let a shorter one partial-mask it.
+    result = []
+    for name in filtered:
+        if name[0].isalnum() and name[-1].isalnum():
+            result.append({"name": "PERSON", "pattern": r"\b" + re.escape(name) + r"\b"})
+        else:
+            result.append({"name": "PERSON", "pattern": re.escape(name)})
+    return (result, status)
+
+
+def two_pass_gate(text: str, *, source: str = "", existing_mapping: dict | None = None, stage_status: dict | None = None) -> tuple[str, dict]:
     """Two-pass Layer 3e gate (Cycle 27).
 
     Pass 1 (silent): vault values -> generic [REDACTED_N] placeholder (label never leaks).
@@ -154,13 +203,46 @@ def two_pass_gate(text: str, *, source: str = "", existing_mapping: dict | None 
     pre_keys = set(mapping)
     text, mapping = substitute(text, _PII_PATTERNS, existing_mapping=mapping)
 
+    from kage import runtime
+
+    cfg = runtime.config.data
+    if not isinstance(cfg, dict):
+        cfg = {}
+    status = "off"
+    if cfg.get("gate_name_detection", False):
+        # fail-open per D2: a broken name stage degrades to no names, never blocks a dispatch
+        try:
+            budget = cfg.get("gate_name_budget", 20000)
+            person_patterns, status = _person_patterns(text, mapping, budget=budget)
+            if person_patterns:
+                text, mapping = substitute(text, person_patterns, existing_mapping=mapping)
+        except Exception as exc:
+            status = f"error-{type(exc).__name__}"
+    degraded = status not in ("ok", "off", "not-run")
+    if degraded:
+        from kage.privacy import _write_audit
+        _write_audit(
+            {
+                "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "type": "gate_name_stage_unavailable",
+                "status": status,
+                "source": source,
+            }
+        )
+    if stage_status is not None:
+        # a degradation is sticky: three calls share one dict and the last is `context`, empty on
+        # most turns -- without the rank check a "not-run" would erase a real failure
+        prior = stage_status.get("name_detection")
+        if prior is None or _stage_rank(status) >= _stage_rank(prior):
+            stage_status["name_detection"] = status
+
     for ph in list(mapping):
         if ph in pre_keys:
             continue
         value = mapping[ph]
         prefix = ph[1:-1].rsplit("_", 1)[0]
         norm = _normalize(value)
-        if prefix in _UN_ALLOWLISTABLE:
+        if prefix in _UN_ALLOWLISTABLE or prefix in _NEVER_QUEUED:
             continue
         elif norm in allow:
             text = text.replace(ph, value)

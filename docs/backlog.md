@@ -12,6 +12,826 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## The todo widget has no data pipeline and never had one (found 2026-10-18)
+
+*Not a regression — a gap nobody had named. Blocks the stated goal of "the todo widget shows
+real data from Canvas, mail and calendar, split by identity."*
+
+Orbit's W1 widget and the rails cockpit's morning brief both read
+`~/.kage/state/morning/<identity>.md`. **Nothing writes it:**
+
+```
+git log -S "state/morning" -- src/     ->  empty, no commit has ever added a producer
+~/.kage/state/morning/personal.md      ->  hand-written, 5 todos, last touched 2026-09-15
+```
+
+Cycle 79/80 built the display. Cycle 85 built the PII rail. The part in the middle — the thing
+that turns a real source into todos — does not exist. Also, `~/.kage/config.json` has **no
+`arms` key at all** and `identities.json` **does not exist**, so there is currently no
+configured source to read and no axis to split on.
+
+### Source survey, measured 2026-10-18 — do not re-derive
+
+| source | state |
+|---|---|
+| **Calendar** | `~/Library/Calendars/`: **0 bundles, 0 accounts, 0 `.ics`**. `calendar_write.py` is write-only by design (Cycle 26 requested create-only access). No read command in config. **An empty source** — deferred. |
+| **Mail** | **59,643 messages, 6 accounts (5 real + 1 dead), 50 mailboxes.** Read path proven; see below. Chosen as the first source. |
+| **Canvas** | REST token not obtained. The token is a credential and belongs in the vault via `kage sensitive add`, entered locally. |
+
+### Mail read path — proven, and better than the documented one
+
+`~/Library/Mail/V10/MailData/Envelope Index` is plain SQLite and is **directly readable**: no
+Mail.app, no AppleScript, no OAuth, no TCC automation prompt. Verified with Mail.app **not
+running** — 59,641 messages, 59,544 with real subject text. A todo row (subject, date,
+mailbox) needs **no message body**, so the 59,643 `.emlx` files stay closed.
+
+**Schema trap:** `messages.subject` and `messages.mailbox` are **INTEGER foreign keys**, not
+text. Reading `messages.subject` directly yields row ids like `40318`, and a test asserting
+"a subject is present" passes on that junk. Join `subjects.ROWID` / `mailboxes.ROWID`.
+
+**Freshness:** the on-disk store only advances while Mail.app runs — 12 days stale at
+measurement. A consumer must surface its own staleness rather than imply live data.
+
+### No metadata signal currently identifies a todo
+
+| signal | count | note |
+|---|---|---|
+| `flagged` | 15 | newest is **2026-01-18**; rest run back to 2019 — flags are not used as a todo mechanism |
+| unread, 14d | 102 (93 minus list mail) | promotional/social noise dominates |
+| `is_urgent` | 4 of 59,642 | effectively unused |
+
+Agreed direction anyway: build the producer with `flagged AND recent` as v1. It yields **0 rows
+today by design** — the predicate is one line, a classifier can replace it later without
+touching the pipeline, and flagging one email becomes a five-second end-to-end acceptance test.
+
+## README's per-file test tree has drifted on 5 files nobody noticed (found 2026-10-18)
+
+*Found during Cycle 85's release ritual. **Pre-existing** — all five were already wrong at the
+commit Cycle 85 branched from, and Cycle 85 touched none of these files.*
+
+`tests/test_docs_current.py` enforces the **total** and that every test file is *named* in the
+tree, but not the per-file counts, so those rot silently:
+
+| file | README says | reality |
+|---|---|---|
+| `test_webapi.py` | 127 | **168** |
+| `test_scout.py` | 99 | 101 |
+| `test_monitor.py` | 72 | 73 |
+| `test_librarian.py` | 69 | 70 |
+| `test_seams.py` | 22 | 25 |
+
+Not fixed here deliberately: the release ritual scopes the per-file tree to "only the files
+this cycle touched," and sweeping five other cycles' bookkeeping into an unrelated release
+commit is exactly the mixing that rule exists to prevent. The real fix is to stop relying on
+anyone noticing — extend `test_docs_current.py` to assert each `├── test_*.py  N tests` line
+against its own AST count, which is the natural home for it and would have caught all five the
+day they drifted.
+
+## Cycle 85's name stage: 12 mutations survive, one guard is unreachable, no FM deadline (found 2026-10-18)
+
+*All three from the whole-cycle cold review. The feature is **default off**, so none of this is
+live today — but all of it becomes live the moment `gate_name_detection` is turned on.*
+
+**1. Twelve mutations survive, on axes nothing tests.** 26 mutations were run during the cycle
+and all were killed; a 25-mutation sweep by a fresh reviewer found 12 more that live. The ones
+that matter:
+
+| mutation | why it matters |
+|---|---|
+| `--schema` path → `/nope.json` | the whole stage silently becomes `exit-N`; **nothing fails** |
+| the detection prompt → `"Say hello."` | the prompt is the entire basis of the slice's accuracy and has **zero** coverage |
+| `gate_name_budget` ignored | the key appears once in the repo, in no test, with no type validation |
+| `[:512]` carried truncation removed | see item 3 |
+| both `answer_stream` provenance branches | neither streaming branch has a provenance test |
+| ANSI stripping removed; `names`-is-a-list check removed; `_validate_names` dedup removed | each is a real guard with no test |
+
+Two existing tests are weaker than their names claim: `test_raw_argv_pins_the_invocation`
+asserts five flag *names* appear and pins neither the schema path, the prompt, nor argument
+order; and `test_stage_status_is_optional`'s `assert isinstance(mapping, dict)` is
+**unconditionally true** — it cannot fail.
+
+**2. The rule-4 filter in `_person_patterns` is provably unreachable.** It drops a candidate
+that is a substring of an existing mapping key. Brute-forced over every substring of real
+placeholder keys (`[PERSON_1]`, `[EMAIL_12]`, `[CREDIT_DEBIT_CARD_1]`, …): **zero** survive
+`_validate_names`, because every such substring is either bracket-bearing or matches
+`[A-Z0-9_]+`. Since carried names are now re-validated too, nothing can reach it. It reads as a
+live guard and is dead code. Its test only reaches it by monkeypatching past validation, so
+killing that mutation gives no evidence about the shipped path. Decide: delete it, or keep it
+as defence-in-depth with a comment saying it is unreachable by construction.
+
+**3. The carried-name batch cap is disabled by construction.** `gate.py` calls
+`fm._validate_names(carried, max_names=len(carried) + 1)`, which makes `len(kept) > max_names`
+unsatisfiable. The real limit is the separate `[:512]`, which has no test and silently drops
+carried names 513+ under status `ok`. The cycle doc's "F4/F7 fixed" row is corrected to
+"partly".
+
+**4. No request-level deadline on the FM calls.** `_person_patterns` never forwards a timeout
+(30s default per call) and there is no `gate_name_timeout` to match `gate_name_budget`.
+`_finish_buffered` makes `2 + len(history)` calls, so a 10-turn conversation is ~12 spawns —
+a ~6 minute worst case on a path with no ceiling. Cycle 66's `agent_request_timeout` covers
+`/v1/agent` only. Measured healthy cost is ~1.0s/call, so this bites only when `fm` wedges,
+which is the state a deadline exists for.
+
+**5. Minor:** the word-boundary rule is all-or-nothing, so a name with one non-alphanumeric end
+loses the boundary at *both* ends — `["Iyer Jr."]` against `"SandIyer Jr. and"` masks mid-word.
+Not a leak (`restore()` round-trips) but it corrupts the prompt the model reads. A per-end
+conditional fixes it and passes the suite unchanged, which is itself the problem: nothing pins
+the current form. Also, `two_pass_gate`'s docstring still documents exactly two passes and
+never mentions Pass 3.
+
+## `runtime.config.data` is dereferenced as a dict at ~40 sites and can return a non-dict (found 2026-10-18)
+
+*Found while fixing Cycle 85 S2's F3. **Pre-existing and repo-wide** — S2 did not introduce it,
+it merely added the 41st site and was forced to guard itself locally.*
+
+`Config.data` (`config.py:25-30`) catches `OSError`/`ValueError` and returns `{}`. But a
+`config.json` holding `[]`, `null`, `3` or a bare quoted string is **valid JSON** — it parses,
+returns a non-dict, and every `.get(...)` on it raises `AttributeError`. Measured: 16 direct
+`config.data.get(` sites plus 24 that bind `cfg = runtime.config.data` and then `.get` it.
+
+```
+config.json = "[]"   ->  AttributeError: 'list' object has no attribute 'get'
+```
+
+**The one-line fix at the source is not obviously correct, which is why this is a decision and
+not a chore.** Making `Config.data` return `{}` for a non-dict would fix all ~40 sites at once —
+but it converts a loud crash into *silent empty-config behaviour*, which is worse almost
+everywhere: a user whose config is a JSON array would silently get every default instead of an
+error naming the problem. The gate is the exception, because D2 requires it to fail open, which
+is why `gate.py` carries its own `isinstance` guard rather than waiting for this.
+
+Options, none chosen: (a) normalize in `Config.data` and accept silent defaults; (b) validate
+loudly once at startup and in `kage doctor`, leaving `data` as-is; (c) leave it, and guard only
+at sites that must not crash. **(b) is the likely answer** — it keeps the loud failure while
+giving it one honest place to be reported — but it needs its own slice.
+
+## Pass 3 partial-masks overlapping (non-nested) names, under status `ok` (found 2026-10-18)
+
+*Cycle 85 S2 cold review, finding F5. Reachable only when `gate_name_detection` is on, which
+is **default off** today.*
+
+`_person_patterns` sorts candidates longest-first, which is a correct topological order for
+**containment** (`"Iyer"` inside `"Meenakshi Iyer"`) and only for containment. Two candidates
+that *overlap* without nesting still partial-mask:
+
+```
+FM returns ["Maria Lopez", "Anna Maria"];  text = "Anna Maria Lopez called"
+  ->  'Anna [PERSON_1] called'   {'[PERSON_1]': 'Maria Lopez'}   status 'ok'
+```
+
+Same shape as the F1 defect S2 fixed, and the same consequence: part of a person's name
+reaches the cloud while provenance reports a successful mask. **Sorting cannot fix this
+class** — it needs either a single alternation compiled in one pass, or an interval merge over
+the match spans before substitution. Lower reachability than F1 (requires FM to emit two
+genuinely overlapping spans in one response), which is the only reason it was not fixed in S2.
+
+## Pass 3 may miss names when text and detector disagree on Unicode normalisation (found 2026-10-18)
+
+*Cycle 85 S2 cold review, finding F8. **Unmeasured** — flagged as a measurement gap, not a
+proven defect.*
+
+A name returned in NFC will not match text stored as NFD (`"José Álvarez"`), and the stage
+reports `ok`. `guard.neutralize` NFKC-normalizes its input; `gate.two_pass_gate` does not.
+This matters most on `pii._gate_text`, the Monitor AX daemon path, because macOS AX and
+filesystem text are frequently NFD. **What is not known:** whether `fm` emits NFC, NFD, or
+passes through whatever it was given. Measure that before deciding whether to normalize, and
+note that normalizing the *text* would change what the gate returns to every caller, so the
+likely fix is normalizing only the comparison, not the payload.
+
+## `privacy review` [v]ault is one keystroke to an irreversible silent pattern (found 2026-10-17)
+
+**Confirmed 2026-10-17** by reading `gate.vault_queue_entry()` (`src/kage/gate.py:202`):
+
+```python
+add_pattern(label, re.escape(entry["value"]))
+```
+
+Pressing **[v]** in `kage privacy review` writes that value into the **vault**, which Pass 1
+applies **silently** — label never leaks, output is `[REDACTED_N]`, no queue entry, no
+explanation anywhere. And `re.escape` adds **no word boundary**.
+
+So vaulting the value `Rose` once makes every future `Rosemary`, in every gated text, render
+as `[REDACTED_1]mary` **forever**, with nothing in the system able to say why. The reviewer
+sees one keystroke; the consequence is permanent, global and invisible.
+
+**Fix, which needs no biometric and works over SSH:** a typed confirmation that **shows the
+exact pattern about to be added** before writing it. Optionally anchor short values with word
+boundaries, though that is a behaviour change to think about separately.
+
+**Why it is not in Cycle 85:** that cycle chose (D3) never to queue `PERSON` hits, so names
+cannot reach this path from the name stage. The defect is **pre-existing and applies to every
+other PII type already queued** — it is not created by Cycle 85 and should not be bundled into
+it. See `docs/action-presence-classification.md` §8, which found it while classifying actions
+by whether they need a human present.
+
+---
+
+## Touch ID is available and unused — record of where it would and would not help (found 2026-10-17)
+
+**Not a defect — a capability note, so it is not re-researched from scratch.** Touch ID is
+enrolled on this Mac and UV-capable, but measured ceilings rule it out for most of kage:
+a launchd daemon can never use it (`-1004`), over SSH it raises a sheet on the physical screen
+with **no timeout** and hangs indefinitely, and a persistent Secure Enclave key cannot be
+stored (`-34018`). Full mechanics in the `reference_touchid_local_auth_ceiling` memory note.
+
+**Where it would genuinely fit, if ever:** presence-at-the-moment-of-consequence for the three
+actions classified UV-worthy in `docs/action-presence-classification.md` §7 — `privacy review`
+[v]ault, `allow add`, `identity set-class`. All interactive, none in a daemon.
+
+**Why it is not scheduled:** the marginal gain is narrow (someone with shell access to an
+already-unlocked Mac), and the real weak joint is *who is allowed to ask* — an ad-hoc-signed
+interpreter can be invoked by any local process. Closing that needs caller-code pinning or a
+root-owned execute-only binary. Revisit only if a threat appears that this actually closes.
+
+---
+
+## No notification pipeline — a degraded state waits to be noticed (found 2026-10-17)
+
+**Confirmed 2026-10-17**, while settling Cycle 85's D2. kage can *record* that something
+degraded — `audit.jsonl`, a provenance field, a `kage doctor` row — but it has no way to
+**tell Chirag** without him going and looking. Every indicator is pull, none is push.
+
+This surfaced because Cycle 85's FM name stage is deliberately **fail-open**: when `fm` is
+unavailable the gate proceeds with Pass 1+2 and names go unmasked that one time. That is the
+right availability trade (the licence is versioned — `fm license --status` reports
+*"FM1 version 1.1"* — so an OS bump needs interactive acceptance, and fail-closed would take
+the whole broker offline until Chirag is at the keyboard). But it means a privacy-relevant
+degradation can persist silently until someone happens to run `kage doctor`.
+
+The same gap applies to every existing fail-open path: `arm_reaches_network` (above),
+`_scout_triage`, the Scout deposit warnings, a dead SearXNG reporting `reachable: yes`.
+
+**Not scoped.** Candidate surfaces already exist and are unevaluated against each other: the
+cockpit (pull, already there), `ntfy`/Telegram to the Pixel (Cycle 69/70 already proved SSH
+reach), a Claude Code mod toast, macOS `osascript display notification`, or the morning brief
+— which has no producer today, so it would need one first.
+
+**Why it is deferred rather than folded into Cycle 85:** routing is a different mechanism from
+detecting, it needs its own decision about which surfaces and how noisy, and Cycle 85 is
+deliberately one slice. Indicators ship there; delivery is this item.
+
+---
+
+## `arm_reaches_network` is fail-OPEN for any arm absent from config (found 2026-09-28)
+
+**Confirmed live 2026-09-28**, while cold-reviewing `cycle-80`. `~/.kage/config.json` has **no
+`arms` key at all** on this machine, and `arms.arm_reaches_network` (`arms.py:319`) reads the
+transport from that config:
+
+```
+config arms key: ABSENT
+  arm_reaches_network('browser'  ) -> False      <- 'browser' IS in _EGRESSING_TRANSPORTS
+  arm_reaches_network('websearch') -> False
+  arm_reaches_network('calendar' ) -> False
+  arm_reaches_network('gmail'    ) -> False
+  arm_reaches_network('totally_made_up') -> False
+```
+
+`register_arm` stores `_TRANSPORT_HANDLERS[transport] = handler` — **transport → handler, never
+arm → transport** — so the real registered transport (`shell`, `browser`, …) is not readable by
+that function. Every lookup falls through to the literal `arm.get('transport', 'stdio')`
+default, and `stdio` is not in `_EGRESSING_TRANSPORTS`, so the answer is always `False`,
+including for an arm name that does not exist.
+
+**Why it matters:** Cycle 49 built this function precisely so a receipt stops claiming
+*"nothing left your machine"* on a turn where a network arm ran. With no `arms` config, the
+browser and websearch arms both report as local.
+
+**Why no test caught it:** every test mocks it —
+`grep -rn "arm_reaches_network" tests/` returns only
+`monkeypatch.setattr(engine._arms, "arm_reaches_network", lambda ...)` in `test_engine.py`
+(5×) and `test_stream.py` (1×). Nothing exercises the real function against real config. This
+is the REAL-SCHEMA TEST RULE failure mode exactly: *"Monkeypatches can't catch schema drift."*
+
+**Not yet established:** whether the browser/websearch arms are usable *at all* with an empty
+`arms` config — if they cannot run, the receipt is never wrong in practice and this is latent
+rather than live. **Check that before sizing a fix.**
+
+**Also to fix:** `.claude/skills/cockpit-ui/SKILL.md` §5.5 and
+`docs/cycle-80-w2v1-cockpit-orbit.md` §4.5 both assert the function "stays fail-closed."
+Corrected 2026-09-28.
+
+
+## Found 2026-09-27 — W1 (todo list) is design-complete and has nowhere to live
+
+A full design pass produced a finished, verified widget spec —
+[docs/cycle-79-w1v1-todo-list.md](cycle-79-w1v1-todo-list.md), first row in the new
+[docs/widget-registry.md](widget-registry.md) — and in closing it out, two gaps this repo
+already knew about (below) turned from abstract to blocking. Recorded here rather than
+re-opened as a new thread, since both are already tracked:
+
+- **Where does it mount?** The "Idea 2026-09-22 — the cockpit as an ever-changing widget
+  hub" entry immediately below this one is still exactly where it was left: *"nothing
+  decided, nothing sized."* W1 is the first widget with a real, finished design that idea
+  would need to actually host. This entry does not resolve Dockview vs. Gridstack vs. a
+  hand-rolled grid — it just means that question is no longer hypothetical. The smaller,
+  faster path stays available regardless: a plain rail slot at the measured 204px/27.43px
+  left-rail budget the pitch already computed, no hub required.
+- **Does it need a drawer?** Chirag asked for one directly — *"we need a drawer as well,
+  where we can pull up things from"* — while flagging both this and the cockpit-doc gap as
+  known, deliberately deferred work, not a request to build either right now. Two are
+  already shipped and working: the Scout digest drawer (Cycle 45.3) and the Queue drawer
+  (see this file's sizing-measurement section below, "drawer body, topbar `qbadge`, and
+  the `wq-*` summary"). If W1's compact rail view ever needs a full/expanded view, reusing
+  that pattern is almost certainly the smaller lift over inventing a new mechanism — but
+  whether W1 needs one at all is genuinely open; the mockup's tap-a-day reveal may already
+  be enough.
+
+Not touched by this entry: the fourth "Other" zone for undated items was discussed as
+design intent but never actually built or rendered anywhere in the W1 mockup (pitch §5.3),
+and the ack action's persisted "last acknowledged day" state (pitch §5.4) — both logged in
+the pitch itself, not duplicated here.
+
+---
+
+## Found 2026-09-27 — routing-confidence investigation: 3 buildable items, 5 dead ends not to re-derive
+
+*Began as "should kage adopt Jev (TypeSafe's non-generative decision model)," became "can kage
+get a calibrated decision signal locally at all." ~5,000 real model calls across 11 throwaway
+scripts in `scripts/experiments/` (each with a `_results.json` beside it). **Zero `src/kage/`
+changes.** The investigation reversed itself four times and one adversarial subagent cold
+review killed five of its claims — so the dead-end list below is the more valuable half of
+this entry. Every number here was computed, not recalled.*
+
+### Buildable — ranked by evidence strength
+
+- [ ] **B1 (one line): `_triage_simple` is non-deterministic in production.** `router.py:85-90`
+  sends `{"model","prompt","stream","think"}` with **no `options` dict at all**, so it runs at
+  Ollama's default sampling. Measured against the real function, 30 trials each:
+  `"implement a function that reverses a string"` routed local **10/30**;
+  `"compare a cat and a dog as a pet"` **28/30**; `"compare a list and a tuple in Python"`
+  **1/30**. Same string, different destination, run to run. Fix is `"options": {"temperature": 0}`.
+  Nothing else in this entry should be built before this.
+- [ ] **B2: the `chat` fall-through answers hard questions locally, unlogged.** `_classify`
+  (`router.py:37`) is a keyword matcher; a meaning-preserving rephrase moves **5 of 30**
+  paraphrase groups to a different task class. 2 of those 5 are harmless
+  (`code`↔`reasoning` both resolve to `claude-opus`), but **3 fall to `chat`** → `_candidates`
+  returns `[]` → `ask.py:54` falls through both branches → **answered by the local 14B with no
+  triage and no audit record**. Worst real case:
+  `"implement a SAT solver with CDCL"` (`code`) vs `"write a SAT solver using CDCL"` (`chat`) —
+  the keyword list has `write a function`/`write a script`/`write a class`, not
+  `write a <anything else>`. Not "a different provider" — *no* provider.
+- [ ] **B3: decision capture is the blocker behind every learning idea.** `ask.py:59-66` writes
+  `auto_downrouted_local` **only on the local branch**; the cloud branch sets `cloud=True` and
+  later emits a generic `"dispatched"` (`ask.py:144`) with no triage marker, indistinguishable
+  from an explicit `--cloud`. Real `~/.kage/audit.jsonl` contains **exactly one**
+  `auto_downrouted_local` record, ever, and it carries no question, no band, no confidence. A
+  calibration set from it today is n=1 with zero features, truncated on the dependent variable.
+  Existing records **cannot** be back-filled — the values were never captured. If built, log
+  P(local), `task_class`, and the threshold in force; the band adds nothing over P(local).
+- [ ] **B4 (research, biggest lever found): is kage over-escalating?** Local answers were judged
+  adequate **79/90 (88%)** — including **13/15 on "hard" reasoning** — while the same sample
+  routes **86.5%** of eligible questions to cloud. Do not act on this yet: the judge was
+  FoundationModels, a *smaller* model grading a larger one, validated only on easy cases, so
+  BAD labels are probably systematically missing at the hard end. Needs a stronger judge first.
+
+### Dead ends — answered, with the reason, so they don't get re-opened
+
+- [x] **Adopt Jev for triage — NO.** 3,000+ calls. Loses on latency (**480.5ms** avg vs Qwen3's
+  **79.6ms**), is **not deterministic** despite being marketed as a decision model (10% flip
+  rate, 3/30 questions; 5/990 parse failures), and requires the network. Wins decisively on
+  *concurrent throughput* only (90-127 rps at a 150-simultaneous burst vs Qwen3's flat ceiling
+  of ~14.6 rps, zero failures either side) — a workload kage does not have. Its one honest
+  advantage was accuracy (**55.9%** band agreement vs Qwen3 46.7%, FM 40.0%) but that was
+  scored against hand-written labels that later proved unreliable, see the methodology note.
+- [x] **Fine-tune a local "Jev-like" decision model — NO, already tried.** Cycle 65 ran a real
+  14B QLoRA: **+28.4pp in-distribution, zero on the target category.** Toolchain
+  (QLoRA→GGUF→Ollama) is proven end to end; the blocker was the *training-data source*, and B3
+  shows it has not moved.
+- [x] **Route on a confidence signal — NO, both flavours failed the only honest test.** Scored
+  against real judged outcomes ("was the local answer BAD"): verbalized band **AUC 0.667**,
+  verbalized −P(local) **0.643**, answer-perplexity `frac_uncertain` **0.554**,
+  −`mean_logprob` **0.555**. 0.5 is a coin flip. Perplexity is indistinguishable from chance.
+  Scope was never large anyway: only **⅓ of questions are eligible** for triage at all
+  (`_local_eligible` gates on `code`/`reasoning`, `router.py:54`) and just **6/89** of those
+  are borderline — ~7% of a third.
+- [x] **Raise `auto_triage_max_simple` 2→3 — NO.** It looked attractive because it tripled local
+  routing (13.5%→43.8%), but that figure describes a hand-built sample that was 100% eligible
+  and ⅓ hard *by construction*, not traffic. And paraphrase-induced route instability **grows
+  with the threshold**: 1/25 groups flip at `max_simple=1`, 3/25 at 2, **5/25 (20%) at 3**.
+- [x] **Use Ollama's `format=` schema-constrained decoding to batch triage fields — NO.**
+  Measured **slower**, not faster: one 4-field schema call **1250.4ms** vs four sequential
+  free-text calls **565ms**. (Reverses an earlier claim made in this same investigation. The
+  single-field case remains untested.)
+
+### Verified facts worth keeping
+
+- [x] **Ollama 0.34.2 exposes `logprobs`/`top_logprobs`** on `/api/generate`, per-token across a
+  full answer, and **returned logprobs are pre-temperature** — `t=1.0`, `t=2.0` and no-options
+  are byte-identical. So measurements taken at `temperature: 0` do describe production. No
+  truncation bias either: all 90 saved distributions have exactly 5 keys summing to 1.0000.
+- [x] **P(local) — probability mass on bands ≤ threshold — is a well-calibrated predictor of
+  what production actually does.** Mean absolute error **0.0477** across 15 questions × 30 real
+  `_triage_simple` calls, and **0/6** saturated controls flipped. It predicts kage's own routing
+  accurately; it does **not** predict correctness (that's the 0.643 above).
+- [x] **FoundationModels is unblocked** (`sudo fm license` agreed 2026-09-23). ~**243ms**/call,
+  **0/990** parse failures, and **fully deterministic with `--greedy`** (0.0 flip rate vs 0.3
+  at default sampling). `fm respond` also has `--schema` and `--tool`, unexplored.
+- [x] **FM-as-judge is a viable cheap cross-family label source** — 10/10 on a validation set
+  including four subtly-wrong answers (backwards mutability claim, `return n * 2` for a parity
+  check, `max(xs[:-1])` off-by-one). **Must be validated per domain**, not once on easy cases;
+  see B4 for why that caveat is load-bearing.
+
+### Methodology note — the mistake that produced three wrong conclusions
+
+- [x] **Scoring a signal against labels of the same construct rigs the test.** P(local) is
+  derived from the model's own difficulty rating; the labels it was first scored against were
+  hand-written *difficulty* labels. It returned **AUC 1.000** (hard-vs-simple) and **0.982**
+  (medium-vs-simple) — and **0.643** against real outcomes. That gap *is* the artifact. A
+  perfect AUC should be read as a bug in the experiment, not a win. Recorded in memory as
+  [[feedback_proxy_target_must_not_share_construct]]; sibling of
+  [[feedback_validate_the_instrument_before_diagnosing]] — that one is about the instrument,
+  this one is about the target.
+
+---
+
+## Found 2026-09-22 — Travel Mode's fallback fired FOR REAL, unattended, at the university
+
+*The live test that had been blocked since Cycle 72 shipped. Not staged: Travel Mode was
+switched on before leaving, the Mac hit a genuine outage on campus, and the watchdog acted on
+its own. Log read directly from `~/.kage/state/travelmode/watchdog.log`, not recalled.*
+
+```
+17:32:03  Travel Mode activated
+18:01:45  probe failed (consecutive=2) -> joining fallback network: Pixel
+18:02:25  fallback join to Pixel did not restore internet
+          ... 5 attempts total, each re-probed, each honestly reported failed ...
+18:12:46  fallback join succeeded -- now on Pixel
+18:30:22  probe failed (consecutive=1)        <- still intermittent AFTER the join
+```
+
+- [x] **The re-probe design is validated in the field.** Five consecutive joins reported
+  *"did not restore internet."* `networksetup -setairportnetwork` prints failure and exits 0
+  regardless — so an implementation that trusted its exit code would have claimed success five
+  times and stopped trying. **This is the single design decision Cycle 72 was least able to
+  prove by selfcheck, and it is now proven by a real outage.** Same family as
+  [[feedback_validate_the_instrument_before_diagnosing]]: the tool lies, the re-probe catches it.
+- [x] **SHARPENED the same day, and this is the stronger claim: `networksetup
+  -setairportnetwork` is unreliable in BOTH directions, not just one.** The known behaviour was
+  "prints failure and exits 0 regardless." At 20:59, rejoining the home SSID from the hotspot,
+  it printed the opposite error — twice:
+  ```
+  Failed to join network <HOME_SSID>.
+  Error: -3900  The operation couldn't be completed. tmpErr
+  ```
+  **The join had in fact succeeded.** The immediate re-probe read `SSID: <HOME_SSID>`,
+  `IP: 192.0.2.10`, 0% packet loss. So the command emits failure text on success *and*
+  success-shaped exit codes on failure — **its output is uncorrelated with reality in either
+  direction, and the re-probe is the only trustworthy signal.** Anyone tempted to "improve"
+  the watchdog by parsing this command's stderr for error strings would be building on sand;
+  the current design (ignore output entirely, re-probe the network) is correct and should not
+  be softened.
+- [ ] **NEW behavioural finding, unobtainable from selfchecks: the join needed SIX attempts
+  across ~11 minutes.** Nobody knew a successful fallback would take that long or that many
+  tries. The current retry loop happens to survive it, but the *cause* is unknown — candidates
+  are Pixel hotspot wake latency, DHCP lease timing, or the phone's radio still settling.
+  Worth identifying, because an 11-minute recovery is a very different product than the
+  "joins the hotspot" the cycle doc describes, and any future timeout/backoff tuning would be
+  guessing without it.
+- [ ] **The join succeeded and connectivity was still intermittent afterwards**
+  (`18:30:22 probe failed`). So "on the hotspot" is not the same as "online." The log ends
+  there only because Travel Mode was switched off manually at 20:59 on returning to the desk.
+- [ ] **`net-guard` was NOT INSTALLED during the event** — confirmed live (`net-guard: NOT
+  INSTALLED`). This is the sharp one: `scripts/net-guard.sh` exists **specifically** because
+  Cycle 72's originating failure was at a university class and *"what the Mac did during the
+  class cannot be recovered after the fact — the failure left no record of its own."* The
+  recorder built for this exact scenario was switched off during a rerun of that exact
+  scenario. The watchdog's own log saved the day here; net-guard would have added the
+  per-probe SSID/gateway detail that would answer the six-attempt question above.
+- [x] **GOTCHA, and kage already gets it right: `networksetup -getairportnetwork en0` returns
+  "You are not associated with an AirPort network" while genuinely associated and online**
+  (observed on `NUwave-guest`, with a working default route and 16ms pings). The reliable read
+  is `ioreg -l -n AirPortDriver | grep IO80211SSID`, which returned `NUwave-guest` correctly.
+  **Both `away-mode.sh:51` and `net-guard.sh:10` already use the `ioreg` method** — verified,
+  not assumed. So no kage code is affected; the false reading came from an ad-hoc diagnostic.
+  Recorded so nobody "fixes" a script toward the broken tool later. Belongs in
+  `docs/device-vivobook-connectivity.md`'s sibling for this Mac, whenever that exists.
+- [ ] **Cycle 72's known problem #2 was live the whole time and is still unfixed.** On campus
+  the Mac sat at `10.101.146.143`, and on the hotspot at `172.21.82.229`; `authorized_keys`
+  accepts only `from="192.0.2.0/24"`, so the phone button/tile could not reach the Mac in
+  either state — i.e. **remote control is unavailable exactly when the fallback matters most**,
+  which is what Slice 2 exists to fix and why it is still deliberately held (security-critical,
+  touches `from=`). Second real-world confirmation, after the 2026-09-16 guest-Wi-Fi case.
+- [ ] **The return trip is manual by design and that cost real cellular data.** Back at the
+  desk, the Mac stayed on the Pixel hotspot with home Wi-Fi in range and would not return on
+  its own. Deliberate (only one network was in range when Slice 1 was built), but now that a
+  real round trip has happened it is worth deciding whether "prefer a known-good home SSID
+  when it reappears" is Slice 5 or stays manual forever.
+
+---
+
+## Idea 2026-09-22 — the cockpit as an ever-changing widget hub, and the widget-generation pipeline behind it (not planned)
+
+*Chirag's framing: instead of one monolithic cockpit, design small windows — widgets that
+dock into the cockpit magnetically and pop out when wanted — so only what's needed right now
+stays open. **The stated payoff is not the UI**: it is that once the widget contract exists,
+generating widgets becomes a pipeline agents can run, and he can focus elsewhere. That
+reframe is what makes this worth recording — a cockpit redesign alone would fail
+[[feedback_ux_is_not_differentiator]]; a generation pipeline is core engine mechanics.
+Web research run 2026-09-21/22, sources in-line below. **Nothing decided, nothing sized —
+the one cheap measurement that would size it has not been run.***
+
+### Mechanism research — what's ruled in and out, with reasons
+
+- [x] **Document Picture-in-Picture is ruled OUT as the hub mechanism.** It pops arbitrary
+  DOM into an always-on-top window and is now in Chromium *and* Firefox 151 — but it permits
+  **exactly one PiP window globally**, across all pages and extensions; opening a second
+  closes the first. Platform-level, inherited from OS PiP behaviour. Still viable for one
+  narrow thing: a single "pin this panel while I work" affordance. Not the architecture.
+- [ ] **Dockview** (`dockview.dev`) is literally this vision off the shelf — zero-dependency,
+  MIT, with tabs, groups, splitviews, floating panels **and popout windows** (drag out to an
+  OS window, drag back, re-dock). **The tension:** it's a TypeScript engine assuming a build
+  step, and `cockpit.html` is deliberately one hand-rolled file with no npm/bundler. Adopting
+  it means kage grows a frontend toolchain — a far bigger commitment than the feature alone
+  justifies.
+- [ ] **Gridstack.js** is the ponytail-shaped alternative: ~10KB min+gzip, zero deps, pure
+  vanilla JS, MIT, purpose-built for widget grids with drag/resize/**layout persistence**,
+  drops in via one `<script>` tag. Does in-grid magnetic snapping; does **not** do
+  pop-out-to-OS-window. The real fork is this vs. Dockview, and it is a toolchain decision
+  disguised as a library decision.
+- [x] **Don't lean on macOS for the "magnetic" feel.** Apple's native tiling is the weak link
+  — slower snap response than Windows 11, visible margins, no clean centre when tiling four
+  on an ultrawide, which is why Rectangle/Magnet still exist. A design where widgets are OS
+  windows and macOS supplies the snapping inherits that sluggishness *and* behaves
+  differently on the Vivobook (Windows 11 snapping is better). **In-app docking performs
+  identically on both machines and depends on no OS behaviour** — that argues for the
+  cockpit owning its own grid, with OS windows as an escape hatch, not the foundation.
+- [x] **Window Management API** (`getScreenDetails()`, precise multi-screen placement) is
+  Chromium-only and explicitly **not Baseline** — Firefox/Safari absent, popup blockers still
+  apply, needs a user gesture. Fine in practice (both surfaces are Chrome/Edge), but it is a
+  Chromium-only nicety, never something to build the contract on.
+- [x] **Precedent gotcha worth stealing from VS Code:** its floating editor windows behave
+  exactly as described (drag tab out → floats; drag to the main window's edge → snaps back),
+  and its known failure is that **aux-window layout is not preserved across restart** —
+  floated windows return as tabs. If layout persistence matters, that is the part everyone
+  gets wrong.
+
+### The keystone, if this is ever built
+
+- [ ] **Make `reaches_network` a REQUIRED, fail-closed field in the widget manifest** — no
+  default, missing field means the widget refuses to register. A widget would be roughly
+  `{id, endpoint, reaches_network, render}`, registered through a **closed** dispatch dict,
+  the pattern Cycle 61's `_VIEW_HANDLERS` already set (never `getattr`, never
+  string-to-attribute — that was a security decision). This single requirement does three
+  things at once: it solves Cycle 76's D6 problem *structurally* instead of case-by-case; it
+  applies Cycle 75's own hard-won lesson (default to `unknown`, **never** to `local`) at the
+  registry level; and it makes it impossible for an **agent-generated** widget to lie by
+  omission — a forgotten field yields a widget that doesn't run, not one that silently claims
+  your data stayed home.
+- [ ] **Agent-generated widgets are a new trust boundary, and it must be designed in from the
+  start.** A widget is code rendered inside the cockpit, and the cockpit can reach
+  `POST /v1/agent` — which is precisely why Cycle 48 added the CSP. So the pipeline needs a
+  schema each generated widget validates against plus an approval step before it goes live.
+  Same HITL shape kage already uses everywhere, so not new machinery — but retrofitting it
+  after the first agent writes a working widget is the wrong order.
+- [x] **Naive `?widget=<name>` + CSS-hiding is the trap, not the shortcut — CONCLUSION HOLDS,
+  BUT THE STATED MECHANISM WAS WRONG TWICE. Corrected 2026-09-24 by independent
+  re-derivation.** The record of both errors is kept deliberately, because the second one is
+  the instructive one:
+  - *v1 (wrong):* "`fetchAll()` polls every 60s, so every widget window polls **everything** —
+    N× full poll load." Taken from CLAUDE.md's phrasing, never checked against the code.
+  - *v2 (also wrong, in the opposite direction):* "`fetchAll()` only fetches 4 quota endpoints,
+    so the trap is much **smaller** than stated." True about `fetchAll`, false as a conclusion.
+  - *v3 (verified):* **every panel is a bare IIFE that fetches unconditionally at parse time,
+    with no visibility gate.** Hiding all but one panel with CSS therefore saves **zero**
+    network: **18 fetches still fire at load** (moving-line 834, providers 1169, warm+today
+    via `apply()` 1343, `fetchAll`×4, openrouter 1543, claude-usage 1624, status 1654, monitor
+    digest/activity/observations 1683/1691/1707, scout 1845, wall-integrity 1879, queue 2264,
+    learn 2362, status+sparkline 2848/2867), plus all 3 persistent timers. Only
+    doctor/audit/sessions are click-deferred. **Real per-page fixed cost: 18 requests + 3
+    timers.** So the trap is real and larger than v2 claimed, for a reason neither v1 nor v2
+    identified.
+  - **The durable lesson:** v2 "corrected" v1 by checking one function and generalising from
+    it. Checking the *named* thing and inferring the rest is the same failure as not checking
+    at all — it just feels rigorous. Cf.
+    [[feedback_validate_the_instrument_before_diagnosing]] and
+    [[feedback_repo_history_claims_are_computed]].
+- [ ] **PREREQUISITE SLICE, independently valuable: panels need lazy / visibility-gated init.**
+  Because panels self-fetch at parse, *any* widget scheme inherits the full 18-request cost
+  until this changes. Gating panel init on visibility is worth doing on its own merits (faster
+  cockpit load, less `kage serve` load, fewer redundant calls — `/kage/status` and
+  `/kage/openrouter-usage` are each fetched **twice** by unrelated panels today) and is a hard
+  precondition for widgets being cheap. Do this before choosing any layout library.
+
+### The sizing measurement — RUN 2026-09-24, independently re-derived
+
+*First pass was done by the session itself and got 4 of 6 counts wrong; the numbers below are
+a subagent's independent re-derivation, which re-ran every grep rather than trusting the
+first pass. Treat the first-pass numbers as void.*
+
+- [x] **Backend: 22 read functions** (`^(async )?def (get|list)_`), 21 of them actually
+  fetched by the cockpit — near 1:1, so the backend genuinely is close to
+  one-endpoint-per-concern. *(The first pass said 21, missing `async def get_today()` at
+  `webapi.py:938` because the regex was anchored on `^def ` — and the missed one turned out
+  to be the **most composite endpoint in the cockpit**.)* Total distinct URLs including
+  writes: **35**, not the 25 a literal-string grep reports (9 POSTs go through variable URLs).
+- [x] **"Panels share no composite reads" was FALSE. Four real composites:**
+  - **`/kage/today` feeds 4 surfaces** — `morning-brief`, `today-events`, `todo-list`, and it
+    calls `window.refreshTodayCount()` which counts `#today-events .tev` **DOM nodes** to set
+    a *topbar* counter. Data → DOM → a different panel.
+  - **`/kage/queue` writes ~10 element ids across 3 surfaces** — drawer body, topbar
+    `qbadge`, and the `wq-*` summary. The file's own comment says the counts are DOM-derived
+    **on purpose** so they cannot disagree; splitting it re-opens the bug that comment guards.
+  - **`/kage/status` is fetched twice** by two unrelated panels (monitor toggle 1654, footer
+    vitals 2848); **`/kage/openrouter-usage` is fetched twice** (fetchAll 1434, standalone
+    1543).
+  - **Inverse composite:** the model-limits panel needs **4 endpoints merged** via
+    `build_quota_map`.
+- [x] **Frontend structure:** 54 `function name(` declarations / **52 unique names** (first
+  pass said 43), 26 distinct `innerHTML` targets (first pass said ~20), 89 `getElementById`
+  calls. Typical panel pattern **confirmed**: `fetch → string-concat HTML → assign to a
+  hardcoded id`, with the element captured in IIFE closure scope rather than passed in.
+- [x] **The transform is mechanical for ~two-thirds of panels and a genuine design problem
+  for the rest — and the hard ones are hard for a reason no `render(data)` refactor touches:
+  shared mutable identity state and cross-panel DOM writes.**
+  - *Mechanical (single endpoint → single container, no outside state):* monitor activity
+    (1691), monitor observations (1707), cloud sparkline (2867), openrouter line (1543),
+    monitor digest strip (1683), wall-integrity (1861). For these, `render(data) -> element`
+    is close to a rename.
+  - *Already nearly there:* the **Scout drawer (1724-1846)** already separates `fetchScout()`
+    from `render(d)` — the one panel that shows the target shape.
+  - *Genuinely hard:* the **context IIFE (1195-1344)** is the worst — `ID`/`curId`/`curProj`
+    are module-scope mutable state, `apply()` fans out to three renderers and mutates
+    `document.documentElement` CSS vars and `body` classes, and `renderTodayLive`'s
+    stale-response guard (`if (identity !== curId) return`) *depends* on that shared variable.
+    Also hard: **queue** (2143, the deliberate DOM-derived counts above), **claude-usage**
+    (1570, re-renders on a `kage:win` CustomEvent dispatched by the *model-limits* panel — its
+    input control lives in another widget), **model-limits** (1347, 190 lines, four kinds of
+    module state, two post-render DOM re-query passes), and **today** (1251, inseparable from
+    the context IIFE and writes a counter into a different panel).
+- [ ] **Therefore the real first decision is not a library — it is: where does identity/project
+  state live once panels are independent?** Every hard panel above traces back to that one
+  question, and it is the same axis as kage's identity wall (Cycles 61/66 already had to
+  answer a version of it for screen-context reads). Settle it before any widget boundary is
+  drawn; a layout library chosen first would simply encode the wrong answer.
+
+### Rollout discipline — Chirag's staging, recorded 2026-09-25
+
+*His framing, and the ordering is deliberate: the first widget is built **the normal way, by
+hand, end to end**, specifically so the process is understood before anything is automated.
+That first pass is a **recorded session** — not a script to replay literally, but the
+reference for what clarifying, checking and approving actually look like in this pipeline.*
+
+- [ ] **Stage 1 — one widget, fully manual.** Built through the normal 7-step gate, nothing
+  automated. Purpose is to learn the testing process, not to ship a widget fast. Pick
+  something **small but genuinely essential** — the point is that it earns its place, so the
+  exercise isn't throwaway.
+- [ ] **Stage 2 — 2-3 manual test runs**, only after Chirag explicitly says go ahead. These
+  establish what "normal" looks like: how many corrections, which failure modes, how long.
+- [ ] **Stage 3 — automate ONE widget at a time.** Never a batch. Each automated run is
+  compared against the Stage 2 baseline.
+- [ ] **Stage 4 — a queue of widgets actually wanted**, worked through one at a time, with the
+  workflow adjusted from what Stages 2-3 taught.
+
+**The second purpose, which is arguably the bigger one: this pipeline is a measurement
+instrument.** Chirag's stated intent is to learn, quickly and concretely, what local (Qwen3
+14B) can really do, where Claude's limits bite, and how Opus behaves — *"a check on
+everything."* The widget pipeline is a good instrument for that precisely because each unit
+is small, self-contained, and objectively gradeable (does it parse, is it idempotent, does it
+escape, does it invent fields).
+
+- [ ] **RECOMMENDATION on when to design the measurement side — capture now, analyse later,
+  and the reason is not enthusiasm: the manual runs are the only chance to record the
+  baseline.** Stages 1-2 *are* the control group. If instrumentation is added after them,
+  automated runs get compared against nothing, and the most valuable comparison in the whole
+  exercise is gone. So record minimally from the very first manual widget (the dispatch text,
+  the raw output, each correction and why, wall-clock, which model) and defer *all* analysis.
+  This is [[feedback_future_proof_decisions]] applied literally — leave the seam, don't build
+  the reporting.
+- [ ] **Do NOT build a new measurement store — the instrument already exists.**
+  `kage remember --project kage-corrections` is already the mandated log for every cloud
+  correction of local output, `kage learn` already distils it via ProTeGi, and
+  `claude_usage.get_correction_rates()` (Cycle 67) already computes per-model correction
+  rates with an `insufficient_data` floor. A widget pipeline that writes its corrections into
+  that existing log feeds an analysis layer that is **already built and currently starved of
+  data**. That is the cheapest possible version of "draw as much information as possible from
+  it," and it needs no new schema.
+- [ ] **Open, deliberately not decided:** whether widget-pipeline corrections should be
+  tagged distinctly within `kage-corrections` (e.g. a sub-project) so widget-generation
+  reliability can be measured separately from general code-generation reliability. Cheap to
+  add at the start, expensive to backfill. Worth deciding before Stage 1, not after.
+
+---
+
+## Found 2026-09-20 — arm identity/permission enforcement gets rebuilt per-arm, or skipped, every time
+
+*Found while cold-reviewing `docs/cycle-76-vivobook-arm.md` (round 2). Confirmed by reading
+the real code, not inferred from the pitch: `calendar_write.propose_create()`/`.approve()`
+take no identity argument at all and perform no `resolve_write_identity`/`active_class`
+check anywhere in the module or its CLI wrapper; `webapi.get_queue(identity=...)` has to
+defensively *exclude* calendar items when identity-filtering is requested, with its own
+comment citing this as a known deferred gap (A7). Cycle 76's Slice 3b (the Vivobook's
+window-place/launch actions, HITL-gated like calendar-write) was about to inherit that same
+absence rather than a working policy to extend — caught before any code was written, not
+found live.*
+
+- [ ] **Decide, don't default: does every new write-capable arm get its own bespoke
+  identity/permission check (the current de facto pattern — calendar-write has none, the
+  Vivobook arm's write path was about to have none), or does kage build one reusable
+  identity-gating pipeline that every write arm plugs into once?** Chirag's framing,
+  2026-09-20: either (a) ship the base capability working first and bolt an identity check
+  on per-arm later, accepting that each arm's gate gets built — or found missing — on its
+  own, the calendar-write pattern, now on its second repeat; or (b) build a single
+  identity/permission chokepoint once, the shape `resolve_write_identity()` already is for
+  `memory_identities` writes (Cycle 28.1), so every future write arm calls the same gate
+  instead of each shipping ungated and being caught later by a cold review.
+- **Why this is worth a real decision, not a drive-by fix on calendar-write alone:** Cycle
+  28's read-only identity class was built specifically to auto-block write-permissioned
+  *arm-registry* arms (the `_detect_arms`/arm-registry path) — but neither calendar-write nor
+  Cycle 76's HITL-queue write path go through that registry at all, so Cycle 28's guarantee
+  silently never reaches either of them. kage now has **two parallel write-arm shapes**
+  (arm-registry `permission: write`, and HITL propose→approve outside the registry), and
+  only the first has an identity gate. A third write arm built calendar-write's way would
+  repeat the gap a third time.
+- **Not fixed here.** Recorded so the decision gets made once, deliberately, the next time a
+  write-capable arm is pitched — rather than being rediscovered by the next cold review on
+  the next one.
+
+---
+
+## Cycle 77 candidate — kage assumes ONE Claude account; two are now live
+
+*Found 2026-09-20 while building a per-account launcher outside the repo
+(`~/.kage/bin/claude-pool`). Confirmed live, not recalled: both seams below were grepped at
+the time of writing and both line numbers verified.*
+
+Two Claude accounts now run side by side on this machine — a personal **Pro** seat
+(`~/.claude`, keychain `Claude Code-credentials`) and a **Northeastern enterprise** seat
+(`~/.claude-university`, keychain `Claude Code-credentials-43017753`, named by
+`sha256(config-dir)[:8]`). Both verified serving real turns via `claude auth status` and via
+the university pool's own quota moving. kage was written when there was one.
+
+- [ ] **`webapi.py:70` reads a single hardcoded keychain slot**, `"Claude Code-credentials"` —
+  the *default folder's* slot. So `get_claude_quota()` reports **Pro only**, and the cockpit's
+  quota widget is structurally blind to the university seat. It does not under-report by a
+  little; it cannot see that pool at all. Fixing it means reading both slots, which also means
+  handling the naming rule: **the hash suffix is appended whenever `CLAUDE_CONFIG_DIR` is set
+  at all**, so the default folder named *explicitly* hashes to a slot that does not exist
+  (`-42f967c7`, verified absent) and reads as "not logged in". Any enumeration must treat
+  "unset" as its own case, not as a path.
+- [ ] **`claude_usage.py:18` hardcodes `Path.home()/".claude"/"projects"`.** Today this is
+  **masked, not correct**: `~/.claude-university/projects` is a *symlink* back to that same
+  directory, so both accounts write into one transcript tree and the aggregates happen to
+  include both. Two consequences worth stating separately, because they fail differently:
+  1. Remove or re-point that symlink and kage silently loses every university session, with
+     no error — the same silent-undercount shape as Cycle 41's `session_turns` bug.
+  2. **Attribution is impossible as the data stands.** Transcript records carry **no account
+     identifier** — checked field-by-field on a real assistant record 2026-09-19: top-level
+     keys are `cwd, entrypoint, gitBranch, isSidechain, message, parentUuid, requestId,
+     sessionId, timestamp, type, userType, uuid, version`, and `message` carries no owner
+     either. `ownerAccountUuid`/`ownerOrganizationUuid` appear only on `bridge-session`
+     (Remote Control) records. The resolved model name does **not** discriminate either —
+     both accounts returned `claude-opus-4-7` for the same alias. So kage currently reports
+     one undifferentiated token pool and *cannot* say which account spent what.
+
+- [ ] **`launcher.py` (Cycle 39's Antigravity arm) cannot open a window on a second account** —
+  a third seam, found 2026-09-20 when the obvious question was asked: *"can't the arm already
+  do this?"* It opens the IDE fine; it just cannot carry an account. Two independent reasons,
+  both checked against the code and the tool's own `--help`:
+  1. `launcher.py:194` launches with **`--profile`**, which the help describes as *"opens the
+     provided folder or workspace with the given profile"* — a **settings** profile inside the
+     **same instance**. Only `--user-data-dir` *"can be used to open multiple distinct
+     instances"*, and only a distinct instance gets a distinct environment.
+  2. `launch_workspace()`'s `subprocess.run([...], check=True)` passes **no `env=`**, so the
+     child inherits kage's own environment regardless.
+
+  Consequence: the arm's `kage.<identity>.<project>` profiles separate MCP binding and
+  settings, but **every window it opens talks to whichever Claude account the running IDE
+  process started with.** kage's identity wall is therefore *not* mirrored at the Claude-account
+  layer — an arm launched for one identity can be spending a different account's tokens, and
+  nothing currently reports that. Making it account-aware means `--user-data-dir` plus an
+  explicit `env=`, which is real `src/kage/` work under the 7-step gate, not a config change.
+
+- [ ] **Some real sessions write NO transcript at all — so `claude_usage` cannot even count
+  them, let alone attribute them.** Found live 2026-09-20: a Claude Code session started in
+  Antigravity's **integrated terminal** prints
+  `⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker` and produces no
+  `.jsonl`. Verified by reading the process environments rather than inferring:
+  - the IDE's main process carries **none** of these markers;
+  - a session spawned in its integrated terminal carries `CLAUDE_CODE_CHILD_SESSION=1`;
+  - launching with `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` **does not clear the marker** —
+    both variables are present together on the fixed session — it overrides it, and the
+    warning disappears.
+
+  This compounds the attribution problem above rather than duplicating it: that one says kage
+  cannot tell *whose* tokens a transcript represents; this one says an entire class of session
+  leaves no transcript to read. Both failures are **silent** — a missing file and an
+  unattributable file look identical to a consumer that just sums what it finds. Any fix must
+  decide what kage reports for usage it can prove happened but cannot measure.
+
+**Why this is worth a cycle rather than a patch:** the honest fix is not "read a second
+slot," it is deciding what kage should claim when the ground truth for per-account
+attribution does not exist in the data. Reporting a merged total as if it were one account is
+the same class of dishonesty Cycle 58 (receipt honesty) and Cycle 75 (device awareness) both
+existed to correct — a true-looking number that answers a different question than the one the
+reader is asking.
+
+*Deliberately NOT proposed for the repo: the launcher itself. It hardcodes this machine's
+home paths and a keychain hash derived from this machine's config-dir string, so it is inert
+anywhere else, and kage is a public MIT repo. It stays in `~/.kage/bin/`.*
+
+---
+
 ## Deferred 2026-09-18 — what v0.69.0 (Cycles 72 + 74) knowingly ships without
 
 *Written at release time. Every item below was a real decision, not an oversight; each says
@@ -36,12 +856,16 @@ why it was left.*
   block, so a directive *appended* to the file is silently scoped to administrators only — the
   edit must be made **in place, above** that block. Key auth from the Mac is already proven
   working, and Chirag sits at the machine, so a mistake is recoverable.
-- [ ] **Travel Mode's network join has never run for real.** Cycle 72 Slice 1 is verified by
+- [x] ~~**Travel Mode's network join has never run for real.**~~ **RAN FOR REAL 2026-09-22 —
+  see the dedicated entry at the top of this file for the log and the three findings.** The
+  fallback fired unattended at a Northeastern campus session, attempted the Pixel join **six
+  times across ~11 minutes**, correctly reported the first five as *"did not restore
+  internet"*, and succeeded on the sixth. The re-probe design is now **validated in the field,
+  not just by selfcheck**: `networksetup -setairportnetwork` returned success-shaped output on
+  every one of those five failures, so a version trusting its exit code would have declared
+  victory five times. Original note kept below for the record. Cycle 72 Slice 1 was verified by
   selfcheck only (13/13, including both join-outcome branches via a call-counting fake `ping`).
-  A live test needs two networks in range and the deciding session had one. Until then, the
-  *mechanism* is proven and the *behaviour against real hardware* is not — the distinction
-  matters here because `networksetup -setairportnetwork` is known to print failure and exit 0
-  regardless, which is why the watchdog re-probes rather than trusting it.
+  A live test needed two networks in range and the deciding session had one.
 - [ ] **Cycle 72 Slices 2, 3 and 4 are not started.** Slice 2 (making the phone button work off
   home Wi-Fi) is **security-critical** — it touches `authorized_keys`/`from=` — and was
   explicitly held until Slice 1 is proven live. Slice 3 needs a phone-side setting change
@@ -67,7 +891,25 @@ why it was left.*
 counted, and each claim below was checked against the code or `git log`. Parked here by
 Chirag's call — none of this is planned work yet, it is recorded so the return trip is cheap.*
 
-### C59 — Stage 59 of Cycle 59 is ALREADY SHIPPED; its pitch still says "not started"
+### C59 — UPDATE 2026-09-27: Stage 59.1 now shipped too, and its own pitch was caught embellishing
+
+*Everything below this line was true as of 2026-09-18. Since then: Stage 59.1 (D4/D5/D6) shipped
+2026-09-27, per the real 7-step gate this time, not the shortcut a self-authored plan first
+proposed — an independent cold review rejected that shortcut and caught the pitch doc itself
+contradicting its own claimed test counts ("40 committed cases" vs "35 total cases" for the same
+run) — fabricated narrative, not a lost artifact, confirmed by `grep`-checking the shield/shelf
+mechanism was genuinely absent from `cockpit.html` until applied that day. Real numbers this time:
+18 new test cases (one real transcription bug caught — dropped tuple-grouping parens, logged to
+`kage-corrections`), all 5 previously-failing cases confirmed failing against the OLD code in the
+documented way BEFORE the fix, then 40/40 passing after, 1596/1601 full suite passing with zero
+regressions, and a mandatory security cold review (XSS-adjacent, innerHTML-bound) finding no
+escape-invariant bypass and one bounded, low-severity content-integrity limitation (a shield-token
+restore that matches by pattern, not by binding to its origin call — named, not fixed, in the
+cycle doc). Full account: `docs/cycle-59-cockpit-markdown-correctness.md`'s status line. Stage
+59.2 (nested lists, `<hr>`, blockquote) shipped in **v0.71.0** and Stage 59.3 (tables) in
+**v0.72.0, 2026-10-12** — all four stages of Cycle 59 are now complete.*
+
+### C59 (as found 2026-09-18) — Stage 59 of Cycle 59 is ALREADY SHIPPED; its pitch still says "not started"
 
 `docs/cycle-59-cockpit-markdown-correctness.md` reads `**PITCH v1**, not started` and is
 **wrong**. Stage 59 (RC-1 → D1/D2/D3/D9, fence correctness) is live on `main`, landed
@@ -89,6 +931,11 @@ extending for the rest):
 | 59.1 | D4 inline code w/ `_` · D5 dunders · D6 italic flanking | **all BROKEN** |
 | 59.2 | D7 nested lists · D8 `hr`, blockquote | **all BROKEN** |
 | 59.3 | D8 tables | **BROKEN** |
+
+> **Resolved — every row above is a 2026-09-18 snapshot and all four are now fixed.** 59 and
+> 59.1 shipped in v0.70.1, 59.2 in v0.71.0, 59.3 in **v0.72.0 (2026-10-12)**. The table is kept
+> as the dated measurement it was, not corrected in place. See
+> `docs/cycle-59-cockpit-markdown-correctness.md`.
 
 Actual current output, worth keeping because it is worse than the pitch described:
 
@@ -115,9 +962,16 @@ split it and produce a false 'still broken'"* — that is D4/D5 being worked aro
 test harness a month ago. See [[project_renderMarkdown_langtag_fence_bug]], which is now
 partly stale: the lang-tag half is fixed.
 
-- [ ] **`renderMarkdown` has 2 test functions total** (`tests/test_cockpit_render.py`) against
+- [x] ~~**`renderMarkdown` has 2 test functions total** (`tests/test_cockpit_render.py`) against
   nine documented defect classes. Whatever stage runs next should raise that floor; the
-  node-extraction probe is the cheap harness for it.
+  node-extraction probe is the cheap harness for it.~~ **CLOSED by Cycle 59 Stage 59.3,
+  v0.72.0 (2026-10-12).** Still 2 `def test_*` by design — the floor that moved is the case
+  count inside them: **13 → 99**, of which 42 are Stage 59.3's. The node-extraction probe was
+  promoted to `scripts/probes/probe_cockpit_render_corpus.py` and is the stage's gate.
+  Measured rather than asserted: **all 17 known wrong implementations die, each by exactly one
+  case**, five of them live-XSS variants found across eight cold reviews. Two coverage gaps are
+  recorded as still open in `docs/cycle-59-cockpit-markdown-correctness.md` §9.22-§9.24 — the
+  new CSS has no test coverage, and the fence × table axis has none.
 
 ### C73 — built, tested, live in the shipped tree, and absent from the CHANGELOG
 
@@ -145,7 +999,46 @@ reason any trace survives.
   must appear in README's cycle table. This is the exact upgrade path the `release-ritual`
   skill's own Ceiling section already names as unbuilt, now with an observed failure behind it.
 
-### C70 — status line says `PITCH`; 9 of 16 DoD items are genuinely done
+### C70 — UPDATE 2026-09-27: 12 of 16 DoD items now done; the B6 contradiction is resolved, not a duplicate
+
+*Correction, same day: this section originally said 13/16 — a duplicated D5 checkbox in the
+cycle doc inflated the count by one, caught only when the release ritual for v0.70.1 counted
+the boxes directly rather than trusting the prior tally. Real count is 12/16, D4 closed by
+explicit deferral (not a gap), 3 remaining items genuinely need the phone.*
+
+*Everything below this line was true as of 2026-09-18. Since then: re-verified every "done"
+claim directly against the real `scripts/away-mode.sh` (Cycle 59's own pitch was found the same
+day to contain a fabricated "already tested" claim, so nothing here was taken on trust either)
+— A, D0, D0a, D1, D2, D3, B0-B1, B2, B3 all confirmed real and matching their claimed detail
+exactly (B0-B1's actual sudoers file content is the one thing still unreadable without a
+password from this session; its live-verified *scope*, both `disablesleep` values succeeding
+passwordless while `pmset -g` still prompts, stands independently).*
+
+*The noted B6/Cycle-71 contradiction is now resolved: Cycle 71's 2026-09-15 review was scoped
+to ITS OWN new code (the Termux widget app, "a new app that can make Termux run commands"), not
+Cycle 70's `_remote_dispatch` mechanism — though one of its findings (#1, log-spoofing to make
+the phone's status widget show ON while the Mac is OFF) did touch the same
+`tr -d '\000-\037\177' | cut -c1-80` sanitization line, already fixed there. Today's B6 review
+was scoped to Cycle 70's own remote-dispatch surface specifically, from a different threat
+model (command injection / privilege escalation, not status-display spoofing), against the
+CURRENT file which already includes Cycle 71's fix. Complementary, not duplicate — no
+re-running needed. Result: no command-injection, log-injection, or privilege-escalation path
+found; one accepted architectural gap (the script has no independent enforcement if
+`restrict`/`command=` were ever dropped from `authorized_keys` — standard for forced-command
+SSH, flagged not fixed).*
+
+*Also closed 2026-09-27: the 5 corrections this doc's own account already described (Slice A's
+3 test-isolation gaps + 1 mutation gap, D0's `set +e`-defeats-the-test gap, B2's `$?`-is-not-
+a-check bug + its sibling test bug, B3's unguarded-`SSH_CLIENT` gap) had never actually reached
+`kage-corrections` despite being fully diagnosed in prose — logged retroactively, 5 entries.
+Full account: `docs/cycle-70-phone-button-and-away-hardening.md`'s status line and DoD.*
+
+*Genuinely remaining, all needing the phone in hand: **B live** (every DoD line, from the
+home-screen widget), **D5** (read the Private Wi-Fi Address setting in the phone's own
+Settings app — only Chirag can do this), **C** (three commands' real output via Termux + the
+A17 docked). D4 is closed by explicit deferral (Chirag's call, 2026-09-14), not left open.*
+
+### C70 (as found 2026-09-18) — status line says `PITCH`; 9 of 16 DoD items are genuinely done
 
 `docs/cycle-70-phone-button-and-away-hardening.md` opens `**PITCH, drafted 2026-09-13**`,
 but Slice A, D0, D0a, D1, D2, D3, B0-B1, B2 and B3 are all ticked with tests and mutation
@@ -159,7 +1052,10 @@ Cycle 71, which says one ran; reconcile before re-running), the B live DoD from 
 home-screen widget, C (record three commands' real output), backlog update, mistake-log
 entries. Most need the Pixel in hand.
 
-- [ ] Correct Cycle 70's status line to PARTIAL with the 9/16 split named.
+- [x] Correct Cycle 70's status line to PARTIAL with the split named. **DONE 2026-09-27,
+      corrected same day** — status line first read 13/16 (a duplicated D5 checkbox
+      inflated the count), fixed to the real 12/16 when the v0.70.1 release ritual counted
+      the boxes directly; the 3 remaining phone-dependent items and D4's deferral are both named.
 
 ### C68 — a superseded pitch keeps 7 unticked boxes that read as pending
 
@@ -1858,3 +2754,75 @@ re-verified.
 `docs/awareness-brainstorm-2026-08-10.md` (source of the confabulation bug), memory's
 `project_pending_test_probe_punchlist.md` (the 2026-08-04 sweep this file's "Known bugs"
 section is drawn from).*
+
+---
+
+## Found 2026-10-16 — `claude-pool` seat truth: what four cold reviews left open
+
+Context: `docs/cycle-81-slice2-claude-pool-seat-truth.md`. The seat label now derives from the
+account uuid rather than a folder name, the forbidden token mint is gone, and the code is
+**installed** to `~/.kage/bin/claude-pool` and covered by `tests/test_claude_pool_seat.py`
+(58 tests, mutation-proven). These are the items deliberately **not** closed.
+
+### Open, in rough priority order
+
+- [ ] **`exhausted()` still conflates "cannot read" with "spent" (S2b, DoD 3).** Any transient
+  failure — a 401, a 20s timeout, a wifi blip — marks a seat exhausted, which silently spends
+  the seat the policy is trying to preserve. **And with the new fail-closed `quota()`, this is
+  now worse than before**: `cmd_run` *refuses to launch* where the old code launched, under a
+  false `BOTH POOLS EXHAUSTED` headline, with `cmd_arm()` finding no reset to wait for. A
+  quota preference has become a launch gate. Needs the three-state
+  `available`/`exhausted`/`unreadable` classifier, plus a decision: **when every pool is
+  unreadable, launch anyway or refuse?** (recommend launch-with-warning) and **what happens
+  when one is exhausted and one unreadable**, which is today's literal state and has no rule.
+
+- [ ] **`cmd_status` and `cmd_run` still label and select by `POOLS` folder name (DoD 1).**
+  Only the two display surfaces were converted. `cmd_run` is not a display bug — it is the
+  decision about which account gets billed, made by iterating `POOLS` in folder order. Today
+  that prints the inverted label, because the default folder holds uni while `POOLS[0]` is
+  named `"pro"`.
+
+- [ ] **A coupling nothing records in code.** `POOLS`' names are currently inverted in the
+  *same direction* as the folders, so the statusline's label and its numbers agree. They agree
+  **by construction** (the cache key and the config dir carry the same mapping), not by luck —
+  but renaming `POOLS` to match reality, which is the obvious fix for the item above, breaks
+  that agreement. `cmd_selfcheck`'s `assert POOLS[0][0] == "pro"` fails loudly if anyone tries,
+  which is the only thing recording it.
+
+- [ ] **The statusline can pair a live-measured seat with stale cached numbers.** `seat` is read
+  live; `email`/`session`/`weekly` come from `pool-cache.json`. A stale cache can show one
+  account's label beside another's figures. Self-corrects on the next render (>60s staleness
+  spawns a refresh), so it is a transient, not a standing state. Fix if it ever bites: compare
+  the cache's `email` against the seat's and suppress the numbers on mismatch.
+
+- [ ] **No marker exists for "this config dir has no cache entry."** With
+  `CLAUDE_CONFIG_DIR=~/.claude-pro`, `current_pool()` returns `"?"`, the cache lookup misses,
+  and the line renders `session ?% · weekly ?%` with **no** `~` staleness marker — because the
+  cache genuinely is not stale, it simply has no row. `~/.claude-pro`'s keychain slot
+  (`…-d1cbf149`) exists but is **not in `POOLS` at all.
+
+- [ ] **`cmd_selfcheck` prints a hardcoded `9/9 OK` above ten asserts (DoD 8).** It also covers
+  none of the seat path — it passed identically through all four review rounds and every fix,
+  so it is evidence of nothing. Compute the count, or delete the line.
+
+- [ ] **Two redundant guards, found by mutation testing, not by reading.** Removing
+  `quota()`'s `isinstance(limits, list)` check and `_pct()`'s `isinstance(v, dict)` guard both
+  leave the suite green, because in each case a later check or the existing `except` already
+  catches that shape. Both are deletable with no behavioural change.
+
+### Not a defect, but time-boxed
+
+- [ ] **`~/.claude-pro`'s refresh token expires 2026-10-17.** After that the Pro seat needs a
+  full `/login` rather than a folder switch. Relevant only if the dual-seat plan in
+  `docs/cycle-84-session-handover-brief.md` §3 is wanted — running uni and pro *concurrently*
+  rather than switching, since uni's org policy blocks Remote Control and workflows.
+
+### The durable lesson from this slice
+
+Four cold-review rounds, and **each one found the defect inside the previous round's fix** —
+the Cycle 59 pattern, reproduced. Round 2 found a crash; the fix for it created the same crash
+one frame deeper; round 3's fix for *that* introduced an `OverflowError`, a `nan` fail-open and
+a display regression. What stopped the cycle was not a fifth review: it was writing the tests.
+`cmd_selfcheck` passed through every round unchanged, which is exactly why it caught nothing.
+**When a review round finds a guard missing, enumerate every function on that call path rather
+than patching the one the reviewer named** — a crash class lives in a path, not in a function.

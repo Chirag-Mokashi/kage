@@ -26,6 +26,233 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.73.0] — 2026-10-18
+
+**Cycle 85 — an FM name stage in the two-pass gate.** The privacy gate could never find a
+person's name. Its 33 `_PII_PATTERNS` all match *structured* values — identity documents,
+phone formats, cards, credentials — and no regex finds a name, so "Dr. Meenakshi Iyer asked
+about the deadline" reached a cloud provider with the address masked and the person not. This
+cycle adds a third pass that can, using Apple's on-device `fm` CLI, and ships it **off by
+default** behind a new `gate_name_detection` key.
+
+Every flag in the locked invocation (`fm respond -g --no-stream -m system --schema`) is
+load-bearing. Greedy sampling makes the detector deterministic by construction rather than by
+hope — it was measured disagreeing with itself 1-in-198 under default sampling. The prompt's
+explicit "organisations, products, places and course codes are NOT person names" is mandatory,
+not polish: the generated schema marks the array required, so without it the model returns the
+nearest proper noun rather than nothing. A side-by-side re-run of the same 66-case corpus
+through the old and new invocations (396 live calls) is what settled the design — the shipped
+one misses 0 of 61 names and over-flags 2, the old one misses 2 and over-flags 0, and for a
+*privacy* gate the first trade is the right one.
+
+**FM's return value is treated as untrusted input**, which was the correction the pitch's own
+cold review most needed. Three defects were reproduced live before the design changed: a
+surname masking ahead of the full name, leaving the given name in cleartext while the mapping
+reported success; an empty string compiling to a regex that matches at every position; and a
+returned token lifted from inside an existing placeholder, producing a permanently unresolvable
+`[PERSON_1]`. Names are now shape-validated, capped, and sorted longest-first before any one
+becomes a pattern, and the pattern is word-boundary wrapped **only when both ends are
+alphanumeric** — the all-or-nothing form was measured making `"Iyer Jr."` structurally
+unmatchable, which let a shorter nested name partial-mask it.
+
+Two decisions are worth recording. A detected PERSON is **never queued and never
+allowlistable** (D3) — not on a privacy argument but on asymmetric reversibility: adding the
+queue entry later is one line, while un-writing months of an accumulated contact graph is
+impossible. And the stage **fails open** (D2), because `fm`'s licence is versioned and an OS
+bump needs fresh interactive acceptance; fail-closed would hard-block every gated dispatch in
+kage until someone was at the keyboard. Degradation is therefore announced rather than
+inferred: a `gate_name_stage_unavailable` audit record covering all 22 call sites (the only
+indicator at the 19 with no provenance surface), a `name_detection` provenance field at all 4
+provenance sites, and a `kage doctor` row shown only when the flag is on.
+
+**Four cold reviews, and the two whole-cycle ones found that every HIGH defect was a design
+error rather than generated code.** Three shared one root cause: `None` meant both "ran and
+found nothing" and "did not run", so a batch over the name cap and an empty input each
+reported `ok` while masking nothing and writing no audit record — firing on exactly the
+large, name-dense inputs the cycle names as its coverage gap. A fourth had a *returned* error
+preserve carry-forward while a *raise* dropped it, un-masking a name the gate had masked on an
+earlier turn. A fifth found `fm_names_schema.json` untracked by git, which would have left the
+stage permanently broken on a fresh clone with no test noticing.
+
+The reviews also falsified **eleven factual claims in the cycle's own pitch**, all corrected in
+place: a "re-grepped every provenance-emitting dict" assertion written after grepping a single
+file (which is how the `serve.py` provenance dict was missed — both reviews caught it
+independently), a claim that `Config.data` returns `{}` under every failure (a valid-JSON
+non-object parses fine and returns a non-dict, which made the gate *raise* with the flag off),
+a context-ceiling measurement whose artifact no longer exists and which did not reproduce, and
+eight smaller count and line-number errors. Flag-off behaviour was then *measured* rather than
+asserted: a 600-document differential against the previous code across three config states,
+**0 divergences** in both the returned tuple and the queue rows written.
+
+26 mutations are killed, each tied to a test. The whole-cycle review found 12 more that
+survive — including the detection prompt itself and the `--schema` path, both with no coverage
+— and those, an unreachable rule-4 guard, a carried-name cap disabled by construction, and the
+absence of a request-level FM deadline are all recorded in `docs/backlog.md` rather than
+quietly shipped. One Definition-of-Done item is left unticked: there is no gate-level test that
+over-budget text skips the stage and emits the audit record.
+
+1759 tests across 45 test files. See `docs/cycle-85-fm-name-stage-in-the-gate.md`.
+
+## [0.72.0] — 2026-10-10
+
+**Partial-status release, the same pattern as `0.60.0`/`0.61.0`/`0.69.0`/`0.71.0`:**
+Cycle 59 Stage 59.3 is complete; Cycle 81 rode along unfinished because commit order
+forces it, and its own docs still read PITCH / partly built. Nothing in Cycle 81 is
+claimed as shipped here.
+
+**Cycle 59 Stage 59.3 — markdown tables in the cockpit renderer.** `renderMarkdown` gains
+GFM-shaped table support: a `tblDelim`-gated Phase A detector, a `_cells` splitter that
+honours `\|` escapes, per-cell inline formatting in Phase B, and a Phase C emitter that
+clamps every row to the header's column count and wraps the table in a
+`.tablewrap` scroll container. Phase B's extraction was proved **behaviour-neutral across
+all 176 corpus documents (0 changed)** before anything table-shaped was added. CSS lands on
+**both** `.answer` and `.mbrief`, which is not cosmetic — scoping it to `.answer` alone left
+tables unstyled in the morning brief, an INVARIANT ENUMERATION failure of exactly the shape
+Cycle 80 recorded one cycle earlier.
+
+**Eight independent cold reviews, and the last one forced a revert.** The first six found
+the *gate* defective, always in one shape: an assertion or a verdict that could not fail,
+verified by an instrument whose own coverage was never verified — reviews 4, 5, 6 and 7 each
+found the defect inside the previous round's fix. Review 7 then found the first genuine
+renderer defect of the cycle, and review 8 found that it was not a defect at all: the
+"fix" destroyed table content on any table holding an all-dash placeholder row (2,455
+divergences across a 20,000-document differential fuzz, never emitting *more* content than
+before), and the behaviour it corrected is **GFM-conformant per cmark-gfm and mistune**.
+Reverted. The justification had been "0 of 396 corpus tables affected" — a correct
+measurement whose own instrument, eight lines above it in the probe's header, says the
+corpus cannot answer questions about model output.
+
+**Security.** Five live-XSS implementations were found across reviews 6-8, every one passing
+the then-current case suite: header cell from the raw unescaped line, then the same bug
+rotated to the last header cell, the last body cell, rows after the first, and finally
+interior columns. The root cause was the rule, not the instances — `§4.3` said each construct
+gets "an escape check: **a table cell**", singular, and the suite had positive evidence for
+exactly one cell position. The rule is now an enumerated axis
+(`{header, body} x {first, middle, last} x {escape, format}`) that names its own remaining
+edges rather than waiting for them to be discovered. **99 renderer cases; all 17 known wrong
+implementations die, each by exactly one case.** The shipped renderer was correct throughout
+— every finding was in the evidence, not the code.
+
+**The dev-workflow gate bent twice, both logged.** Local authored the renderer, the CSS and
+every test row; cloud's reviews caught defects by *execution* that reading would have missed,
+including an inverted condition that would have emptied every table body and a bounds guard
+that dropped the last row of every table ending at end-of-input. Two narrow exceptions were
+granted for mechanical delivery failures — the harness's raw-interpolation contract, and four
+missing closing brackets — after re-dispatches degenerated rather than converged.
+
+**Known and written down rather than fixed:** the new CSS has zero test coverage, including
+the `.mbrief` rule that counteracts an `overflow-wrap` value another test enforces; the
+fence x table axis has zero coverage; `--selfcheck` is a smoke test and is now described as
+one, after four stronger phrasings were each falsified by the next review.
+
+## [0.71.0] — 2026-09-29
+
+Two cycles, shipped together because commit order forces it: Cycle 59 Stage 59.2 landed
+first and three Cycle 80 commits sit on top of it, so no tag can cover one without the
+other. Both bodies of work are complete — this is not a partial-status release like
+`0.60.0`/`0.61.0`/`0.69.0`, where a cycle shipped half-finished.
+
+**Cycle 59 Stage 59.2** (built by a separate concurrent session) closes the third of four
+markdown-correctness stages: depth-aware nested lists, `<hr>`, and blockquote. Local (Qwen3)
+produced correct code on the **first dispatch for all three code chunks**, and improved on
+the spec in one place — using `/^\s*/` in the indent helper where the spec said `/^[ \t]*/`,
+matching the `ul`/`ol` regexes already in the file. Every real defect that run was in
+*cloud's own test-tuple specs*. The stage's standing finding is the uncomfortable one:
+**ten deliberately-wrong implementations were built across three review passes, and every
+one passes all 57 existing renderer cases** — the shipped suite protects against none of
+them, which is the whole argument for why each stage's own cases are the only real gate.
+Stage 59.3 (tables) remains PITCH, not started, with no open blockers. Confirmed by grep
+rather than by the doc: `cockpit.html` has no table rendering of any kind.
+
+**Cycle 80** adds a second cockpit layout, shipped dark. A new `cockpit_layout` config key
+defaults to `"rails"`, so the cockpit in daily use is unchanged unless opted in; only
+`"orbit"` selects the new `src/kage/static/orbit.html`. The filename is chosen from two
+hardcoded literals, so config input selects but never constructs a path, and the CSP header
+and token substitution apply on both branches. The Orbit surface is a magnetic widget
+workbench — whole-slot latching driven by a closed-form critically damped spring, so a
+120Hz ProMotion frame and a 60Hz frame follow the same trajectory. Widget W1 reads live
+todos from `/kage/today`: dates are parsed in local time (`new Date(y, m-1, d)`, never the
+whole string, which UTC-parses to the previous day in Boston), todo text reaches the DOM
+only through `createTextNode`, and segment colour is keyed by a hardcoded identity rather
+than a response field, because the colour is written into `style.cssText`. Layout positions
+moved from viewport fractions to **pixels** — two widgets latched exactly one gutter apart
+came back `12 × (W'/W)` apart at any other window width, silently breaking the one invariant
+the latching mechanic rests on — with the storage key bumped to `.v3` so the old fractional
+values are ignored rather than misread, a loader that validates every entry rather than just
+the array wrapper, and a render-time rigid-body clamp that never rewrites what was stored.
+
+**What the cold reviews caught.** A pre-commit pass found two real defects. `_read_morning_brief`
+had started lifting a `YYYY-MM-DD` prefix out of a todo's text into its own field, and the
+shipped rails cockpit renders `t.text` but not `t.date` — so a dated task silently lost its
+date in the surface actually in daily use. That is an INVARIANT ENUMERATION RULE failure that
+never fired, because a JSON field set was not recognised as an invariant with call sites; one
+`grep -rn "kage/today" src tests` lists both consumers in under a second. The second was a
+comment promising "never crash the cockpit" above a loader validating only `Array.isArray` —
+the same class as the `arm_reaches_network` "fail-closed" claim corrected a day earlier, and
+the second confidently-wrong fail-safety comment found in one cycle.
+
+**What mutation testing caught that review did not.** Deleting the overdue branch in
+`bucket()` — the two lines that stop a past-dated task falling outside the visible week —
+survived every test. Three review passes, a green suite and clean lint had read past it,
+because the branch exists to stop something *disappearing*: no exception, no wrong value,
+just a missing row nobody counted. One mutation still survives deliberately: restoring the
+widget kind to the cluster bucket key is undetectable while the catalogue ships one widget,
+so no cluster can exist to tear. Recorded as a gap rather than papered over.
+
+**The DST boundary was shipped unverified and is now measured.** `scripts/probes/probe_orbit_dst_window.js`
+extracts the real date functions out of `orbit.html` rather than testing a retyped copy,
+discovers transitions from the tz database instead of hardcoding them, and checks 43 windows
+against an independently computed noon-anchored expectation. Clean in all 10 zones tried,
+including `Australia/Lord_Howe`'s 30-minute DST shift and `Pacific/Chatham` at +12:45. Its
+positive control fired with 817 failures. That control was itself wrong first: it reported
+zero failures in eastern zones and the probe declared itself blind, when in fact the
+UTC-parse bug is *unreachable* west of Greenwich — conflating "cannot see" with "nothing
+there" would have left the five most hostile offsets unchecked behind a responsible-looking
+guard.
+
+1625 tests across 43 test files (AST), 1635 collected; full suite green, `ruff` clean. See
+`docs/cycle-80-w2v1-cockpit-orbit.md` and `docs/cycle-59-cockpit-markdown-correctness.md`.
+
+## [0.70.1] — 2026-09-27
+
+Cycle 59 Stage 59.1 — cockpit markdown correctness, part two of four. Closes D4/D5/D6:
+inline `` `code` `` containing an underscore no longer gets spuriously italicized, `__dunder__`
+identifiers in prose no longer produce malformed interleaved `<em>`/`<code>` tags, and
+`a * b * c` no longer triggers italic. A per-segment `shield()`/`shelf`/restore mechanism with
+flanking rules on both italic delimiters replaces the old bare `.replace()` chain and its
+bespoke link-placeholder scheme, affecting roughly 40 of 99 real stored model answers as
+measured at the stage's original 2026-08-11 drafting (the live corpus has since shrunk to 4
+documents, likely from an unrelated DB migration — noted, not chased here).
+
+The stage's own pitch document was caught fabricating an execution history for this exact
+code — one line claimed "40 committed cases, zero failures," another claimed "35 total cases"
+for the same run, an internal contradiction proving neither run had happened. An independent
+cold review caught it and rejected a shortcut that would have applied the "already tested"
+code directly; the real sequence instead wrote the 18 new test cases first, confirmed they
+failed against the *old* code in exactly the documented way, then applied the fix and
+confirmed all 40 renderer cases (22 pre-existing + 18 new) pass. A mandatory security cold
+review (this surface renders untrusted model output straight into `.innerHTML`) found no
+escape-invariant bypass, measured ReDoS resistance live (50K-char adversarial runs, 0–6ms),
+and named one real, bounded, low-severity limitation — the restore step matches shield tokens
+by pattern rather than by binding to their origin call, always substituting that call's own
+already-escaped content and never raw attacker HTML. A second, consolidated whole-feature
+review re-ran the suite independently, diffed the applied code against the pitch line-by-line,
+and caught the one thing still wrong: the release commit's own prose repeated the fabrication
+pattern in miniature, stating "1595 passed" where the real, independently re-run count is 1596
+— fixed. Full suite: 1596 passed, 5 xfailed, zero regressions. Stages 59.2 (nested lists,
+`<hr>`, blockquote) and 59.3 (tables) remain open; see `docs/cycle-59-cockpit-markdown-correctness.md`.
+
+Also closes 12 of 16 Definition-of-Done items for Cycle 70 (one-tap phone button + away-mode
+hardening), all doc/verification work with no production code change: every "done" claim was
+re-checked directly against the live `scripts/away-mode.sh` rather than trusted from prose,
+the mandatory B6 security cold review of the SSH remote-dispatch mechanism ran clean (no
+command-injection, log-injection, or privilege-escalation path; one accepted architectural
+gap named), and five corrections the cycle's own account had fully diagnosed but never
+actually logged were retroactively recorded to `kage-corrections`. The three remaining items
+(a home-screen-widget live check, a phone Settings-app reading, a Termux SSH session)
+structurally require the physical phone and are unstarted; see
+`docs/cycle-70-phone-button-and-away-hardening.md`.
+
 ## [0.70.0] — 2026-09-18
 
 Cycle 75 — device awareness. Cycle 74 gave the Vivobook a real path to the Mac's one kage

@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 from kage import observe, serve, webapi  # noqa: E402
 
-BRIEF = "### Morning brief\nAll checks green.\n<img src=x onerror=\"window.__pwned=1\">\n- [ ] Tap away-on\n- [x] Dock the phone\n"
+BRIEF = "### Morning brief\nAll checks green.\n<img src=x onerror=\"window.__pwned=1\">\n- [ ] Tap away-on\n- [x] Dock the phone\n- [ ] 2026-09-30 Submit the 5100 problem set\n"
 
 
 @pytest.fixture
@@ -56,7 +56,7 @@ def test_morning_brief_renders_todos_readonly_and_inert(cockpit_server):
             assert page.locator("#morning-brief img").count() == 0
             assert page.evaluate("window.__pwned") is None
             boxes = page.locator("#todo-list .todo input")
-            assert boxes.count() == 2
+            assert boxes.count() == 3
             assert boxes.nth(0).is_checked() is False
             assert boxes.nth(0).is_disabled() is True
             assert boxes.nth(1).is_checked() is True
@@ -136,5 +136,22 @@ def test_previous_brief_cleared_immediately_on_identity_switch(cockpit_server):
             assert page.locator("#morning-brief").get_attribute("hidden") is not None
             assert page.locator("#morning-brief").inner_html() == ""
             held["route"].abort()
+        finally:
+            browser.close()
+
+
+def test_morning_brief_keeps_a_dated_todos_date_visible(cockpit_server):
+    """That a task carrying a date prefix still shows that date once the backend splits it out of the wording."""
+    base_url = cockpit_server
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            page.goto(base_url)
+            page.wait_for_selector('#morning-brief:not([hidden])', timeout=10000)
+            rows = page.inner_text('#todo-list')
+            assert "Submit the 5100 problem set" in rows, "the wording itself must survive the split."
+            assert "2026-09-30" in rows, "the backend moved the date out of the wording into its own field, so a surface that renders only the wording would silently drop it, and this cockpit is the one in daily use."
+            assert "2026-09-30 Submit the 5100 problem set" in rows, "the date must read as part of its own task line rather than appearing somewhere unrelated on the panel."
         finally:
             browser.close()

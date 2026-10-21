@@ -348,6 +348,14 @@
   .think .flow { margin: 9px 0 0; white-space: pre-wrap; color: var(--muted); font-size: 12px; line-height: 1.6; }
   .answer { font-size: 14.5px; line-height: 1.68; letter-spacing: .1px; color: var(--ink); }
   .answer p { margin: 0 0 11px; } .answer ul { margin: 0 0 11px; padding-left: 18px; } .answer li { margin: 4px 0; } .answer strong { color: var(--ink); font-weight: 600; }
+  .answer hr { margin: 14px 0; border: none; border-top: 1px solid var(--edge-2); }
+  .answer blockquote { margin: 0 0 11px; padding-left: 10px; border-left: 2px solid var(--edge-2); color: var(--ink-2); }
+  .answer li > ul, .answer li > ol { margin: 4px 0 0 0; }
+  .answer .tablewrap, .mbrief .tablewrap { margin: 0 0 11px; overflow-x: auto; }
+  .mbrief .tablewrap { overflow-wrap: normal; }
+  .answer table, .mbrief table { border-collapse: collapse; font-size: 12px; }
+  .answer th, .answer td, .mbrief th, .mbrief td { border: 1px solid var(--edge-2); padding: 4px 8px; text-align: left; vertical-align: top; }
+  .answer th, .mbrief th { color: var(--ink-2); font-weight: 600; }
   .answer ol { margin: 0 0 11px; padding-left: 18px; } .answer code { font-family: var(--mono); font-size: 12.5px; background: var(--edge-2); padding: 1px 4px; border-radius: 3px; } .answer pre { margin: 0 0 11px; padding: 8px 10px; background: var(--edge-2); border-radius: 6px; overflow-x: auto; } .answer pre code { background: none; padding: 0; } .answer em { font-style: italic; } .answer h3 { font-size: 15px; font-weight: 700; margin: 14px 0 6px; } .answer h4 { font-size: 13.5px; font-weight: 700; margin: 12px 0 5px; }
   .caret { display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; border-radius: 1px; animation: blink 1.1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -1282,7 +1290,7 @@
           d.todos.forEach(function (t) {
             var l = document.createElement('label'); l.className = 'todo';
             l.innerHTML = '<input type="checkbox"><span class="tx"></span><span class="src"></span>';
-            l.querySelector('.tx').textContent = t.text; l.querySelector('.src').textContent = t.source;
+            l.querySelector('.tx').textContent = t.date ? `${t.date} ${t.text}` : t.text; l.querySelector('.src').textContent = t.source;
             var cb = l.querySelector('input');
             cb.checked = !!t.done;
             cb.disabled = true;
@@ -1922,6 +1930,20 @@
   // CYCLE55-RENDERER-START
   function renderMarkdown(raw) {
     const escaped = escapeHtml(raw);
+    function _depth(l) {
+      return l.match(/^\s*/)[0].split('').reduce((a, ch) => a + (ch === '\t' ? 4 : 1), 0);
+    }
+
+    function _cells(row) {
+      row = row.trim();
+      if (row[0] === '|') row = row.slice(1);
+      if (row.length > 0 && row[row.length - 1] === '|' && !(row[row.length - 2] === '\\' && row[row.length - 1] === '|')) row = row.slice(0, -1);
+      const cells = row.split(/(?<!\\)\|/);
+      return cells.map(cell => {
+        const trimmed = cell.trim();
+        return trimmed.split('\\|').join('|');
+      });
+    }
 
     // Phase A: Segment the text
     const segments = [];
@@ -1959,8 +1981,50 @@
         currentSegmentText += line + '\n';
       } else {
         // Check for heading level 3
+        const hrMatch = line.match(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/);
+        const bqMatch = line.match(/^\s*&gt; ?(.*)/);
         const h3Match = line.match(/^#{1,3} (.+)/);
-        if (h3Match) {
+        const tblDelim = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
+        const isTable = line.includes('|') && lines[i + 1] !== undefined && tblDelim.test(lines[i + 1]);
+        if (isTable) {
+          // Flush unconditionally: this branch pushes directly onto `segments`, so a
+          // pending segment would otherwise land after the table.
+          if (currentSegment) {
+            segments.push(currentSegment);
+            currentSegment = null;
+          }
+          const head = _cells(line);
+          const rows = [];
+          let j = i + 2;
+          while (j < lines.length && /^[\s]*\|/.test(lines[j])) {
+            rows.push(_cells(lines[j]));
+            j++;
+          }
+          segments.push({ type: 'table', head: head, rows: rows });
+          currentSegmentText = '';
+          i = j - 1;
+        } else if (hrMatch) {
+          // Flush unconditionally: this branch pushes directly, so a pending segment
+          // would otherwise be appended after the <hr> at end-of-loop.
+          if (currentSegment) {
+            segments.push(currentSegment);
+            currentSegment = null;
+          }
+          segments.push({ type: 'hr', text: '' });
+          currentSegmentText = '';
+        } else if (bqMatch) {
+          if (currentSegment && currentSegment.type === 'blockquote') {
+            currentSegment.text += ' ' + bqMatch[1];
+          } else {
+            // Without this push the preceding block is destroyed, not merely reordered --
+            // assigning below overwrites the slot that still holds it.
+            if (currentSegment) {
+              segments.push(currentSegment);
+            }
+            currentSegment = { type: 'blockquote', text: bqMatch[1] };
+          }
+          currentSegmentText = '';
+        } else if (h3Match) {
           if (currentSegment) {
             segments.push(currentSegment);
           }
@@ -1982,7 +2046,7 @@
               if (currentSegment) {
                 segments.push(currentSegment);
               }
-              currentSegment = { type: 'li-ul', text: ulMatch[1] };
+              currentSegment = { type: 'li-ul', depth: _depth(line), text: ulMatch[1] };
               currentSegmentText = '';
             } else {
               // Check for ordered list item
@@ -1991,7 +2055,7 @@
                 if (currentSegment) {
                   segments.push(currentSegment);
                 }
-                currentSegment = { type: 'li-ol', text: olMatch[1] };
+                currentSegment = { type: 'li-ol', depth: _depth(line), text: olMatch[1] };
                 currentSegmentText = '';
               } else if (line === '') {
                 if (currentSegment) {
@@ -2028,49 +2092,118 @@
     }
 
     // Phase B: Inline-substitute
-    const processedSegments = segments.map(segment => {
-      if (segment.type === 'fence') {
-        return segment;
+    function inlineFormat(text) {
+      // One shelf per segment. Every rule that emits HTML parks it here and leaves an
+      // inert token behind, so no later rule can ever match inside HTML an earlier rule
+      // produced. Restore below is a single global regex pass repeated to a fixed point --
+      // see the comment on that loop for why (Cycle 59 Stage 59.1).
+      const shelf = [];
+      // Prefixed with a fixed non-digit sentinel so `key` can never be empty or all-numeric --
+      // Math.random().toString(36).slice(2) alone degrades to "" (on an exact 0 draw) or an
+      // all-digit string (~1-in-1.6M calls each, measured), which collapses the restore regex
+      // below to something that matches ordinary digits in the message text itself, corrupting
+      // unrelated numbers (e.g. version strings, dates) to the literal word "undefined" -- a
+      // real, reproduced bug found by cold review #3, not a security break (Cycle 59 Stage 59.1).
+      const key = 'k' + Math.random().toString(36).slice(2);
+      function shield(html) {
+        shelf.push(html);
+        return key + (shelf.length - 1) + key;
       }
 
-      let text = segment.text;
-
       // Inline code
-      text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+      text = text.replace(/`([^`]+)`/g, (m, c) => shield('<code>' + c + '</code>'));
 
-      // Link — the produced <a> HTML is shielded behind a placeholder so the bold/italic
-      // rules below can't re-match characters (e.g. the _ in target="_blank" or in the URL
-      // itself) inside HTML this same phase already emitted, the same protection principle
-      // used for fenced code.
-      const linkPlaceholders = [];
-      text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (match, linkText, url) {
-        const html = '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + linkText + '</a>';
-        const token = ' LINK' + linkPlaceholders.length + '-' + Math.random().toString(36).slice(2) + ' ';
-        linkPlaceholders.push({ token: token, html: html });
-        return token;
-      });
+      // Link
+      text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, url) =>
+        shield('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + t + '</a>')
+      );
 
       // Bold
-      text = text.replace(/\*\*([^\*]+)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/\*\*([^\*]+)\*\*/g, (m, c) => shield('<strong>' + c + '</strong>'));
 
-      // Italic
-      text = text.replace(/\*([^\*]+)\*/g, '<em>$1</em>');
-      text = text.replace(/_([^_]+)_/g, '<em>$1</em>');
+      // Italic (*) -- left/right-flanking: content must not start or end with whitespace OR
+      // the delimiter char itself (a lone \S boundary would let the match eat through an
+      // adjacent, already-partially-consumed run of the same delimiter -- see the underscore
+      // bug found below; applied to both delimiters for consistency).
+      text = text.replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, (m, c) => shield('<em>' + c + '</em>'));
 
-      // Restore the protected link HTML
-      linkPlaceholders.forEach(function (p) {
-        text = text.replace(p.token, function () { return p.html; });
-      });
+      // Italic (_) -- same flanking rule, plus the outside boundary must not be a word char
+      // or backtick, so snake_case/__dunder__ identifiers in prose stop matching (Cycle 59 D5).
+      text = text.replace(/(?<![\w`])_([^_\s](?:[^_]*[^_\s])?)_(?![\w`])/g, (m, c) => shield('<em>' + c + '</em>'));
 
-      return { ...segment, text };
+      // Restore shielded HTML. A single global-regex pass, repeated to a fixed point, bounds
+      // cost by nesting DEPTH (typically 1-3) rather than shelf SIZE (which can be O(n) on
+      // dense markup) -- a naive per-index full-string .replace() loop here was O(shelf.length
+      // x text.length), confirmed by cold review #2 to blow up past ~100ms on 40K+ adversarial
+      // chars of dense shielded content, a case the real corpus doesn't hit today but a live
+      // model glitch plausibly could. Each pass restores every currently-present token in one
+      // scan; a token nested inside another token's HTML only becomes textually present after
+      // its parent is restored, so the loop naturally re-scans for it on the next pass.
+      const tokenRe = new RegExp(key + '(\\d+)' + key, 'g');
+      let prevText;
+      do {
+        prevText = text;
+        text = text.replace(tokenRe, (m, i) => shelf[Number(i)]);
+      } while (text !== prevText);
+
+      return text;
+    }
+    const processedSegments = segments.map(segment => {
+      if (segment.type === 'fence' || segment.type === 'hr') {
+        return segment;
+      }
+      if (segment.type === 'table') {
+        return { ...segment, head: segment.head.map(e => inlineFormat(e)), rows: segment.rows.map(row => row.map(e => inlineFormat(e))) };
+      }
+      return { ...segment, text: inlineFormat(segment.text) };
     });
 
     // Phase C: Wrap, merge, join
     let result = '';
 
+    function renderList(segs, start) {
+      let html = '';
+      let stack = [];
+      let i = start;
+      const tagFromType = {
+        'li-ul': 'ul',
+        'li-ol': 'ol'
+      };
+      while (i < segs.length) {
+        const segment = segs[i];
+        if (segment.type !== 'li-ul' && segment.type !== 'li-ol') {
+          break;
+        }
+        const tag = tagFromType[segment.type];
+        if (stack.length === 0) {
+          html += '<' + tag + '>';
+          stack.push({ depth: segment.depth, tag: tag });
+        } else if (segment.depth > stack[stack.length - 1].depth) {
+          html += '<' + tag + '>';
+          stack.push({ depth: segment.depth, tag: tag });
+        } else {
+          while (stack.length > 1 && stack[stack.length - 1].depth > segment.depth) {
+            html += '</li></' + stack.pop().tag + '>';
+          }
+          if (stack.length > 0 && stack[stack.length - 1].tag !== tag) {
+            html += '</li></' + stack.pop().tag + '>';
+            html += '<' + tag + '>';
+            stack.push({ depth: segment.depth, tag: tag });
+          } else {
+            html += '</li>';
+          }
+        }
+        html += '<li>' + segment.text;
+        i++;
+      }
+      while (stack.length > 0) {
+        html += '</li></' + stack.pop().tag + '>';
+      }
+      return { html: html, next: i };
+    }
+
     for (let i = 0; i < processedSegments.length; i++) {
       const segment = processedSegments[i];
-
       if (segment.type === 'p') {
         result += '<p>' + segment.text + '</p>';
       } else if (segment.type === 'h3') {
@@ -2079,34 +2212,28 @@
         result += '<h4>' + segment.text + '</h4>';
       } else if (segment.type === 'fence') {
         result += '<pre><code>' + segment.text + '</code></pre>';
-      } else if (segment.type === 'li-ul') {
-        // Merge consecutive li-ul segments
-        let j = i;
-        let items = [];
-
-        while (j < processedSegments.length && processedSegments[j].type === 'li-ul') {
-          items.push('<li>' + processedSegments[j].text + '</li>');
-          j++;
+      } else if (segment.type === 'li-ul' || segment.type === 'li-ol') {
+        const list = renderList(processedSegments, i);
+        result += list.html;
+        i = list.next - 1;
+      } else if (segment.type === 'hr') {
+        result += '<hr>';
+      } else if (segment.type === 'blockquote') {
+        result += '<blockquote>' + segment.text + '</blockquote>';
+      } else if (segment.type === 'table') {
+        let html = '<div class="tablewrap"><table><thead><tr>';
+        for (let c = 0; c < segment.head.length; c++) {
+          html += '<th>' + segment.head[c] + '</th>';
         }
-
-        if (items.length) {
-          result += '<ul>' + items.join('') + '</ul>';
-          i = j - 1;
+        html += '</tr></thead><tbody>';
+        for (let r = 0; r < segment.rows.length; r++) {
+          html += '<tr>';
+          for (let c = 0; c < segment.head.length; c++) {
+            html += '<td>' + (segment.rows[r][c] || '') + '</td>';
+          }
+          html += '</tr>';
         }
-      } else if (segment.type === 'li-ol') {
-        // Merge consecutive li-ol segments
-        let j = i;
-        let items = [];
-
-        while (j < processedSegments.length && processedSegments[j].type === 'li-ol') {
-          items.push('<li>' + processedSegments[j].text + '</li>');
-          j++;
-        }
-
-        if (items.length) {
-          result += '<ol>' + items.join('') + '</ol>';
-          i = j - 1;
-        }
+        result += html + '</tbody></table></div>';
       }
     }
 

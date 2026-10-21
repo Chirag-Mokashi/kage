@@ -2046,3 +2046,43 @@ def test_run_ignores_checkpoint_with_naive_created_at(monkeypatch, tmp_path):
     assert fetch_calls == [1]
     assert result == ""
     assert not (checkpoint_dir / "checkpoint.json").exists()
+
+
+def test_litellm_target_refuses_a_key_that_cannot_be_a_header(monkeypatch):
+    # LiteLLM takes the key as a parameter and builds the header itself, so a grep for Authorization in kage source cannot see this site
+    # h11 rejects the folded value and its exception carries the key, which scout then writes into audit.jsonl
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-FAKE-PLACEHOLDER" + chr(10) + " X-Injected: yes")
+    fake_cfg = {
+        "scout": {"cloud_provider": "openrouter-free"},
+        "providers": {
+            "openrouter-free": {
+                "type": "openai-compat",
+                "api_key_env": "OPENROUTER_API_KEY",
+                "base_url": "https://openrouter.ai/api/v1",
+                "chat_path": "/chat/completions",
+                "model": "openrouter/free",
+            }
+        }
+    }
+    err = None
+    try:
+        scout._litellm_target("openrouter-free", fake_cfg)
+    except ValueError as exc:
+        err = str(exc)
+    assert err is not None
+    assert "not a usable header value" in err
+    assert "OPENROUTER_API_KEY" in err
+    assert "sk-FAKE-PLACEHOLDER" not in err
+
+
+def test_github_header_is_skipped_for_an_unusable_token(monkeypatch):
+    # a bad token must cost an unauthenticated request, never an injected header
+    captured = []
+    def fake_get(url, headers=None, **kw):
+        captured.append(headers)
+        return scout.json.dumps({"items": []})
+    monkeypatch.setattr(scout._http, "_get", fake_get)
+    scout._fetch_github({"scout": {"github_token": "ghp_FAKE" + chr(10) + " X-Injected: yes"}})
+    assert "Authorization" not in captured[0]
+    scout._fetch_github({"scout": {"github_token": "ghp_FAKEGOODTOKEN"}})
+    assert captured[1]["Authorization"] == "Bearer ghp_FAKEGOODTOKEN"

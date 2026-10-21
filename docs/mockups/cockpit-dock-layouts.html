@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchor and Dock</title>
+<style>
+  :root{
+    --bg:#0a0b0e; --panel:#0f1116; --ink:#d2d4dd; --ink-2:#9ea2b2;
+    --muted:#61657a; --faint:#464a5c; --edge:#22242e; --accent:#9aa1c4;
+    --ok:#7fae8a; --no:#c4695f;
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f; --id-none:#828890;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+       font-size:14px;line-height:1.55;padding-block:32px;padding-left:20px;padding-right:20px}
+  .wrap{max-width:1300px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+
+  h1{font-size:26px;margin:0;letter-spacing:-.3px;font-weight:620;text-wrap:balance}
+  .axis{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+        color:var(--accent);margin:0 0 7px}
+  .lede{margin:0;color:var(--ink-2);max-width:70ch}
+  .lede b{color:var(--ink);font-weight:600}
+  h2{font-size:12px;font-family:var(--mono);letter-spacing:1.7px;text-transform:uppercase;
+     color:var(--muted);margin:0;padding-bottom:8px;border-bottom:1px solid var(--edge)}
+  section{display:flex;flex-direction:column;gap:14px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:6px;
+        padding:13px;display:flex;flex-direction:column;gap:9px}
+  .card.pick{border-color:color-mix(in srgb,var(--accent) 48%,var(--edge))}
+  .chd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .cid{font-family:var(--mono);font-size:11px;letter-spacing:1.3px;color:var(--accent)}
+  .cnm{font-size:14px;font-weight:620}
+  .tag{font-family:var(--mono);font-size:8px;letter-spacing:1px;text-transform:uppercase;
+       padding:2px 6px;border-radius:2px;margin-left:auto;
+       background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+  .note{margin:0;font-size:12px;color:var(--muted)}
+  .note b{color:var(--ink-2);font-weight:600}
+
+  /* ============ the canvas: atmospheric ground ============ */
+  .canvas{position:relative;width:100%;aspect-ratio:16/10;border-radius:4px;overflow:hidden;
+          border:1px solid rgba(255,255,255,.06);isolation:isolate}
+  .canvas::before{content:"";position:absolute;inset:0;z-index:0;
+    background:
+      radial-gradient(120% 90% at 18% 8%,  rgba(122,146,140,.30) 0%, rgba(122,146,140,0) 55%),
+      radial-gradient(100% 80% at 82% 22%, rgba(88,104,126,.26) 0%,  rgba(88,104,126,0) 60%),
+      radial-gradient(140% 110% at 50% 108%, rgba(24,32,30,.85) 0%, rgba(24,32,30,0) 70%),
+      linear-gradient(170deg,#1b2422 0%,#141a20 46%,#0c1014 100%);
+  }
+  /* a faint tree-line silhouette, so the ground reads photographic rather than gradient-y */
+  .canvas::after{content:"";position:absolute;inset:0;z-index:0;opacity:.5;
+    background:
+      repeating-linear-gradient(88deg, rgba(10,14,13,.55) 0 3px, rgba(10,14,13,0) 3px 11px);
+    mask-image:linear-gradient(to top, #000 0%, rgba(0,0,0,.65) 26%, transparent 46%);
+    -webkit-mask-image:linear-gradient(to top, #000 0%, rgba(0,0,0,.65) 26%, transparent 46%);
+  }
+  .layer{position:absolute;inset:0;z-index:1}
+
+  /* ============ widget material: glass, low chrome ============ */
+  .w{position:absolute;border-radius:7px;padding:6px 7px;
+     background:rgba(16,20,26,.42);
+     border:1px solid rgba(255,255,255,.075);
+     backdrop-filter:blur(9px) saturate(115%);
+     -webkit-backdrop-filter:blur(9px) saturate(115%);
+     display:flex;flex-direction:column;gap:3px;overflow:hidden}
+  .w .wt{font-family:var(--mono);font-size:5.5px;letter-spacing:.9px;text-transform:uppercase;
+         color:rgba(230,234,242,.5)}
+  .ln{height:2px;border-radius:1px;background:rgba(220,228,240,.26)}
+
+  /* the anchor — no container at all, type straight on the ground (refs 1 + 2) */
+  .anchor{position:absolute;display:flex;flex-direction:column;gap:1px;
+          text-shadow:0 1px 10px rgba(0,0,0,.55)}
+  .anchor .t{font-weight:250;letter-spacing:-1.5px;line-height:.92;
+             color:rgba(245,247,252,.94);font-variant-numeric:tabular-nums}
+  .anchor .d{font-family:var(--mono);letter-spacing:1.3px;text-transform:uppercase;
+             color:rgba(228,234,245,.62)}
+  .anchor .sub{font-family:var(--mono);letter-spacing:.7px;color:rgba(228,234,245,.42)}
+
+  /* latch slots — empty space that reads as available, not unfinished */
+  .slot{position:absolute;border-radius:7px;border:1px dashed rgba(200,212,230,.18);
+        display:grid;place-items:center;color:rgba(200,212,230,.24);
+        font-family:var(--mono);font-size:9px;font-weight:300}
+  .slot.hint{border-color:color-mix(in srgb,var(--accent) 36%,transparent);
+             color:color-mix(in srgb,var(--accent) 62%,transparent)}
+
+  /* small widget innards */
+  .ring{border-radius:50%;display:grid;place-items:center;flex:none}
+  .ring i{border-radius:50%;background:rgba(14,18,24,.9);display:block}
+  .pips{display:flex;gap:2px}
+  .pips i{width:4px;height:4px;border-radius:50%;display:block}
+  .spark{display:flex;align-items:flex-end;gap:1.5px;height:14px}
+  .spark i{flex:1;background:rgba(154,161,196,.55);border-radius:.5px;display:block}
+  .bars{display:flex;flex-direction:column;gap:2.5px}
+  .bars i{height:2.5px;border-radius:2px;background:rgba(220,228,240,.2);display:block;position:relative}
+  .bars i::after{content:"";position:absolute;inset:0;width:var(--v,50%);border-radius:2px;
+                 background:var(--c,rgba(154,161,196,.75))}
+  .big{font-weight:300;letter-spacing:-.6px;line-height:1;color:rgba(245,247,252,.9);
+       font-variant-numeric:tabular-nums}
+  .wk{display:flex;gap:2px}
+  .wk i{flex:1;height:5px;border-radius:1px;background:rgba(220,228,240,.14);display:block}
+  .dots{display:flex;gap:2.5px}
+  .dots i{width:3.5px;height:3.5px;border-radius:50%;display:block}
+
+  /* ============ widget catalogue ============ */
+  .cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:9px}
+  .cw{background:var(--panel);border:1px solid var(--edge);border-radius:5px;padding:9px;
+      display:flex;flex-direction:column;gap:6px;min-height:86px}
+  .cw .ct{font-family:var(--mono);font-size:8px;letter-spacing:1px;text-transform:uppercase;
+          color:var(--faint)}
+  .cw .cb{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px}
+  .cw .st{font-family:var(--mono);font-size:8px;color:var(--muted)}
+  .cw.core{border-color:color-mix(in srgb,var(--accent) 34%,var(--edge))}
+  .cw.core .ct{color:var(--accent)}
+
+  .const{background:var(--panel);border:1px solid var(--edge);border-left:3px solid var(--accent);
+         border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
+  .const p{margin:0;color:var(--ink-2);max-width:74ch;font-size:12.5px}
+  .const b{color:var(--ink)}
+  footer{color:var(--faint);font-size:11.5px;border-top:1px solid var(--edge);padding-top:15px;
+         max-width:76ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="axis">Axis — where the anchor sits and how widgets latch around it</p>
+    <h1>Anchor and Dock</h1>
+    <p class="lede">Five arrangements of the same idea: <b>a permanent anchor</b> (clock, date,
+    one or two kage-relevant essentials) with widgets docking around it. Every one is drawn
+    <b>deliberately sparse</b> — the dashed outlines are latch points, not missing work. Ground
+    is atmospheric and the widgets are glass, because that's what refs 1–3 share.</p>
+  </header>
+
+  <section>
+    <h2>Five arrangements · L1–L5</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section>
+    <h2>Widget vocabulary — what can latch into those slots</h2>
+    <p class="lede">From ref 4, taken as <b>a catalogue of widget kinds</b> rather than a
+    density target. Accent-bordered ones are candidates for the permanent anchor; the rest are
+    added as they get built. <b>W1 (todo) is the only one that actually exists today.</b></p>
+    <div class="cat" id="cat"></div>
+  </section>
+
+  <section>
+    <h2>What this commits to</h2>
+    <div class="const">
+      <p>· <b>The anchor is chrome-less.</b> Clock and date are type straight on the ground,
+      no container — refs 1 and 2 both do this, and it's what makes the surface feel calm
+      rather than busy.</p>
+      <p>· <b>Sparse is the resting state.</b> A new kage install shows the anchor and almost
+      nothing else. Widgets appear as they're built, which means the cockpit visibly grows —
+      and an empty slot is an invitation, not a defect.</p>
+      <p>· <b>Everything that isn't the anchor is a widget with a manifest</b>, including the
+      things that are hardcoded panels today. That's what makes ref 3's "everything has a
+      place" true rather than aspirational.</p>
+      <p>· <b>The wallpaper is a kage asset, served locally.</b> Forced by the CSP
+      (<code>default-src 'self'</code>) — no CDN. Which quietly buys something good: the
+      ground can change per identity, so <em>personal</em> and <em>school</em> don't look
+      alike.</p>
+    </div>
+  </section>
+
+  <footer>
+    Grounds here are CSS gradients standing in for a real photographic wallpaper — the shape
+    of the idea, not the final asset. Glass uses <code>backdrop-filter</code>, which is
+    well-supported on both surfaces (Chrome/Edge) but is GPU work: worth measuring against a
+    full cockpit before committing, since the current page already carries 18 load-time
+    fetches and 3 timers.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function e(t,c,x){var n=document.createElement(t); if(c)n.className=c; if(x!=null)n.textContent=x; return n;}
+  function css(n,s){n.style.cssText+=s; return n;}
+
+  var HUE=["var(--id-personal)","var(--id-school)","var(--id-family)","var(--id-burner)"];
+
+  // ---- widget innards, reusable across arrangements ----
+  function ring(px){
+    var r=e("div","ring");
+    css(r,"width:"+px+"px;height:"+px+"px;background:conic-gradient(var(--id-personal) 0 140deg,var(--id-school) 140deg 250deg,var(--id-family) 250deg 315deg,var(--id-burner) 315deg 360deg);");
+    var i=e("i"); css(i,"width:"+(px-6)+"px;height:"+(px-6)+"px;"); r.appendChild(i); return r;
+  }
+  function spark(n){
+    var s=e("div","spark");
+    var h=[40,62,35,78,52,88,46,70,58,92,44,66];
+    for(var i=0;i<n;i++){ var b=e("i"); css(b,"height:"+h[i%h.length]+"%;"); s.appendChild(b); }
+    return s;
+  }
+  function bars(vals){
+    var w=e("div","bars");
+    vals.forEach(function(v,i){ var b=e("i"); css(b,"--v:"+v+"%;--c:"+(i===0?"rgba(209,85,79,.8)":"rgba(154,161,196,.7)")+";"); w.appendChild(b); });
+    return w;
+  }
+  function week(){
+    var w=e("div","wk");
+    for(var i=0;i<7;i++){ var d=e("i"); if(i===0)css(d,"background:var(--id-personal);");
+      if(i===2)css(d,"background:var(--id-school);"); if(i===4)css(d,"background:var(--id-family);");
+      w.appendChild(d); }
+    return w;
+  }
+  function dots(){
+    var w=e("div","dots");
+    ["var(--ok)","var(--ok)","var(--no)","rgba(200,212,230,.22)"].forEach(function(c){
+      var d=e("i"); css(d,"background:"+c+";"); w.appendChild(d); });
+    return w;
+  }
+  function pips(){
+    var w=e("div","pips");
+    [0,0,1,3].forEach(function(k){ var d=e("i"); css(d,"background:"+HUE[k]+";"); w.appendChild(d); });
+    return w;
+  }
+  function lns(p,arr){ arr.forEach(function(x){ var l=e("div","ln"); css(l,"width:"+x+";"); p.appendChild(l); }); }
+
+  // widget factory: kind -> fills a .w
+  function widget(kind, pos, title){
+    var w=e("div","w"); css(w,pos);
+    w.appendChild(e("div","wt",title||kind.toUpperCase()));
+    if(kind==="todo"){ var r=e("div"); css(r,"display:flex;gap:5px;align-items:center;");
+      r.appendChild(ring(19)); var c=e("div"); css(c,"flex:1;display:flex;flex-direction:column;gap:2.5px;");
+      lns(c,["84%","62%","72%"]); r.appendChild(c); w.appendChild(r); w.appendChild(week()); }
+    else if(kind==="graph"){ w.appendChild(spark(12)); }
+    else if(kind==="stat"){ var b=e("div","big","3"); css(b,"font-size:20px;"); w.appendChild(b);
+      w.appendChild(pips()); }
+    else if(kind==="quota"){ w.appendChild(bars([87,28,54])); }
+    else if(kind==="arms"){ w.appendChild(dots()); lns(w,["70%","50%"]); }
+    else if(kind==="week"){ w.appendChild(week()); lns(w,["60%"]); }
+    else if(kind==="list"){ lns(w,["88%","70%","78%","56%"]); }
+    return w;
+  }
+
+  function slot(pos,label,hint){
+    var s=e("div","slot"+(hint?" hint":""),label||"+"); css(s,pos); return s;
+  }
+
+  function anchor(pos,tsize,opts){
+    opts=opts||{};
+    var a=e("div","anchor"); css(a,pos);
+    var t=e("div","t","7:55"); css(t,"font-size:"+tsize+"px;"); a.appendChild(t);
+    var d=e("div","d","sun 28 sep"); css(d,"font-size:"+Math.max(5.5,tsize*0.15)+"px;"); a.appendChild(d);
+    if(opts.sub){ var s=e("div","sub",opts.sub); css(s,"font-size:"+Math.max(5,tsize*0.125)+"px;margin-top:2px;"); a.appendChild(s); }
+    return a;
+  }
+
+  // ---------------- the five arrangements ----------------
+  var LAYOUTS=[
+    {
+      id:"L1", name:"Orbit", pick:true,
+      note:"Anchor dead centre, widgets placed freely around it — the literal read of ref 1. <b>Empty space is the default state</b>; widgets accrete outward as they're built.",
+      build:function(){
+        var L=e("div","layer");
+        L.appendChild(anchor("left:50%;top:44%;transform:translate(-50%,-50%);align-items:center;text-align:center;",44,{sub:"personal · kage"}));
+        L.appendChild(widget("todo","left:4%;top:8%;width:27%;height:30%;"));
+        L.appendChild(widget("graph","right:4%;top:10%;width:24%;height:22%;","audit"));
+        L.appendChild(widget("arms","left:6%;bottom:7%;width:22%;height:20%;"));
+        L.appendChild(slot("right:5%;bottom:8%;width:23%;height:23%;","+"));
+        L.appendChild(slot("left:50%;bottom:6%;transform:translateX(-50%);width:20%;height:14%;","+",1));
+        return L;
+      },
+      pro:"Calmest. The anchor is unmistakably the anchor.",
+      con:"Free placement means no automatic latching — you'd be positioning by hand unless a grid hides underneath."
+    },
+    {
+      id:"L2", name:"Spine",
+      note:"Anchor becomes a permanent left column — clock, date, and one or two kage essentials stacked. Widgets dock in the remaining field.",
+      build:function(){
+        var L=e("div","layer");
+        L.appendChild(anchor("left:5%;top:9%;",30,{sub:"personal"}));
+        L.appendChild(widget("stat","left:5%;top:46%;width:20%;height:22%;","today"));
+        L.appendChild(widget("arms","left:5%;bottom:7%;width:20%;height:18%;"));
+        L.appendChild(widget("todo","left:30%;top:9%;width:32%;height:34%;"));
+        L.appendChild(widget("graph","right:5%;top:9%;width:28%;height:24%;","spend"));
+        L.appendChild(slot("left:30%;bottom:8%;width:32%;height:32%;","+"));
+        L.appendChild(slot("right:5%;bottom:8%;width:28%;height:32%;","+",1));
+        return L;
+      },
+      pro:"Essentials never move. Closest to what the current rails already do, so cheapest to reach from here.",
+      con:"Reintroduces a privileged edge — the thing ref 3's free docking is trying to get away from."
+    },
+    {
+      id:"L3", name:"Latch grid",
+      note:"An invisible grid underneath: every widget snaps to it, and neighbours make room. Ref 3's <b>“everything has its place”</b> taken literally — the grid is what makes latching real.",
+      build:function(){
+        var L=e("div","layer");
+        css(L,"display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:6px;padding:6%;");
+        function cell(node,span){ var d=e("div"); css(d,"position:relative;"+(span||""));
+          if(node){ node.style.position="absolute"; node.style.inset="0"; node.style.width="auto"; node.style.height="auto"; d.appendChild(node);} return d; }
+        var a=anchor("position:absolute;left:8%;top:14%;",26,{sub:"personal"});
+        L.appendChild(cell(a,"grid-column:1/3;grid-row:1;"));
+        L.appendChild(cell(widget("todo",""),"grid-column:3/5;grid-row:1/3;"));
+        L.appendChild(cell(widget("graph","","audit"),"grid-column:1;grid-row:2;"));
+        L.appendChild(cell(widget("quota","","limits"),"grid-column:2;grid-row:2;"));
+        var s1=slot("","+"); s1.style.position="absolute"; s1.style.inset="0";
+        var c1=e("div"); css(c1,"position:relative;grid-column:1/3;grid-row:3;"); c1.appendChild(s1); L.appendChild(c1);
+        var s2=slot("","+",1); s2.style.position="absolute"; s2.style.inset="0";
+        var c2=e("div"); css(c2,"position:relative;grid-column:3/5;grid-row:3;"); c2.appendChild(s2); L.appendChild(c2);
+        return L;
+      },
+      pro:"The only one where latching, resizing and 'make space' are structurally true rather than manual.",
+      con:"A grid is visible in the rhythm even when you don't draw it — slightly less calm than L1."
+    },
+    {
+      id:"L4", name:"Edge dock",
+      note:"Anchor and essentials live in a slim persistent dock; the whole rest of the surface is free canvas. Closest to how ref 3 actually organises itself.",
+      build:function(){
+        var L=e("div","layer");
+        var bar=e("div"); css(bar,"position:absolute;left:0;right:0;top:0;height:15%;display:flex;align-items:center;gap:10px;padding:0 4%;background:rgba(12,16,20,.46);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.06);");
+        var t=e("div","t","7:55"); css(t,"font-size:15px;font-weight:250;letter-spacing:-.6px;color:rgba(245,247,252,.94);");
+        var d=e("div","d","sun 28 sep"); css(d,"font-size:6px;font-family:var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:rgba(228,234,245,.6);");
+        bar.appendChild(t); bar.appendChild(d);
+        var sp=e("div"); css(sp,"flex:1;"); bar.appendChild(sp);
+        bar.appendChild(pips()); bar.appendChild(dots());
+        L.appendChild(bar);
+        L.appendChild(widget("todo","left:4%;top:22%;width:30%;height:36%;"));
+        L.appendChild(widget("graph","right:4%;top:22%;width:27%;height:26%;","spend"));
+        L.appendChild(slot("left:38%;top:22%;width:26%;height:36%;","+"));
+        L.appendChild(slot("left:4%;bottom:6%;width:30%;height:28%;","+",1));
+        L.appendChild(slot("right:4%;bottom:6%;width:27%;height:28%;","+"));
+        return L;
+      },
+      pro:"Most canvas free for widgets, and the essentials are never covered by one.",
+      con:"The dock competes with macOS's own menu bar and Dock for the same screen edge."
+    },
+    {
+      id:"L5", name:"Anchor tile",
+      note:"The anchor is simply the largest tile in one uniform system — no special case anywhere. Everything, including the clock, is a widget with a manifest.",
+      build:function(){
+        var L=e("div","layer");
+        css(L,"display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:6px;padding:5%;");
+        function cell(node,span){ var d=e("div"); css(d,"position:relative;"+(span||""));
+          if(node){ node.style.position="absolute"; node.style.inset="0"; node.style.width="auto"; node.style.height="auto"; d.appendChild(node);} return d; }
+        var big=e("div","w"); css(big,"align-items:flex-start;justify-content:center;padding:9px;");
+        var t=e("div","t","7:55"); css(t,"font-size:30px;font-weight:250;letter-spacing:-1.2px;line-height:.95;color:rgba(245,247,252,.94);");
+        var d2=e("div","d","sun 28 sep"); css(d2,"font-size:6px;font-family:var(--mono);letter-spacing:1.3px;text-transform:uppercase;color:rgba(228,234,245,.6);");
+        big.appendChild(t); big.appendChild(d2);
+        L.appendChild(cell(big,"grid-column:1/3;grid-row:1/3;"));
+        L.appendChild(cell(widget("todo",""),"grid-column:3;grid-row:1/3;"));
+        L.appendChild(cell(widget("graph","","audit"),"grid-column:1;grid-row:3;"));
+        var s1=slot("","+"); s1.style.position="absolute"; s1.style.inset="0";
+        var c1=e("div"); css(c1,"position:relative;grid-column:2;grid-row:3;"); c1.appendChild(s1); L.appendChild(c1);
+        var s2=slot("","+",1); s2.style.position="absolute"; s2.style.inset="0";
+        var c2=e("div"); css(c2,"position:relative;grid-column:3;grid-row:3;"); c2.appendChild(s2); L.appendChild(c2);
+        return L;
+      },
+      pro:"One rule for everything — the simplest thing to generate widgets against, and nothing is privileged.",
+      con:"Boxing the clock loses the chrome-less calm that refs 1 and 2 get for free."
+    }
+  ];
+
+  var grid=document.getElementById("grid");
+  LAYOUTS.forEach(function(L){
+    var card=e("div","card"+(L.pick?" pick":""));
+    var hd=e("div","chd");
+    hd.appendChild(e("span","cid",L.id));
+    hd.appendChild(e("span","cnm",L.name));
+    if(L.pick) hd.appendChild(e("span","tag","closest to refs"));
+    card.appendChild(hd);
+
+    var cv=e("div","canvas");
+    cv.appendChild(L.build());
+    card.appendChild(cv);
+
+    var n=e("p","note"); n.innerHTML=L.note; card.appendChild(n);
+    var p=e("p","note"); p.innerHTML="<b>Gains:</b> "+L.pro; card.appendChild(p);
+    var c=e("p","note"); c.innerHTML="<b>Costs:</b> "+L.con; card.appendChild(c);
+    grid.appendChild(card);
+  });
+
+  // ---------------- widget vocabulary ----------------
+  var CAT=[
+    {t:"clock + date", core:1, s:"anchor · exists as type", b:function(){
+      var w=e("div"); var t=e("div","big","7:55"); css(t,"font-size:19px;"); w.appendChild(t);
+      var d=e("div","st","SUN 28 SEP"); w.appendChild(d); return w; }},
+    {t:"identity", core:1, s:"anchor · which self", b:function(){
+      var w=e("div"); css(w,"display:flex;flex-direction:column;gap:4px;");
+      w.appendChild(pips()); var l=e("div","st","personal · kage"); w.appendChild(l); return w; }},
+    {t:"todo ring", core:1, s:"W1 · built", b:function(){
+      var w=e("div"); css(w,"display:flex;gap:6px;align-items:center;");
+      w.appendChild(ring(22)); var c=e("div"); css(c,"flex:1;display:flex;flex-direction:column;gap:3px;");
+      lns(c,["80%","60%"]); w.appendChild(c); return w; }},
+    {t:"week strip", s:"per-identity counts", b:function(){ var w=e("div"); w.appendChild(week()); return w; }},
+    {t:"sparkline", s:"any series over time", b:function(){ return spark(12); }},
+    {t:"big stat", s:"one number that matters", b:function(){
+      var w=e("div"); var b=e("div","big","3"); css(b,"font-size:26px;"); w.appendChild(b);
+      w.appendChild(e("div","st","due today")); return w; }},
+    {t:"quota bars", s:"limits, spend, windows", b:function(){ return bars([87,28,54]); }},
+    {t:"arm health", s:"reachable / not", b:function(){
+      var w=e("div"); css(w,"display:flex;flex-direction:column;gap:4px;");
+      w.appendChild(dots()); w.appendChild(e("div","st","3 up · 1 down")); return w; }},
+    {t:"gauge", s:"a bounded ratio", b:function(){
+      var w=e("div"); css(w,"display:flex;justify-content:center;");
+      var r=e("div","ring"); css(r,"width:30px;height:30px;background:conic-gradient(var(--accent) 0 250deg, rgba(200,212,230,.14) 250deg 360deg);");
+      var i=e("i"); css(i,"width:22px;height:22px;"); r.appendChild(i); w.appendChild(r); return w; }},
+    {t:"list", s:"queue, digest, audit", b:function(){
+      var w=e("div"); css(w,"display:flex;flex-direction:column;gap:3px;"); lns(w,["88%","70%","78%","54%"]); return w; }},
+    {t:"month", s:"calendar at a glance", b:function(){
+      var w=e("div"); css(w,"display:grid;grid-template-columns:repeat(7,1fr);gap:1.5px;");
+      for(var i=0;i<21;i++){ var d=e("i"); css(d,"height:3px;border-radius:.5px;background:rgba(220,228,240,"+(i===9?".7":".14")+");display:block;"); w.appendChild(d);} return w; }},
+    {t:"receipt", s:"where this turn went", b:function(){
+      var w=e("div"); css(w,"display:flex;flex-direction:column;gap:3px;");
+      var r=e("div","st","stayed local"); css(r,"color:var(--ok);"); w.appendChild(r); lns(w,["70%","50%"]); return w; }}
+  ];
+  var cat=document.getElementById("cat");
+  CAT.forEach(function(c){
+    var d=e("div","cw"+(c.core?" core":""));
+    d.appendChild(e("div","ct",c.t));
+    var body=e("div","cb"); body.appendChild(c.b()); d.appendChild(body);
+    d.appendChild(e("div","st",c.s));
+    cat.appendChild(d);
+  });
+})();
+</script>
+</body>
+</html>

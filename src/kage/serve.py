@@ -66,19 +66,25 @@ class _Handler(BaseHTTPRequestHandler):
         return self.headers.get("Host", "") in self.allowed_hosts
 
     def _serve_index(self) -> None:
+        layout = self.cfg.get("cockpit_layout", "rails")
+        if layout == "orbit":
+            filename = "orbit.html"
+        else:
+            filename = "cockpit.html"
         try:
-            html = (_STATIC_DIR / "cockpit.html").read_text()
+            with open(_STATIC_DIR / filename, "r", encoding="utf-8") as f:
+                text = f.read()
         except OSError:
-            self._send_json(404, {"error": "cockpit UI not found"})
+            self._send_json(404, {"error": f"{filename} not found"})
             return
-        html = html.replace("__KAGE_TOKEN__", self.token)
-        body = html.encode()
+        text = text.replace("__KAGE_TOKEN__", self.token)
+        bytes_content = text.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(len(bytes_content)))
         self.send_header("Content-Security-Policy", "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'")
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(bytes_content)
 
     def _serve_runbook(self) -> None:
         # /kage/runbook is intentionally unauthenticated; it's a static, non-sensitive operational doc
@@ -271,7 +277,7 @@ class _Handler(BaseHTTPRequestHandler):
             "model": model,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "egressing_arms": result["egressing_arms"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"], "screen_context_used": result["screen_context_used"], "client_device": result["client_device"]},
+            "kage_provenance": {"destination": result["destination"], "arm_names": result["arm_names"], "egressing_arms": result["egressing_arms"], "warm_facts_count": result["warm_facts_count"], "masked_count": result["masked_count"], "egress_diff": result["egress_diff"], "screen_context_used": result["screen_context_used"], "name_detection": result["name_detection"], "client_device": result["client_device"]},
         })
         self._record(chat_id, question, result["answer"], result["sources"], identity, result["destination"])
 
@@ -501,6 +507,9 @@ def run(cfg: dict, host: str = "127.0.0.1", port: int | None = None, token: str 
     _Handler.token = token
     _Handler.destination = cfg.get("serve_destination", "ollama")
     _Handler.start_time = time.monotonic()
+    layout = cfg.get("cockpit_layout", "rails")
+    if layout not in ("rails", "orbit"):
+        print(f"Unrecognised cockpit_layout: {layout}, using default 'rails'", file=sys.stderr)
     server = ThreadingHTTPServer((host, port), _Handler)
     bound_port = server.server_address[1]
     _Handler.allowed_hosts = {f"127.0.0.1:{bound_port}", f"localhost:{bound_port}"}

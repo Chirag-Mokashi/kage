@@ -20,7 +20,13 @@ jobs:
           enable-cache: true
 
       - name: Install Python
-        run: uv python install
+        # Pinned deliberately. Bare `uv python install` resolves the NEWEST version
+        # `requires-python = ">=3.11"` allows, so CI silently followed CPython to 3.15 and
+        # broke: `onnxruntime` (transitive, via chromadb) publishes no cp315 wheel, and
+        # `uv sync --frozen` failed before ruff or pytest ever ran. CI must test the
+        # interpreter this project is actually developed on; bump this line on purpose, not
+        # by drift. Local as of 2026-10-12: 3.14.5.
+        run: uv python install 3.14
 
       - name: Install dependencies
         run: uv sync --frozen

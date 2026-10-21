@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week Strip Density</title>
+<style>
+  :root{
+    --bg:#0b0c0f; --panel:#101219; --ink:#d0d2dc; --ink-2:#9ea2b2;
+    --muted:#616576; --faint:#474b5e; --edge-2:#24262f; --rim:rgba(255,255,255,.08);
+    --accent:#9aa1c4;
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f;   --id-none:#828890;
+    --ok:#7fae8a; --no:#c4695f;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); font-size:14px; line-height:1.55;
+    padding-block:34px; padding-left:20px; padding-right:20px;
+  }
+  .wrap{max-width:1180px; margin:0 auto; display:flex; flex-direction:column; gap:30px}
+
+  h1{font-size:25px; margin:0; letter-spacing:-.2px; text-wrap:balance; font-weight:620}
+  .axis{font-family:var(--mono); font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--accent); margin:0 0 7px}
+  .lede{margin:0; color:var(--ink-2); max-width:66ch}
+  .lede b{color:var(--ink); font-weight:600}
+
+  section{display:flex; flex-direction:column; gap:13px}
+  h2{font-size:12px; font-family:var(--mono); letter-spacing:1.7px; text-transform:uppercase;
+     color:var(--muted); margin:0; padding-bottom:8px; border-bottom:1px solid var(--edge-2)}
+
+  /* ---- the measurement finding ---- */
+  .finding{background:var(--panel); border:1px solid var(--edge-2); border-left:3px solid var(--accent);
+           border-radius:3px; padding:15px 17px; display:flex; flex-direction:column; gap:9px}
+  .finding p{margin:0; color:var(--ink-2); max-width:70ch}
+  .finding p b{color:var(--ink)}
+  table{border-collapse:collapse; font-family:var(--mono); font-size:11.5px; width:100%; max-width:640px}
+  th{text-align:left; color:var(--faint); font-weight:400; letter-spacing:1.1px; text-transform:uppercase;
+     font-size:9.5px; padding:0 14px 6px 0; border-bottom:1px solid var(--edge-2)}
+  td{padding:5px 14px 5px 0; border-bottom:1px solid var(--edge-2); color:var(--ink-2);
+     font-variant-numeric:tabular-nums}
+  td.k{color:var(--ink)} td.hot{color:var(--accent)}
+
+  /* ---- width switch ---- */
+  .switch{display:flex; gap:0; border:1px solid var(--edge-2); border-radius:4px; overflow:hidden; width:max-content}
+  .switch button{
+    font-family:var(--mono); font-size:10.5px; letter-spacing:.9px; padding:8px 14px;
+    background:transparent; color:var(--muted); border:0; border-right:1px solid var(--edge-2);
+    cursor:pointer; transition:background .15s,color .15s;
+  }
+  .switch button:last-child{border-right:0}
+  .switch button:hover{color:var(--ink)}
+  .switch button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 17%,transparent); color:var(--ink)}
+  .switch button:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+
+  .daynav{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .daynav button{font-family:var(--mono); font-size:10.5px; letter-spacing:.6px; padding:7px 12px;
+    background:transparent; color:var(--ink-2); border:1px solid var(--edge-2); border-radius:4px;
+    cursor:pointer; transition:background .15s,color .15s,border-color .15s}
+  .daynav button:hover{color:var(--ink); border-color:var(--accent)}
+  .daynav button:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+  .daynav button.now{color:var(--accent); border-color:color-mix(in srgb, var(--accent) 55%, var(--edge-2))}
+  .daynav .readout{font-family:var(--mono); font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums}
+
+  /* ---- variant grid ---- */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(296px,1fr)); gap:15px}
+  .card{background:var(--panel); border:1px solid var(--edge-2); border-radius:4px;
+        padding:15px 16px 16px; display:flex; flex-direction:column; gap:12px}
+  .card.pick{border-color:color-mix(in srgb,var(--accent) 52%,var(--edge-2))}
+  .chd{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
+  .cid{font-family:var(--mono); font-size:11px; letter-spacing:1.3px; color:var(--accent)}
+  .cnm{font-size:13px; font-weight:600; color:var(--ink)}
+  .tag{font-family:var(--mono); font-size:8.5px; letter-spacing:1.1px; text-transform:uppercase;
+       padding:2px 6px; border-radius:2px; margin-left:auto;
+       background:color-mix(in srgb,var(--accent) 17%,transparent); color:var(--accent)}
+  .note{margin:0; font-size:12px; color:var(--muted); max-width:44ch}
+  .note b{color:var(--ink-2); font-weight:600}
+  .verdict{margin:0; font-size:11.5px; font-family:var(--mono); letter-spacing:.2px; display:flex; gap:7px; align-items:flex-start}
+  .verdict .m{white-space:nowrap}
+  .verdict.good .m{color:var(--ok)} .verdict.bad .m{color:var(--no)} .verdict.mid .m{color:var(--accent)}
+  .verdict span:last-child{color:var(--muted); font-family:var(--sans); font-size:11.5px}
+
+  /* ---- the strip itself ---- */
+  .stage{background:var(--bg); border:1px solid var(--edge-2); border-radius:3px;
+         padding:13px 14px; align-self:flex-start}
+  .striphd{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:9px}
+  .striplbl{font-family:var(--mono); font-size:9px; letter-spacing:1.4px; text-transform:uppercase; color:var(--faint)}
+  .month{font-family:var(--mono); font-size:9px; letter-spacing:1.2px; color:var(--accent)}
+  .strip{display:grid; grid-template-columns:repeat(7,1fr); gap:2px}
+  .cell{display:flex; flex-direction:column; align-items:center; gap:3px;
+        background:none; border:0; padding:0; cursor:pointer; font-family:inherit}
+  .cell:focus-visible{outline:1px solid var(--accent); outline-offset:2px; border-radius:3px}
+  .dayname{font-family:var(--mono); letter-spacing:.3px; color:var(--faint); line-height:1;
+           text-transform:uppercase; white-space:nowrap}
+  .cell.today .dayname{color:var(--accent)}
+  .ringwrap{position:relative; display:grid; place-items:center}
+  .ring{border-radius:50%; display:grid; place-items:center}
+  .hole{border-radius:50%; background:var(--bg); display:grid; place-items:center; line-height:1}
+  .num{font-family:var(--mono); font-variant-numeric:tabular-nums; color:var(--ink-2); line-height:1}
+  .cell.today .num{color:var(--ink); font-weight:600}
+  .sub{font-family:var(--mono); color:var(--faint); line-height:1; font-variant-numeric:tabular-nums}
+  .cell.today .halo{position:absolute; inset:-1.5px; border-radius:50%;
+                    border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+  .cell.empty .num{color:var(--faint)}
+  .stack{display:flex; flex-direction:column; align-items:center; gap:0; line-height:1}
+
+  .meas{font-family:var(--mono); font-size:10px; color:var(--faint); letter-spacing:.4px;
+        display:flex; gap:12px; flex-wrap:wrap}
+  .meas b{color:var(--ink-2); font-weight:400}
+  .meas .warn{color:var(--no)}
+
+  /* ---- reveal ---- */
+  .reveal{border-top:1px dashed var(--edge-2); margin-top:10px; padding-top:9px;
+          font-size:11.5px; color:var(--muted); min-height:34px}
+  .reveal .rh{font-family:var(--mono); font-size:9px; letter-spacing:1.3px;
+              text-transform:uppercase; color:var(--faint); display:block; margin-bottom:5px}
+  .ri{display:flex; align-items:center; gap:7px; padding:2px 0; color:var(--ink-2)}
+  .dot{width:6px; height:6px; border-radius:50%; flex:none}
+  .dot.ro{background:none !important; border:1.5px solid currentColor}
+
+  /* ---- assembled ---- */
+  .asm{width:232px; background:var(--panel); border:1px solid var(--edge-2); border-radius:4px; padding:13px 14px}
+  .asmhd{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px}
+  .asmt{font-family:var(--mono); font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--ink)}
+  .zone{margin-bottom:11px}
+  .zl{font-family:var(--mono); font-size:8.5px; letter-spacing:1.3px; text-transform:uppercase;
+      color:var(--faint); display:flex; justify-content:space-between; margin-bottom:5px}
+  .zl .cnt{color:var(--muted)}
+  .item{display:flex; align-items:center; gap:7px; padding:3px 0; font-size:12px; color:var(--ink-2); cursor:pointer}
+  .item .box{width:10px; height:10px; border-radius:2px; border:1px solid var(--muted); flex:none}
+  .item.done{color:var(--faint); text-decoration:line-through}
+  .item.done .box{background:var(--muted); border-color:var(--muted)}
+  .item.ro{cursor:default}
+  .item .age{margin-left:auto; font-family:var(--mono); font-size:9px; color:var(--faint)}
+  .item .due{margin-left:auto; font-family:var(--mono); font-size:9px; color:var(--accent)}
+  .ack{font-family:var(--mono); font-size:8.5px; letter-spacing:1px; text-transform:uppercase;
+       color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent);
+       border:1px solid color-mix(in srgb,var(--accent) 30%,transparent); border-radius:2px;
+       padding:2px 7px; cursor:pointer}
+  .sep{height:1px; background:var(--edge-2); margin:11px 0}
+
+  .checks{display:flex; flex-direction:column; gap:5px; font-family:var(--mono); font-size:11px}
+  .chk{display:flex; gap:9px; align-items:baseline}
+  .chk .s{width:13px; flex:none}
+  .chk .s.y{color:var(--ok)} .chk .s.n{color:var(--no)}
+  .chk span:last-child{color:var(--muted)}
+
+  footer{color:var(--faint); font-size:11.5px; border-top:1px solid var(--edge-2); padding-top:16px; max-width:72ch}
+  @media (prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="axis">Axis — day name + date + per-identity counts in one cell</p>
+    <h1>Week Strip Density</h1>
+    <p class="lede">Six ways to fit three signals into a cell that is <b>27.4px wide</b>, not the 33.7px
+    earlier rounds assumed. Everything else is held constant: segmented ring, fixed clockwise order,
+    halo on today, calendar at the bottom, tap-a-day reveals. <b>Every height below is measured from
+    the live DOM</b>, not asserted.</p>
+  </header>
+
+  <section>
+    <h2>The budget — recomputed from cockpit.html, not recalled</h2>
+    <div class="finding">
+      <p><b>The cell is 27.4px, and which rail W1 lands in was never decided.</b> Earlier rounds quoted
+      232px of width and a 33.7px cell. 232px is the <em>rail's</em> content box — it ignores
+      <code>.widget { padding: 13px 14px }</code>, which takes 28px more. And 33.7px is the
+      <em>right</em> rail. Designing a left-rail widget against it overstates the cell by 23%.</p>
+      <table>
+        <thead><tr><th>Placement</th><th>Rail</th><th>Widget inner</th><th>Cell @2px gap</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Left rail</td><td>256px</td><td>204px</td><td class="hot">27.43px</td></tr>
+          <tr><td class="k">Right rail</td><td>300px</td><td>248px</td><td>33.71px</td></tr>
+          <tr><td class="k">Narrow ≤1120px</td><td>220px</td><td>168px</td><td>22.29px</td></tr>
+        </tbody>
+      </table>
+      <p>Derivation: <code>(rail − 24 rail-padding − 28 widget-padding − 6×gap) ÷ 7</code>. The narrow
+      case is real — at ≤1120px the right rail is <code>display:none</code>, so a right-rail widget
+      <b>disappears entirely</b> rather than shrinking. That is an argument for the left rail on its
+      own, independent of density.</p>
+    </div>
+    <div class="switch" role="group" aria-label="Strip width">
+      <button id="w204" type="button" aria-pressed="true"  data-w="204">LEFT · 204px · 27.4 cell</button>
+      <button id="w248" type="button" aria-pressed="false" data-w="248">RIGHT · 248px · 33.7 cell</button>
+      <button id="w168" type="button" aria-pressed="false" data-w="168">NARROW · 168px · 22.3 cell</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Six variants · G1–G6</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section>
+    <h2>Regression check — the recommendation, inside the whole widget</h2>
+    <p class="lede">The week strip vanished once already by being designed in isolation. This is G1
+    rendered in full W1 context at real left-rail width, checked against the settled-element list.</p>
+    <div style="display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start">
+      <div class="asm" id="asm"></div>
+      <div class="checks" id="checks"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>G1 — finishing</h2>
+    <p class="lede">Two follow-ups, isolated first then combined: <b>H2</b> tests slightly larger
+    type, <b>H3</b> tests a week that never crosses a month boundary, <b>H4</b> is both together.
+    All four sit at the left-rail width — 204px, 27.43px cell — since the earlier round showed
+    that's the case that actually constrains this design.</p>
+    <div class="grid" id="g1grid"></div>
+  </section>
+
+  <section>
+    <h2>Rolling window — today always leftmost</h2>
+    <p class="lede">A fixed Sun–Sat strip only shows what's left of the calendar week — by Thursday
+    that's 2 days of lookahead, not the 3–4 days the widget exists to guarantee. This rebuilds the
+    strip as a true rolling window: index 0 is always today, and the row slides forward one column
+    per real day. Verified against the actual system clock and native <code>Date</code> arithmetic,
+    not a hand-rolled index cycle — so month/year rollovers (Dec 31 → Jan 1) and leap years are
+    handled by construction, never a special case. Font size is H2's, already locked above.</p>
+    <div class="daynav" id="daynav">
+      <button type="button" id="prevDay">‹ Prev day</button>
+      <button type="button" id="todayBtn">Today</button>
+      <button type="button" id="nextDay">Next day ›</button>
+      <span class="readout" id="dayReadout"></span>
+    </div>
+    <div class="stage" id="rollStage" style="margin-top:12px"></div>
+    <div class="meas" id="rollMeas" style="margin-top:9px"></div>
+    <div id="rollReveal" class="reveal"></div>
+    <div class="checks" id="rollChecks" style="margin-top:10px"></div>
+  </section>
+
+  <footer>
+    Palette locked: personal #4c79bc · school #97cdbb · family #b6917d · burner #d1554f · unassigned
+    #828890. Segment order is fixed clockwise from 12 o'clock — school, personal, family, burner,
+    unassigned — so a colour always occupies the same arc position across all seven cells. Week shown
+    is Sat 27 Sep → Fri 3 Oct, deliberately spanning a month boundary.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // reordered 2026-09-27: school was adjacent to "none" at the ring's wrap seam, the
+  // weakest pair under both deuteranopia/protanopia simulation (dE~17). This order keeps
+  // every adjacent pair above dE~28 -- verified, not eyeballed -- with the same 5 colours.
+  var ORDER = ["personal","family","school","burner","none"];
+  var HUE = { school:"var(--id-school)", personal:"var(--id-personal)", family:"var(--id-family)",
+              burner:"var(--id-burner)", none:"var(--id-none)" };
+
+  var WEEK = [
+    { day:"SUN", d:27, mon:"Sep", today:true,  counts:{personal:1},                     items:[["personal","Reset the standing desk",0],["personal","Pay the phone bill",0]] },
+    { day:"MON", d:28, mon:"Sep", today:false, counts:{school:2, personal:1},           items:[["school","INFO7250 lab 2",0],["school","Read ch. 6",0],["personal","Groceries",0]] },
+    { day:"TUE", d:29, mon:"Sep", today:false, counts:{school:3, personal:1, family:1}, items:[["school","Assignment 3 due",0],["school","Quiz prep",0],["school","Office hours",0],["personal","Gym",0],["family","Call home",1]] },
+    { day:"WED", d:30, mon:"Sep", today:false, counts:{school:1},                       items:[["school","Lecture notes",0]] },
+    { day:"THU", d:1,  mon:"Oct", today:false, counts:{school:2, burner:1},             items:[["school","Midterm",0],["school","Submit draft",0],["burner","Cancel trial",1]] },
+    { day:"FRI", d:2,  mon:"Oct", today:false, counts:{},                               items:[] },
+    { day:"SAT", d:3,  mon:"Oct", today:false, counts:{personal:2, family:1},           items:[["personal","Laundry",0],["personal","Book flights",0],["family","Dinner",1]] }
+  ];
+
+  function total(c){ var t=0; for(var k in c) t+=c[k]; return t; }
+
+  function monthLabel(arr){
+    var months=[];
+    arr.forEach(function(d){ if(months.indexOf(d.mon)===-1) months.push(d.mon); });
+    return months.join(" – ");
+  }
+
+  // verified via python: Sun 6 Sep -> Sat 12 Sep, single month, no boundary to solve
+  var WEEK_SEPT = [
+    { day:"SUN", d:6,  mon:"Sep", today:false, counts:{personal:1},           items:[["personal","Laundry",0]] },
+    { day:"MON", d:7,  mon:"Sep", today:false, counts:{school:1},             items:[["school","Lecture notes",0]] },
+    { day:"TUE", d:8,  mon:"Sep", today:false, counts:{school:2, personal:1}, items:[["school","Assignment 2 due",0],["school","Office hours",0],["personal","Gym",0]] },
+    { day:"WED", d:9,  mon:"Sep", today:false, counts:{},                     items:[] },
+    { day:"THU", d:10, mon:"Sep", today:false, counts:{school:1, family:1},   items:[["school","Quiz",0],["family","Call home",1]] },
+    { day:"FRI", d:11, mon:"Sep", today:false, counts:{personal:1, burner:1}, items:[["personal","Groceries",0],["burner","Renew VPN",1]] },
+    { day:"SAT", d:12, mon:"Sep", today:false, counts:{personal:2},           items:[["personal","Book flights",0],["personal","Clean apartment",0]] }
+  ];
+
+  function ringGradient(counts){
+    var t = total(counts);
+    if(!t) return "none";
+    var stops=[], acc=0;
+    ORDER.forEach(function(k){
+      var n = counts[k]||0; if(!n) return;
+      var from = acc/t*360, to = (acc+n)/t*360; acc += n;
+      stops.push(HUE[k]+" "+from.toFixed(2)+"deg "+to.toFixed(2)+"deg");
+    });
+    return "conic-gradient(from 0deg,"+stops.join(",")+")";
+  }
+
+  // ---- one day cell. `spec` decides what goes where. ----
+  function cell(day, cellW, spec){
+    var b = document.createElement("button");
+    b.type="button"; b.className="cell"+(day.today?" today":"")+(total(day.counts)?"":" empty");
+    b.setAttribute("aria-label", day.day+" "+day.d+" "+day.mon+", "+total(day.counts)+" items");
+
+    var ringD = Math.min(spec.ring(cellW), cellW - 2);
+    var stroke = cellW < 25 ? 2.5 : 3;
+
+    function mkDay(size){
+      var e=document.createElement("span"); e.className="dayname";
+      e.style.fontSize=size+"px";
+      e.textContent = spec.letters===1 ? day.day[0] : day.day;
+      return e;
+    }
+    function mkRing(inner){
+      var w=document.createElement("span"); w.className="ringwrap";
+      var r=document.createElement("span"); r.className="ring";
+      r.style.width=ringD+"px"; r.style.height=ringD+"px";
+      r.style.background=ringGradient(day.counts);
+      if(!total(day.counts)) r.style.boxShadow="inset 0 0 0 1px var(--edge-2)";
+      var h=document.createElement("span"); h.className="hole";
+      h.style.width=(ringD-stroke*2)+"px"; h.style.height=(ringD-stroke*2)+"px";
+      if(inner) h.appendChild(inner);
+      r.appendChild(h); w.appendChild(r);
+      if(day.today){ var halo=document.createElement("span"); halo.className="halo"; w.appendChild(halo); }
+      return w;
+    }
+    function mkNum(size){
+      var e=document.createElement("span"); e.className="num";
+      e.style.fontSize=size+"px"; e.textContent=day.d; return e;
+    }
+    spec.build(b, day, cellW, ringD, mkDay, mkRing, mkNum);
+    return b;
+  }
+
+  // ---- the six variants ----
+  var VARIANTS = [
+    {
+      id:"G1", name:"shared day band", pick:true, letters:3,
+      note:"One <b>SUN MON TUE</b> band across the strip, date inside the ring. The day name is a single shared row, not a row stacked inside every cell — which is the whole saving over E1.",
+      verdict:["good","fits 22.3px","Only variant that keeps three letters, the date and the counts at every width."],
+      ring:function(w){ return w<25?19:(w<30?23:27); },
+      build:function(b,day,w,rd,mkDay,mkRing,mkNum){
+        b.appendChild(mkDay(w<25?7:8));
+        b.appendChild(mkRing(mkNum(w<25?9:(w<30?10:11))));
+      }
+    },
+    {
+      id:"G2", name:"single-letter band", letters:1,
+      note:"Same as G1 with <b>S M T W T F S</b>. Buys ~1px of band height and a lot of horizontal slack.",
+      verdict:["bad","ambiguous","S/S and T/T are indistinguishable — you asked for three letters, and this is why."],
+      ring:function(w){ return w<25?20:(w<30?24:28); },
+      build:function(b,day,w,rd,mkDay,mkRing,mkNum){
+        b.appendChild(mkDay(w<25?7.5:8.5));
+        b.appendChild(mkRing(mkNum(w<25?9:(w<30?10.5:11.5))));
+      }
+    },
+    {
+      id:"G3", name:"adaptive — today only", letters:3,
+      note:"The Duo principle applied literally: the day name appears <b>only on today</b>, where it is anchoring; every other cell is ring + date. Density as a response to constraint, not a blanket rule.",
+      verdict:["mid","shortest","Saves a whole row, but a ragged top edge and you lose weekday-at-a-glance for the other six."],
+      ring:function(w){ return w<25?20:(w<30?24:28); },
+      build:function(b,day,w,rd,mkDay,mkRing,mkNum){
+        if(day.today) b.appendChild(mkDay(w<25?7:8));
+        b.appendChild(mkRing(mkNum(w<25?9:(w<30?10.5:11.5))));
+      }
+    },
+    {
+      id:"G4", name:"day inside, date below", letters:3,
+      note:"Inverts G1 — <b>SUN</b> sits in the ring centre, the date sits under it. Tests whether the weekday or the number deserves the protected centre slot.",
+      verdict:["bad","clips","Three letters inside an 18px hole needs ~6px type. The number is also the thing that disambiguates the month boundary — it should hold the centre."],
+      ring:function(w){ return w<25?20:(w<30?24:28); },
+      build:function(b,day,w,rd,mkDay,mkRing,mkNum){
+        var inner=document.createElement("span");
+        inner.className="dayname"; inner.style.fontSize=(w<30?6:7)+"px";
+        inner.textContent=day.day;
+        b.appendChild(mkRing(inner));
+        var s=document.createElement("span"); s.className="sub";
+        s.style.fontSize=(w<25?8:9)+"px"; s.textContent=day.d; b.appendChild(s);
+      }
+    },
+    {
+      id:"G5", name:"both inside the ring", letters:3,
+      note:"Maximum density — <b>SUN</b> over <b>27</b> stacked inside the hole, no extra row at all. One row for the entire strip.",
+      verdict:["bad","6px type","Genuinely the shortest, and genuinely unreadable below the right rail. Included because the ceiling is worth seeing, not as a candidate."],
+      ring:function(w){ return w<25?22:(w<30?26:31); },
+      build:function(b,day,w,rd,mkDay,mkRing,mkNum){
+        var st=document.createElement("span"); st.className="stack";
+        var dn=document.createElement("span"); dn.className="dayname";
+        dn.style.fontSize=(w<30?5.5:6.5)+"px"; dn.textContent=day.day;
+        var nu=document.createElement("span"); nu.className="num";
+        nu.style.fontSize=(w<30?8:9.5)+"px"; nu.textContent=day.d;
+        st.appendChild(dn); st.appendChild(nu);
+        b.appendChild(mkRing(st));
+      }
+    },
+    {
+      id:"G6", name:"date only, weekday implied", letters:0,
+      note:"No day names anywhere. Column position is fixed Sun→Sat, so the weekday is <b>structural</b> rather than labelled — stated once in the header.",
+      verdict:["mid","honest floor","Cleanest and shortest of the readable options. The cost is real: you must count columns to answer “is the 30th a Tuesday”."],
+      ring:function(w){ return w<25?21:(w<30?25:29); },
+      build:function(b,day,w,rd,mkDay,mkRing,mkNum){
+        b.appendChild(mkRing(mkNum(w<25?9.5:(w<30?11:12))));
+      }
+    }
+  ];
+
+  var curW = 204;
+
+  function buildStrip(v, w, onPick){
+    var stage=document.createElement("div"); stage.className="stage"; stage.style.width=(w+28)+"px";
+    var hd=document.createElement("div"); hd.className="striphd";
+    var l=document.createElement("span"); l.className="striplbl";
+    l.textContent = v.id==="G6" ? "WEEK · SUN → SAT" : "WEEK";
+    var m=document.createElement("span"); m.className="month"; m.textContent="Sep – Oct";
+    hd.appendChild(l); hd.appendChild(m); stage.appendChild(hd);
+
+    var strip=document.createElement("div"); strip.className="strip";
+    var cellW=(w-12)/7;
+    WEEK.forEach(function(day,i){
+      var c=cell(day,cellW,v);
+      c.addEventListener("click",function(){ onPick(i); });
+      strip.appendChild(c);
+    });
+    stage.appendChild(strip);
+    return {stage:stage, strip:strip};
+  }
+
+  function revealHtml(i, weekArr){
+    var day=(weekArr||WEEK)[i];
+    var box=document.createElement("div"); box.className="reveal";
+    var h=document.createElement("span"); h.className="rh";
+    h.textContent=day.day+" "+day.d+" "+day.mon+(day.items.length?"":" · nothing scheduled");
+    box.appendChild(h);
+    day.items.forEach(function(it){
+      var r=document.createElement("div"); r.className="ri";
+      var d=document.createElement("span"); d.className="dot"+(it[2]?" ro":"");
+      if(it[2]) d.style.color=HUE[it[0]]; else d.style.background=HUE[it[0]];
+      var t=document.createElement("span"); t.textContent=it[1];
+      r.appendChild(d); r.appendChild(t); box.appendChild(r);
+    });
+    return box;
+  }
+
+  function render(){
+    var grid=document.getElementById("grid");
+    grid.textContent="";
+    VARIANTS.forEach(function(v){
+      var card=document.createElement("div"); card.className="card"+(v.pick?" pick":"");
+
+      var hd=document.createElement("div"); hd.className="chd";
+      var id=document.createElement("span"); id.className="cid"; id.textContent=v.id;
+      var nm=document.createElement("span"); nm.className="cnm"; nm.textContent=v.name;
+      hd.appendChild(id); hd.appendChild(nm);
+      if(v.pick){ var tg=document.createElement("span"); tg.className="tag"; tg.textContent="recommended"; hd.appendChild(tg); }
+      card.appendChild(hd);
+
+      var reveal=document.createElement("div");
+      var built=buildStrip(v,curW,function(i){
+        reveal.textContent="";
+        reveal.appendChild(revealHtml(i));
+      });
+      card.appendChild(built.stage);
+
+      var meas=document.createElement("div"); meas.className="meas";
+      card.appendChild(meas);
+
+      var note=document.createElement("p"); note.className="note"; note.innerHTML=v.note;
+      card.appendChild(note);
+
+      var vd=document.createElement("p"); vd.className="verdict "+v.verdict[0];
+      var vm=document.createElement("span"); vm.className="m"; vm.textContent=v.verdict[1];
+      var vt=document.createElement("span"); vt.textContent=v.verdict[2];
+      vd.appendChild(vm); vd.appendChild(vt);
+      card.appendChild(vd);
+
+      reveal.appendChild(revealHtml(0));
+      card.appendChild(reveal);
+
+      grid.appendChild(card);
+
+      // measured, not claimed
+      requestAnimationFrame(function(){
+        var sh=Math.round(built.strip.getBoundingClientRect().height*10)/10;
+        var cw=Math.round(((curW-12)/7)*100)/100;
+        var smallest=Infinity;
+        built.strip.querySelectorAll(".dayname,.num,.sub").forEach(function(e){
+          var fs=parseFloat(getComputedStyle(e).fontSize); if(fs<smallest) smallest=fs;
+        });
+        meas.textContent="";
+        function add(label,val,warn){
+          var s=document.createElement("span");
+          s.innerHTML=label+" <b"+(warn?' class="warn"':"")+">"+val+"</b>";
+          meas.appendChild(s);
+        }
+        add("strip h", sh+"px");
+        add("cell w", cw+"px");
+        if(smallest!==Infinity) add("min type", smallest+"px", smallest<7);
+      });
+    });
+  }
+
+  // ---- assembled W1 with G1 ----
+  function assembled(){
+    var box=document.getElementById("asm");
+    box.textContent="";
+    var hd=document.createElement("div"); hd.className="asmhd";
+    var t=document.createElement("span"); t.className="asmt"; t.textContent="TODAY";
+    var m=document.createElement("span"); m.className="month"; m.textContent="SAT 27 SEP";
+    hd.appendChild(t); hd.appendChild(m); box.appendChild(hd);
+
+    function zone(label,count,rows,extra){
+      var z=document.createElement("div"); z.className="zone";
+      var zl=document.createElement("div"); zl.className="zl";
+      var a=document.createElement("span"); a.textContent=label;
+      var b=document.createElement("span"); b.className="cnt";
+      if(extra){ b.appendChild(extra); } else { b.textContent=count; }
+      zl.appendChild(a); zl.appendChild(b); z.appendChild(zl);
+      rows.forEach(function(r){
+        var it=document.createElement("div");
+        it.className="item"+(r.done?" done":"")+(r.ro?" ro":"");
+        it.dataset.id=r.id; // lets refreshTodayRing() re-scan whichever zone an item currently sits in
+        if(r.ro){
+          var d=document.createElement("span"); d.className="dot ro"; d.style.color=HUE[r.id];
+          it.appendChild(d);
+        } else {
+          var bx=document.createElement("span"); bx.className="box";
+          bx.style.borderColor=HUE[r.id]; if(r.done) bx.style.background=HUE[r.id];
+          it.appendChild(bx);
+          it.addEventListener("click",function(){
+            it.classList.toggle("done");
+            bx.style.background=it.classList.contains("done")?HUE[r.id]:"none";
+            refreshTodayRing();
+          });
+        }
+        var tx=document.createElement("span"); tx.textContent=r.t; it.appendChild(tx);
+        if(r.age){ var ag=document.createElement("span"); ag.className="age"; ag.textContent=r.age; it.appendChild(ag); }
+        if(r.due){ var du=document.createElement("span"); du.className="due"; du.textContent=r.due; it.appendChild(du); }
+        z.appendChild(it);
+      });
+      return z;
+    }
+
+    var ackBtn=document.createElement("button"); ackBtn.className="ack"; ackBtn.type="button"; ackBtn.textContent="ACK";
+    var pending=zone("PENDING FROM BEFORE",null,[
+      {id:"school", t:"Lab 1 writeup", age:"−3d"},
+      {id:"personal", t:"Renew T pass", age:"−1d"}
+    ],ackBtn);
+    box.appendChild(pending);
+
+    var today=zone("TODAY","2",[
+      {id:"personal", t:"Reset the standing desk"},
+      {id:"personal", t:"Pay the phone bill", done:true}
+    ]);
+    box.appendChild(today);
+
+    box.appendChild(zone("COMING UP","3",[
+      {id:"school", t:"Assignment 3 due", due:"2d"},
+      {id:"school", t:"Midterm", due:"4d"},
+      {id:"family", t:"Dinner", due:"6d", ro:true}
+    ]));
+
+    ackBtn.addEventListener("click",function(){
+      var rows=pending.querySelectorAll(".item");
+      Array.prototype.forEach.call(rows,function(r){
+        r.querySelector(".age") && r.querySelector(".age").classList.add("age");
+        today.appendChild(r);
+      });
+      pending.remove();
+      refreshTodayRing();
+    });
+
+    // ring counts REMAINING items, locked 2026-09-27 -- so it has to actually update when
+    // an item is checked off or folded in via ack, not just look right at initial load
+    function refreshTodayRing(){
+      var counts={};
+      Array.prototype.forEach.call(today.querySelectorAll(".item"), function(it){
+        if(it.classList.contains("done")) return; // done items don't count as remaining
+        var id=it.dataset.id;
+        if(id) counts[id]=(counts[id]||0)+1;
+      });
+      WEEK[0].counts=counts;
+      var cell0=strip.children[0];
+      if(!cell0) return; // strip not built yet -- can't happen post-load, guards construction order only
+      var ring0=cell0.querySelector(".ring");
+      var t=total(counts);
+      ring0.style.background=ringGradient(counts);
+      ring0.style.boxShadow=t?"none":"inset 0 0 0 1px var(--edge-2)";
+      cell0.classList.toggle("empty",!t);
+    }
+
+    var sep=document.createElement("div"); sep.className="sep"; box.appendChild(sep);
+
+    var reveal=document.createElement("div");
+    var stripHd=document.createElement("div"); stripHd.className="striphd";
+    var stripLbl=document.createElement("span"); stripLbl.className="striplbl"; stripLbl.textContent="WEEK";
+    var stripMon=document.createElement("span"); stripMon.className="month"; stripMon.textContent=monthLabel(WEEK);
+    stripHd.appendChild(stripLbl); stripHd.appendChild(stripMon); box.appendChild(stripHd);
+
+    var strip=document.createElement("div"); strip.className="strip";
+    var stripCellW=(204-12)/7;
+    WEEK.forEach(function(day,i){
+      var c=buildG1Cell(day,stripCellW,true); // locked: H2 larger-font profile, not the old base size
+      c.addEventListener("click",function(){ reveal.textContent=""; reveal.appendChild(revealHtml(i)); });
+      strip.appendChild(c);
+    });
+    box.appendChild(strip);
+    reveal.appendChild(revealHtml(0));
+    box.appendChild(reveal);
+
+    // regression check
+    var checks=document.getElementById("checks"); checks.textContent="";
+    var html=box.innerHTML;
+    var tests=[
+      ["week calendar present in assembled widget", !!box.querySelector(".strip")],
+      ["calendar is at the BOTTOM (after the zones)", (function(){
+          // the strip can be a direct child of box OR nested in a wrapper --
+          // check both, since the DOM shape changed when assembled() switched builders
+          var kids=Array.prototype.slice.call(box.children);
+          var stripIdx=kids.findIndex(function(k){
+            return k.classList.contains("strip") || (k.querySelector && k.querySelector(".strip"));
+          });
+          var lastZone=kids.reduce(function(a,k,i){return k.className==="zone"?i:a;},-1);
+          return stripIdx>lastZone && stripIdx>-1;
+        })()],
+      ["tap-a-day reveal wired", !!box.querySelector(".reveal")],
+      ["three-letter day labels", /SUN|MON/.test(html)],
+      ["halo on today", !!box.querySelector(".halo")],
+      ["pending-from-before zone with ack", /PENDING FROM BEFORE/.test(html)],
+      ["carry-over age shown (−3d)", /−3d/.test(html)],
+      ["read-only identity = hollow dot, no checkbox", !!box.querySelector(".item.ro .dot.ro") && !box.querySelector(".item.ro .box")],
+      ["urgency is a number, never hue", /\b\dd\b/.test(html)],
+      ["strikethrough for done", !!box.querySelector(".item.done")]
+    ];
+    tests.forEach(function(t){
+      var r=document.createElement("div"); r.className="chk";
+      var s=document.createElement("span"); s.className="s "+(t[1]?"y":"n"); s.textContent=t[1]?"PASS":"FAIL";
+      var x=document.createElement("span"); x.textContent=t[0];
+      r.appendChild(s); r.appendChild(x); checks.appendChild(r);
+    });
+  }
+
+  // isolated from cell()/VARIANTS on purpose -- this compares two sizing profiles
+  // against two week datasets, not a seventh layout, so it doesn't share the
+  // regression-tested build path above.
+  function buildG1Cell(day, cellW, large){
+    var b=document.createElement("button"); b.type="button";
+    b.className="cell"+(day.today?" today":"")+(total(day.counts)?"":" empty");
+    b.setAttribute("aria-label", day.day+" "+day.d+" "+day.mon+", "+total(day.counts)+" items");
+
+    var dayFont = large?9.5:8;
+    var ringD   = large?24:23;
+    var numFont = large?12:10;
+    var stroke  = 3;
+
+    var dn=document.createElement("span"); dn.className="dayname";
+    dn.style.fontSize=dayFont+"px"; dn.textContent=day.day;
+    b.appendChild(dn);
+
+    var wrap=document.createElement("span"); wrap.className="ringwrap";
+    var ring=document.createElement("span"); ring.className="ring";
+    ring.style.width=ringD+"px"; ring.style.height=ringD+"px";
+    ring.style.background=ringGradient(day.counts);
+    if(!total(day.counts)) ring.style.boxShadow="inset 0 0 0 1px var(--edge-2)";
+    var hole=document.createElement("span"); hole.className="hole";
+    hole.style.width=(ringD-stroke*2)+"px"; hole.style.height=(ringD-stroke*2)+"px";
+    var num=document.createElement("span"); num.className="num";
+    num.style.fontSize=numFont+"px"; num.textContent=day.d;
+    hole.appendChild(num);
+    ring.appendChild(hole); wrap.appendChild(ring);
+    if(day.today){ var halo=document.createElement("span"); halo.className="halo"; wrap.appendChild(halo); }
+    b.appendChild(wrap);
+    return b;
+  }
+
+  function renderG1Finishing(){
+    var grid=document.getElementById("g1grid"); grid.textContent="";
+    var configs=[
+      { id:"H1", name:"baseline", large:false, week:WEEK,
+        note:"Current G1, unchanged — the reference." },
+      { id:"H2", name:"larger font", large:true, week:WEEK,
+        note:"Day letters 8→09.5px, ring number 10→12px, ring 23→24px. Measured (not eyeballed) after the first pass at 25px: the rings themselves never touched, but today's halo grows past the ring on every side and was overlapping the next cell by ~1px. Ring nudged down 1px and the halo's own margin tightened to fix it — re-verified by measuring live boundingClientRects, zero overlap now." },
+      { id:"H3", name:"September only", large:false, week:WEEK_SEPT,
+        note:"All seven days share one month. Header collapses to a single word instead of an empty range — no dangling “Sep – Sep.”" },
+      { id:"H4", name:"larger + single month", large:true, week:WEEK_SEPT,
+        note:"Both changes together, so the combination can be judged, not just each in isolation." }
+    ];
+    configs.forEach(function(cfg){
+      var card=document.createElement("div"); card.className="card";
+
+      var hd=document.createElement("div"); hd.className="chd";
+      var id=document.createElement("span"); id.className="cid"; id.textContent=cfg.id;
+      var nm=document.createElement("span"); nm.className="cnm"; nm.textContent=cfg.name;
+      hd.appendChild(id); hd.appendChild(nm); card.appendChild(hd);
+
+      var stage=document.createElement("div"); stage.className="stage"; stage.style.width=(204+28)+"px";
+      var shd=document.createElement("div"); shd.className="striphd";
+      var l=document.createElement("span"); l.className="striplbl"; l.textContent="WEEK";
+      var m=document.createElement("span"); m.className="month"; m.textContent=monthLabel(cfg.week);
+      shd.appendChild(l); shd.appendChild(m); stage.appendChild(shd);
+
+      var strip=document.createElement("div"); strip.className="strip";
+      var cellW=(204-12)/7;
+      var reveal=document.createElement("div");
+      cfg.week.forEach(function(day,i){
+        var c=buildG1Cell(day,cellW,cfg.large);
+        c.addEventListener("click",function(){
+          reveal.textContent=""; reveal.appendChild(revealHtml(i,cfg.week));
+        });
+        strip.appendChild(c);
+      });
+      stage.appendChild(strip);
+      card.appendChild(stage);
+
+      var meas=document.createElement("div"); meas.className="meas";
+      card.appendChild(meas);
+
+      var note=document.createElement("p"); note.className="note"; note.innerHTML=cfg.note;
+      card.appendChild(note);
+
+      reveal.appendChild(revealHtml(0,cfg.week));
+      card.appendChild(reveal);
+
+      grid.appendChild(card);
+
+      requestAnimationFrame(function(){
+        var sh=Math.round(strip.getBoundingClientRect().height*10)/10;
+        var minFs=Infinity;
+        strip.querySelectorAll(".dayname,.num").forEach(function(e){
+          var fs=parseFloat(getComputedStyle(e).fontSize); if(fs<minFs) minFs=fs;
+        });
+        meas.textContent="";
+        function add(label,val,warn){
+          var s=document.createElement("span");
+          s.innerHTML=label+" <b"+(warn?' class="warn"':"")+">"+val+"</b>";
+          meas.appendChild(s);
+        }
+        add("strip h", sh+"px");
+        add("cell w", Math.round(cellW*100)/100+"px");
+        if(minFs!==Infinity) add("min type", minFs+"px", minFs<7);
+      });
+    });
+  }
+
+  document.querySelectorAll(".switch button").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      document.querySelectorAll(".switch button").forEach(function(b){ b.setAttribute("aria-pressed","false"); });
+      btn.setAttribute("aria-pressed","true");
+      curW=parseInt(btn.dataset.w,10);
+      render();
+    });
+  });
+
+  // ---- rolling window: real Date arithmetic, not a hand-rolled index cycle ----
+  var DOW  = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
+  var MON3 = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  function pseudoCounts(date){
+    // deterministic per real date, not fabricated task text -- this section tests the
+    // cycling mechanic, not content, so counts only
+    var seed = date.getFullYear()*372 + date.getMonth()*31 + date.getDate();
+    function rnd(n){ seed=(seed*9301+49297)%233280; return Math.floor((seed/233280)*n); }
+    var counts={};
+    ["school","personal","family","burner"].forEach(function(id){
+      if(rnd(3)===0) counts[id]=1+rnd(3);
+    });
+    return counts;
+  }
+
+  function buildRollingWeek(offsetDays){
+    var base=new Date(); base.setHours(0,0,0,0); base.setDate(base.getDate()+offsetDays);
+    var arr=[], dates=[];
+    for(var i=0;i<7;i++){
+      var d=new Date(base); d.setDate(base.getDate()+i);
+      dates.push(d);
+      arr.push({ day:DOW[d.getDay()], d:d.getDate(), mon:MON3[d.getMonth()], today:(i===0), counts:pseudoCounts(d), items:[] });
+    }
+    return { arr:arr, dates:dates };
+  }
+
+  var rollOffset=0;
+
+  function renderRolling(){
+    var built=buildRollingWeek(rollOffset);
+    var arr=built.arr, dates=built.dates;
+
+    var stage=document.getElementById("rollStage"); stage.textContent="";
+    // .stage sits in a flex column with align-self:flex-start, so it shrink-wraps to
+    // content unless given an explicit width -- without this it was rendering at 180px,
+    // not the intended 204px rail width, and every measurement on it was against the
+    // wrong size
+    stage.style.width="232px";
+    var shd=document.createElement("div"); shd.className="striphd";
+    var l=document.createElement("span"); l.className="striplbl"; l.textContent="NEXT 7 DAYS";
+    var m=document.createElement("span"); m.className="month"; m.textContent=monthLabel(arr);
+    shd.appendChild(l); shd.appendChild(m); stage.appendChild(shd);
+
+    var strip=document.createElement("div"); strip.className="strip";
+    var cellW=(204-12)/7;
+    var reveal=document.getElementById("rollReveal"); reveal.textContent="";
+    arr.forEach(function(day,i){
+      var c=buildG1Cell(day,cellW,true); // H2 profile -- locked font size
+      c.addEventListener("click",function(){
+        reveal.textContent="";
+        var t=total(day.counts);
+        var ids=Object.keys(day.counts);
+        var line=document.createElement("div"); line.className="ri";
+        line.textContent = day.day+" "+day.d+" "+day.mon+" — "+t+" item"+(t===1?"":"s")+
+          (t ? " ("+ids.join(", ")+") [demo counts]" : " [demo counts]");
+        reveal.appendChild(line);
+      });
+      strip.appendChild(c);
+    });
+    stage.appendChild(strip);
+
+    document.getElementById("dayReadout").textContent =
+      rollOffset===0 ? "showing real today" : ((rollOffset>0?"+":"")+rollOffset+"d from today");
+    document.getElementById("todayBtn").classList.toggle("now", rollOffset===0);
+
+    var meas=document.getElementById("rollMeas"); meas.textContent="";
+    requestAnimationFrame(function(){
+      var sh=Math.round(strip.getBoundingClientRect().height*10)/10;
+      function add(label,val,warn){
+        var s=document.createElement("span");
+        s.innerHTML=label+" <b"+(warn?' class="warn"':"")+">"+val+"</b>";
+        meas.appendChild(s);
+      }
+      add("strip h", sh+"px");
+      add("cell w", Math.round(cellW*100)/100+"px");
+    });
+
+    // generic checks -- hold for every offset, every real day of the year, not just this one
+    var checks=document.getElementById("rollChecks"); checks.textContent="";
+    var cellsEls=strip.querySelectorAll(".cell");
+    var onlyFirstIsToday = cellsEls[0].classList.contains("today") &&
+      Array.prototype.slice.call(cellsEls,1).every(function(c){ return !c.classList.contains("today"); });
+    var sequential = arr.every(function(day,i){
+      return i===0 || DOW.indexOf(day.day)===(DOW.indexOf(arr[i-1].day)+1)%7;
+    });
+    // DST-safe: compare calendar-day adjacency, not a fixed 86400000ms delta -- a fall-back
+    // transition (e.g. Nov 2025 in US timezones) makes one real day span 25 hours, which a
+    // fixed-ms check misreads as a skipped day even though the render itself is unaffected
+    var oneDayApart = dates.every(function(d,i){
+      if(i===0) return true;
+      var next=new Date(dates[i-1]); next.setDate(dates[i-1].getDate()+1);
+      return next.getFullYear()===d.getFullYear() && next.getMonth()===d.getMonth() && next.getDate()===d.getDate();
+    });
+    var distinctMonths=[]; arr.forEach(function(d){ if(distinctMonths.indexOf(d.mon)===-1) distinctMonths.push(d.mon); });
+    var monthLabelCorrect = monthLabel(arr)===distinctMonths.join(" – ");
+
+    [
+      ["leftmost cell (index 0) is the only one flagged today", onlyFirstIsToday],
+      ["weekday letters run sequentially, wrapping Sat→Sun", sequential],
+      ["every cell is exactly 1 calendar day after the previous (native Date, no hand-rolled cycle)", oneDayApart],
+      ["month header matches the real distinct months in this window", monthLabelCorrect]
+    ].forEach(function(t){
+      var r=document.createElement("div"); r.className="chk";
+      var s=document.createElement("span"); s.className="s "+(t[1]?"y":"n"); s.textContent=t[1]?"PASS":"FAIL";
+      var x=document.createElement("span"); x.textContent=t[0];
+      r.appendChild(s); r.appendChild(x); checks.appendChild(r);
+    });
+  }
+
+  document.getElementById("prevDay").addEventListener("click", function(){ rollOffset--; renderRolling(); });
+  document.getElementById("nextDay").addEventListener("click", function(){ rollOffset++; renderRolling(); });
+  document.getElementById("todayBtn").addEventListener("click", function(){ rollOffset=0; renderRolling(); });
+
+  render();
+  assembled();
+  renderG1Finishing();
+  renderRolling();
+})();
+</script>
+</body>
+</html>

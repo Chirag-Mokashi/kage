@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twin-Seat Quota Forms</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#0c0f14; --panel:#16191f; --panel2:#111419; --rule:#262a33;
+  --text:#c8cdd8; --dim:#767d8b; --faint:#4a505c;
+  --trk:#20242c; --tick:#343a45; --tick2:#525a68;
+  --id-school:#97cdbb;   --id-school-dk:#3f8579;
+  --id-personal:#4c79bc; --id-personal-dk:#31598f;
+  --id-burner:#d1554f;   --id-none:#828890;
+  --uni:var(--id-school); --pro:var(--id-personal); --hot:var(--id-burner);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--text);
+  font:15px/1.6 'IBM Plex Sans',system-ui,sans-serif;
+  padding-block:40px; padding-left:24px; padding-right:24px;
+}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:600 27px/1.2 'IBM Plex Sans',sans-serif;margin:0 0 6px;text-wrap:balance;letter-spacing:-.01em}
+.sub{color:var(--dim);margin:0 0 4px;font-size:14px}
+.axis{color:var(--id-school);font:500 13px/1.5 'IBM Plex Mono',monospace;margin:14px 0 0;letter-spacing:.02em}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:26px 0 34px}
+.box{background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:14px 16px}
+.box h3{font:600 10px/1 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 9px}
+.box p{margin:0 0 7px;font-size:13px;line-height:1.55}
+.box p:last-child{margin-bottom:0}
+.box code,.mono{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--id-school)}
+.box.find{border-color:var(--id-burner);background:#1a1214}
+.box.find h3{color:var(--id-burner)}
+.settled{font:12px/1.75 'IBM Plex Mono',monospace;color:var(--dim);margin:0}
+.settled b{color:var(--text);font-weight:500}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:20px}
+.card{background:var(--panel2);border:1px solid var(--rule);border-radius:9px;padding:17px;display:flex;flex-direction:column;gap:13px}
+.card.pick{border-color:var(--id-school)}
+.cid{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--id-school)}
+.cid .nm{color:var(--text);letter-spacing:0;font-weight:500;margin-left:7px}
+.card.pick .cid::after{content:'RECOMMENDED';float:right;color:var(--ground);background:var(--id-school);border-radius:3px;padding:2px 6px;font-size:9px;letter-spacing:.08em}
+.note{font-size:12.5px;line-height:1.55;color:var(--dim);margin:0}
+.note b{color:var(--text);font-weight:500}
+.cost{font-size:12px;line-height:1.5;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:9px}
+.cost b{color:var(--id-burner);font-weight:500}
+.stage{display:flex;justify-content:center;padding:14px 0 6px}
+
+/* ---------- the widget ---------- */
+.w{width:232px;background:var(--panel);border:1px solid var(--rule);border-radius:6px;
+   padding:9px 10px 10px;font:11px/1.4 'IBM Plex Mono',ui-monospace,monospace;
+   font-variant-numeric:tabular-nums;color:var(--text)}
+.whd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.whd .t{font-size:9.5px;letter-spacing:.13em;color:var(--dim)}
+.whd .c{font-size:9px;color:var(--faint)}
+.grp{font-size:8.5px;letter-spacing:.13em;color:var(--faint);margin:7px 0 4px;display:flex;justify-content:space-between}
+.row{display:grid;grid-template-columns:23px 1fr 31px;gap:6px;align-items:center;margin-bottom:3px}
+.row .lb{font-size:9.5px;color:var(--dim);letter-spacing:.04em}
+.row .vl{font-size:10px;text-align:right}
+.row.active .lb,.srow.active .lb,.sprow.active .lb,.mrow.active .lb{color:var(--text)}
+.row.active .lb::before,.srow.active .lb::before,
+.sprow.active .lb::before,.mrow.active .lb::before{
+  content:'▸';margin-right:2px;margin-left:-6px;color:var(--id-school)}
+.srow .lb,.sprow .lb,.mrow .lb{font-size:9.5px;color:var(--dim);letter-spacing:.04em}
+.sprow .vl,.mrow .vl{font-size:10px;text-align:right}
+.trk{height:8px;background:var(--trk);border-radius:1px;position:relative;overflow:hidden}
+.fil{position:absolute;top:0;bottom:0;left:0;border-radius:1px}
+.fil.u{background:linear-gradient(90deg,var(--id-school-dk),var(--uni))}
+.fil.p{background:linear-gradient(90deg,var(--id-personal-dk),var(--pro))}
+.fil.h{background:linear-gradient(90deg,#8e3b36,var(--hot))}
+.idle{color:var(--faint)}
+.bc{height:6px;margin:1px 0 6px;
+  background-image:
+    repeating-linear-gradient(90deg,var(--tick2) 0 1px,transparent 1px 25%),
+    repeating-linear-gradient(90deg,var(--tick) 0 1px,transparent 1px 5%);
+  background-size:100% 6px,100% 3px;background-repeat:no-repeat}
+.bc.ind{margin-left:29px;margin-right:37px}
+.sep{height:1px;background:var(--rule);margin:8px 0}
+
+/* timeline */
+.tl{position:relative;height:3px;background:var(--trk);border-radius:2px;margin:16px 0 2px}
+.tl .mk{position:absolute;top:-6px;width:1.5px;height:15px;border-radius:1px}
+.tl .mk::after{content:attr(data-l);position:absolute;top:-10px;left:50%;transform:translateX(-50%);
+  font-size:7.5px;letter-spacing:.03em;white-space:nowrap}
+.tl .mk.u{background:var(--uni)} .tl .mk.u::after{color:var(--uni)}
+.tl .mk.p{background:var(--pro)} .tl .mk.p::after{color:var(--pro)}
+.tl .mk.h{background:var(--hot)} .tl .mk.h::after{color:var(--hot)}
+.tlax{position:relative;height:9px;font-size:7.5px;color:var(--faint)}
+.tlax span{position:absolute;transform:translateX(-50%);top:0}
+.tlnow{position:absolute;left:0;top:-5px;width:1px;height:13px;background:var(--faint)}
+
+/* Q2 scaled tracks */
+.srow{display:grid;grid-template-columns:23px 1fr;gap:6px;align-items:center;margin-bottom:5px}
+.sbar{position:relative;height:9px}
+.sbar .st{position:absolute;left:0;top:0;bottom:0;background:var(--trk);border-radius:1px;overflow:hidden}
+.sbar .sf{position:absolute;top:0;bottom:0;left:0}
+.sbar .cap{position:absolute;top:-3px;width:1.5px;height:15px;background:var(--tick2)}
+.sbar .lbl{position:absolute;top:-1px;font-size:8px;color:var(--faint);white-space:nowrap}
+
+/* Q3 ruler underlay */
+.ruler{position:relative;padding:4px 0}
+.ruler .gl{position:absolute;top:0;bottom:0;width:1px;z-index:0}
+.ruler .gl.u{background:#2e4e46} .ruler .gl.p{background:#24374f} .ruler .gl.h{background:#4a2725}
+.ruler .rows{position:relative;z-index:1}
+
+/* Q4 spine */
+.spwrap{display:grid;grid-template-columns:1fr 46px;gap:8px}
+.spine{position:relative;border-left:1px solid var(--rule);margin-left:4px}
+.spine .sm{position:absolute;left:-4px;width:7px;height:7px;border-radius:50%;transform:translateY(-50%)}
+.spine .sl{position:absolute;left:8px;font-size:7.5px;white-space:nowrap;transform:translateY(-50%)}
+.sprow{display:grid;grid-template-columns:23px 1fr 31px;gap:5px;align-items:center;margin-bottom:4px}
+
+/* Q5 micro timelines */
+.mrow{display:grid;grid-template-columns:23px 1fr 28px 44px;gap:5px;align-items:center;margin-bottom:4px}
+.bc.mind{margin-left:28px;margin-right:82px}
+.mt{position:relative;height:8px;background:var(--trk);border-radius:1px}
+.mt .mm{position:absolute;top:-2px;width:1.5px;height:12px}
+.mt .mi{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:7px;color:var(--faint)}
+
+/* Q6 dial */
+.dialhd{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.dialhd .meta2{flex:1}
+.dialhd .meta2 .t{font-size:9.5px;letter-spacing:.13em;color:var(--dim)}
+.dialhd .meta2 .n{font-size:8.5px;color:var(--faint);margin-top:2px}
+
+footer{margin-top:40px;border-top:1px solid var(--rule);padding-top:22px}
+footer h2{font:600 15px/1.3 'IBM Plex Sans',sans-serif;margin:0 0 10px}
+footer p{font-size:13.5px;line-height:1.65;color:var(--dim);margin:0 0 10px;max-width:72ch}
+footer b{color:var(--text);font-weight:500}
+footer .hot{color:var(--id-burner)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Twin-Seat Quota Forms</h1>
+<p class="sub">Widget <span class="mono">w3v1</span> &middot; six alternates &middot; live data read Thu 01 Oct 2026 01:25 EDT</p>
+<p class="axis">AXIS: how the shared timeline binds to the four bars. Everything else is held constant.</p>
+
+<div class="meta">
+  <div class="box">
+    <h3>Settled, not up for a vote</h3>
+    <p class="settled">
+      <b>two seats simultaneously</b> &middot; <b>label derived from limit kind</b>
+      (<code>weekly_scoped</code>&rarr;uni, <code>weekly_all</code>&rarr;pro) never from folder &middot;
+      mono gauge &middot; tick barcode at 5% minor / 25% major &middot;
+      weekly bar + session bar per seat &middot; one shared timeline carrying reset marks &middot;
+      interleaved by limit so uni/pro sit adjacent &middot;
+      <b>null resets_at renders <code>idle</code></b>, never a zeroed countdown &middot;
+      active seat marked &middot; <code>reaches_network: true</code>
+    </p>
+  </div>
+  <div class="box">
+    <h3>Space budget — computed, left rail</h3>
+    <p>Widget <code>232px</code> outer, <code>10px</code> padding &rarr; <b>212px content</b>.
+       Label <code>23px</code> + value <code>31px</code> + two <code>6px</code> gaps leaves
+       <b>146px of track</b>.</p>
+    <p>The barcode's 5% minor ticks sit <code>7.3px</code> apart at 146px: a real scale. Below
+       <b>100px of track they fall under ~5px and merge</b>, and the barcode stops being a
+       scale at all. That one number rules on two variants: <b>Q4 lands at 94px</b> and
+       <b>Q5 needed its micro-timeline cut from 58px to 44px</b> to clear 102px.</p>
+  </div>
+  <div class="box find">
+    <h3>Finding — the time axis cannot be linear</h3>
+    <p>Tonight's three resets are at <code>2.2h</code>, <code>13.6h</code>, <code>50.6h</code>.
+       Linear over the 212px axis puts them at <b>9px, 55px, 206px</b> — two crowded into the left
+       quarter, one pinned to the edge, 73% of the width carrying nothing.</p>
+    <p>Log<sub>2</sub> over 0.5h&ndash;72h puts the same three at <b>30%, 66%, 93%</b>.
+       Every variant below uses the log axis; Q1 also shows the linear version so the
+       difference is visible rather than asserted.</p>
+  </div>
+</div>
+
+<div class="grid">
+
+  <!-- ============ Q1 ============ -->
+  <div class="card pick">
+    <div class="cid">Q1<span class="nm">footer axis</span></div>
+    <div class="stage">
+      <div class="w">
+        <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:25 &#8635;</span></div>
+        <div class="grp"><span>WEEKLY</span><span>7d</span></div>
+        <div class="row active"><span class="lb">uni</span><span class="trk"><i class="fil u" style="width:0%"></i></span><span class="vl">0%</span></div>
+        <div class="row"><span class="lb">pro</span><span class="trk"><i class="fil h" style="width:93%"></i></span><span class="vl">93%</span></div>
+        <div class="bc ind"></div>
+        <div class="grp"><span>SESSION</span><span>5h</span></div>
+        <div class="row active"><span class="lb">uni</span><span class="trk"><i class="fil u" style="width:21%"></i></span><span class="vl">21%</span></div>
+        <div class="row"><span class="lb">pro</span><span class="trk"></span><span class="vl idle">idle</span></div>
+        <div class="bc ind"></div>
+        <div class="sep"></div>
+        <div class="grp"><span>RESETS</span><span>log 1h&ndash;72h</span></div>
+        <div class="tl">
+          <i class="tlnow"></i>
+          <i class="mk u" style="left:30.2%" data-l="se 2h14"></i>
+          <i class="mk u" style="left:66.4%" data-l="wk 13h35"></i>
+          <i class="mk h" style="left:92.9%" data-l="wk 2d05h"></i>
+        </div>
+        <div class="tlax"><span style="left:0">now</span><span style="left:13.9%">1h</span><span style="left:50%">6h</span><span style="left:77.9%">24h</span><span style="left:100%">72h</span></div>
+      </div>
+    </div>
+    <p class="note">Four bars, then a rule, then <b>one timeline</b> spanning now&rarr;72h on a log axis. Each reset is a coloured tick labelled with its own countdown. The bars answer <i>how much is left</i>; the strip answers <i>when it comes back</i>, and they never share a track.</p>
+    <p class="cost">Cost: <b>tallest of the six</b> — eight bar rows plus a footer strip. A mark label is ~40px, so <b>two resets closer than 19% of the axis collide</b>; tonight's gaps are 36% and 27% so both clear, but that is luck, not design — it needs a rule.</p>
+  </div>
+
+  <!-- ============ Q1b linear, for contrast ============ -->
+  <div class="card">
+    <div class="cid">Q1b<span class="nm">footer axis, linear time</span></div>
+    <div class="stage">
+      <div class="w">
+        <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:25 &#8635;</span></div>
+        <div class="grp"><span>WEEKLY</span><span>7d</span></div>
+        <div class="row active"><span class="lb">uni</span><span class="trk"><i class="fil u" style="width:0%"></i></span><span class="vl">0%</span></div>
+        <div class="row"><span class="lb">pro</span><span class="trk"><i class="fil h" style="width:93%"></i></span><span class="vl">93%</span></div>
+        <div class="bc ind"></div>
+        <div class="grp"><span>SESSION</span><span>5h</span></div>
+        <div class="row active"><span class="lb">uni</span><span class="trk"><i class="fil u" style="width:21%"></i></span><span class="vl">21%</span></div>
+        <div class="row"><span class="lb">pro</span><span class="trk"></span><span class="vl idle">idle</span></div>
+        <div class="bc ind"></div>
+        <div class="sep"></div>
+        <div class="grp"><span>RESETS</span><span>linear 0&ndash;52h</span></div>
+        <div class="tl">
+          <i class="tlnow"></i>
+          <i class="mk u" style="left:4.3%" data-l="2h"></i>
+          <i class="mk u" style="left:26.1%" data-l="13h"></i>
+          <i class="mk h" style="left:97.3%" data-l="2d05h"></i>
+        </div>
+        <div class="tlax"><span style="left:0">now</span><span style="left:25%">13h</span><span style="left:50%">26h</span><span style="left:75%">39h</span><span style="left:100%">52h</span></div>
+      </div>
+    </div>
+    <p class="note">Identical to Q1 but with a <b>linear</b> time axis — on the board only so the finding above is visible rather than asserted. Note the two left-hand marks nearly touching and the dead middle third.</p>
+    <p class="cost">Cost: <b>not a real candidate.</b> Kept as the honest baseline the log axis has to beat.</p>
+  </div>
+
+  <!-- ============ Q2 ============ -->
+  <div class="card">
+    <div class="cid">Q2<span class="nm">time-scaled tracks</span></div>
+    <div class="stage">
+      <div class="w">
+        <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:25 &#8635;</span></div>
+        <div class="grp"><span>TRACK LENGTH = TIME TO RESET</span><span>log</span></div>
+        <div class="grp" style="margin-top:3px"><span>WEEKLY</span></div>
+        <div class="srow active"><span class="lb">uni</span>
+          <span class="sbar"><i class="st" style="width:71.5%"><i class="sf u" style="width:0%"></i></i><i class="cap" style="left:71.5%"></i><i class="lbl" style="left:calc(71.5% + 6px)">13h</i></span></div>
+        <div class="srow"><span class="lb">pro</span>
+          <span class="sbar"><i class="st" style="width:100%"><i class="sf h" style="width:93%"></i></i><i class="cap" style="left:calc(100% - 2px)"></i></span></div>
+        <div class="grp"><span>SESSION</span></div>
+        <div class="srow active"><span class="lb">uni</span>
+          <span class="sbar"><i class="st" style="width:32.5%"><i class="sf u" style="width:21%"></i></i><i class="cap" style="left:32.5%"></i><i class="lbl" style="left:calc(32.5% + 6px)">2h14</i></span></div>
+        <div class="srow"><span class="lb">pro</span>
+          <span class="sbar"><i class="st" style="width:6%;background:#191c22"></i><i class="lbl" style="left:calc(6% + 6px)">idle</i></span></div>
+        <div class="bc" style="margin-left:29px;margin-top:4px"></div>
+        <div class="tlax" style="margin-left:29px"><span style="left:0">now</span><span style="left:13.9%">1h</span><span style="left:50%">6h</span><span style="left:77.9%">24h</span><span style="left:100%">72h</span></div>
+      </div>
+    </div>
+    <p class="note">No separate timeline — <b>the track itself is the timeline.</b> Each bar stops where its reset lands on the shared log axis, and the fill inside is usage. One geometry, both facts, four rows total.</p>
+    <p class="cost">Cost: <b>usage resolution collapses on short windows.</b> uni's session track is 55px, so 21% is 11px of fill and the barcode under it no longer aligns with that bar's own scale. Two different meanings on one x-axis.</p>
+  </div>
+
+  <!-- ============ Q3 ============ -->
+  <div class="card">
+    <div class="cid">Q3<span class="nm">ruler underlay</span></div>
+    <div class="stage">
+      <div class="w">
+        <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:25 &#8635;</span></div>
+        <div class="ruler" style="padding-left:29px;padding-right:37px;margin-left:-29px;margin-right:-37px">
+          <i class="gl u" style="left:calc(29px + (100% - 66px) * 0.302)"></i>
+          <i class="gl u" style="left:calc(29px + (100% - 66px) * 0.664)"></i>
+          <i class="gl h" style="left:calc(29px + (100% - 66px) * 0.929)"></i>
+          <div class="rows" style="margin-left:-29px;margin-right:-37px;padding-left:29px;padding-right:37px">
+            <div class="grp" style="margin-top:2px"><span>WEEKLY</span></div>
+            <div class="row active" style="margin-left:-29px;margin-right:-37px;padding-left:0;padding-right:0"><span class="lb">uni</span><span class="trk"><i class="fil u" style="width:0%"></i></span><span class="vl">0%</span></div>
+            <div class="row"><span class="lb">pro</span><span class="trk"><i class="fil h" style="width:93%"></i></span><span class="vl">93%</span></div>
+            <div class="grp"><span>SESSION</span></div>
+            <div class="row active"><span class="lb">uni</span><span class="trk"><i class="fil u" style="width:21%"></i></span><span class="vl">21%</span></div>
+            <div class="row"><span class="lb">pro</span><span class="trk"></span><span class="vl idle">idle</span></div>
+          </div>
+        </div>
+        <div class="bc ind" style="margin-top:4px"></div>
+        <div class="tlax ind" style="margin-left:29px;margin-right:37px"><span style="left:30.2%;color:var(--uni)">2h</span><span style="left:66.4%;color:var(--uni)">13h</span><span style="left:92.9%;color:var(--hot)">2d</span></div>
+      </div>
+    </div>
+    <p class="note">The timeline becomes a <b>set of vertical gridlines drawn through the whole bar stack</b>, so every reset is a single line you can trace across all four rows at once. Densest of the six and the most chart-like.</p>
+    <p class="cost">Cost: <b>the x-axis means two things at once</b> — percent for the fills, time for the gridlines. A fill that happens to end at a gridline reads as a relationship that does not exist. pro's 93% fill also hides the 92.9% gridline entirely.</p>
+  </div>
+
+  <!-- ============ Q4 ============ -->
+  <div class="card">
+    <div class="cid">Q4<span class="nm">right-gutter spine</span></div>
+    <div class="stage">
+      <div class="w">
+        <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:25 &#8635;</span></div>
+        <div class="spwrap">
+          <div>
+            <div class="grp"><span>WEEKLY</span></div>
+            <div class="sprow active"><span class="lb" style="font-size:9.5px;color:var(--text)">uni</span><span class="trk"><i class="fil u" style="width:0%"></i></span><span class="vl" style="font-size:10px;text-align:right">0%</span></div>
+            <div class="sprow"><span class="lb" style="font-size:9.5px;color:var(--dim)">pro</span><span class="trk"><i class="fil h" style="width:93%"></i></span><span class="vl" style="font-size:10px;text-align:right">93%</span></div>
+            <div class="bc" style="margin-left:28px;margin-right:36px"></div>
+            <div class="grp"><span>SESSION</span></div>
+            <div class="sprow active"><span class="lb" style="font-size:9.5px;color:var(--text)">uni</span><span class="trk"><i class="fil u" style="width:21%"></i></span><span class="vl" style="font-size:10px;text-align:right">21%</span></div>
+            <div class="sprow"><span class="lb" style="font-size:9.5px;color:var(--dim)">pro</span><span class="trk"></span><span class="vl idle" style="font-size:9px;text-align:right">idle</span></div>
+            <div class="bc" style="margin-left:28px;margin-right:36px"></div>
+          </div>
+          <div class="spine">
+            <i class="sm" style="top:12%;background:var(--uni)"></i><i class="sl" style="top:12%;color:var(--uni)">2h14</i>
+            <i class="sm" style="top:40%;background:var(--uni)"></i><i class="sl" style="top:40%;color:var(--uni)">13h</i>
+            <i class="sm" style="top:88%;background:var(--hot)"></i><i class="sl" style="top:88%;color:var(--hot)">2d05</i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="note">The timeline runs <b>vertically down a right-hand gutter</b>, top = soonest. Resets stack in the order they will actually happen, which is the one thing no horizontal variant states directly.</p>
+    <p class="cost">Cost: <b>disqualified by arithmetic.</b> The 46px gutter plus its gap leaves <b>94px of track</b> — under the 100px floor, so the 5% ticks land 4.7px apart and the barcode is decoration. It also breaks the row&rarr;reset link: nothing connects uni's session bar to its own mark.</p>
+  </div>
+
+  <!-- ============ Q5 ============ -->
+  <div class="card">
+    <div class="cid">Q5<span class="nm">paired micro-timelines</span></div>
+    <div class="stage">
+      <div class="w">
+        <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:25 &#8635;</span></div>
+        <div class="grp"><span>WEEKLY</span><span>usage &nbsp;|&nbsp; reset</span></div>
+        <div class="mrow active"><span class="lb" style="font-size:9.5px;color:var(--text)">uni</span><span class="trk"><i class="fil u" style="width:0%"></i></span><span class="vl" style="font-size:10px;text-align:right">0%</span>
+          <span class="mt"><i class="mm" style="left:66.4%;background:var(--uni)"></i></span></div>
+        <div class="mrow"><span class="lb" style="font-size:9.5px;color:var(--dim)">pro</span><span class="trk"><i class="fil h" style="width:93%"></i></span><span class="vl" style="font-size:10px;text-align:right">93%</span>
+          <span class="mt"><i class="mm" style="left:92.9%;background:var(--hot)"></i></span></div>
+        <div class="bc mind"></div>
+        <div class="grp"><span>SESSION</span></div>
+        <div class="mrow active"><span class="lb" style="font-size:9.5px;color:var(--text)">uni</span><span class="trk"><i class="fil u" style="width:21%"></i></span><span class="vl" style="font-size:10px;text-align:right">21%</span>
+          <span class="mt"><i class="mm" style="left:30.2%;background:var(--uni)"></i></span></div>
+        <div class="mrow"><span class="lb" style="font-size:9.5px;color:var(--dim)">pro</span><span class="trk"></span><span class="vl idle" style="font-size:9px;text-align:right">idle</span>
+          <span class="mt"><i class="mi">&mdash;</i></span></div>
+        <div class="bc mind"></div>
+        <div class="tlax" style="margin-left:0"><span style="left:calc(100% - 44px)">now</span><span style="left:calc(100% - 22px)">6h</span><span style="left:100%">72h</span></div>
+      </div>
+    </div>
+    <p class="note">Every row is <b>self-contained</b>: label, usage bar, number, then its own 44px slice of a <i>shared</i> log scale carrying exactly one mark. Four rows, no footer, and the idle seat gets an honest dash instead of a phantom mark.</p>
+    <p class="cost">Cost: <b>the micro-timeline had to shrink to 44px</b> to keep the usage track at 102px and clear the barcode floor — at the 58px first drawn, the track fell to 88px and the barcode died. So each reset mark now reads on a 44px scale: enough to show order, not enough to read a duration without the number beside it.</p>
+  </div>
+
+  <!-- ============ Q6 ============ -->
+  <div class="card">
+    <div class="cid">Q6<span class="nm">next-up dial</span></div>
+    <div class="stage">
+      <div class="w">
+        <div class="dialhd">
+          <svg width="54" height="54" viewBox="0 0 54 54" aria-label="72-hour reset dial">
+            <circle cx="27" cy="27" r="22" fill="none" stroke="#20242c" stroke-width="5"/>
+            <circle cx="27" cy="27" r="22" fill="none" stroke="#2b313b" stroke-width="1"
+                    stroke-dasharray="1.5 9.02" transform="rotate(-90 27 27)"/>
+            <!-- marks on a 72h = 360deg sweep, 12 o'clock = now -->
+            <line x1="27" y1="5" x2="27" y2="13" stroke="#97cdbb" stroke-width="2"
+                  transform="rotate(11.2 27 27)"/>
+            <line x1="27" y1="5" x2="27" y2="13" stroke="#97cdbb" stroke-width="2"
+                  transform="rotate(67.9 27 27)"/>
+            <line x1="27" y1="5" x2="27" y2="13" stroke="#d1554f" stroke-width="2.4"
+                  transform="rotate(252.9 27 27)"/>
+            <circle cx="27" cy="27" r="2" fill="#4a505c"/>
+            <text x="27" y="30.5" text-anchor="middle" fill="#c8cdd8"
+                  font-family="IBM Plex Mono,monospace" font-size="9.5" font-weight="500">2h</text>
+            <text x="27" y="39" text-anchor="middle" fill="#767d8b"
+                  font-family="IBM Plex Mono,monospace" font-size="6.5" letter-spacing=".5">NEXT</text>
+          </svg>
+          <div class="meta2">
+            <div class="t">QUOTA &middot; 2 SEATS</div>
+            <div class="n">3 resets in 72h &middot; 01:25 &#8635;</div>
+          </div>
+        </div>
+        <div class="grp"><span>WEEKLY</span></div>
+        <div class="row active"><span class="lb">uni</span><span class="trk"><i class="fil u" style="width:0%"></i></span><span class="vl">0%</span></div>
+        <div class="row"><span class="lb">pro</span><span class="trk"><i class="fil h" style="width:93%"></i></span><span class="vl">93%</span></div>
+        <div class="bc ind"></div>
+        <div class="grp"><span>SESSION</span></div>
+        <div class="row active"><span class="lb">uni</span><span class="trk"><i class="fil u" style="width:21%"></i></span><span class="vl">21%</span></div>
+        <div class="row"><span class="lb">pro</span><span class="trk"></span><span class="vl idle">idle</span></div>
+        <div class="bc ind"></div>
+      </div>
+    </div>
+    <p class="note">The timeline goes <b>radial and moves into the header</b> — a 72h dial, 12 o'clock = now, one tick per reset, with the next countdown in the middle. Bars keep the full 146px track and the widget stays short.</p>
+    <p class="cost">Cost: <b>angular position is the least precise encoding available</b>, which fights the barcode outright. The dial tells you <i>something resets in 2h</i> but not which seat without a legend.</p>
+  </div>
+
+</div>
+
+<footer>
+  <h2>Recommendation — Q1, footer axis</h2>
+  <p>It is the only variant where the two bar families and the timeline each keep their own
+     axis and their own meaning. <b>Q3 is the trap</b>: it looks like the most sophisticated
+     answer and it is the one that silently overloads the x-axis, and pro's 93% fill buries
+     the very gridline you most need to see. <b>Q2 is the most interesting idea</b> and worth
+     keeping on file — the track <i>as</i> the timeline is genuinely elegant — but it spends
+     usage resolution exactly where usage matters, on a nearly-exhausted short window.</p>
+  <p>The one concern with Q1, stated once: <span class="hot">it is the tallest of the six</span>
+     at eight bar rows plus a footer strip, and two resets within <b>19%</b> of each other on
+     the log axis collide their ~40px labels. Both are solvable — show the countdown on the
+     nearest mark only, or stagger labels on alternate rows — and neither is a reason to
+     prefer a variant that gets the encoding wrong.</p>
+  <p>Q5 is the real fallback if height turns out to matter more than it looks — four rows
+     instead of eight, self-contained per row — but it only clears the barcode floor at all
+     because its micro-timeline was cut to 44px, which leaves each reset mark on a scale too
+     short to read a duration from. <b>Q4 is out on arithmetic</b>, not taste: 94px of track
+     puts the 5% ticks 4.7px apart, and a barcode that cannot be counted is just texture.</p>
+  <p><b>What all six still owe:</b> the active-seat marker is drawn from the fingerprint, but
+     nothing here shows the <i>other</i> seat's staleness — if a token 401s, that row's numbers
+     are simply old, and none of these six has a way to say so. That is a seventh element to
+     settle, not a variant to pick.</p>
+</footer>
+
+</div>
+</body>
+</html>

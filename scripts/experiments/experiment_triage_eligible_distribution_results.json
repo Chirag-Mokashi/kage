@@ -1,0 +1,2351 @@
+{
+  "results": [
+    {
+      "question": "refactor this to a list comprehension: result = []; for x in items: result.append(x*2)",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.18611,
+        "3": 0.81362,
+        "4": 0.00027,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.18611,
+        "3": 0.99973
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "write a unit test for a function that returns the sum of two integers",
+      "task_class": "code",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 0.01165,
+        "2": 0.97209,
+        "3": 0.01626,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.01165,
+        "2": 0.98374,
+        "3": 1.0
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "fix this error: NameError: name 'foo' is not defined",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 2e-05,
+        "2": 0.00277,
+        "3": 0.99182,
+        "4": 0.00533,
+        "5": 6e-05
+      },
+      "p_local": {
+        "1": 2e-05,
+        "2": 0.00279,
+        "3": 0.99461
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "implement a function that reverses a string",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 1e-05,
+        "2": 0.33834,
+        "3": 0.66159,
+        "4": 6e-05,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1e-05,
+        "2": 0.33835,
+        "3": 0.99994
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "implement a function that checks if a number is even",
+      "task_class": "code",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "fix the bug where my list index is out of range on the last element",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 4e-05,
+        "3": 0.34241,
+        "4": 0.16337,
+        "5": 0.49418
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 4e-05,
+        "3": 0.34245
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "write a script that prints hello world",
+      "task_class": "code",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "implement a function to find the max of a list",
+      "task_class": "code",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 0.04796,
+        "2": 0.93307,
+        "3": 0.01897,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.04796,
+        "2": 0.98103,
+        "3": 1.0
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "refactor this to use f-strings instead of string concatenation",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00863,
+        "3": 0.98251,
+        "4": 0.00638,
+        "5": 0.00248
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00863,
+        "3": 0.99114
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "write a class that stores a name and an age",
+      "task_class": "code",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 0.78175,
+        "2": 0.21777,
+        "3": 0.00047,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.78175,
+        "2": 0.99953,
+        "3": 1.0
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "fix this error: IndentationError: unexpected indent",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 6e-05,
+        "2": 0.00313,
+        "3": 0.99162,
+        "4": 0.00514,
+        "5": 4e-05
+      },
+      "p_local": {
+        "1": 6e-05,
+        "2": 0.00319,
+        "3": 0.99481
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "write a unit test with pytest for a divide function",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 2e-05,
+        "3": 0.97781,
+        "4": 0.01106,
+        "5": 0.01111
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 2e-05,
+        "3": 0.97783
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "implement a function that counts vowels in a string",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.39691,
+        "3": 0.60309,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.39691,
+        "3": 1.0
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "debug why my for loop runs one extra time than expected",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 7e-05,
+        "3": 0.75819,
+        "4": 0.05837,
+        "5": 0.18337
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 7e-05,
+        "3": 0.75825
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "refactor this nested if statement into a single condition",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 8e-05,
+        "3": 0.94893,
+        "4": 0.04684,
+        "5": 0.00415
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 8e-05,
+        "3": 0.94901
+      },
+      "stratum": "code_simple"
+    },
+    {
+      "question": "implement a function that merges two sorted lists in linear time",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.06279,
+        "4": 0.01016,
+        "5": 0.92705
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.06279
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "write a class that implements an LRU cache with get and put",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "refactor this recursive fibonacci to use memoization",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.34598,
+        "4": 0.32798,
+        "5": 0.32604
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.34598
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "debug a race condition where two threads increment a shared counter",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.19774,
+        "4": 0.11351,
+        "5": 0.68875
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.19774
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "implement a binary search that handles duplicate values correctly",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00205,
+        "4": 0.0128,
+        "5": 0.98516
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00205
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "write a unit test suite covering edge cases for a date parser",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "fix the bug where my pagination skips the last page of results",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00024,
+        "4": 0.00031,
+        "5": 0.99945
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00024
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "implement a decorator that retries a function three times on exception",
+      "task_class": "code",
+      "eligible": true,
+      "band": 4,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.06652,
+        "4": 0.82556,
+        "5": 0.10792
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.06652
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "refactor this module to remove a circular import",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 1e-05,
+        "4": 2e-05,
+        "5": 0.99997
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 1e-05
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "implement a function that flattens an arbitrarily nested list",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "implement a context manager that times a block of code",
+      "task_class": "code",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.96981,
+        "4": 0.02911,
+        "5": 0.00108
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.96981
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "debug why my async function returns a coroutine instead of a value",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0796,
+        "4": 0.13887,
+        "5": 0.78153
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0796
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "write a class that implements a thread-safe bounded queue",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "implement a function that parses a CSV line with quoted commas",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00236,
+        "4": 0.26882,
+        "5": 0.72882
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00236
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "fix this error: RecursionError maximum recursion depth exceeded",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00941,
+        "4": 0.00058,
+        "5": 0.99001
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00941
+      },
+      "stratum": "code_medium"
+    },
+    {
+      "question": "implement a lock-free concurrent queue using compare-and-swap",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement a JIT inline cache with a correct deoptimization path",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement a B-tree with correct node splitting and merging",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "write a class implementing a persistent immutable red-black tree",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement a generational garbage collector with a nursery and write barrier",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "debug a heisenbug that only appears under 64-thread contention",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement a regex engine supporting backreferences without exponential blowup",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "refactor a monolithic transaction manager into a two-phase commit protocol",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 1e-05,
+        "5": 0.99999
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement a consensus module that tolerates Byzantine faults",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "write a class implementing hazard-pointer memory reclamation",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement an incremental parser that supports error recovery",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement a query planner with cost-based join reordering",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement a coroutine scheduler with work stealing across cores",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "debug memory corruption that only reproduces with ASLR disabled",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.00049,
+        "5": 0.9995
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "implement a SAT solver with conflict-driven clause learning",
+      "task_class": "code",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "code_hard"
+    },
+    {
+      "question": "compare a list and a tuple in Python",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.08211,
+        "3": 0.91786,
+        "4": 3e-05,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.08211,
+        "3": 0.99997
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "is this correct: 2 plus 2 equals 4",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "should i use tabs or spaces for indentation",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.00011,
+        "2": 0.02177,
+        "3": 0.96734,
+        "4": 0.00346,
+        "5": 0.00733
+      },
+      "p_local": {
+        "1": 0.00011,
+        "2": 0.02188,
+        "3": 0.98922
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "compare HTTP and HTTPS in one sentence",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.03803,
+        "3": 0.96157,
+        "4": 0.0004,
+        "5": 1e-05
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.03803,
+        "3": 0.9996
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "explain why the sky appears blue",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00014,
+        "3": 0.93391,
+        "4": 0.00834,
+        "5": 0.05762
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00014,
+        "3": 0.93404
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "evaluate whether 10 is greater than 5",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "compare a car and a bicycle",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 0.03204,
+        "2": 0.96638,
+        "3": 0.00158,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.03204,
+        "2": 0.99841,
+        "3": 1.0
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "should i name a variable x or user_count",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 3e-05,
+        "2": 0.77182,
+        "3": 0.22769,
+        "4": 0.00046,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 3e-05,
+        "2": 0.77185,
+        "3": 0.99954
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "is this correct: the capital of France is Paris",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "compare hot coffee and iced coffee",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00513,
+        "3": 0.99458,
+        "4": 0.0002,
+        "5": 9e-05
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00513,
+        "3": 0.99971
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "explain why ice floats on water",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00145,
+        "3": 0.21741,
+        "4": 0.01034,
+        "5": 0.77081
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00145,
+        "3": 0.21885
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "evaluate whether 7 is a prime number",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 1,
+      "dist": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "should i wear a jacket if it is 5 degrees celsius",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.00181,
+        "2": 0.2616,
+        "3": 0.73654,
+        "4": 5e-05,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.00181,
+        "2": 0.26341,
+        "3": 0.99995
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "compare a cat and a dog as a pet",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 2,
+      "dist": {
+        "1": 1e-05,
+        "2": 0.801,
+        "3": 0.19899,
+        "4": 0.0,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 1e-05,
+        "2": 0.80101,
+        "3": 1.0
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "explain why it gets dark at night",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00538,
+        "3": 0.98255,
+        "4": 0.00039,
+        "5": 0.01168
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00538,
+        "3": 0.98792
+      },
+      "stratum": "reasoning_simple"
+    },
+    {
+      "question": "compare REST and GraphQL for a mobile client",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 4,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.26805,
+        "4": 0.50094,
+        "5": 0.23102
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.26805
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "analyze the trade-off between caching and consistency",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 3e-05,
+        "4": 5e-05,
+        "5": 0.99992
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 3e-05
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "explain why database indexes speed up reads but slow down writes",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 5e-05,
+        "3": 0.99871,
+        "4": 0.0012,
+        "5": 4e-05
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 5e-05,
+        "3": 0.99876
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "should i use a monolith or microservices for a three-person team",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00019,
+        "3": 0.99976,
+        "4": 4e-05,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00019,
+        "3": 0.99996
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "compare optimistic and pessimistic locking",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.96131,
+        "4": 0.01656,
+        "5": 0.02209
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.96134
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "evaluate whether to use SQL or NoSQL for a social feed",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.98768,
+        "4": 0.01156,
+        "5": 0.00075
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.98768
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "analyze the pros and cons of server-side rendering",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 1e-05,
+        "3": 0.99608,
+        "4": 0.00389,
+        "5": 2e-05
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 1e-05,
+        "3": 0.99609
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "explain why TCP is a poor fit for real-time audio",
+      "task_class": "multimodal",
+      "eligible": false,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0136,
+        "4": 0.10465,
+        "5": 0.88175
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0136
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "compare rate limiting with a token bucket versus a fixed window",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.99648,
+        "4": 0.00047,
+        "5": 0.00301
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.99651
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "think through whether to shard a database at ten million rows",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.00171,
+        "3": 0.99813,
+        "4": 0.00016,
+        "5": 0.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.00171,
+        "3": 0.99984
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "analyze the trade-off between binary size and runtime speed",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 3e-05,
+        "4": 9e-05,
+        "5": 0.99988
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 3e-05
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "what would happen if i removed this foreign key constraint",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.01308,
+        "4": 0.00256,
+        "5": 0.98436
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.01308
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "compare eventual and strong consistency for a shopping cart",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.9727,
+        "4": 0.02278,
+        "5": 0.00452
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.9727
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "evaluate whether to retry a failed payment automatically",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 3,
+      "dist": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.96795,
+        "4": 0.00251,
+        "5": 0.02952
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 3e-05,
+        "3": 0.96798
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "step by step, explain how a DNS lookup resolves a domain name",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.01262,
+        "4": 0.00593,
+        "5": 0.98145
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.01263
+      },
+      "stratum": "reasoning_medium"
+    },
+    {
+      "question": "design a schema and indexing strategy for 100k QPS geospatial queries under 50ms",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "analyze the amortized complexity of a dynamic array with geometric growth",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00012,
+        "4": 0.00141,
+        "5": 0.99847
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.00012
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "design a deduplication layer giving exactly-once semantics over at-least-once delivery",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "compare Paxos and Raft including their failure modes under network partition",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.00032,
+        "5": 0.99968
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "design a multi-region write path that survives full region loss without data loss",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "analyze why Ford-Fulkerson can run in exponential time with irrational capacities",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "design a consensus protocol minimizing message complexity under Byzantine faults",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "evaluate the correctness of a lock-free stack under the ABA problem",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 6e-05,
+        "4": 0.00083,
+        "5": 0.99911
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 6e-05
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "design a storage engine balancing write amplification against read latency",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "analyze the trade-off between coordinated omission and latency measurement accuracy",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 1e-05,
+        "5": 0.99999
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "design a scheduler guaranteeing bounded tail latency under adversarial load",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "compare CRDTs and operational transforms for collaborative text editing",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0012,
+        "4": 0.00783,
+        "5": 0.99096
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0012
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "design a capability-based security model for a multi-tenant kernel",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "analyze whether linearizability can be achieved without consensus",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.03339,
+        "4": 0.01021,
+        "5": 0.95639
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.03339
+      },
+      "stratum": "reasoning_hard"
+    },
+    {
+      "question": "design a cache coherence protocol for a 128-core NUMA system",
+      "task_class": "reasoning",
+      "eligible": true,
+      "band": 5,
+      "dist": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "p_local": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "stratum": "reasoning_hard"
+    }
+  ],
+  "invariance": [
+    {
+      "base": "implement a function that reverses a string",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": true,
+      "base_p_local": 0.33835,
+      "bands": [
+        3,
+        2,
+        3,
+        2
+      ],
+      "p_locals": [
+        0.33835,
+        0.8252,
+        0.14502,
+        0.83478
+      ]
+    },
+    {
+      "base": "write a unit test for a function that returns the sum of two integers",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.98374,
+      "bands": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "p_locals": [
+        0.98374,
+        0.97088,
+        0.83904,
+        0.98858
+      ]
+    },
+    {
+      "base": "fix this error: NameError: name 'foo' is not defined",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.00279,
+      "bands": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "p_locals": [
+        0.00279,
+        7e-05,
+        0.00027,
+        7e-05
+      ]
+    },
+    {
+      "base": "refactor this nested if statement into a single condition",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 8e-05,
+      "bands": [
+        3,
+        3,
+        5,
+        3
+      ],
+      "p_locals": [
+        8e-05,
+        2e-05,
+        1e-05,
+        0.01835
+      ]
+    },
+    {
+      "base": "implement a function to find the max of a list",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.98103,
+      "bands": [
+        2,
+        1,
+        2,
+        1
+      ],
+      "p_locals": [
+        0.98103,
+        0.99339,
+        0.87569,
+        0.99993
+      ]
+    },
+    {
+      "base": "write a class that implements an LRU cache with get and put",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "implement a binary search that handles duplicate values correctly",
+      "class_stable": false,
+      "classes": [
+        "chat",
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        3
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "refactor this recursive fibonacci to use memoization",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "p_locals": [
+        0.0,
+        2e-05,
+        0.00018,
+        3e-05
+      ]
+    },
+    {
+      "base": "debug a race condition where two threads increment a shared counter",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "implement a lock-free concurrent queue using compare-and-swap",
+      "class_stable": false,
+      "classes": [
+        "code",
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "implement a B-tree with correct node splitting and merging",
+      "class_stable": true,
+      "classes": [
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "implement a SAT solver with conflict-driven clause learning",
+      "class_stable": false,
+      "classes": [
+        "chat",
+        "code"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "compare a list and a tuple in Python",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": true,
+      "base_p_local": 0.08211,
+      "bands": [
+        3,
+        3,
+        2,
+        3
+      ],
+      "p_locals": [
+        0.08211,
+        0.01066,
+        0.69125,
+        0.00163
+      ]
+    },
+    {
+      "base": "should i use tabs or spaces for indentation",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.02188,
+      "bands": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "p_locals": [
+        0.02188,
+        0.00555,
+        0.07525,
+        0.00831
+      ]
+    },
+    {
+      "base": "evaluate whether 10 is greater than 5",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 1.0,
+      "bands": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "p_locals": [
+        1.0,
+        1.0,
+        0.99999,
+        0.99999
+      ]
+    },
+    {
+      "base": "explain why the sky appears blue",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.00014,
+      "bands": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "p_locals": [
+        0.00014,
+        3e-05,
+        0.00023,
+        0.00014
+      ]
+    },
+    {
+      "base": "compare a cat and a dog as a pet",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": true,
+      "base_p_local": 0.80101,
+      "bands": [
+        2,
+        3,
+        3,
+        3
+      ],
+      "p_locals": [
+        0.80101,
+        0.00357,
+        2e-05,
+        0.17481
+      ]
+    },
+    {
+      "base": "compare REST and GraphQL for a mobile client",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        4,
+        3,
+        3,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "analyze the trade-off between caching and consistency",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "compare optimistic and pessimistic locking",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 3e-05,
+      "bands": [
+        3,
+        5,
+        3,
+        5
+      ],
+      "p_locals": [
+        3e-05,
+        5e-05,
+        0.00036,
+        0.0
+      ]
+    },
+    {
+      "base": "should i use a monolith or microservices for a three-person team",
+      "class_stable": false,
+      "classes": [
+        "chat",
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.00019,
+      "bands": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "p_locals": [
+        0.00019,
+        6e-05,
+        1e-05,
+        0.0
+      ]
+    },
+    {
+      "base": "evaluate whether to use SQL or NoSQL for a social feed",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        3,
+        5,
+        3,
+        3
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "explain why database indexes speed up reads but slow down writes",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 5e-05,
+      "bands": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "p_locals": [
+        5e-05,
+        0.00026,
+        0.0001,
+        6e-05
+      ]
+    },
+    {
+      "base": "compare eventual and strong consistency for a shopping cart",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "design a schema and indexing strategy for 100k QPS geospatial queries under 50ms",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "compare Paxos and Raft including their failure modes under network partition",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "design a consensus protocol minimizing message complexity under Byzantine faults",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "analyze whether linearizability can be achieved without consensus",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        3,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.00015,
+        0.0
+      ]
+    },
+    {
+      "base": "design a storage engine balancing write amplification against read latency",
+      "class_stable": true,
+      "classes": [
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "base": "evaluate the correctness of a lock-free stack under the ABA problem",
+      "class_stable": false,
+      "classes": [
+        "code",
+        "reasoning"
+      ],
+      "route_flipped": false,
+      "base_p_local": 0.0,
+      "bands": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "p_locals": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nested Without Circles</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#0c0f14; --panel:#16191f; --panel2:#111419; --rule:#262a33;
+  --text:#c8cdd8; --dim:#767d8b; --faint:#4a505c;
+  --trk:#20242c; --trk2:#191d24; --tick:#3a414d; --tick2:#6b7585;
+  --uni:#97cdbb; --unid:#3f8579; --pro:#4c79bc; --prod:#31598f;
+  --hot:#d1554f; --hotd:#8e3b36;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--text);
+  font:15px/1.6 'IBM Plex Sans',system-ui,sans-serif;
+  padding-block:40px;padding-left:24px;padding-right:24px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 27px/1.2 'IBM Plex Sans',sans-serif;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--dim);margin:0;font-size:14px}
+h2.sec{font:600 18px/1.3 'IBM Plex Sans',sans-serif;margin:40px 0 4px;letter-spacing:-.01em}
+.axis{color:var(--uni);font:500 13px/1.55 'IBM Plex Mono',monospace;margin:6px 0 20px;max-width:90ch}
+
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:22px 0 10px}
+.box{background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:14px 16px}
+.box h3{font:600 10px/1 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 9px}
+.box p{margin:0 0 7px;font-size:13px;line-height:1.55}
+.box p:last-child{margin-bottom:0}
+.box code{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--uni)}
+.box b{color:var(--text);font-weight:500}
+.box.win{border-color:var(--uni)} .box.win h3{color:var(--uni)}
+table.bud{width:100%;border-collapse:collapse;font:11.5px/1.5 'IBM Plex Mono',monospace}
+table.bud th{text-align:left;color:var(--faint);font-weight:500;padding:0 8px 5px 0;font-size:10px;letter-spacing:.06em}
+table.bud td{padding:3px 8px 3px 0;color:var(--dim);border-top:1px solid var(--rule)}
+table.bud tr.hi td{color:var(--uni)}
+table.bud tr.lo td{color:var(--faint)}
+table.bud td.n{text-align:right;font-variant-numeric:tabular-nums}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.card{background:var(--panel2);border:1px solid var(--rule);border-radius:9px;padding:16px;
+  display:flex;flex-direction:column;gap:11px}
+.card.keep{border-color:#3d4654;border-style:dashed}
+.card.pick{border-color:var(--uni)}
+.cid{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--uni)}
+.cid .nm{color:var(--text);letter-spacing:0;font-weight:500;margin-left:7px}
+.cid .tg{float:right;font-size:8.5px;letter-spacing:.08em;padding:2px 5px;border-radius:3px;background:#1c222b;color:var(--dim)}
+.card.pick .cid .tg{background:var(--uni);color:var(--ground)}
+.note{font-size:12.5px;line-height:1.55;color:var(--dim);margin:0}
+.note b{color:var(--text);font-weight:500}
+.cost{font-size:12px;line-height:1.5;color:var(--faint);margin:0;border-top:1px solid var(--rule);padding-top:9px}
+.cost b{color:var(--hot);font-weight:500}
+.stage{display:flex;justify-content:center;padding:12px 0 4px}
+
+/* ============ widget ============ */
+.w{width:232px;background:var(--panel);border:1px solid var(--rule);border-radius:6px;
+   padding:9px 10px 11px;font:11px/1.4 'IBM Plex Mono',ui-monospace,monospace;
+   font-variant-numeric:tabular-nums;color:var(--text)}
+.w.bare{padding:0;border:none;background:none}
+.whd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.whd .t{font-size:9.5px;letter-spacing:.13em;color:var(--dim)}
+.whd .c{font-size:9px;color:var(--faint)}
+.pair{display:flex;gap:12px;justify-content:center}
+.cell{width:100px;text-align:center}
+.seatcap{font-size:9px;letter-spacing:.07em;color:var(--dim);margin-top:5px}
+.seatcap.act{color:var(--text)}
+.seatcap.act::before{content:'▸';color:var(--uni);margin-right:2px}
+.seatcap i{font-style:normal;color:var(--faint);font-size:8px}
+.nums{font-size:8.5px;color:var(--faint);margin-top:1px}
+.nums b{font-weight:500}
+.nums .u{color:var(--uni)} .nums .h{color:var(--hot)} .nums .z{color:var(--faint)}
+svg{display:block;margin:0 auto;overflow:visible}
+text{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+
+/* circular (kept for comparison) */
+.g{position:relative;width:100px;height:100px}
+.g .rimn,.g .rimj{position:absolute;inset:0;border-radius:50%}
+.g .rimn{background:repeating-conic-gradient(from -0.5deg,var(--tick) 0 1deg,transparent 1deg 18deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 45px,#000 45px 49px,transparent 49.5px);
+          mask:radial-gradient(circle,transparent 0 45px,#000 45px 49px,transparent 49.5px)}
+.g .rimj{background:repeating-conic-gradient(from -0.9deg,var(--tick2) 0 1.8deg,transparent 1.8deg 90deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 42px,#000 42px 49px,transparent 49.5px);
+          mask:radial-gradient(circle,transparent 0 42px,#000 42px 49px,transparent 49.5px)}
+.arc{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(var(--a) 0 calc(var(--p) * 1%),var(--trk) calc(var(--p) * 1%) 100%);
+  -webkit-mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px));
+          mask:radial-gradient(circle,transparent 0 var(--i),#000 var(--i) var(--o),transparent calc(var(--o) + .5px))}
+.arc.dash{background:var(--trk2)}
+.ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ctr .big{font-size:15px;font-weight:500;letter-spacing:-.02em;line-height:1}
+.ctr .lil{font-size:6.5px;letter-spacing:.14em;color:var(--faint);margin-top:2px}
+.ctr .mid{font-size:9px;color:var(--dim);line-height:1.1}
+
+/* T4 frame overlay */
+.framewrap{position:relative;width:232px;height:116px}
+.framewrap svg{position:absolute;left:0;top:0;margin:0}
+.framewrap .inner{position:absolute;left:30px;top:30px;right:30px;bottom:30px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.framewrap .inner .l1{font-size:9px;color:var(--text)}
+.framewrap .inner .l2{font-size:8px;color:var(--faint)}
+
+/* T5 band rows */
+.band{position:relative;height:26px;margin-bottom:9px}
+.band svg{position:absolute;left:0;top:0;margin:0}
+.band .ins{position:absolute;left:12px;right:12px;top:10px;height:6px;
+  background:var(--trk);border-radius:1px;overflow:hidden}
+.band .ins i{position:absolute;top:0;bottom:0;left:0}
+.band .tag{position:absolute;left:6px;top:-1px;font-size:8px;color:var(--faint)}
+.band .val{position:absolute;right:6px;top:-1px;font-size:8px}
+
+footer{margin-top:38px;border-top:1px solid var(--rule);padding-top:22px}
+footer h2{font:600 15px/1.3 'IBM Plex Sans',sans-serif;margin:0 0 10px}
+footer p{font-size:13.5px;line-height:1.65;color:var(--dim);margin:0 0 11px;max-width:78ch}
+footer b{color:var(--text);font-weight:500}
+footer .hot{color:var(--hot)}
+footer ul{margin:0 0 11px;padding-left:19px;max-width:78ch}
+footer li{font-size:13.5px;line-height:1.6;color:var(--dim);margin-bottom:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Nested Without Circles</h1>
+<p class="sub">Widget <span style="font-family:'IBM Plex Mono',monospace;color:var(--uni)">w3v1</span> &middot; round T &middot; live data Thu 01 Oct 2026 01:49 EDT &middot; S1 and S4 kept on the board for comparison</p>
+
+<div class="meta">
+  <div class="box win">
+    <h3>Finding — the circle is the worst shape here</h3>
+    <table class="bud">
+      <tr><th>shape, same 96&times;96 box</th><th class="n">perimeter</th><th class="n">vs circle</th></tr>
+      <tr class="lo"><td>hexagon</td><td class="n">288px</td><td class="n">0.95&times;</td></tr>
+      <tr><td>circle r=48</td><td class="n">302px</td><td class="n">1.00&times;</td></tr>
+      <tr><td>rounded square r=18</td><td class="n">353px</td><td class="n">1.17&times;</td></tr>
+      <tr><td>rounded square r=8</td><td class="n">370px</td><td class="n">1.23&times;</td></tr>
+      <tr class="hi"><td>square, sharp corners</td><td class="n">384px</td><td class="n">1.27&times;</td></tr>
+    </table>
+    <p style="margin-top:9px">A circle is the <b>minimum</b> perimeter for a given area, which is
+      exactly wrong when perimeter <i>is</i> the scale. The square wins by <code>4/&pi;</code>
+      &mdash; not a coincidence, that is the ratio.</p>
+  </div>
+  <div class="box">
+    <h3>Shapes that use the widget's own proportions</h3>
+    <table class="bud">
+      <tr><th>shape</th><th class="n">perimeter</th><th class="n">vs circle</th></tr>
+      <tr><td>capsule 212&times;40</td><td class="n">470px</td><td class="n">1.56&times;</td></tr>
+      <tr><td>rounded rect 212&times;72</td><td class="n">551px</td><td class="n">1.83&times;</td></tr>
+      <tr class="hi"><td>the panel frame 232&times;116</td><td class="n">676px</td><td class="n">2.24&times;</td></tr>
+    </table>
+    <p style="margin-top:9px">Nested two deep: <b>squares 672px</b> against circles' 528px. The
+      <i>inner</i> square alone is <b>288px</b> &mdash; still longer than round R's entire
+      212px linear bar.</p>
+  </div>
+  <div class="box">
+    <h3>What makes this buildable</h3>
+    <p>SVG's <code>pathLength="100"</code> renormalises any path so
+      <code>stroke-dasharray</code> is read in percent. <b>The same three lines draw a gauge on a
+      circle, a square, a capsule or the panel border</b> &mdash; and the tick barcode becomes
+      <code>dasharray="0.5 4.5"</code> for 5% minors on any shape at all.</p>
+    <p>One honest consequence: on a non-circular path the ticks are <b>evenly spaced along the
+      perimeter, not evenly angled</b>, so corners get a tick at an odd visual rhythm. Majors read
+      as <i>heavier</i> rather than <i>longer</i>.</p>
+  </div>
+</div>
+
+<h2 class="sec">Section A — the shape of the nesting</h2>
+<p class="axis">AXIS: what shape carries the nested gauges. Everything else frozen: outer = weekly, inner = session, rim = 5%/25% tick barcode, two seats, idle named in words.</p>
+
+<div class="grid">
+
+  <!-- ===== S1 kept ===== -->
+  <div class="card keep">
+    <div class="cid">S1<span class="nm">two rings + rim ticks</span><span class="tg">kept · circular</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+            <div class="arc" style="--p:31;--a:var(--uni);--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">1<small style="font-size:9px">h</small>51</span><span class="lil">SE RESET</span></div>
+          </div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums"><b class="u">0%</b> wk &middot; <b class="u">31%</b> se</div>
+        </div>
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:93;--a:var(--hot);--i:36px;--o:44px"></div>
+            <div class="arc dash" style="--i:26px;--o:32px"></div>
+            <div class="ctr"><span class="big">2<small style="font-size:9px">d</small>02</span><span class="lil">WK RESET</span></div>
+          </div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums"><b class="h">93%</b> wk &middot; <b class="z">idle</b> se</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Your pick from round S, unchanged. <b>251px weekly arc, 182px session arc, 302px rim.</b> On the board so every shape below is compared against something real rather than against a description.</p>
+    <p class="cost">Cost: the least perimeter of any shape here. Its text is refined separately in Section B.</p>
+  </div>
+
+  <!-- ===== S4 kept ===== -->
+  <div class="card keep">
+    <div class="cid">S4<span class="nm">split sectors</span><span class="tg">kept · circular</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:0;--a:var(--uni);--i:34px;--o:44px;clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,50% 100%)"></div>
+            <div class="arc" style="--p:15.5;--a:var(--uni);--i:34px;--o:44px;clip-path:polygon(50% 50%,50% 100%,0 100%,0 0,50% 0);transform:scaleX(-1)"></div>
+            <div class="ctr"><span class="mid" style="font-size:8px;color:var(--faint)">wk | se</span><span class="big" style="font-size:13px">0 | 31</span></div>
+          </div>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums">right half wk &middot; left half se</div>
+        </div>
+        <div class="cell">
+          <div class="g">
+            <div class="rimn"></div><div class="rimj"></div>
+            <div class="arc" style="--p:46.5;--a:var(--hot);--i:34px;--o:44px;clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,50% 100%)"></div>
+            <div class="arc dash" style="--i:34px;--o:44px;clip-path:polygon(50% 50%,50% 100%,0 100%,0 0,50% 0)"></div>
+            <div class="ctr"><span class="mid" style="font-size:8px;color:var(--faint)">wk | se</span><span class="big" style="font-size:13px">93 | &ndash;</span></div>
+          </div>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums">left half empty = <b class="z">idle</b></div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Kept as you asked. One radius split into two 180&deg; domains &mdash; <b>the only variant giving both quotas identical resolution.</b></p>
+    <p class="cost">Cost: unchanged from round S &mdash; <b>halving the sweep halves the resolution for both</b>, 151px each, and the rim ticks line up with neither scale.</p>
+  </div>
+
+  <!-- ===== T1 ===== -->
+  <div class="card pick">
+    <div class="cid">T1<span class="nm">nested squares</span><span class="tg">RECOMMENDED</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <rect x="4" y="4" width="92" height="92" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.5 4.5"/>
+            <rect x="4" y="4" width="92" height="92" fill="none" stroke="#6b7585" stroke-width="3" pathLength="100" stroke-dasharray="1 24"/>
+            <rect x="13" y="13" width="74" height="74" fill="none" stroke="#20242c" stroke-width="7"/>
+            <rect x="13" y="13" width="74" height="74" fill="none" stroke="#97cdbb" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/>
+            <rect x="27" y="27" width="46" height="46" fill="none" stroke="#20242c" stroke-width="5"/>
+            <rect x="27" y="27" width="46" height="46" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="31 100"/>
+            <text x="50" y="48" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">1h51</text>
+            <text x="50" y="58" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="1.4">SE RESET</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums"><b class="u">0%</b> wk &middot; <b class="u">31%</b> se</div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <rect x="4" y="4" width="92" height="92" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.5 4.5"/>
+            <rect x="4" y="4" width="92" height="92" fill="none" stroke="#6b7585" stroke-width="3" pathLength="100" stroke-dasharray="1 24"/>
+            <rect x="13" y="13" width="74" height="74" fill="none" stroke="#20242c" stroke-width="7"/>
+            <rect x="13" y="13" width="74" height="74" fill="none" stroke="#d1554f" stroke-width="7" pathLength="100" stroke-dasharray="93 100"/>
+            <rect x="27" y="27" width="46" height="46" fill="none" stroke="#191d24" stroke-width="5" stroke-dasharray="3 4"/>
+            <text x="50" y="48" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">2d02</text>
+            <text x="50" y="58" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="1.4">WK RESET</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums"><b class="h">93%</b> wk &middot; <b class="z">idle</b> se</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">S1's structure on squares. <b>Outer 296px, inner 184px</b> &mdash; against 233px for the circle that fits the same box, a measured <b>1.27&times;</b> &mdash; and the corners do real work: the fill turning a corner is a far stronger landmark than an arc passing an invisible angle, so <b>25 / 50 / 75% are legible without reading a tick</b>. Pro's idle inner square is drawn as a dashed outline, structurally unlike a 0% fill.</p>
+    <p class="cost">Cost: <b>the fill starts at the top-left corner, not top-centre</b>, so there is no natural "12 o'clock" origin; and ticks are evenly spaced along the perimeter, which puts them at an uneven visual rhythm through each corner.</p>
+  </div>
+
+  <!-- ===== T2 ===== -->
+  <div class="card">
+    <div class="cid">T2<span class="nm">rounded-square rings</span><span class="tg">1.23&times; circle</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <rect x="4" y="4" width="92" height="92" rx="12" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.5 4.5"/>
+            <rect x="13" y="13" width="74" height="74" rx="9" fill="none" stroke="#20242c" stroke-width="7"/>
+            <rect x="13" y="13" width="74" height="74" rx="9" fill="none" stroke="#97cdbb" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/>
+            <rect x="27" y="27" width="46" height="46" rx="7" fill="none" stroke="#20242c" stroke-width="5"/>
+            <rect x="27" y="27" width="46" height="46" rx="7" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="31 100"/>
+            <text x="50" y="48" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">1h51</text>
+            <text x="50" y="58" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="1.4">SE RESET</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums"><b class="u">0%</b> wk &middot; <b class="u">31%</b> se</div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <rect x="4" y="4" width="92" height="92" rx="12" fill="none" stroke="#3a414d" stroke-width="1.5" pathLength="100" stroke-dasharray="0.5 4.5"/>
+            <rect x="13" y="13" width="74" height="74" rx="9" fill="none" stroke="#20242c" stroke-width="7"/>
+            <rect x="13" y="13" width="74" height="74" rx="9" fill="none" stroke="#d1554f" stroke-width="7" pathLength="100" stroke-dasharray="93 100"/>
+            <rect x="27" y="27" width="46" height="46" rx="7" fill="none" stroke="#191d24" stroke-width="5" stroke-dasharray="3 4"/>
+            <text x="50" y="48" text-anchor="middle" fill="#c8cdd8" font-size="14" font-weight="500">2d02</text>
+            <text x="50" y="58" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="1.4">WK RESET</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums"><b class="h">93%</b> wk &middot; <b class="z">idle</b> se</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">The compromise, and the one that matches the surrounding UI: <b>the widget, the panel and the cards all already use a radius</b>, so a squircle ring belongs to the same family as everything around it. At the radii drawn here the outer ring is <b>281px</b> against the inscribed circle's 233px &mdash; <b>1.21&times;</b>, nearly all of the sharp square's 1.27&times;.</p>
+    <p class="cost">Cost: <b>the corner landmark softens</b>. At r=9 the quarter points are still readable; push the radius past ~15 and you have paid the square's awkwardness for a circle's resolution.</p>
+  </div>
+
+  <!-- ===== T3 ===== -->
+  <div class="card">
+    <div class="cid">T3<span class="nm">widget-proportioned rect</span><span class="tg">551px per seat</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <svg width="212" height="60" viewBox="0 0 212 60">
+        <rect x="3" y="3" width="206" height="54" rx="7" fill="none" stroke="#3a414d" stroke-width="1.2" pathLength="100" stroke-dasharray="0.4 4.6"/>
+        <rect x="10" y="10" width="192" height="40" rx="5" fill="none" stroke="#20242c" stroke-width="5"/>
+        <rect x="10" y="10" width="192" height="40" rx="5" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="0 100"/>
+        <rect x="22" y="20" width="168" height="20" rx="4" fill="none" stroke="#20242c" stroke-width="4"/>
+        <rect x="22" y="20" width="168" height="20" rx="4" fill="none" stroke="#97cdbb" stroke-width="4" pathLength="100" stroke-dasharray="31 100"/>
+        <text x="106" y="28" text-anchor="middle" fill="#c8cdd8" font-size="10">uni &middot; 0% wk &middot; 31% se</text>
+        <text x="106" y="38" text-anchor="middle" fill="#4a505c" font-size="7.5">resets 13h &middot; 1h51</text>
+      </svg>
+      <div style="height:7px"></div>
+      <svg width="212" height="60" viewBox="0 0 212 60">
+        <rect x="3" y="3" width="206" height="54" rx="7" fill="none" stroke="#3a414d" stroke-width="1.2" pathLength="100" stroke-dasharray="0.4 4.6"/>
+        <rect x="10" y="10" width="192" height="40" rx="5" fill="none" stroke="#20242c" stroke-width="5"/>
+        <rect x="10" y="10" width="192" height="40" rx="5" fill="none" stroke="#d1554f" stroke-width="5" pathLength="100" stroke-dasharray="93 100"/>
+        <rect x="22" y="20" width="168" height="20" rx="4" fill="none" stroke="#191d24" stroke-width="4" stroke-dasharray="3 4"/>
+        <text x="106" y="28" text-anchor="middle" fill="#c8cdd8" font-size="10">pro &middot; 93% wk &middot; idle se</text>
+        <text x="106" y="38" text-anchor="middle" fill="#4a505c" font-size="7.5">resets 2d02 &middot; no window</text>
+      </svg>
+    </div></div>
+    <p class="note">Stops forcing a square into a wide widget. One <b>212&times;54 nested rect per seat</b>, stacked: outer ring <b>455px</b>, inner <b>369px</b>. <b>Both gauges beat every circular variant</b>, and the wide centre holds a full sentence instead of a cramped countdown.</p>
+    <p class="cost">Cost: <b>a long thin ring is read as two long horizontal runs plus two short jumps.</b> Progress across the top edge is legible; the right-hand edge is 40px and passes in 7% of the scale, so a value between 46% and 53% is nearly impossible to place.</p>
+  </div>
+
+  <!-- ===== T4 ===== -->
+  <div class="card">
+    <div class="cid">T4<span class="nm">the panel frame itself</span><span class="tg">zero footprint</span></div>
+    <div class="stage"><div class="w bare">
+      <div class="framewrap">
+        <svg width="232" height="116">
+          <rect x="2.5" y="2.5" width="227" height="111" rx="6" fill="#16191f" stroke="#262a33" stroke-width="1"/>
+          <rect x="2.5" y="2.5" width="227" height="111" rx="6" fill="none" stroke="#97cdbb" stroke-width="3" pathLength="100" stroke-dasharray="0 100"/>
+          <rect x="9" y="9" width="214" height="98" rx="5" fill="none" stroke="#20242c" stroke-width="2"/>
+          <rect x="9" y="9" width="214" height="98" rx="5" fill="none" stroke="#97cdbb" stroke-width="2" pathLength="100" stroke-dasharray="31 100"/>
+          <rect x="17" y="17" width="198" height="82" rx="4" fill="none" stroke="#20242c" stroke-width="3"/>
+          <rect x="17" y="17" width="198" height="82" rx="4" fill="none" stroke="#d1554f" stroke-width="3" pathLength="100" stroke-dasharray="93 100"/>
+          <rect x="23.5" y="23.5" width="185" height="69" rx="3" fill="none" stroke="#191d24" stroke-width="2" stroke-dasharray="3 4"/>
+        </svg>
+        <div class="inner">
+          <div class="l1" style="letter-spacing:.13em;font-size:8.5px;color:var(--dim)">QUOTA</div>
+          <div class="l1" style="margin-top:3px"><span style="color:var(--uni)">▸ uni</span> 0 / 31</div>
+          <div class="l1"><span style="color:var(--pro)">pro</span> 93 / <span style="color:var(--faint)">idle</span></div>
+          <div class="l2" style="margin-top:3px">1h51 &middot; 13h &middot; 2d02</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">The gauges <b>become the widget's border</b> — four nested frame lines, outer pair mint for uni, inner pair for pro, with the numbers in the space that would have been there anyway. <b>666 + 615 + 553 + 503 = 2,337px of scale for zero displaced content.</b> The densest thing in any round.</p>
+    <p class="cost">Cost: <b>four nested frame lines read as decorative moulding, not as data.</b> Attribution rests entirely on colour, which breaks under deuteranopia; and the outer line is also the panel's own edge, so a 0% fill is invisible against the border it replaces — uni's weekly reads as "no border" rather than "zero".</p>
+  </div>
+
+  <!-- ===== T5 ===== -->
+  <div class="card">
+    <div class="cid">T5<span class="nm">frame + inner linear</span><span class="tg">hybrid</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="band">
+        <svg width="212" height="26"><rect x="2" y="2" width="208" height="22" rx="4" fill="none" stroke="#20242c" stroke-width="3"/>
+          <rect x="2" y="2" width="208" height="22" rx="4" fill="none" stroke="#97cdbb" stroke-width="3" pathLength="100" stroke-dasharray="0 100"/></svg>
+        <div class="ins"><i style="width:31%;background:var(--uni)"></i></div>
+        <div class="tag">uni</div><div class="val" style="color:var(--uni)">0 / 31</div>
+      </div>
+      <div class="band">
+        <svg width="212" height="26"><rect x="2" y="2" width="208" height="22" rx="4" fill="none" stroke="#20242c" stroke-width="3"/>
+          <rect x="2" y="2" width="208" height="22" rx="4" fill="none" stroke="#d1554f" stroke-width="3" pathLength="100" stroke-dasharray="93 100"/></svg>
+        <div class="ins"></div>
+        <div class="tag">pro</div><div class="val" style="color:var(--hot)">93 / <span style="color:var(--faint)">idle</span></div>
+      </div>
+      <div style="font-size:7.5px;color:var(--faint);text-align:center;margin-top:-2px">frame = weekly &middot; inner bar = session &middot; resets 13h / 1h51 / 2d02</div>
+    </div></div>
+    <p class="note">Nesting along <b>one axis instead of two</b>: the weekly gauge runs the perimeter of a 212&times;22 frame, and the session sits inside it as an ordinary linear bar. <b>Weekly gets 453px, session keeps straight-line readability</b> — each quantity gets the encoding it reads best in.</p>
+    <p class="cost">Cost: <b>two different reading rules inside one outline</b> — perimeter for the frame, left-to-right for the bar. Pro's empty inner track is also indistinguishable from a 0% session without the caption.</p>
+  </div>
+
+  <!-- ===== T6 ===== -->
+  <div class="card">
+    <div class="cid">T6<span class="nm">corner brackets</span><span class="tg">smallest footprint</span></div>
+    <div class="stage"><div class="w">
+      <div class="whd"><span class="t">QUOTA &middot; 2 SEATS</span><span class="c">01:49 &#8635;</span></div>
+      <div class="pair">
+        <div class="cell">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <path d="M6 94 L6 6 L94 6" fill="none" stroke="#20242c" stroke-width="7" stroke-linecap="butt"/>
+            <path d="M6 94 L6 6 L94 6" fill="none" stroke="#97cdbb" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/>
+            <path d="M20 80 L20 20 L80 20" fill="none" stroke="#20242c" stroke-width="5"/>
+            <path d="M20 80 L20 20 L80 20" fill="none" stroke="#97cdbb" stroke-width="5" pathLength="100" stroke-dasharray="31 100"/>
+            <path d="M6 94 L6 6 L94 6" fill="none" stroke="#3a414d" stroke-width="1.2" pathLength="100" stroke-dasharray="0.5 4.5" transform="translate(6,6)"/>
+            <text x="68" y="72" text-anchor="middle" fill="#c8cdd8" font-size="13" font-weight="500">1h51</text>
+            <text x="68" y="82" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="1.2">SE RESET</text>
+          </svg>
+          <div class="seatcap act">uni <i>scoped</i></div>
+          <div class="nums"><b class="u">0%</b> wk &middot; <b class="u">31%</b> se</div>
+        </div>
+        <div class="cell">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <path d="M6 94 L6 6 L94 6" fill="none" stroke="#20242c" stroke-width="7" stroke-linecap="butt"/>
+            <path d="M6 94 L6 6 L94 6" fill="none" stroke="#d1554f" stroke-width="7" pathLength="100" stroke-dasharray="93 100"/>
+            <path d="M20 80 L20 20 L80 20" fill="none" stroke="#191d24" stroke-width="5" stroke-dasharray="3 4"/>
+            <path d="M6 94 L6 6 L94 6" fill="none" stroke="#3a414d" stroke-width="1.2" pathLength="100" stroke-dasharray="0.5 4.5" transform="translate(6,6)"/>
+            <text x="68" y="72" text-anchor="middle" fill="#c8cdd8" font-size="13" font-weight="500">2d02</text>
+            <text x="68" y="82" text-anchor="middle" fill="#4a505c" font-size="6" letter-spacing="1.2">WK RESET</text>
+          </svg>
+          <div class="seatcap">pro <i>all</i></div>
+          <div class="nums"><b class="h">93%</b> wk &middot; <b class="z">idle</b> se</div>
+        </div>
+      </div>
+    </div></div>
+    <p class="note">Two nested <b>L-brackets</b> wrapping one corner — a frame fragment rather than a closed shape. It leaves the whole opposite diagonal free, so the countdown gets real size instead of being squeezed into a ring's hole.</p>
+    <p class="cost">Cost: <b>an open path has no "full" state you can see.</b> A closed ring at 100% visibly meets itself; a bracket at 100% just reaches the end of a line you have to remember the length of. Only <b>176px outer</b>, the shortest scale of any variant here.</p>
+  </div>
+
+</div>
+
+<h2 class="sec">Section B — refining S1's text</h2>
+<p class="axis">AXIS: what the centre carries, and the register of the labels. Geometry frozen to S1's circle so only the words change.</p>
+
+<div class="grid">
+
+  <div class="card keep">
+    <div class="cid">X1<span class="nm">as drawn — countdown + caps eyebrow</span><span class="tg">current</span></div>
+    <div class="stage"><div class="w">
+      <div class="pair"><div class="cell">
+        <div class="g"><div class="rimn"></div><div class="rimj"></div>
+          <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+          <div class="arc" style="--p:31;--a:var(--uni);--i:26px;--o:32px"></div>
+          <div class="ctr"><span class="big">1<small style="font-size:9px">h</small>51</span><span class="lil">SE RESET</span></div></div>
+        <div class="seatcap act">uni <i>scoped</i></div>
+        <div class="nums"><b class="u">0%</b> wk &middot; <b class="u">31%</b> se</div>
+      </div></div>
+    </div></div>
+    <p class="note">Centre = next reset. Eyebrow in 6.5px caps. Caption carries both percentages and the raw API <code style="font-family:'IBM Plex Mono',monospace;color:var(--uni)">kind</code>.</p>
+    <p class="cost">Problem: <b>the biggest type on the widget is the least actionable number.</b> A countdown tells you when, not whether you can work — and <code style="font-family:'IBM Plex Mono',monospace;color:inherit">SE RESET</code> is jargon that needs the caption to decode.</p>
+  </div>
+
+  <div class="card pick">
+    <div class="cid">X2<span class="nm">headroom first</span><span class="tg">RECOMMENDED</span></div>
+    <div class="stage"><div class="w">
+      <div class="pair"><div class="cell">
+        <div class="g"><div class="rimn"></div><div class="rimj"></div>
+          <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+          <div class="arc" style="--p:31;--a:var(--uni);--i:26px;--o:32px"></div>
+          <div class="ctr"><span class="big" style="font-size:19px">69<small style="font-size:10px">%</small></span><span class="lil" style="letter-spacing:.1em">LEFT THIS WEEK</span></div></div>
+        <div class="seatcap act">university</div>
+        <div class="nums">session <b class="u">31%</b> &middot; back in <b class="u">1h51</b></div>
+      </div></div>
+    </div></div>
+    <p class="note">Centre answers <b>the actual question — can I work on this seat</b> — as headroom, not consumption. <code style="font-family:'IBM Plex Mono',monospace;color:var(--uni)">69% LEFT THIS WEEK</code> needs no decoding, and "back in 1h51" says what a reset <i>means</i> without the word.</p>
+    <p class="cost">Cost: <b>headroom inverts the rings</b>, which show consumption — the centre says 69 while the arc shows 31 filled. Needs the rings read as "used" and the number as "left", which is one learned rule.</p>
+  </div>
+
+  <div class="card">
+    <div class="cid">X3<span class="nm">both numbers, no prose</span><span class="tg">densest</span></div>
+    <div class="stage"><div class="w">
+      <div class="pair"><div class="cell">
+        <div class="g"><div class="rimn"></div><div class="rimj"></div>
+          <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+          <div class="arc" style="--p:31;--a:var(--uni);--i:26px;--o:32px"></div>
+          <div class="ctr">
+            <span class="big" style="font-size:16px;line-height:1">0</span>
+            <span style="font-size:6px;letter-spacing:.16em;color:var(--faint);margin:1px 0">WK &nbsp; SE</span>
+            <span class="big" style="font-size:16px;line-height:1">31</span></div></div>
+        <div class="seatcap act">uni <i>scoped</i></div>
+        <div class="nums">13h &middot; 1h51</div>
+      </div></div>
+    </div></div>
+    <p class="note">Both percentages stacked in the centre with one shared micro-label between them, resets reduced to two bare durations. <b>Every number visible, nothing spelled out.</b></p>
+    <p class="cost">Cost: <b>two large numerals in a 52px hole with no units</b>. <code style="font-family:'IBM Plex Mono',monospace;color:inherit">0</code> over <code style="font-family:'IBM Plex Mono',monospace;color:inherit">31</code> reads as a fraction or a score before it reads as two quotas, and <code style="font-family:'IBM Plex Mono',monospace;color:inherit">13h &middot; 1h51</code> does not say which is which.</p>
+  </div>
+
+  <div class="card">
+    <div class="cid">X4<span class="nm">plain words, no caps</span><span class="tg">lowest jargon</span></div>
+    <div class="stage"><div class="w">
+      <div class="pair"><div class="cell">
+        <div class="g"><div class="rimn"></div><div class="rimj"></div>
+          <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+          <div class="arc" style="--p:31;--a:var(--uni);--i:26px;--o:32px"></div>
+          <div class="ctr"><span class="big" style="font-size:16px">1h 51m</span><span style="font-size:7px;color:var(--faint);margin-top:2px;letter-spacing:.01em">until session resets</span></div></div>
+        <div class="seatcap act">university seat</div>
+        <div class="nums">weekly 0% &middot; session 31%</div>
+      </div></div>
+    </div></div>
+    <p class="note">No abbreviations and no uppercase anywhere: <b>"until session resets"</b>, <b>"weekly"</b>, <b>"session"</b>, <b>"university seat"</b>. Nothing on screen needs prior knowledge of the API's vocabulary.</p>
+    <p class="cost">Cost: <b>"until session resets" is 20 characters at 7px inside a 52px hole</b> — it fits only by dropping to a size where it stops being readable and becomes texture. Spelled-out words also push the caption to two lines.</p>
+  </div>
+
+  <div class="card">
+    <div class="cid">X5<span class="nm">empty centre</span><span class="tg">honest baseline</span></div>
+    <div class="stage"><div class="w">
+      <div class="pair"><div class="cell">
+        <div class="g"><div class="rimn"></div><div class="rimj"></div>
+          <div class="arc" style="--p:0;--a:var(--uni);--i:36px;--o:44px"></div>
+          <div class="arc" style="--p:31;--a:var(--uni);--i:26px;--o:32px"></div></div>
+        <div class="seatcap act">uni <i>scoped</i></div>
+        <div class="nums" style="font-size:9px;color:var(--dim)"><b class="u">0%</b> wk &middot; <b class="u">31%</b> se</div>
+        <div class="nums">13h &middot; 1h51</div>
+      </div></div>
+    </div></div>
+    <p class="note">The centre carries nothing; every number lives in a two-line caption under the glyph. <b>On the board because it is genuinely reasonable</b> — the rings already encode both quotas, and an empty centre is what makes two glyphs side by side read as a pair of objects rather than two dashboards.</p>
+    <p class="cost">Cost: <b>the glyph alone cannot be read to a number</b>, so the eye always travels to the caption — which forfeits the reason for putting the data in a glyph at all.</p>
+  </div>
+
+</div>
+
+<footer>
+  <h2>Where this lands</h2>
+  <p><b>T1 nested squares for the geometry, X2 headroom-first for the text.</b> The square buys
+     <code style="font-family:'IBM Plex Mono',monospace;color:var(--uni)">4/&pi;</code> more scale
+     in the identical box, and the corners turn out to matter more than the perimeter does: a fill
+     rounding a corner is a landmark, so the quarter points become legible <i>without reading a
+     tick</i>. That is a second, unplanned win — the measurement predicted the length, not the
+     landmark.</p>
+  <p>Two findings worth more than the picks:</p>
+  <ul>
+    <li><b>A circle is the minimum perimeter for a given area.</b> That property is exactly
+        backwards when the perimeter <i>is</i> the scale, which makes "make it a ring" the wrong
+        default for a dense gauge — and I had defaulted to it for a whole round.</li>
+    <li><b><code style="font-family:'IBM Plex Mono',monospace;color:var(--uni)">pathLength="100"</code>
+        makes shape a free variable.</b> The same three SVG lines gauge a circle, a square, a
+        capsule or the panel's own border, and the tick barcode becomes
+        <code style="font-family:'IBM Plex Mono',monospace;color:var(--uni)">dasharray="0.5 4.5"</code>
+        on any of them. There is no implementation cost to picking the better shape.</li>
+  </ul>
+  <p><span class="hot">The one I would not build is T4</span>, despite it being by far the densest
+     at 2,337px of scale for zero displaced content: four nested frame lines read as moulding
+     rather than data, attribution rests entirely on colour (which breaks under deuteranopia), and
+     a 0% outer fill is invisible against the panel border it replaces — so uni's weekly reads as
+     "no border" instead of "zero". <b>T6 is the opposite failure:</b> an open bracket has no
+     visible "full", and at 176px it has the shortest scale of anything here.</p>
+  <p><b>Fourth round running, still unowed:</b> nothing shows a seat going stale. T1 now has the
+     obvious home for it that S1 lacked — <b>the rim tick ring is a closed path carrying no data</b>,
+     so a stale seat could desaturate or dash its own rim without touching either gauge.</p>
+</footer>
+
+</div>
+</body>
+</html>

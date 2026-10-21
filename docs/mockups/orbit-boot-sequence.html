@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit — boot sequence</title>
+<style>
+  :root{
+    --bg:#0a0b0e; --panel:#0f1116; --ink:#d2d4dd; --ink-2:#9ea2b2;
+    --muted:#61657a; --faint:#464a5c; --edge:#22242e;
+    --accent:#9aa1c4;                 /* moonlight slate -- the cold edge of a shadow */
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f; --id-none:#828890;
+    --ok:#7fae8a; --no:#c4695f;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --jp: "Hiragino Mincho ProN","Yu Mincho","Songti SC",serif;
+    --ease-spring: cubic-bezier(.34,1.5,.64,1);   /* same token cockpit.html already uses */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+       font-size:14px;line-height:1.55;padding-block:32px;padding-left:20px;padding-right:20px}
+  .wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+  h1{font-size:26px;margin:0;letter-spacing:-.3px;font-weight:620}
+  .axis{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+        color:var(--accent);margin:0 0 7px}
+  .lede{margin:0;color:var(--ink-2);max-width:74ch}
+  .lede b{color:var(--ink);font-weight:600}
+  h2{font-size:12px;font-family:var(--mono);letter-spacing:1.7px;text-transform:uppercase;
+     color:var(--muted);margin:0;padding-bottom:8px;border-bottom:1px solid var(--edge)}
+  section{display:flex;flex-direction:column;gap:14px}
+
+  .toprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .toggle{font-family:var(--mono);font-size:10.5px;letter-spacing:.6px;color:var(--muted);
+          background:var(--panel);border:1px solid var(--edge);border-radius:5px;padding:6px 10px;
+          cursor:pointer}
+  .toggle.on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--edge))}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(408px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:6px;padding:13px;
+        display:flex;flex-direction:column;gap:9px}
+  .card.pick{border-color:color-mix(in srgb,var(--accent) 48%,var(--edge))}
+  .chd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .cid{font-family:var(--mono);font-size:11px;letter-spacing:1.3px;color:var(--accent)}
+  .cnm{font-size:14px;font-weight:620}
+  .st{font-family:var(--mono);font-size:8px;letter-spacing:1px;text-transform:uppercase;
+      color:var(--faint);margin-left:auto}
+  .replay{font-family:var(--mono);font-size:9px;letter-spacing:.8px;text-transform:uppercase;
+          color:var(--muted);background:transparent;border:1px solid var(--edge);border-radius:4px;
+          padding:3px 8px;cursor:pointer}
+  .replay:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--edge))}
+  .note{margin:0;font-size:12px;color:var(--muted)}
+  .note b{color:var(--ink-2);font-weight:600}
+
+  /* ================= plain dark ground -- wallpaper explicitly deferred ================= */
+  .canvas{position:relative;width:100%;aspect-ratio:16/10;border-radius:4px;overflow:hidden;
+          border:1px solid rgba(255,255,255,.06);isolation:isolate;background:#08090b}
+  /* one faint radial glow -- NOT the wallpaper decision. exists only so P4's rack-focus
+     variant has something to defocus against; every variant keeps it this subtle at rest. */
+  .glow{position:absolute;inset:0;z-index:0;pointer-events:none;
+        background:radial-gradient(38% 34% at 50% 42%, rgba(154,161,196,.07) 0%, rgba(154,161,196,0) 70%);
+        transition:filter .3s}
+  .layer{position:absolute;inset:0;z-index:1}
+
+  /* ================= widget material (unchanged from the Orbit/Spine render) ================= */
+  .w{position:absolute;border-radius:7px;padding:6px 7px;
+     background:rgba(15,19,25,.40);border:1px solid rgba(255,255,255,.07);
+     backdrop-filter:blur(10px) saturate(112%);-webkit-backdrop-filter:blur(10px) saturate(112%);
+     box-shadow:0 5px 16px rgba(0,0,0,.34);
+     display:flex;flex-direction:column;gap:3px;overflow:hidden;
+     opacity:0;transform:scale(.82) translateY(10px)}
+  .w .wt{font-family:var(--mono);font-size:5.5px;letter-spacing:.9px;text-transform:uppercase;
+         color:rgba(230,234,242,.5);display:flex;align-items:center;gap:3px}
+  .ln{height:2px;border-radius:1px;background:rgba(220,228,240,.24)}
+
+  .anchor{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(1);
+          display:flex;flex-direction:column;text-shadow:0 2px 14px rgba(0,0,0,.6);
+          text-align:center;align-items:center}
+  .anchor .t{font-weight:200;letter-spacing:-2px;line-height:.9;font-size:52px;
+             color:rgba(246,248,252,.95);font-variant-numeric:tabular-nums}
+  .anchor .d{font-family:var(--mono);letter-spacing:1.5px;text-transform:uppercase;font-size:8.5px;
+             color:rgba(228,234,245,.6);margin-top:3px}
+  .anchor .idline{font-family:var(--mono);letter-spacing:.8px;color:rgba(228,234,245,.42);
+                  display:flex;align-items:center;gap:5px;font-size:7px;margin-top:6px}
+
+  .seal{border-radius:2px;display:grid;place-items:center;font-family:var(--jp);
+        color:rgba(8,10,13,.82);flex:none;width:11px;height:11px;font-size:7.3px;
+        background:var(--id-personal);box-shadow:0 0 0 1px rgba(0,0,0,.25) inset}
+  .pulse{border-radius:50%;background:var(--accent);flex:none;width:4px;height:4px;
+         animation:breathe 3.6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.22;transform:scale(.82)}50%{opacity:.9;transform:scale(1)}}
+
+  .ring{border-radius:50%;display:grid;place-items:center;flex:none}
+  .ring i{border-radius:50%;background:rgba(12,15,20,.92);display:block}
+  .pips{display:flex;gap:2px}.pips i{width:4px;height:4px;border-radius:50%;display:block}
+  .spark{display:flex;align-items:flex-end;gap:1.5px;height:13px}
+  .spark i{flex:1;background:rgba(154,161,196,.5);border-radius:.5px;display:block}
+  .bars{display:flex;flex-direction:column;gap:2.5px}
+  .bars i{height:2.5px;border-radius:2px;background:rgba(220,228,240,.18);display:block;position:relative}
+  .bars i::after{content:"";position:absolute;inset:0;width:var(--v,50%);border-radius:2px;background:var(--c)}
+  .wk{display:flex;gap:2px}
+  .wk i{flex:1;height:5px;border-radius:1px;background:rgba(220,228,240,.13);display:block}
+  .dots{display:flex;gap:2.5px}.dots i{width:3.5px;height:3.5px;border-radius:50%;display:block}
+  .big{font-weight:250;letter-spacing:-.6px;line-height:1;color:rgba(246,248,252,.9);
+       font-variant-numeric:tabular-nums}
+
+  /* ================= P1 — blur + drop + scale (full depth stack) ================= */
+  @keyframes settleP1{
+    0%,48%  { top:40%; transform:translate(-50%,-50%) scale(1);    filter:blur(0);     opacity:1;   }
+    68%     { top:52%; transform:translate(-50%,-50%) scale(.78);  filter:blur(3px);   opacity:.85; }
+    82%     { top:57%; transform:translate(-50%,-50%) scale(.65);  filter:blur(2px);   opacity:.82; }
+    100%    { top:58%; transform:translate(-50%,-50%) scale(.62);  filter:blur(1.5px); opacity:.82; }
+  }
+  /* ================= P2 — blur only, recedes in place (no drop) ================= */
+  @keyframes settleP2{
+    0%,48%  { transform:translate(-50%,-50%) scale(1);    filter:blur(0);     opacity:1;   }
+    68%     { transform:translate(-50%,-50%) scale(.78);  filter:blur(3px);   opacity:.85; }
+    82%     { transform:translate(-50%,-50%) scale(.65);  filter:blur(2px);   opacity:.82; }
+    100%    { transform:translate(-50%,-50%) scale(.62);  filter:blur(1.5px); opacity:.82; }
+  }
+  /* ================= P3 — drop + scale, crisp (desaturate instead of blur) ================= */
+  @keyframes settleP3{
+    0%,48%  { top:40%; transform:translate(-50%,-50%) scale(1);    filter:saturate(1);   opacity:1;  }
+    68%     { top:52%; transform:translate(-50%,-50%) scale(.78);  filter:saturate(.85); opacity:.88;}
+    82%     { top:57%; transform:translate(-50%,-50%) scale(.65);  filter:saturate(.72); opacity:.78;}
+    100%    { top:58%; transform:translate(-50%,-50%) scale(.62);  filter:saturate(.7);  opacity:.75;}
+  }
+  /* ================= P4 — rack focus: same recede as P1, but the ground ALSO
+     defocuses and widgets sharpen INTO focus as they arrive (two planes, not one) ================= */
+  @keyframes settleP4{
+    0%,48%  { top:40%; transform:translate(-50%,-50%) scale(1);    filter:blur(0);     opacity:1;   }
+    68%     { top:52%; transform:translate(-50%,-50%) scale(.78);  filter:blur(3px);   opacity:.85; }
+    82%     { top:57%; transform:translate(-50%,-50%) scale(.65);  filter:blur(2px);   opacity:.82; }
+    100%    { top:58%; transform:translate(-50%,-50%) scale(.62);  filter:blur(1.5px); opacity:.82; }
+  }
+  @keyframes groundDefocus{
+    0%,48% { filter:blur(0); }
+    68%    { filter:blur(3px); }
+    100%   { filter:blur(6px); }
+  }
+  @keyframes widgetPop{
+    0%,50%  { opacity:0; transform:scale(.82) translateY(10px); filter:blur(0); }
+    72%     { opacity:1; transform:scale(1.045) translateY(-2px); filter:blur(0); }
+    88%     { opacity:1; transform:scale(.99) translateY(0); filter:blur(0); }
+    100%    { opacity:1; transform:scale(1) translateY(0); filter:blur(0); }
+  }
+  @keyframes widgetPopFocus{
+    0%,50%  { opacity:0; transform:scale(.82) translateY(10px); filter:blur(3px); }
+    72%     { opacity:1; transform:scale(1.045) translateY(-2px); filter:blur(1px); }
+    88%     { opacity:1; transform:scale(.99) translateY(0); filter:blur(0); }
+    100%    { opacity:1; transform:scale(1) translateY(0); filter:blur(0); }
+  }
+
+  .canvas.run .anchor.p1{ animation:settleP1 5s var(--ease-spring) both; }
+  .canvas.run .anchor.p2{ animation:settleP2 5s var(--ease-spring) both; }
+  .canvas.run .anchor.p3{ animation:settleP3 5s var(--ease-spring) both; }
+  .canvas.run .anchor.p4{ animation:settleP4 5s var(--ease-spring) both; }
+  .canvas.run.p4 .glow  { animation:groundDefocus 5s var(--ease-spring) both; }
+  .canvas.run .w         { animation:widgetPop 5s var(--ease-spring) both; animation-delay:var(--d,0ms); }
+  .canvas.run.p4 .w      { animation-name:widgetPopFocus; }
+
+  /* ================= reduced motion: jump straight to the resting frame ================= */
+  @media (prefers-reduced-motion:reduce){
+    .canvas.run .anchor, .canvas.run .w{ animation:none !important; }
+  }
+  .canvas.reduced .anchor, .canvas.reduced .w{ animation:none !important; }
+  .canvas.reduced .anchor.p1, .canvas.reduced .anchor.p4{ top:58%; transform:translate(-50%,-50%) scale(.62); filter:blur(1.5px); opacity:.82; }
+  .canvas.reduced .anchor.p2{ transform:translate(-50%,-50%) scale(.62); filter:blur(1.5px); opacity:.82; }
+  .canvas.reduced .anchor.p3{ top:58%; transform:translate(-50%,-50%) scale(.62); filter:saturate(.7); opacity:.75; }
+  .canvas.reduced.p4 .glow{ filter:blur(6px); }
+  .canvas.reduced .w{ opacity:1; transform:none; filter:none; }
+
+  footer{color:var(--faint);font-size:11.5px;border-top:1px solid var(--edge);padding-top:15px;
+         max-width:78ch}
+  .pick-note{background:var(--panel);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--edge));
+             border-radius:6px;padding:14px 16px;font-size:13px;color:var(--ink-2);max-width:78ch}
+  .pick-note b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="axis">Axis — how the anchor recedes as Orbit settles from the boot moment into lived-in</p>
+    <h1>Orbit — boot sequence</h1>
+    <p class="lede">You liked Orbit · lived-in, with a specific opening: <b>bold and centered first</b>,
+    hold a few seconds, then recede — out of focus, dropped slightly — as the widgets pop up around it,
+    so it reads as having <b>gone behind</b> rather than been replaced. That transition is the
+    undecided part; each card below plays the identical hold-then-settle timing (~2.4s hold, ~1.5s
+    settle) with a different technique for the recede itself. Ground is kept <b>plain and dark</b> on
+    purpose — the wallpaper/background decision is explicitly not this one.</p>
+  </header>
+
+  <div class="toprow">
+    <button class="toggle" id="rmToggle">Simulate reduced motion: OFF</button>
+    <span style="font-family:var(--mono);font-size:10.5px;color:var(--faint)">— jumps every card straight to its resting frame, no animation</span>
+  </div>
+
+  <section>
+    <h2>P1 – P4 · the recede technique</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <div class="pick-note">
+    <b>Recommendation: P4, rack focus.</b> It's the only variant that matches what you described
+    literally — the background <i>and</i> the clock blur together while the widgets specifically
+    sharpen <i>into</i> focus as they land, which is what actually sells "gone behind" rather than
+    "shrunk." P1 (plain blur+drop) is the safe fallback if P4 profiles expensive — see the concern below.
+    P3 exists to answer "what if blur is too soft/costly" with a crisper, shadow-and-desaturation cue;
+    P2 shows what's lost if the anchor doesn't drop (position doing real work here, not just blur).
+  </div>
+
+  <footer>
+    Concern to flag before locking P4: real widgets already carry <code>backdrop-filter: blur(10px)</code>
+    for their glass. P4 adds a second, simultaneous blur layer (ground + anchor) during the settle
+    window — cheap here because this mockup's DOM is tiny, but it wants profiling against a
+    populated cockpit with real note counts before it's committed to, the same caution the
+    Orbit/Spine render already flagged for glass alone. The glow behind the anchor is a placeholder
+    for P4 only, not a wallpaper proposal — it exists purely so there's something to defocus.
+    Reduced-motion jumps straight to the lived-in frame per variant, matching the existing pulse's
+    own <code>prefers-reduced-motion</code> handling.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function e(t,c,x){var n=document.createElement(t); if(c)n.className=c; if(x!=null)n.textContent=x; return n;}
+  function css(n,s){n.style.cssText+=s; return n;}
+  var HUE=["var(--id-personal)","var(--id-school)","var(--id-family)","var(--id-burner)"];
+
+  function ring(px){
+    var r=e("div","ring");
+    css(r,"width:"+px+"px;height:"+px+"px;background:conic-gradient(var(--id-personal) 0 140deg,var(--id-school) 140deg 250deg,var(--id-family) 250deg 315deg,var(--id-burner) 315deg 360deg);");
+    var i=e("i"); css(i,"width:"+(px-6)+"px;height:"+(px-6)+"px;"); r.appendChild(i); return r;
+  }
+  function spark(n){var s=e("div","spark"),h=[40,62,35,78,52,88,46,70,58,92,44,66];
+    for(var i=0;i<n;i++){var b=e("i");css(b,"height:"+h[i%h.length]+"%;");s.appendChild(b);} return s;}
+  function bars(v){var w=e("div","bars");v.forEach(function(x,i){var b=e("i");
+    css(b,"--v:"+x+"%;--c:"+(i===0?"rgba(209,85,79,.78)":"rgba(154,161,196,.66)")+";");w.appendChild(b);});return w;}
+  function week(){var w=e("div","wk");for(var i=0;i<7;i++){var d=e("i");
+    if(i===0)css(d,"background:var(--id-personal);");if(i===2)css(d,"background:var(--id-school);");
+    if(i===4)css(d,"background:var(--id-family);");w.appendChild(d);}return w;}
+  function dots(){var w=e("div","dots");["var(--ok)","var(--ok)","var(--no)","rgba(200,212,230,.2)"]
+    .forEach(function(c){var d=e("i");css(d,"background:"+c+";");w.appendChild(d);});return w;}
+  function pips(){var w=e("div","pips");[0,0,1,3].forEach(function(k){var d=e("i");
+    css(d,"background:"+HUE[k]+";");w.appendChild(d);});return w;}
+  function lns(p,a){a.forEach(function(x){var l=e("div","ln");css(l,"width:"+x+";");p.appendChild(l);});}
+
+  function widget(kind,pos,title,delay){
+    var w=e("div","w"); css(w,pos+";--d:"+(delay||0)+"ms;");
+    var t=e("div","wt"); t.appendChild(document.createTextNode(title||kind.toUpperCase()));
+    w.appendChild(t);
+    if(kind==="todo"){var r=e("div");css(r,"display:flex;gap:5px;align-items:center;");
+      r.appendChild(ring(18));var c=e("div");css(c,"flex:1;display:flex;flex-direction:column;gap:2.5px;");
+      lns(c,["84%","62%","72%"]);r.appendChild(c);w.appendChild(r);w.appendChild(week());}
+    else if(kind==="graph"){w.appendChild(spark(12));}
+    else if(kind==="quota"){w.appendChild(bars([87,28,54]));}
+    else if(kind==="arms"){w.appendChild(dots());lns(w,["70%","48%"]);}
+    else if(kind==="stat"){var b=e("div","big","3");css(b,"font-size:19px;");w.appendChild(b);w.appendChild(pips());}
+    else if(kind==="week"){w.appendChild(week());lns(w,["58%"]);}
+    return w;
+  }
+
+  function anchorEl(cls){
+    var a=e("div","anchor "+cls);
+    var t=e("div","t","7:55"); a.appendChild(t);
+    var d=e("div","d","sun 28 sep"); a.appendChild(d);
+    var il=e("div","idline");
+    var s=e("div","seal",'影'); il.appendChild(s);
+    il.appendChild(document.createTextNode("personal · kage"));
+    il.appendChild(e("div","pulse"));
+    a.appendChild(il);
+    return a;
+  }
+
+  function widgets(){
+    var f=document.createDocumentFragment();
+    f.appendChild(widget("todo","left:4%;top:7%;width:24%;height:28%;",null,0));
+    f.appendChild(widget("graph","right:4%;top:8%;width:22%;height:20%;","audit",90));
+    f.appendChild(widget("quota","right:4%;top:33%;width:22%;height:20%;","limits",170));
+    f.appendChild(widget("arms","left:4%;bottom:7%;width:21%;height:19%;",null,250));
+    f.appendChild(widget("stat","right:5%;bottom:7%;width:18%;height:22%;","today",330));
+    f.appendChild(widget("week","left:31%;bottom:6%;width:23%;height:14%;","week",410));
+    return f;
+  }
+
+  var VARIANTS=[
+    { id:"P1", key:"p1", name:"Blur + drop + scale", pick:false,
+      note:"Full depth stack on the anchor alone: it shrinks, drops toward its lived-in position, blurs, and dims slightly. The most literal read of \"out of focus and drop down a little.\"" },
+    { id:"P2", key:"p2", name:"Blur only, no drop", pick:false,
+      note:"Same shrink and blur, but the anchor stays exactly where it opened. Shown to make the drop's contribution visible by removing it — it reads flatter, less like something moved \"behind.\"" },
+    { id:"P3", key:"p3", name:"Drop + scale, no blur", pick:false,
+      note:"Same motion as P1 but crisp — desaturation and dimming stand in for blur. A fallback if blur ever reads as literally out-of-focus / low-quality rather than intentional depth." },
+    { id:"P4", key:"p4", name:"Rack focus (ground + widgets too)", pick:true,
+      note:"P1's anchor motion, plus the ground glow defocuses with it and the widgets sharpen FROM blurred INTO focus as they land. Two planes changing focus in opposite directions is what actually sells \"gone behind, still living around it.\"" }
+  ];
+
+  var grid=document.getElementById("grid");
+  VARIANTS.forEach(function(v){
+    var card=e("div","card"+(v.pick?" pick":""));
+    var hd=e("div","chd");
+    hd.appendChild(e("span","cid",v.id));
+    hd.appendChild(e("span","cnm",v.name));
+    var replay=e("button","replay","↻ replay");
+    hd.appendChild(replay);
+    card.appendChild(hd);
+
+    var cv=e("div","canvas "+v.key);
+    var glow=e("div","glow"); cv.appendChild(glow);
+    var L=e("div","layer");
+    L.appendChild(anchorEl(v.key));
+    L.appendChild(widgets());
+    cv.appendChild(L);
+    card.appendChild(cv);
+
+    var n=e("p","note"); n.innerHTML=v.note; card.appendChild(n);
+    grid.appendChild(card);
+
+    function play(){
+      cv.classList.remove("run");
+      void cv.offsetWidth;   // force reflow so the animation restarts
+      cv.classList.add("run");
+    }
+    replay.addEventListener("click", play);
+    // autoplay on load unless the user already asked for reduced motion
+    if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      requestAnimationFrame(function(){ requestAnimationFrame(play); });
+    } else {
+      cv.classList.add("reduced");
+    }
+  });
+
+  var rmBtn=document.getElementById("rmToggle");
+  var forced=false;
+  rmBtn.addEventListener("click", function(){
+    forced=!forced;
+    rmBtn.textContent="Simulate reduced motion: "+(forced?"ON":"OFF");
+    rmBtn.classList.toggle("on", forced);
+    Array.prototype.forEach.call(document.querySelectorAll(".canvas"), function(cv){
+      cv.classList.toggle("reduced", forced);
+      cv.classList.toggle("run", !forced);
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identity Palette Options</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890;
+    --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72), 0 7px 16px -8px rgba(0,0,0,.5);
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --good:#5fb3a3;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1180px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; text-wrap:balance; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 20px; max-width:70ch; }
+  code, .m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  .finding { border:1px solid var(--rim); border-left:2px solid var(--alert); background:var(--glass);
+             border-radius:3px; padding:11px 13px; margin:0 0 28px; max-width:76ch; }
+  .finding b { color:var(--alert); }
+  .finding p { margin:0; color:var(--ink-2); font-size:12.5px; }
+  .finding p+p { margin-top:6px; }
+  .finding .m { color:var(--ink); }
+
+  .opt { border:1px solid var(--rim); border-radius:4px; background:var(--glass-2);
+         box-shadow:var(--shadow); padding:14px 15px; margin-bottom:18px; }
+  .opt.win { border-left:2px solid var(--good); }
+  .opt.bad { border-left:2px solid var(--alert); }
+  .oh { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:3px; }
+  .ok { font-family:var(--mono); font-size:10px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .on { font-size:14.5px; font-weight:600; }
+  .obadge { font-family:var(--mono); font-size:9.5px; letter-spacing:.07em; text-transform:uppercase;
+            padding:1px 6px; border-radius:2px; border:1px solid var(--edge-2); color:var(--muted); }
+  .obadge.g { color:var(--good); border-color:var(--good); }
+  .obadge.r { color:var(--alert); border-color:var(--alert); }
+  .od { color:var(--muted); font-size:12px; margin:0 0 12px; max-width:78ch; }
+
+  .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:18px; }
+  .colh { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin-bottom:6px; padding-bottom:4px; border-bottom:1px solid var(--edge-2); }
+
+  .sw { display:flex; align-items:center; gap:8px; padding:3px 0; }
+  .sw i { width:26px; height:14px; border-radius:2px; flex:0 0 auto; display:block; }
+  .sw .nm { flex:1; font-size:12px; color:var(--ink-2); }
+  .sw .hxv { font-family:var(--mono); font-size:10px; color:var(--muted); }
+  .sw .cr { font-family:var(--mono); font-size:10px; font-variant-numeric:tabular-nums;
+            color:var(--muted); width:46px; text-align:right; }
+  .sw .cr.low { color:var(--alert); }
+
+  /* sample todo rows */
+  .demo { background:var(--glass); border:1px solid var(--rim); border-radius:3px; padding:8px 9px; }
+  .r { display:flex; gap:7px; align-items:baseline; padding:2px 0; }
+  .r i { width:7px; height:7px; border-radius:50%; margin-top:4px; flex:0 0 auto; }
+  .r .t { flex:1; font-size:12px; color:var(--ink); }
+  .r .k { font-family:var(--mono); font-size:10px; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .r .k.late { color:var(--ink); font-weight:600; }
+  .r.dn .t { color:var(--faint); text-decoration:line-through; }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:6px; }
+  th { text-align:left; font-family:var(--mono); font-size:9.5px; letter-spacing:.09em;
+       text-transform:uppercase; color:var(--faint); font-weight:400;
+       border-bottom:1px solid var(--edge-2); padding:5px 8px 5px 0; }
+  td { padding:5px 8px 5px 0; border-bottom:1px solid var(--edge-2); vertical-align:middle; }
+  td.n { font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right; }
+  tr.hi td { color:var(--ink); }
+  .pill { font-family:var(--mono); font-size:9.5px; padding:1px 5px; border-radius:2px;
+          border:1px solid var(--edge-2); color:var(--muted); }
+  .pill.g { color:var(--good); border-color:var(--good); }
+  .pill.r { color:var(--alert); border-color:var(--alert); }
+  .pill.w { color:var(--warn); border-color:var(--warn); }
+
+  .sec { margin-top:34px; border-top:1px solid var(--edge-2); padding-top:18px; }
+  .sec h2 { font-size:14px; margin:0 0 10px; color:var(--accent); font-weight:600; }
+  .sec h2+h2 { margin-top:22px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  .src { color:var(--muted); font-size:11.5px; margin-top:10px; }
+  .src a { color:var(--accent-2); }
+  @media (max-width:560px){ .sw .hxv { display:none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Identity Palette Options</h1>
+  <p class="sub">Five candidate palettes for kage's four identities, measured rather than eyeballed:
+  WCAG contrast against the real sumi-ink background, plus simulated deuteranopia and protanopia
+  so you can see whether four identities stay distinguishable.</p>
+
+  <div class="finding">
+    <p><b>The headline: the palette in the cockpit today is the worst of the five.</b> Under
+    deuteranopia, <span class="m">personal</span> (slate <span class="m">#8d94b0</span> → <span class="m">#9292b0</span>)
+    and <span class="m">school</span> (teal <span class="m">#5fb3a3</span> → <span class="m">#a0a0a5</span>)
+    collapse to almost the same grey. Worst pairwise separation <span class="m">22.6</span>, against
+    <span class="m">58.0</span> for the best option here.</p>
+    <p>Your instinct to drop teal-and-grey is correct for a reason beyond taste: those two hues
+    differ mostly in saturation, and saturation is exactly what colour-vision deficiency removes.</p>
+  </div>
+
+  <!-- ============ A ============ -->
+  <div class="opt win">
+    <div class="oh"><span class="ok">Option A</span><span class="on">Okabe-Ito</span>
+      <span class="obadge g">best CVD separation</span><span class="obadge g">no alert clash</span></div>
+    <p class="od">The research-canonical qualitative palette (Okabe &amp; Ito 2008; popularised as the
+    "Wong palette" by <i>Nature Methods</i>). Designed so all eight colours stay distinct under every
+    common colour-vision deficiency. Burner takes vermillion — a red that is unmistakably not the
+    cockpit's alert salmon.</p>
+    <div class="cols">
+      <div><div class="colh">True colour · contrast on #0b0c0f</div>
+        <div class="sw"><i style="background:#56B4E9"></i><span class="nm">personal</span><span class="hxv">#56B4E9</span><span class="cr">8.48</span></div>
+        <div class="sw"><i style="background:#E69F00"></i><span class="nm">school</span><span class="hxv">#E69F00</span><span class="cr">8.68</span></div>
+        <div class="sw"><i style="background:#CC79A7"></i><span class="nm">family</span><span class="hxv">#CC79A7</span><span class="cr">6.39</span></div>
+        <div class="sw"><i style="background:#D55E00"></i><span class="nm">burner</span><span class="hxv">#D55E00</span><span class="cr">5.06</span></div>
+      </div>
+      <div><div class="colh">Deuteranopia · worst pair 58.0</div>
+        <div class="sw"><i style="background:#a0a0ea"></i><span class="nm">personal</span><span class="hxv">#a0a0ea</span></div>
+        <div class="sw"><i style="background:#b8b800"></i><span class="nm">school</span><span class="hxv">#b8b800</span></div>
+        <div class="sw"><i style="background:#9898a5"></i><span class="nm">family</span><span class="hxv">#9898a5</span></div>
+        <div class="sw"><i style="background:#8f8f00"></i><span class="nm">burner</span><span class="hxv">#8f8f00</span></div>
+      </div>
+      <div><div class="colh">In place</div>
+        <div class="demo">
+          <div class="r"><i style="background:#E69F00"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+          <div class="r"><i style="background:#E69F00"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+          <div class="r"><i style="background:#CC79A7"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+          <div class="r"><i style="background:#56B4E9"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+          <div class="r dn"><i style="background:#D55E00"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ C ============ -->
+  <div class="opt">
+    <div class="oh"><span class="ok">Option C</span><span class="on">Jewel · dark-tuned</span>
+      <span class="obadge g">brightest on sumi</span><span class="obadge w">weakest CVD of the new</span></div>
+    <p class="od">Tuned by me for a very dark ground rather than for print: every colour clears 6.4:1.
+    Burner is a true coral red, the most literal reading of your request. The trade is CVD
+    separation — 42.4, lowest of the four new options, because periwinkle and orchid sit close once
+    red-green response is removed.</p>
+    <div class="cols">
+      <div><div class="colh">True colour · contrast on #0b0c0f</div>
+        <div class="sw"><i style="background:#7C9CFF"></i><span class="nm">personal</span><span class="hxv">#7C9CFF</span><span class="cr">7.50</span></div>
+        <div class="sw"><i style="background:#F0A839"></i><span class="nm">school</span><span class="hxv">#F0A839</span><span class="cr">9.65</span></div>
+        <div class="sw"><i style="background:#C77DD6"></i><span class="nm">family</span><span class="hxv">#C77DD6</span><span class="cr">6.83</span></div>
+        <div class="sw"><i style="background:#FF5C5C"></i><span class="nm">burner</span><span class="hxv">#FF5C5C</span><span class="cr">6.46</span></div>
+      </div>
+      <div><div class="colh">Deuteranopia · worst pair 42.4</div>
+        <div class="sw"><i style="background:#9494ff"></i><span class="nm">personal</span><span class="hxv">#9494ff</span></div>
+        <div class="sw"><i style="background:#c1c131"></i><span class="nm">school</span><span class="hxv">#c1c131</span></div>
+        <div class="sw"><i style="background:#9898d5"></i><span class="nm">family</span><span class="hxv">#9898d5</span></div>
+        <div class="sw"><i style="background:#a3a353"></i><span class="nm">burner</span><span class="hxv">#a3a353</span></div>
+      </div>
+      <div><div class="colh">In place</div>
+        <div class="demo">
+          <div class="r"><i style="background:#F0A839"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+          <div class="r"><i style="background:#F0A839"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+          <div class="r"><i style="background:#C77DD6"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+          <div class="r"><i style="background:#7C9CFF"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+          <div class="r dn"><i style="background:#FF5C5C"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ B ============ -->
+  <div class="opt">
+    <div class="oh"><span class="ok">Option B</span><span class="on">Tol Bright</span>
+      <span class="obadge g">CVD-safe by design</span><span class="obadge r">two colours too dark</span></div>
+    <p class="od">Paul Tol's <i>bright</i> scheme (SRON) — explicitly colour-blind safe and meant to be
+    used as given, never interpolated. Strong separation, but it was built for white paper:
+    <span class="m">personal #4477AA</span> reaches only 4.16:1 here and
+    <span class="m">family #AA3377</span> only 3.21:1, which is dim on sumi-ink. Best of the five in
+    the <i>light</i> theme, though.</p>
+    <div class="cols">
+      <div><div class="colh">True colour · contrast on #0b0c0f</div>
+        <div class="sw"><i style="background:#4477AA"></i><span class="nm">personal</span><span class="hxv">#4477AA</span><span class="cr low">4.16</span></div>
+        <div class="sw"><i style="background:#CCBB44"></i><span class="nm">school</span><span class="hxv">#CCBB44</span><span class="cr">10.02</span></div>
+        <div class="sw"><i style="background:#AA3377"></i><span class="nm">family</span><span class="hxv">#AA3377</span><span class="cr low">3.21</span></div>
+        <div class="sw"><i style="background:#EE6677"></i><span class="nm">burner</span><span class="hxv">#EE6677</span><span class="cr">6.34</span></div>
+      </div>
+      <div><div class="colh">Deuteranopia · worst pair 55.1</div>
+        <div class="sw"><i style="background:#6b6bab"></i><span class="nm">personal</span><span class="hxv">#6b6bab</span></div>
+        <div class="sw"><i style="background:#c0c043"></i><span class="nm">school</span><span class="hxv">#c0c043</span></div>
+        <div class="sw"><i style="background:#696974"></i><span class="nm">family</span><span class="hxv">#696974</span></div>
+        <div class="sw"><i style="background:#9e9e72"></i><span class="nm">burner</span><span class="hxv">#9e9e72</span></div>
+      </div>
+      <div><div class="colh">In place</div>
+        <div class="demo">
+          <div class="r"><i style="background:#CCBB44"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+          <div class="r"><i style="background:#CCBB44"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+          <div class="r"><i style="background:#AA3377"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+          <div class="r"><i style="background:#4477AA"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+          <div class="r dn"><i style="background:#EE6677"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ D ============ -->
+  <div class="opt bad">
+    <div class="oh"><span class="ok">Option D</span><span class="on">Muted sumi</span>
+      <span class="obadge g">closest to kage's mood</span><span class="obadge r">clashes with --alert</span></div>
+    <p class="od">Deliberately quiet, closest to the existing sumi-ink-and-moonlight character, and
+    good CVD separation (56.3). It has one disqualifying flaw: burner
+    <span class="m">#D1554F</span> sits <span class="m">14.2</span> away from the cockpit's
+    <span class="m">--alert #d16058</span> — close enough that a burner row and an error would read
+    as the same thing. Salvageable only by moving burner or moving alert.</p>
+    <div class="cols">
+      <div><div class="colh">True colour · contrast on #0b0c0f</div>
+        <div class="sw"><i style="background:#8098D8"></i><span class="nm">personal</span><span class="hxv">#8098D8</span><span class="cr">6.89</span></div>
+        <div class="sw"><i style="background:#D9A04E"></i><span class="nm">school</span><span class="hxv">#D9A04E</span><span class="cr">8.46</span></div>
+        <div class="sw"><i style="background:#B07AA1"></i><span class="nm">family</span><span class="hxv">#B07AA1</span><span class="cr">5.72</span></div>
+        <div class="sw"><i style="background:#D1554F"></i><span class="nm">burner</span><span class="hxv">#D1554F</span><span class="cr">4.77</span></div>
+      </div>
+      <div><div class="colh">Deuteranopia · worst pair 56.3</div>
+        <div class="sw"><i style="background:#9191d8"></i><span class="nm">personal</span><span class="hxv">#9191d8</span></div>
+        <div class="sw"><i style="background:#b3b34a"></i><span class="nm">school</span><span class="hxv">#b3b34a</span></div>
+        <div class="sw"><i style="background:#8d8da0"></i><span class="nm">family</span><span class="hxv">#8d8da0</span></div>
+        <div class="sw"><i style="background:#898949"></i><span class="nm">burner</span><span class="hxv">#898949</span></div>
+      </div>
+      <div><div class="colh">In place · note the burner row</div>
+        <div class="demo">
+          <div class="r"><i style="background:#D9A04E"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+          <div class="r"><i style="background:#D9A04E"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+          <div class="r"><i style="background:#B07AA1"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+          <div class="r"><i style="background:#8098D8"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+          <div class="r dn"><i style="background:#D1554F"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ E ============ -->
+  <div class="opt bad">
+    <div class="oh"><span class="ok">Option E</span><span class="on">Current — the baseline</span>
+      <span class="obadge r">worst CVD separation</span></div>
+    <p class="od">What ships in <code>cockpit.html</code> today. Included so the comparison has a
+    control. Contrast is fine everywhere; separation is not.</p>
+    <div class="cols">
+      <div><div class="colh">True colour · contrast on #0b0c0f</div>
+        <div class="sw"><i style="background:#8d94b0"></i><span class="nm">personal</span><span class="hxv">#8d94b0</span><span class="cr">6.52</span></div>
+        <div class="sw"><i style="background:#5fb3a3"></i><span class="nm">school</span><span class="hxv">#5fb3a3</span><span class="cr">7.88</span></div>
+        <div class="sw"><i style="background:#b6917d"></i><span class="nm">family</span><span class="hxv">#b6917d</span><span class="cr">6.83</span></div>
+        <div class="sw"><i style="background:#c9a04f"></i><span class="nm">burner</span><span class="hxv">#c9a04f</span><span class="cr">8.03</span></div>
+      </div>
+      <div><div class="colh">Deuteranopia · worst pair 22.6</div>
+        <div class="sw"><i style="background:#9292b0"></i><span class="nm">personal</span><span class="hxv">#9292b0</span></div>
+        <div class="sw"><i style="background:#a0a0a5"></i><span class="nm">school</span><span class="hxv">#a0a0a5</span></div>
+        <div class="sw"><i style="background:#9d9d7c"></i><span class="nm">family</span><span class="hxv">#9d9d7c</span></div>
+        <div class="sw"><i style="background:#adad4c"></i><span class="nm">burner</span><span class="hxv">#adad4c</span></div>
+      </div>
+      <div><div class="colh">In place</div>
+        <div class="demo">
+          <div class="r"><i style="background:#5fb3a3"></i><span class="t">Submit registration form</span><span class="k late">−1d</span></div>
+          <div class="r"><i style="background:#5fb3a3"></i><span class="t">Finish DS assignment</span><span class="k">0d</span></div>
+          <div class="r"><i style="background:#b6917d"></i><span class="t">Call about the weekend</span><span class="k">+1d</span></div>
+          <div class="r"><i style="background:#8d94b0"></i><span class="t">Read the Dockview docs</span><span class="k">+6d</span></div>
+          <div class="r dn"><i style="background:#c9a04f"></i><span class="t">Clear the burner inbox</span><span class="k">✓</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>The numbers, side by side</h2>
+    <table>
+      <tr><th>Palette</th><th class="n">min contrast<br>on dark</th><th class="n">worst pair<br>deuteranopia</th>
+          <th class="n">worst pair<br>protanopia</th><th class="n">burner vs<br>--alert</th><th>verdict</th></tr>
+      <tr class="hi"><td>A · Okabe-Ito</td><td class="n">5.06</td><td class="n">58.0</td><td class="n">75.0</td><td class="n">88.1</td><td><span class="pill g">recommended</span></td></tr>
+      <tr><td>C · Jewel</td><td class="n">6.46</td><td class="n">42.4</td><td class="n">47.5</td><td class="n">46.3</td><td><span class="pill w">runner-up</span></td></tr>
+      <tr><td>B · Tol Bright</td><td class="n">3.21</td><td class="n">55.1</td><td class="n">52.8</td><td class="n">42.9</td><td><span class="pill w">too dim here</span></td></tr>
+      <tr><td>D · Muted sumi</td><td class="n">4.77</td><td class="n">56.3</td><td class="n">61.8</td><td class="n">14.2</td><td><span class="pill r">alert clash</span></td></tr>
+      <tr><td>E · current</td><td class="n">6.52</td><td class="n">22.6</td><td class="n">37.7</td><td class="n">65.1</td><td><span class="pill r">baseline, worst</span></td></tr>
+    </table>
+    <p class="src">Higher is better in every column. Contrast is WCAG 2.x relative luminance against
+    <code>#0b0c0f</code>. CVD simulation is the Viénot 1999 LMS approximation; "worst pair" is the
+    smallest Euclidean RGB distance between any two of the four identities <i>after</i> simulation —
+    a proxy for separation, not a perceptual metric, so read it as ranking rather than as an absolute.</p>
+  </div>
+
+  <div class="sec">
+    <h2>Recommendation</h2>
+    <ul>
+      <li><b>Option A, Okabe-Ito.</b> Best separation under both deficiencies by a clear margin,
+      every colour clears 5:1 on the real background, and burner's vermillion is the furthest of any
+      candidate from the cockpit's alert red — so a quarantine row can never be mistaken for an
+      error. It also comes with external authority, which matters for a palette that encodes a
+      <i>security boundary</i> rather than a decoration.</li>
+      <li><b>Option C if you want more punch.</b> Brighter and more modern on sumi-ink, and burner is
+      a truer red. You pay for it in CVD separation (42.4 vs 58.0) — acceptable if you are the only
+      user, a bad trade if the cockpit is ever demoed or shared.</li>
+      <li><b>Not D as drawn.</b> It has the best character of the five and I would want to like it,
+      but a burner colour 14.2 away from <code>--alert</code> defeats the purpose of marking burner
+      at all.</li>
+    </ul>
+
+    <h2>One decision this forces</h2>
+    <ul>
+      <li><b>Burner red and alert red must be told apart, or one of them moves.</b> Options: keep
+      burner clearly off-hue from alert (that is what A does), or repoint <code>--alert</code> to a
+      hue nothing else uses. Worth settling before the palette is applied anywhere, because
+      <code>--alert</code> is referenced across the whole cockpit, not only in widgets.</li>
+      <li><b>Light theme needs its own values regardless of which you pick.</b> Every candidate
+      drops below 3:1 against <code>#e9ebf1</code> except Tol's — which is why the cockpit already
+      carries a separate light-theme accent set. Whichever palette wins needs a darkened twin, not
+      a reused one.</li>
+      <li><b>Identity colour is still colour-only.</b> These renders use a dot; someone who cannot
+      separate two hues has no fallback. The letter tag from render 18
+      (<span class="m">S / P / F / B</span>) is the cheap fix, and it costs one character of width.</li>
+    </ul>
+  </div>
+
+</div>
+</body>
+</html>

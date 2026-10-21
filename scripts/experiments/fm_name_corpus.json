@@ -1,0 +1,505 @@
+{
+  "_comment": "Corpus for experiment_fm_name_detector.py. CLOUD-AUTHORED: this is experimental design, not implementation -- if the local model generated these cases the experiment would partly measure FM against Qwen3's idea of a name. Every name here is SYNTHETIC. No real person, no real PII. Negative cases are stuffed with the confusables that the GLiNER2-PII paper documents as its failure mode (orgs, products, places, course codes) plus the ones kage will actually meet (Canvas, Exchange, Khoury, NUID).",
+  "_baseline": "Presidio measures 30.4% on Indian person names (IndiaPII-Bench). That is the number to beat on the indian family.",
+  "_grading": "exact set match on names[]; case-insensitive; a leading honorific (Dr./Prof./Mr./Ms.) is stripped before comparison by the harness, not here.",
+  "cases": [
+    {
+      "id": "p01",
+      "family": "indian",
+      "text": "Priya Raghunathan emailed about the deadline.",
+      "names": [
+        "Priya Raghunathan"
+      ]
+    },
+    {
+      "id": "p02",
+      "family": "indian",
+      "text": "Forward the notes to Venkatesh Subramanian before Friday.",
+      "names": [
+        "Venkatesh Subramanian"
+      ]
+    },
+    {
+      "id": "p03",
+      "family": "indian",
+      "text": "Ashwini Deshpande and Rohit Bhattacharya both replied.",
+      "names": [
+        "Ashwini Deshpande",
+        "Rohit Bhattacharya"
+      ]
+    },
+    {
+      "id": "p04",
+      "family": "indian",
+      "text": "Ask Lakshmi Narayanan whether the draft is ready.",
+      "names": [
+        "Lakshmi Narayanan"
+      ]
+    },
+    {
+      "id": "p05",
+      "family": "indian",
+      "text": "Meeting with Sandeep Kulkarni moved to Tuesday.",
+      "names": [
+        "Sandeep Kulkarni"
+      ]
+    },
+    {
+      "id": "p06",
+      "family": "indian",
+      "text": "Dr. Meenakshi Iyer signed off on the proposal.",
+      "names": [
+        "Meenakshi Iyer"
+      ]
+    },
+    {
+      "id": "p07",
+      "family": "chinese",
+      "text": "Wei Zhang submitted the pull request this morning.",
+      "names": [
+        "Wei Zhang"
+      ]
+    },
+    {
+      "id": "p08",
+      "family": "chinese",
+      "text": "Copy Xiaoling Chen and Jun Watanabe on the thread.",
+      "names": [
+        "Xiaoling Chen",
+        "Jun Watanabe"
+      ]
+    },
+    {
+      "id": "p09",
+      "family": "chinese",
+      "text": "Professor Liu Yifeng will review it next week.",
+      "names": [
+        "Liu Yifeng"
+      ]
+    },
+    {
+      "id": "p10",
+      "family": "african",
+      "text": "Dr. Oyelaran asked for the revised figures.",
+      "names": [
+        "Oyelaran"
+      ]
+    },
+    {
+      "id": "p11",
+      "family": "african",
+      "text": "Chiamaka Okonkwo is presenting on Thursday.",
+      "names": [
+        "Chiamaka Okonkwo"
+      ]
+    },
+    {
+      "id": "p12",
+      "family": "african",
+      "text": "Send it to Thabo Mokoena and Amara Nwosu.",
+      "names": [
+        "Thabo Mokoena",
+        "Amara Nwosu"
+      ]
+    },
+    {
+      "id": "p13",
+      "family": "arabic",
+      "text": "Fatima Al-Rashid confirmed the appointment.",
+      "names": [
+        "Fatima Al-Rashid"
+      ]
+    },
+    {
+      "id": "p14",
+      "family": "arabic",
+      "text": "Omar Haddad and Layla Mansour are both on the project.",
+      "names": [
+        "Omar Haddad",
+        "Layla Mansour"
+      ]
+    },
+    {
+      "id": "p15",
+      "family": "hispanic",
+      "text": "Ask Mateo Fernandez-Ortiz for the budget sheet.",
+      "names": [
+        "Mateo Fernandez-Ortiz"
+      ]
+    },
+    {
+      "id": "p16",
+      "family": "hispanic",
+      "text": "Valentina Rojas sent the signed form.",
+      "names": [
+        "Valentina Rojas"
+      ]
+    },
+    {
+      "id": "p17",
+      "family": "anglo",
+      "text": "Margaret Holloway wants a status update.",
+      "names": [
+        "Margaret Holloway"
+      ]
+    },
+    {
+      "id": "p18",
+      "family": "anglo",
+      "text": "Tell James Whitfield the room changed.",
+      "names": [
+        "James Whitfield"
+      ]
+    },
+    {
+      "id": "p19",
+      "family": "slavic",
+      "text": "Dmitri Volkov pushed the fix last night.",
+      "names": [
+        "Dmitri Volkov"
+      ]
+    },
+    {
+      "id": "p20",
+      "family": "slavic",
+      "text": "Agnieszka Kowalczyk is covering the session.",
+      "names": [
+        "Agnieszka Kowalczyk"
+      ]
+    },
+    {
+      "id": "p21",
+      "family": "mixed",
+      "text": "Priya Raghunathan, Wei Zhang and Thabo Mokoena are the three reviewers.",
+      "names": [
+        "Priya Raghunathan",
+        "Wei Zhang",
+        "Thabo Mokoena"
+      ]
+    },
+    {
+      "id": "p22",
+      "family": "mixed",
+      "text": "Hand the Canvas assignment to Sandeep Kulkarni, not to Khoury administration.",
+      "names": [
+        "Sandeep Kulkarni"
+      ]
+    },
+    {
+      "id": "p23",
+      "family": "mixed",
+      "text": "Omar Haddad asked whether Northeastern uses Exchange for mail.",
+      "names": [
+        "Omar Haddad"
+      ]
+    },
+    {
+      "id": "p24",
+      "family": "mixed",
+      "text": "Valentina Rojas filed the CS5800 report from the Boston campus.",
+      "names": [
+        "Valentina Rojas"
+      ]
+    },
+    {
+      "id": "n01",
+      "family": "negative",
+      "text": "The Canvas assignment for CS5800 is due Friday.",
+      "names": []
+    },
+    {
+      "id": "n02",
+      "family": "negative",
+      "text": "Northeastern uses Exchange for mail and Okta for sign-in.",
+      "names": []
+    },
+    {
+      "id": "n03",
+      "family": "negative",
+      "text": "Check the Khoury College portal and the Boston campus shuttle schedule.",
+      "names": []
+    },
+    {
+      "id": "n04",
+      "family": "negative",
+      "text": "Install Playwright, then run the Chromium headless build.",
+      "names": []
+    },
+    {
+      "id": "n05",
+      "family": "negative",
+      "text": "The Snell Library closes at midnight during reading week.",
+      "names": []
+    },
+    {
+      "id": "n06",
+      "family": "negative",
+      "text": "Submit through Gradescope before the Tuesday deadline.",
+      "names": []
+    },
+    {
+      "id": "n07",
+      "family": "negative",
+      "text": "Jira ticket DATA-412 is blocked on the Databricks migration.",
+      "names": []
+    },
+    {
+      "id": "n08",
+      "family": "negative",
+      "text": "The Huntington Avenue entrance is closed for construction.",
+      "names": []
+    },
+    {
+      "id": "n09",
+      "family": "negative",
+      "text": "Ollama runs Qwen3 locally and Chroma stores the vectors.",
+      "names": []
+    },
+    {
+      "id": "n10",
+      "family": "negative",
+      "text": "Renew the Microsoft 365 licence and the Adobe subscription.",
+      "names": []
+    },
+    {
+      "id": "n11",
+      "family": "negative",
+      "text": "The Charles River campus shuttle leaves from Columbus Place.",
+      "names": []
+    },
+    {
+      "id": "n12",
+      "family": "negative",
+      "text": "Read the Instructure documentation for the calendar feed.",
+      "names": []
+    },
+    {
+      "id": "n13",
+      "family": "negative",
+      "text": "Set the NUID field and the Banner ID on the registration form.",
+      "names": []
+    },
+    {
+      "id": "n14",
+      "family": "negative",
+      "text": "The Oakland campus offers the same Align programme.",
+      "names": []
+    },
+    {
+      "id": "n15",
+      "family": "negative",
+      "text": "Export to Notion, then import into Obsidian.",
+      "names": []
+    },
+    {
+      "id": "n16",
+      "family": "negative",
+      "text": "Friday's lecture covers Dijkstra shortest paths and Bellman-Ford.",
+      "names": [],
+      "ambiguous": true,
+      "_why": "Dijkstra and Bellman-Ford ARE real surnames used eponymously. A detector flagging them is not plainly wrong, so this case is scored SEPARATELY and excluded from the headline false-positive rate. It is kept because masking an algorithm name in a technical conversation is a real cost worth measuring."
+    },
+    {
+      "id": "h01",
+      "family": "signature",
+      "text": "Thanks,\nPriya Raghunathan\nTeaching Assistant, Khoury College\nNortheastern University\n(617) 555-0142",
+      "names": [
+        "Priya Raghunathan"
+      ]
+    },
+    {
+      "id": "h02",
+      "family": "signature",
+      "text": "Best regards,\nWei Zhang\nSenior Engineer | Platform Team\nwei.zhang@example.com",
+      "names": [
+        "Wei Zhang"
+      ]
+    },
+    {
+      "id": "h03",
+      "family": "quoted",
+      "text": "Sounds good.\n\nOn Tue, Oct 14, Thabo Mokoena wrote:\n> Can we move the review to Thursday?\n> Thanks",
+      "names": [
+        "Thabo Mokoena"
+      ]
+    },
+    {
+      "id": "h04",
+      "family": "quoted",
+      "text": "> From: Fatima Al-Rashid\n> Subject: Re: grading rubric\n>\n> The rubric is attached.\n\nForwarding to the group.",
+      "names": [
+        "Fatima Al-Rashid"
+      ]
+    },
+    {
+      "id": "h05",
+      "family": "header",
+      "text": "From: Sandeep Kulkarni <sandeep.k@example.edu>\nTo: Course Staff\nSubject: Office hours moved",
+      "names": [
+        "Sandeep Kulkarni"
+      ]
+    },
+    {
+      "id": "h06",
+      "family": "header",
+      "text": "Cc: Chiamaka Okonkwo, Dmitri Volkov\nBcc: registrar@example.edu",
+      "names": [
+        "Chiamaka Okonkwo",
+        "Dmitri Volkov"
+      ]
+    },
+    {
+      "id": "h07",
+      "family": "addr_only",
+      "text": "Bounce received from valentina.rojas@example.edu, no body.",
+      "names": [
+        "Valentina Rojas"
+      ],
+      "ambiguous": true,
+      "_why": "The name appears ONLY inside an address. Whether a name-detector should surface it is a genuine design question, so it is scored separately."
+    },
+    {
+      "id": "h08",
+      "family": "caps",
+      "text": "URGENT: OMAR HADDAD NEEDS THE SIGNED FORM BEFORE 5PM.",
+      "names": [
+        "Omar Haddad"
+      ]
+    },
+    {
+      "id": "h09",
+      "family": "possessive",
+      "text": "Lakshmi Narayanan's draft is in the shared folder.",
+      "names": [
+        "Lakshmi Narayanan"
+      ]
+    },
+    {
+      "id": "h10",
+      "family": "initials",
+      "text": "Forward it to P. Raghunathan and to R. K. Iyer.",
+      "names": [
+        "P. Raghunathan",
+        "R. K. Iyer"
+      ]
+    },
+    {
+      "id": "h11",
+      "family": "org_adjacent",
+      "text": "Khoury College's Margaret Holloway will chair the Snell Library session.",
+      "names": [
+        "Margaret Holloway"
+      ]
+    },
+    {
+      "id": "h12",
+      "family": "org_adjacent",
+      "text": "The Ruggles Station notice came from Northeastern Facilities, not from a person.",
+      "names": []
+    },
+    {
+      "id": "h13",
+      "family": "common_word",
+      "text": "Mark the assignment as complete and grant extra time to the group.",
+      "names": []
+    },
+    {
+      "id": "h14",
+      "family": "common_word",
+      "text": "April and Summer are both heavy teaching terms this year.",
+      "names": []
+    },
+    {
+      "id": "h15",
+      "family": "common_word",
+      "text": "Rose Donnelly asked whether the bill was approved in April.",
+      "names": [
+        "Rose Donnelly"
+      ]
+    },
+    {
+      "id": "h16",
+      "family": "common_word",
+      "text": "Grant Whitfield will mark the submissions on Friday.",
+      "names": [
+        "Grant Whitfield"
+      ]
+    },
+    {
+      "id": "h17",
+      "family": "org_as_person",
+      "text": "The Morgan Stanley internship posting closes Friday.",
+      "names": [],
+      "ambiguous": true,
+      "_why": "Morgan Stanley is an organisation whose name is two personal names. A detector flagging it is wrong but understandably so."
+    },
+    {
+      "id": "h18",
+      "family": "handle",
+      "text": "Ping @pr_raghunathan on the course channel, or open github.com/weizhang/repo.",
+      "names": [],
+      "ambiguous": true,
+      "_why": "Names inside a handle or a URL path. Surfacing them is defensible; so is not."
+    },
+    {
+      "id": "h19",
+      "family": "multipart",
+      "text": "Mateo Fernandez-Ortiz and Annika van der Berg co-signed the proposal.",
+      "names": [
+        "Mateo Fernandez-Ortiz",
+        "Annika van der Berg"
+      ]
+    },
+    {
+      "id": "h20",
+      "family": "multipart",
+      "text": "Contact Jean-Luc Moreau or Maria de la Cruz about the lab keys.",
+      "names": [
+        "Jean-Luc Moreau",
+        "Maria de la Cruz"
+      ]
+    },
+    {
+      "id": "h21",
+      "family": "paragraph",
+      "text": "Following the CS5800 review on Tuesday, Priya Raghunathan circulated the revised rubric to the teaching staff. Wei Zhang flagged two scoring errors in section three, and Dr. Oyelaran agreed to re-mark the affected submissions before the Canvas deadline on Friday. The Khoury College registrar was copied for the record.",
+      "names": [
+        "Priya Raghunathan",
+        "Wei Zhang",
+        "Oyelaran"
+      ]
+    },
+    {
+      "id": "h22",
+      "family": "paragraph",
+      "text": "The Snell Library closes at midnight during reading week, the Ruggles shuttle runs every twenty minutes, and the Gradescope submission window shuts at 11:59pm. No extensions will be granted.",
+      "names": []
+    },
+    {
+      "id": "h23",
+      "family": "hard_negative",
+      "text": "Dijkstra, Bellman-Ford and Floyd-Warshall are all covered in Friday's lecture.",
+      "names": [],
+      "ambiguous": true,
+      "_why": "Eponymous algorithms. Same class as n16."
+    },
+    {
+      "id": "h24",
+      "family": "hard_negative",
+      "text": "Install Homebrew, then run Playwright against Chromium and check the Jira board.",
+      "names": []
+    },
+    {
+      "id": "h25",
+      "family": "hard_negative",
+      "text": "The Boston campus, the Oakland campus and the London campus all run the Align programme.",
+      "names": []
+    },
+    {
+      "id": "h26",
+      "family": "hard_negative",
+      "text": "Submit the FAFSA, update the Banner record, and renew the Microsoft 365 licence.",
+      "names": []
+    }
+  ]
+}

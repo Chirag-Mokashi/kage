@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zones And Day Load</title>
+<style>
+  :root {
+    --bg:#0b0c0f; --ink:#d0d2dc; --ink-2:#8a8e9d; --muted:#616576; --faint:#474b5e;
+    --edge-2:#24262f; --accent:#9aa1c4; --accent-2:#626890; --alert:#d16058; --warn:#d1a04f;
+    --glass:rgba(13,15,21,.66); --glass-2:rgba(17,19,26,.72);
+    --rim:rgba(255,255,255,.08); --rim-top:rgba(255,255,255,.09);
+    --shadow:0 24px 52px -16px rgba(0,0,0,.72),0 7px 16px -8px rgba(0,0,0,.5);
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --good:#5fb3a3;
+    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;
+    --id-burner:#d1554f;   --id-none:#828890;
+  }
+  :root[data-theme="light"] {
+    --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+    --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+    --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+    --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+    --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+    --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c; --id-burner:#a83f3a; --id-none:#5f646d;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#e9ebf1; --ink:#191b24; --ink-2:#4c5060; --muted:#6a6f80; --faint:#9fa3b3; --edge-2:#dfe1ea;
+      --accent:#535a80; --accent-2:#454b6c; --alert:#c0503b; --warn:#a9781f;
+      --glass:rgba(255,255,255,.58); --glass-2:rgba(255,255,255,.72);
+      --rim:rgba(255,255,255,.8); --rim-top:rgba(255,255,255,.95);
+      --shadow:0 10px 30px rgba(30,40,70,.12); --good:#3f8579;
+      --id-personal:#31598f; --id-school:#4f8f7c; --id-family:#8a6d5c; --id-burner:#a83f3a; --id-none:#5f646d;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-block:28px; padding-left:16px; padding-right:16px;
+         background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.55; }
+  .wrap { max-width:1260px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 5px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 6px; max-width:74ch; }
+  .try { color:var(--good); font-size:12.5px; margin:0 0 20px; }
+  code,.m { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  code { color:var(--accent); font-size:11.5px; }
+
+  h2 { font-size:15px; margin:34px 0 4px; color:var(--accent); font-weight:600; }
+  h2:first-of-type { margin-top:0; }
+  .h2d { color:var(--muted); font-size:12px; margin:0 0 16px; max-width:82ch; }
+
+  .budget { border:1px solid var(--rim); border-left:2px solid var(--good); background:var(--glass);
+            border-radius:3px; padding:11px 13px; margin:0 0 20px; max-width:84ch; }
+  .budget b { color:var(--good); }
+  .budget p { margin:0; color:var(--ink-2); font-size:12.5px; }
+  .budget p+p { margin-top:6px; }
+  .budget .m { color:var(--ink); }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,300px)); gap:24px; justify-content:start; }
+  .cell { display:flex; flex-direction:column; gap:8px; width:300px; }
+  .cap .vk { font-family:var(--mono); font-size:9.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .cap .vn { font-size:13px; font-weight:600; display:block; }
+  .cap .vd { font-size:11.5px; color:var(--muted); line-height:1.45; display:block; }
+
+  .rail { padding:12px; border:1px dashed var(--edge-2); border-radius:4px; }
+  .card { background:var(--glass-2); border:1px solid var(--rim); border-top-color:var(--rim-top);
+          border-radius:4px; box-shadow:var(--shadow); padding:10px 11px; }
+  .hd { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+        margin-bottom:8px; border-bottom:1px solid var(--edge-2); padding-bottom:6px; }
+  .ttl { font-family:var(--mono); font-size:10.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); }
+  .dte { font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+         letter-spacing:.05em; text-transform:uppercase; color:var(--ink-2); }
+
+  .newday { display:flex; align-items:center; gap:7px; margin-bottom:8px; padding:5px 7px;
+            border:1px solid var(--rim); border-left:2px solid var(--accent); border-radius:2px;
+            background:var(--glass); font-family:var(--mono); font-size:9.5px;
+            letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); }
+  .newday b { color:var(--accent); font-weight:600; }
+  .newday .ack { margin-left:auto; color:var(--faint); border:1px solid var(--edge-2);
+                 border-radius:2px; padding:0 5px; cursor:pointer; transition:all .12s; }
+  .newday .ack:hover { color:var(--accent); border-color:var(--accent); background:rgba(255,255,255,.04); }
+
+  .zone { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+          color:var(--faint); margin:10px 0 4px; display:flex; align-items:center; gap:6px; }
+  .zone:first-child { margin-top:0; }
+  .zone::after { content:""; flex:1; height:1px; background:var(--edge-2); }
+  .zone b { color:var(--ink-2); font-weight:400; }
+  .zone.pend b { color:var(--ink); font-weight:600; }
+
+  .r { display:flex; gap:7px; align-items:baseline; padding:3px 0; cursor:pointer;
+       border-radius:2px; transition:background .12s; }
+  .r:hover { background:rgba(255,255,255,.035); }
+  .r .bx { flex:0 0 auto; width:11px; height:11px; margin-top:3px; border-radius:2px;
+           border:1px solid var(--muted); position:relative; transition:all .12s; }
+  .r:hover .bx { border-color:var(--accent); }
+  .r .tx { flex:1 1 auto; overflow-wrap:anywhere; color:var(--ink); font-size:12.5px; }
+  .r .kd { flex:0 0 auto; font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums;
+           color:var(--muted); white-space:nowrap; }
+  .r .kd.late { color:var(--ink); font-weight:600; }
+  .r.dn .bx { background:var(--accent-2); border-color:var(--accent-2); }
+  .r.dn .bx::after { content:"✓"; position:absolute; inset:0; font-size:8px; line-height:9px;
+                     text-align:center; color:var(--bg); font-weight:700; }
+  .r.dn .tx { color:var(--faint); text-decoration:line-through; }
+  .r.soon .tx { color:var(--ink-2); }
+  .r.moved { animation:slidein .32s ease; }
+  @keyframes slidein { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:none} }
+  .bang { color:var(--ink); font-weight:700; font-family:var(--mono); font-size:11px; }
+
+  .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; margin-top:4px; box-sizing:border-box; }
+  .ip{background:var(--id-personal)} .is{background:var(--id-school)} .if{background:var(--id-family)}
+  .ib{background:var(--id-burner)}   .ig{background:var(--id-none)}
+  .ho { background:transparent !important; border:2px solid; }
+  .ho.if{border-color:var(--id-family)} .ho.ib{border-color:var(--id-burner)}
+  .foot { font-family:var(--mono); font-size:9px; letter-spacing:.05em; text-transform:uppercase;
+          color:var(--faint); margin-top:9px; padding-top:7px; border-top:1px solid var(--edge-2);
+          display:flex; justify-content:space-between; }
+
+  /* ---------- strip scaffold ---------- */
+  .strip { display:flex; gap:3px; }
+  .sc { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; }
+  .sc .sl { font-family:var(--mono); font-size:8.5px; text-transform:uppercase; color:var(--faint); }
+  .sc.today .sl { color:var(--accent); }
+  .bay { min-height:24px; display:flex; align-items:center; justify-content:center; width:100%; }
+  .empty { width:6px; height:1px; background:var(--edge-2); display:block; }
+
+  /* A1 filled dot + digit inside */
+  .a1 { display:flex; flex-wrap:wrap; gap:1.5px; justify-content:center; align-content:center; }
+  .a1 b { width:10px; height:10px; border-radius:50%; display:flex; align-items:center;
+          justify-content:center; font-family:var(--mono); font-size:6.5px; font-weight:700;
+          color:var(--bg); line-height:1; }
+  /* A2 ring + digit inside */
+  .a2 { display:flex; flex-wrap:wrap; gap:1.5px; justify-content:center; align-content:center; }
+  .a2 b { width:11px; height:11px; border-radius:50%; display:flex; align-items:center;
+          justify-content:center; font-family:var(--mono); font-size:6.5px; font-weight:700;
+          border:1.5px solid; background:transparent; line-height:1; }
+  /* A3 dot + trailing digit */
+  .a3 { display:flex; flex-wrap:wrap; gap:2px 3px; justify-content:center; align-content:center; }
+  .a3 span { display:flex; align-items:center; gap:1.5px; font-family:var(--mono);
+             font-size:8px; font-weight:600; color:var(--ink-2); }
+  .a3 span i { width:4px; height:4px; border-radius:50%; display:block; }
+  /* A4 width-proportional bars, one per identity */
+  .a4 { display:flex; flex-direction:column; gap:1.5px; width:100%; }
+  .a4 span { display:flex; align-items:center; gap:2px; }
+  .a4 span i { height:3px; border-radius:1px; display:block; }
+  .a4 span em { font-family:var(--mono); font-size:7px; font-style:normal; color:var(--faint); }
+  /* A5 stacked chips */
+  .a5 { display:flex; flex-direction:column; gap:1.5px; width:100%; }
+  .a5 b { display:flex; align-items:center; justify-content:center; height:8px; border-radius:1px;
+          font-family:var(--mono); font-size:6.5px; font-weight:700; color:var(--bg); line-height:1; }
+  /* A6 segmented bar + total */
+  .a6 { display:flex; flex-direction:column; gap:2px; width:100%; align-items:center; }
+  .a6 .segbar { display:flex; width:100%; height:5px; border-radius:1px; overflow:hidden; }
+  .a6 .segbar i { display:block; height:100%; }
+  .a6 em { font-family:var(--mono); font-size:8px; font-style:normal; color:var(--ink-2); font-weight:600; }
+
+  .sgroup { border:1px solid var(--rim); border-radius:4px; background:var(--glass-2);
+            padding:11px 12px; box-shadow:var(--shadow); }
+  .sgroup.win { border-left:2px solid var(--good); }
+  .sgroup.bad { border-left:2px solid var(--alert); }
+  .sh { display:flex; align-items:baseline; gap:7px; margin-bottom:3px; }
+  .sk2 { font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); }
+  .sn { font-size:13px; font-weight:600; }
+  .sd { color:var(--muted); font-size:11.5px; margin:0 0 9px; }
+  .loadhdr { font-family:var(--mono); font-size:8.5px; letter-spacing:.07em; text-transform:uppercase;
+             color:var(--faint); margin-bottom:6px; }
+  .verdict { font-family:var(--mono); font-size:9.5px; margin-top:10px; padding-top:7px;
+             border-top:1px solid var(--edge-2); color:var(--muted); line-height:1.5; }
+  .verdict b.g{color:var(--good)} .verdict b.r{color:var(--alert)} .verdict b.w{color:var(--warn)}
+
+  .legend { display:flex; flex-wrap:wrap; gap:13px; align-items:center; margin:0 0 20px;
+            padding:9px 12px; border:1px solid var(--rim); border-radius:3px; background:var(--glass); }
+  .lg { display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:10.5px; color:var(--ink-2); }
+  .lg i { width:9px; height:9px; border-radius:50%; display:block; }
+
+  .sec { margin-top:36px; border-top:1px solid var(--edge-2); padding-top:20px; }
+  .sec h3 { font-size:14px; margin:0 0 10px; color:var(--accent); font-weight:600; }
+  .sec h3+h3 { margin-top:22px; }
+  .sec ul { margin:0; padding-left:17px; color:var(--ink-2); font-size:13px; }
+  .sec li { margin-bottom:7px; }
+  .sec b { color:var(--ink); font-weight:600; }
+  @media (max-width:680px){ .grid{grid-template-columns:1fr} .cell,.rail{width:100%;max-width:300px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Zones And Day Load</h1>
+  <p class="sub">Two answers: a fourth zone for what carried over, with <span class="m">ack</span> folding
+  it into today — and your identity-aggregated strip idea, iterated six ways and stress-tested.</p>
+  <p class="try">Press <span class="m">ack</span> on either widget to watch pending items move into Today. Rows are clickable.</p>
+
+  <h2>1 — The fourth zone</h2>
+  <p class="h2d">"Pending from before" sits above Today, so the first thing you read is what slipped.
+  Acknowledging moves those items <i>into</i> Today rather than clearing them — nothing is silently
+  dropped, and the <code>−3d</code> count survives the move so an item's age is never lost.</p>
+
+  <div class="grid">
+    <div class="cell">
+      <span class="cap"><span class="vk">F1+</span><span class="vn">Four zones</span>
+      <span class="vd">Pending from before · Today · Coming up · Other.</span></span>
+      <div class="rail"><div class="card" data-widget>
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="newday" data-banner>New day · <b>2 pending</b><span class="ack" data-ack>ack</span></div>
+        <div data-pendzone>
+          <div class="zone pend">Pending from before <b>· 2</b></div>
+          <div class="r" data-pend><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+          <div class="r" data-pend><span class="dot ig"></span><span class="tx">Reply to the housing email</span><span class="kd late">−3d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone" data-todayzone>Today <b>· 2</b></div>
+        <div data-todaybody>
+          <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+          <div class="r"><span class="dot if"></span><span class="tx">Call about the weekend</span><span class="kd">+1d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="zone">Other <b>· 2</b></div>
+        <div class="r soon"><span class="dot ip"></span><span class="tx">Read the Dockview docs</span><span class="kd">+6d</span><span class="bx"></span></div>
+        <div class="r soon"><span class="dot ig"></span><span class="tx">Clean up scratch notes</span><span class="kd">—</span><span class="bx"></span></div>
+      </div></div>
+    </div>
+
+    <div class="cell">
+      <span class="cap"><span class="vk">F6+</span><span class="vn">Four zones, hollow read-only</span>
+      <span class="vd">Same, plus family and burner render hollow with no checkbox — they are <code>ro: true</code>.</span></span>
+      <div class="rail"><div class="card" data-widget>
+        <div class="hd"><span class="ttl">To do</span><span class="dte">Sat 27 Sep</span></div>
+        <div class="newday" data-banner>New day · <b>2 pending</b><span class="ack" data-ack>ack</span></div>
+        <div data-pendzone>
+          <div class="zone pend">Pending from before <b>· 2</b></div>
+          <div class="r" data-pend><span class="dot is"></span><span class="tx">Submit registration form</span><span class="kd late">−1d</span><span class="bx"></span></div>
+          <div class="r" data-pend><span class="dot ig"></span><span class="tx">Reply to the housing email</span><span class="kd late">−3d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone" data-todayzone>Today <b>· 1</b></div>
+        <div data-todaybody>
+          <div class="r"><span class="dot is"></span><span class="tx">Finish DS assignment</span><span class="kd">0d</span><span class="bx"></span></div>
+        </div>
+        <div class="zone">Coming up <b>· start now</b></div>
+        <div class="r"><span class="dot is"></span><span class="tx"><span class="bang">!</span> CS5610 milestone</span><span class="kd">+4d</span><span class="bx"></span></div>
+        <div class="zone">Other <b>· 3</b></div>
+        <div class="r soon"><span class="dot ip"></span><span class="tx">Read the Dockview docs</span><span class="kd">+6d</span><span class="bx"></span></div>
+        <div class="r soon"><span class="dot ho if"></span><span class="tx">Call about the weekend</span><span class="kd">+1d</span></div>
+        <div class="r soon"><span class="dot ho ib"></span><span class="tx">Clear the burner inbox</span><span class="kd">—</span></div>
+        <div class="foot"><span>hollow = read-only</span><span>no checkbox</span></div>
+      </div></div>
+    </div>
+  </div>
+
+  <h2>2 — One dot per identity, with its count</h2>
+  <div class="budget">
+    <p><b>Your idea removes the overflow problem entirely.</b> One pip per <i>item</i> is unbounded — a
+    twelve-item day needs twelve pips and there is room for five. One pip per <i>identity</i> is capped
+    at <b>five, forever</b>, because there are only five identities. The count moves inside the dot.</p>
+    <p>Measured: the cell is <span class="m">33.7px</span>.
+    <span class="m">10px</span> dots at <span class="m">1.5px</span> gaps give <b>3 across with a
+    legible digit</b>; 4 and 5 wrap to a second row. Since most days involve one or two identities, the
+    common case is comfortable and the rare case degrades gracefully instead of breaking.</p>
+  </div>
+
+  <div class="legend">
+    <span class="lg"><i class="is"></i>school</span>
+    <span class="lg"><i class="ip"></i>personal</span>
+    <span class="lg"><i class="if"></i>family</span>
+    <span class="lg"><i class="ib"></i>burner</span>
+    <span class="lg"><i class="ig"></i>unassigned</span>
+    <span class="lg" style="margin-left:auto">every strip below shows the same days: 1, 3, 2, 3, 4 then 5 identities</span>
+  </div>
+
+  <div class="grid">
+
+    <!-- A1 -->
+    <div class="cell" style="width:300px">
+      <div class="sgroup win">
+        <div class="sh"><span class="sk2">A1</span><span class="sn">Filled dot, count inside</span></div>
+        <p class="sd">10px disc per identity, digit reversed out of the colour.</p>
+        <div class="loadhdr">1 id · 1 id · 2 ids · 3 ids · 4 ids · 5 ids</div>
+        <div class="strip">
+          <span class="sc"><span class="bay"><span class="a1"><b class="is">1</b></span></span><span class="sl">Sun</span></span>
+          <span class="sc"><span class="bay"><span class="a1"><b class="ip">3</b></span></span><span class="sl">Mon</span></span>
+          <span class="sc"><span class="bay"><span class="a1"><b class="is">2</b><b class="ip">1</b></span></span><span class="sl">Tue</span></span>
+          <span class="sc today"><span class="bay"><span class="a1"><b class="is">4</b><b class="ip">2</b><b class="ig">1</b></span></span><span class="sl">Wed</span></span>
+          <span class="sc"><span class="bay"><span class="a1"><b class="is">5</b><b class="ip">3</b><b class="if">2</b><b class="ib">1</b></span></span><span class="sl">Thu</span></span>
+          <span class="sc"><span class="bay"><span class="a1"><b class="is">6</b><b class="ip">4</b><b class="if">2</b><b class="ib">1</b><b class="ig">3</b></span></span><span class="sl">Fri</span></span>
+          <span class="sc"><span class="bay"><span class="empty"></span></span><span class="sl">Sat</span></span>
+        </div>
+        <div class="verdict"><b class="g">Holds at every load.</b> 3 on a row, 4–5 wrap to two. Digit stays legible because the dot never shrinks.</div>
+      </div>
+    </div>
+
+    <!-- A2 -->
+    <div class="cell" style="width:300px">
+      <div class="sgroup">
+        <div class="sh"><span class="sk2">A2</span><span class="sn">Ring, count inside</span></div>
+        <p class="sd">Hollow instead of filled — lighter on the eye.</p>
+        <div class="loadhdr">1 id · 1 id · 2 ids · 3 ids · 4 ids · 5 ids</div>
+        <div class="strip">
+          <span class="sc"><span class="bay"><span class="a2"><b style="border-color:var(--id-school);color:var(--id-school)">1</b></span></span><span class="sl">Sun</span></span>
+          <span class="sc"><span class="bay"><span class="a2"><b style="border-color:var(--id-personal);color:var(--id-personal)">3</b></span></span><span class="sl">Mon</span></span>
+          <span class="sc"><span class="bay"><span class="a2"><b style="border-color:var(--id-school);color:var(--id-school)">2</b><b style="border-color:var(--id-personal);color:var(--id-personal)">1</b></span></span><span class="sl">Tue</span></span>
+          <span class="sc today"><span class="bay"><span class="a2"><b style="border-color:var(--id-school);color:var(--id-school)">4</b><b style="border-color:var(--id-personal);color:var(--id-personal)">2</b><b style="border-color:var(--id-none);color:var(--id-none)">1</b></span></span><span class="sl">Wed</span></span>
+          <span class="sc"><span class="bay"><span class="a2"><b style="border-color:var(--id-school);color:var(--id-school)">5</b><b style="border-color:var(--id-personal);color:var(--id-personal)">3</b><b style="border-color:var(--id-family);color:var(--id-family)">2</b><b style="border-color:var(--id-burner);color:var(--id-burner)">1</b></span></span><span class="sl">Thu</span></span>
+          <span class="sc"><span class="bay"><span class="a2"><b style="border-color:var(--id-school);color:var(--id-school)">6</b><b style="border-color:var(--id-personal);color:var(--id-personal)">4</b><b style="border-color:var(--id-family);color:var(--id-family)">2</b><b style="border-color:var(--id-burner);color:var(--id-burner)">1</b><b style="border-color:var(--id-none);color:var(--id-none)">3</b></span></span><span class="sl">Fri</span></span>
+          <span class="sc"><span class="bay"><span class="empty"></span></span><span class="sl">Sat</span></span>
+        </div>
+        <div class="verdict"><b class="w">Works, but conflicts.</b> Hollow already means <i>read-only identity</i> in F6. Reusing it here makes one shape mean two things.</div>
+      </div>
+    </div>
+
+    <!-- A3 -->
+    <div class="cell" style="width:300px">
+      <div class="sgroup">
+        <div class="sh"><span class="sk2">A3</span><span class="sn">Dot, count beside</span></div>
+        <p class="sd">Small dot with the number next to it rather than inside.</p>
+        <div class="loadhdr">1 id · 1 id · 2 ids · 3 ids · 4 ids · 5 ids</div>
+        <div class="strip">
+          <span class="sc"><span class="bay"><span class="a3"><span><i class="is"></i>1</span></span></span><span class="sl">Sun</span></span>
+          <span class="sc"><span class="bay"><span class="a3"><span><i class="ip"></i>3</span></span></span><span class="sl">Mon</span></span>
+          <span class="sc"><span class="bay"><span class="a3"><span><i class="is"></i>2</span><span><i class="ip"></i>1</span></span></span><span class="sl">Tue</span></span>
+          <span class="sc today"><span class="bay"><span class="a3"><span><i class="is"></i>4</span><span><i class="ip"></i>2</span><span><i class="ig"></i>1</span></span></span><span class="sl">Wed</span></span>
+          <span class="sc"><span class="bay"><span class="a3"><span><i class="is"></i>5</span><span><i class="ip"></i>3</span><span><i class="if"></i>2</span><span><i class="ib"></i>1</span></span></span><span class="sl">Thu</span></span>
+          <span class="sc"><span class="bay"><span class="a3"><span><i class="is"></i>6</span><span><i class="ip"></i>4</span><span><i class="if"></i>2</span><span><i class="ib"></i>1</span><span><i class="ig"></i>3</span></span></span><span class="sl">Fri</span></span>
+          <span class="sc"><span class="bay"><span class="empty"></span></span><span class="sl">Sat</span></span>
+        </div>
+        <div class="verdict"><b class="w">Most readable digits</b> — full-size numerals, not 6.5px. But only 2 fit per row, so a 3-identity day already wraps.</div>
+      </div>
+    </div>
+
+    <!-- A4 -->
+    <div class="cell" style="width:300px">
+      <div class="sgroup">
+        <div class="sh"><span class="sk2">A4</span><span class="sn">Bar per identity</span></div>
+        <p class="sd">One row per identity, bar width proportional to its count.</p>
+        <div class="loadhdr">1 id · 1 id · 2 ids · 3 ids · 4 ids · 5 ids</div>
+        <div class="strip">
+          <span class="sc"><span class="bay"><span class="a4"><span><i class="is" style="width:5px"></i><em>1</em></span></span></span><span class="sl">Sun</span></span>
+          <span class="sc"><span class="bay"><span class="a4"><span><i class="ip" style="width:14px"></i><em>3</em></span></span></span><span class="sl">Mon</span></span>
+          <span class="sc"><span class="bay"><span class="a4"><span><i class="is" style="width:10px"></i><em>2</em></span><span><i class="ip" style="width:5px"></i><em>1</em></span></span></span><span class="sl">Tue</span></span>
+          <span class="sc today"><span class="bay"><span class="a4"><span><i class="is" style="width:18px"></i><em>4</em></span><span><i class="ip" style="width:10px"></i><em>2</em></span><span><i class="ig" style="width:5px"></i><em>1</em></span></span></span><span class="sl">Wed</span></span>
+          <span class="sc"><span class="bay"><span class="a4"><span><i class="is" style="width:20px"></i><em>5</em></span><span><i class="ip" style="width:14px"></i><em>3</em></span><span><i class="if" style="width:10px"></i><em>2</em></span><span><i class="ib" style="width:5px"></i><em>1</em></span></span></span><span class="sl">Thu</span></span>
+          <span class="sc"><span class="bay"><span class="a4"><span><i class="is" style="width:22px"></i><em>6</em></span><span><i class="ip" style="width:18px"></i><em>4</em></span><span><i class="if" style="width:10px"></i><em>2</em></span><span><i class="ib" style="width:5px"></i><em>1</em></span><span><i class="ig" style="width:14px"></i><em>3</em></span></span></span><span class="sl">Fri</span></span>
+          <span class="sc"><span class="bay"><span class="empty"></span></span><span class="sl">Sat</span></span>
+        </div>
+        <div class="verdict"><b class="w">Two readouts at once</b> — width and number. But days become different heights, so the strip stops being a line.</div>
+      </div>
+    </div>
+
+    <!-- A5 -->
+    <div class="cell" style="width:300px">
+      <div class="sgroup">
+        <div class="sh"><span class="sk2">A5</span><span class="sn">Stacked chips</span></div>
+        <p class="sd">Full-width chip per identity, count centred.</p>
+        <div class="loadhdr">1 id · 1 id · 2 ids · 3 ids · 4 ids · 5 ids</div>
+        <div class="strip">
+          <span class="sc"><span class="bay"><span class="a5"><b class="is">1</b></span></span><span class="sl">Sun</span></span>
+          <span class="sc"><span class="bay"><span class="a5"><b class="ip">3</b></span></span><span class="sl">Mon</span></span>
+          <span class="sc"><span class="bay"><span class="a5"><b class="is">2</b><b class="ip">1</b></span></span><span class="sl">Tue</span></span>
+          <span class="sc today"><span class="bay"><span class="a5"><b class="is">4</b><b class="ip">2</b><b class="ig">1</b></span></span><span class="sl">Wed</span></span>
+          <span class="sc"><span class="bay"><span class="a5"><b class="is">5</b><b class="ip">3</b><b class="if">2</b><b class="ib">1</b></span></span><span class="sl">Thu</span></span>
+          <span class="sc"><span class="bay"><span class="a5"><b class="is">6</b><b class="ip">4</b><b class="if">2</b><b class="ib">1</b><b class="ig">3</b></span></span><span class="sl">Fri</span></span>
+          <span class="sc"><span class="bay"><span class="empty"></span></span><span class="sl">Sat</span></span>
+        </div>
+        <div class="verdict"><b class="g">Never wraps, always exact.</b> Reads like a tiny stacked chart. Costs the most vertical space of the six.</div>
+      </div>
+    </div>
+
+    <!-- A6 -->
+    <div class="cell" style="width:300px">
+      <div class="sgroup">
+        <div class="sh"><span class="sk2">A6</span><span class="sn">Segmented bar + total</span></div>
+        <p class="sd">One bar split by identity share, total underneath.</p>
+        <div class="loadhdr">1 id · 1 id · 2 ids · 3 ids · 4 ids · 5 ids</div>
+        <div class="strip">
+          <span class="sc"><span class="bay"><span class="a6"><span class="segbar"><i class="is" style="flex:1"></i></span><em>1</em></span></span><span class="sl">Sun</span></span>
+          <span class="sc"><span class="bay"><span class="a6"><span class="segbar"><i class="ip" style="flex:1"></i></span><em>3</em></span></span><span class="sl">Mon</span></span>
+          <span class="sc"><span class="bay"><span class="a6"><span class="segbar"><i class="is" style="flex:2"></i><i class="ip" style="flex:1"></i></span><em>3</em></span></span><span class="sl">Tue</span></span>
+          <span class="sc today"><span class="bay"><span class="a6"><span class="segbar"><i class="is" style="flex:4"></i><i class="ip" style="flex:2"></i><i class="ig" style="flex:1"></i></span><em>7</em></span></span><span class="sl">Wed</span></span>
+          <span class="sc"><span class="bay"><span class="a6"><span class="segbar"><i class="is" style="flex:5"></i><i class="ip" style="flex:3"></i><i class="if" style="flex:2"></i><i class="ib" style="flex:1"></i></span><em>11</em></span></span><span class="sl">Thu</span></span>
+          <span class="sc"><span class="bay"><span class="a6"><span class="segbar"><i class="is" style="flex:6"></i><i class="ip" style="flex:4"></i><i class="if" style="flex:2"></i><i class="ib" style="flex:1"></i><i class="ig" style="flex:3"></i></span><em>16</em></span></span><span class="sl">Fri</span></span>
+          <span class="sc"><span class="bay"><span class="empty"></span></span><span class="sl">Sat</span></span>
+        </div>
+        <div class="verdict"><b class="g">Most compact, never breaks.</b> But per-identity counts are gone — you see the mix and the total, not "4 school".</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="sec">
+    <h3>Recommendation</h3>
+    <ul>
+      <li><b>A1 — filled dot with the count inside.</b> Your idea in its most direct form, and it holds
+      at every load because the dot never shrinks: three across, four and five wrap to a second row.
+      Since the common day involves one or two identities, the strip is usually a single tidy line and
+      only grows on the rare heavy day — degradation you can predict, not a cliff.</li>
+      <li><b>A5 — stacked chips if exactness matters more than height.</b> It never wraps and every
+      count is always legible, at the cost of being the tallest. It also reads as a miniature chart,
+      which suits a strip whose job is comparison across days.</li>
+      <li><b>A6 — segmented bar if compactness wins.</b> Smallest and unbreakable, but it trades away
+      the per-identity number, which is the thing you asked for.</li>
+      <li><b>Not A2.</b> It works visually, but hollow already means <i>read-only identity</i> in F6.
+      One shape should not mean two things in the same widget — that is how a legend becomes necessary,
+      and a widget that needs a legend has failed at a glance.</li>
+    </ul>
+
+    <h3>What this idea fixed</h3>
+    <ul>
+      <li><b>It removes the unbounded axis.</b> One pip per item scales with your workload, which has no
+      ceiling. One pip per identity scales with the identity registry, which has five entries and changes
+      about once a year. That is the difference between a layout that can break and one that cannot.</li>
+      <li><b>It also makes the strip mean something sharper.</b> Per-item pips answered "how busy";
+      per-identity dots answer "<i>whose</i> day is it" — which is the question the colour was there to
+      answer in the first place.</li>
+      <li><b>Open: does the strip count done items?</b> A day showing <code>4</code> that is
+      actually four-done reads as a wall when it is clear. Either the count is items-remaining, or
+      completed days need a visibly different state.</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+  document.addEventListener('click', function (e) {
+    var ack = e.target.closest('[data-ack]');
+    if (ack) {
+      var card = ack.closest('[data-widget]');
+      var pendZone = card.querySelector('[data-pendzone]');
+      var todayBody = card.querySelector('[data-todaybody]');
+      var todayZone = card.querySelector('[data-todayzone]');
+      var banner = card.querySelector('[data-banner]');
+      pendZone.querySelectorAll('[data-pend]').forEach(function (row) {
+        row.removeAttribute('data-pend');
+        row.classList.add('moved');
+        todayBody.insertBefore(row, todayBody.firstChild);
+      });
+      todayZone.innerHTML = 'Today <b>· ' + todayBody.querySelectorAll('.r').length + '</b>';
+      pendZone.style.display = 'none';
+      banner.style.transition = 'opacity .2s';
+      banner.style.opacity = '0';
+      setTimeout(function () { banner.style.display = 'none'; }, 200);
+      return;
+    }
+    var row = e.target.closest('.r');
+    if (row && row.querySelector('.bx')) row.classList.toggle('dn');
+  });
+</script>
+</body>
+</html>

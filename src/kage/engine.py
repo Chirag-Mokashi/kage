@@ -97,13 +97,14 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
     hist = history
     if prep["masked"]:
         from kage import gate
-        q_for_answer, _req_map = gate.two_pass_gate(q_for_answer, source="chat", existing_mapping=_req_map)
+        _stage: dict = {}
+        q_for_answer, _req_map = gate.two_pass_gate(q_for_answer, source="chat", existing_mapping=_req_map, stage_status=_stage)
         _masked = []
         for _t in history:
-            _mc, _req_map = gate.two_pass_gate(_t["content"], source="chat", existing_mapping=_req_map)
+            _mc, _req_map = gate.two_pass_gate(_t["content"], source="chat", existing_mapping=_req_map, stage_status=_stage)
             _masked.append({**_t, "content": _mc})
         hist = _masked
-        context, _req_map = gate.two_pass_gate(context, source="chat", existing_mapping=_req_map)
+        context, _req_map = gate.two_pass_gate(context, source="chat", existing_mapping=_req_map, stage_status=_stage)
 
     answer = next(iter(_answer_mod._answer(q_for_answer, hist, context, destination, cfg, _answer_mod._CHAT_SYSTEM_PROMPT)))
 
@@ -130,7 +131,11 @@ def _finish_buffered(prep: dict, history: list[dict], destination: str, cfg: dic
         "warm_facts_count": prep["warm_facts_count"],
         "masked_count": len(_req_map),
         "egress_diff": egress_diff,
+        # ponytail: three gate calls share one dict, so this reports the LAST call's status.
+        # A mid-request degradation is never lost -- gate writes its own audit record per call.
+        # The `if prep["masked"]` arm is load bearing: _stage only exists inside that branch.
         "screen_context_used": prep["screen_context_used"],
+        "name_detection": _stage.get("name_detection", "not-gated") if prep["masked"] else "not-gated",
         "client_device": prep["client_device"],
     }
 
@@ -191,7 +196,9 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
             "egress_diff": [{"placeholder": k, "value": v} for k, v in prep["arm_mask_map"].items()],
             "provider": f"local:{cfg.get('ollama_model', 'qwen3:14b')}",
             "sources": prep["sources"],
+            # this is the local, unmasked branch: two_pass_gate never runs, so the stage did not run
             "screen_context_used": prep["screen_context_used"],
+            "name_detection": "not-gated",
             "client_device": prep["client_device"],
         }
         yield {"type": "provenance", "value": provenance}
@@ -208,6 +215,7 @@ async def answer_stream(question: str, history: list[dict], identity: str, proje
             "provider": result["provider"],
             "sources": result["sources"],
             "screen_context_used": result["screen_context_used"],
+            "name_detection": result["name_detection"],
             "client_device": result["client_device"],
         }
         yield {"type": "provenance", "value": provenance}

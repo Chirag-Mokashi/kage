@@ -16,7 +16,7 @@ import subprocess
 import urllib.error
 from collections.abc import Callable
 
-from kage.http import _post_json
+from kage.http import _post_json, _usable_token
 
 
 class CloudError(Exception):
@@ -146,6 +146,8 @@ class CloudClient:
         key = os.environ.get(api_key_env, "") if api_key_env else ""
         if not key and api_key_env:
             raise CloudError(f"{api_key_env} not set (provider: {provider_name})")
+        if key and _usable_token(key) is None:
+            raise CloudError(f"{api_key_env} is not a usable header value (provider: {provider_name})")
         ptype = pcfg.get("type", "openai-compat")
         dispatch_fn = _PROVIDER_REGISTRY.get(ptype)
         if dispatch_fn is None:

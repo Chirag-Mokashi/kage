@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import itertools
 import json
 import os
@@ -11,6 +12,7 @@ import shutil
 import sqlite3
 import subprocess
 import time
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -27,6 +29,7 @@ from kage import monitor as _monitor
 from kage import observe as _observe
 from kage import runtime as _runtime
 from kage import warm as _warm
+from kage.http import _usable_token
 from kage.index import _reindex_run
 from kage.privacy import _write_audit
 
@@ -58,16 +61,41 @@ def _cached(key: str, compute):
     return value
 
 
-def _claude_oauth_token() -> str | None:
-    """Read the Claude Code OAuth token from macOS keychain. Never raises.
+def _redact(text: str, secret: str | None) -> str:
+    """Removes a known secret from a message before it is audited or returned."""
+    # ponytail: this is belt-and-braces only, and it is correct ONLY because every caller validates its credential through _usable_token first, so the value arriving here is single-line and control-character free; a caller that skips that check gets far weaker protection than this function appears to offer, because a re-encoded or escaped rendering is not matched; the floor of 8 stops a one or two character value from redacting ordinary words out of the message, at the cost that a credential shorter than that is never redacted
+    if not isinstance(text, str):
+        text = str(text)
+    if not secret or not isinstance(secret, str):
+        return text
+    if len(secret) < 8:
+        return text
+    text = text.replace(secret, "<redacted>")
+    return text
 
-    ponytail: undocumented keychain item name and endpoint. Ceiling: Anthropic
-    renames item or removes endpoint → all callers return honest-seam.
-    Upgrade: watch for a public Anthropic quota API and swap the fetcher body.
-    """
+
+def _claude_slot(config_dir: str | None) -> str:
+    """Return the keychain item name for a Claude configuration directory."""
+    # ponytail: the derivation mirrors the vendor binary v2.1.280, which hashes the raw CLAUDE_CONFIG_DIR value NFC-normalised and nothing else; two spellings of one directory therefore give two different names, and a bad one fails closed as a false "not logged in" rather than reaching another account; two vendor inputs are not modelled, OAUTH_FILE_SUFFIX and CLAUDE_SECURESTORAGE_CONFIG_DIR, both inert while unset, and the upgrade path is to read them if either is ever set
+    if config_dir is None or config_dir == "":
+        return "Claude Code-credentials"
+    if not isinstance(config_dir, str):
+        return "Claude Code-credentials-invalid"
+    if "~" in config_dir:
+        return "Claude Code-credentials-invalid"
+    normalized = unicodedata.normalize("NFC", config_dir)
+    hash_obj = hashlib.sha256(normalized.encode("utf-8"))
+    hash_hex = hash_obj.hexdigest()
+    suffix = hash_hex[:8]
+    return f"Claude Code-credentials-{suffix}"
+
+
+def _claude_token_from_slot(slot: str) -> str | None:
+    """Read and parse the Claude OAuth token stored under one keychain item. Never raises."""
+    # ponytail: undocumented item name and payload shape; the fall-through chain exists because the nested claudeAiOauth form is what was actually observed and the two flat forms are guesses at what a future version might store; ceiling is that Anthropic renames the item or changes the shape, in which case every caller gets an honest seam rather than a wrong token
     try:
         raw = subprocess.check_output(
-            ["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
+            ["security", "find-generic-password", "-s", slot, "-w"],
             stderr=subprocess.DEVNULL, timeout=3,
         ).decode().strip()
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
@@ -77,14 +105,38 @@ def _claude_oauth_token() -> str | None:
     # Fall-through chain handles flat {"accessToken"} / {"access_token"} if structure changes
     try:
         parsed = json.loads(raw)
-        return (
-            parsed.get("claudeAiOauth", {}).get("accessToken")
-            or parsed.get("accessToken")
-            or parsed.get("access_token")
-            or raw
-        )
+        if not isinstance(parsed, dict):
+            return None
+        claude_oauth = parsed.get("claudeAiOauth")
+        if isinstance(claude_oauth, dict):
+            access_token = claude_oauth.get("accessToken")
+            if access_token and isinstance(access_token, str):
+                return _usable_token(access_token)
+        access_token = parsed.get("accessToken")
+        if access_token and isinstance(access_token, str):
+            return _usable_token(access_token)
+        access_token = parsed.get("access_token")
+        if access_token and isinstance(access_token, str):
+            return _usable_token(access_token)
+        return None
     except (json.JSONDecodeError, TypeError):
-        return raw
+        return _usable_token(raw)
+
+
+def _claude_oauth_token() -> str | None:
+    """Read the Claude Code OAuth token from macOS keychain. Never raises.
+
+    ponytail: undocumented keychain item name and endpoint. Ceiling: Anthropic
+    renames item or removes endpoint → all callers return honest-seam.
+    Upgrade: watch for a public Anthropic quota API and swap the fetcher body.
+    """
+    return _claude_token_from_slot("Claude Code-credentials")
+
+
+def _claude_oauth_token_for(config_dir: str | None) -> str | None:
+    """Read the Claude OAuth token for one configuration directory. Never raises."""
+    # ponytail: a separate function rather than a parameter on the one above, because seven tests replace that one with a zero-argument lambda and two of them are credential-redaction tests, so adding a parameter would break them where the real function never runs
+    return _claude_token_from_slot(_claude_slot(config_dir))
 
 
 def _is_safe_url(url: str) -> bool:
@@ -93,6 +145,120 @@ def _is_safe_url(url: str) -> bool:
     # renders these as <a href="..."> so a stray scheme is an XSS vector.
     # Upgrade: reuse urllib.parse.urlparse once we have >1 URL-validation site.
     return url.startswith(("http://", "https://")) and " " not in url
+
+
+def _seat(raw: dict) -> str:
+    """Return the account type based on the weekly kind in the limits."""
+    if not isinstance(raw, dict):
+        return "unknown"
+    for entry in raw.get("limits", []) if isinstance(raw.get("limits", []), list) else []:
+        if isinstance(entry, dict) and entry.get("kind") == "weekly_scoped":
+            return "uni"
+        if isinstance(entry, dict) and entry.get("kind") == "weekly_all":
+            return "pro"
+    return "unknown"
+
+
+def _normalize_quota(raw: dict) -> dict:
+    """Normalize the quota response into a standard structure."""
+    if not isinstance(raw, dict):
+        return {"seat": "unknown", "session": None, "weekly": None, "source": "none", "error": "response was not a mapping"}
+    session = None
+    weekly = None
+    session_origin = None
+    weekly_origin = None
+    limits = raw.get("limits", [])
+    if isinstance(limits, list):
+        for entry in limits:
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("kind") == "session":
+                percent = None
+                if "percent" in entry:
+                    try:
+                        percent = float(entry["percent"])
+                    except (ValueError, TypeError, OverflowError):
+                        pass
+                resets_at = entry.get("resets_at")
+                if percent is not None and session is None:
+                    session = {"percent": percent, "resets_at": resets_at, "kind": "session"}
+                    session_origin = "limits"
+            elif isinstance(entry.get("kind"), str) and (entry.get("kind") or "").startswith("weekly"):
+                percent = None
+                if "percent" in entry:
+                    try:
+                        percent = float(entry["percent"])
+                    except (ValueError, TypeError, OverflowError):
+                        pass
+                resets_at = entry.get("resets_at")
+                kind = entry.get("kind")
+                if percent is not None and weekly is None:
+                    weekly = {"percent": percent, "resets_at": resets_at, "kind": kind}
+                    weekly_origin = "limits"
+    five_hour = raw.get("five_hour")
+    seven_day = raw.get("seven_day")
+    if isinstance(five_hour, dict) and session is None:
+        percent = None
+        if "utilization" in five_hour:
+            try:
+                percent = float(five_hour["utilization"])
+            except (ValueError, TypeError, OverflowError):
+                pass
+        resets_at = five_hour.get("resets_at")
+        if percent is not None:
+            session = {"percent": percent, "resets_at": resets_at, "kind": None}
+            session_origin = "flat"
+    if isinstance(seven_day, dict) and weekly is None:
+        percent = None
+        if "utilization" in seven_day:
+            try:
+                percent = float(seven_day["utilization"])
+            except (ValueError, TypeError, OverflowError):
+                pass
+        resets_at = seven_day.get("resets_at")
+        if percent is not None:
+            weekly = {"percent": percent, "resets_at": resets_at, "kind": None}
+            weekly_origin = "flat"
+    seat = _seat(raw)
+    origins = []
+    if session_origin is not None:
+        origins.append(session_origin)
+    if weekly_origin is not None:
+        origins.append(weekly_origin)
+    if not origins:
+        source = "none"
+    elif all(origin == "limits" for origin in origins):
+        source = "limits"
+    elif all(origin == "flat" for origin in origins):
+        source = "flat"
+    else:
+        source = "mixed"
+    if not weekly:
+        return {"seat": seat, "session": session, "weekly": weekly, "source": source, "error": "no weekly limit in either shape"}
+    return {"seat": seat, "session": session, "weekly": weekly, "source": source, "error": None}
+
+
+def _same_seat(a: dict, b: dict) -> bool:
+    """Check if two quota responses likely come from the same account."""
+    # ponytail: two results which both fail to identify themselves can still only be told apart by their numbers; a pair where only one side identifies itself is now answered no, which shows a harmless duplicate row rather than hiding an account; the way to remove both limitations is to compare a stable account identifier taken from the stored credential instead of comparing numbers from the response.
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        return False
+    if not (a.get("session") and a.get("weekly") and b.get("session") and b.get("weekly")):
+        return False
+    if not (isinstance(a["session"], dict) and isinstance(a["weekly"], dict) and isinstance(b["session"], dict) and isinstance(b["weekly"], dict)):
+        return False
+    if a.get("seat") and b.get("seat"):
+        if a["seat"] != b["seat"]:
+            return False
+    elif a.get("seat") or b.get("seat"):
+        return False
+    session_reset_times = [a["session"].get("resets_at"), a["weekly"].get("resets_at"), b["session"].get("resets_at"), b["weekly"].get("resets_at")]
+    if not any(session_reset_times):
+        return False
+    return (a["session"].get("percent") == b["session"].get("percent") and
+            a["session"].get("resets_at") == b["session"].get("resets_at") and
+            a["weekly"].get("percent") == b["weekly"].get("percent") and
+            a["weekly"].get("resets_at") == b["weekly"].get("resets_at"))
 
 
 def get_claude_quota() -> dict:
@@ -128,8 +294,8 @@ def get_claude_quota() -> dict:
             _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": f"network: {exc.reason!s}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
             return {"available": False, "reason": f"network: {exc.reason!s}"}
         except Exception as exc:
-            _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": str(exc), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
-            return {"available": False, "reason": str(exc)}
+            _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": _redact(str(exc), token), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": _redact(str(exc), token)}
     return _cached("claude", _fetch)
 
 
@@ -161,6 +327,8 @@ def _gemini_oauth_token() -> tuple[str | None, str | None]:
     token = creds.get("access_token")
     if not token:
         return None, "~/.gemini/oauth_creds.json missing access_token field (schema drift?)"
+    if not _usable_token(token):
+        return None, "~/.gemini/oauth_creds.json access_token is not a usable header value"
     return token, None
 
 
@@ -191,8 +359,8 @@ def get_gemini_quota() -> dict:
             _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": f"network: {exc.reason!s}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
             return {"available": False, "reason": f"network: {exc.reason!s}"}
         except Exception as exc:
-            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": str(exc), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
-            return {"available": False, "reason": str(exc)}
+            _write_audit({"type": "quota_check", "provider": "gemini", "outcome": "error", "reason": _redact(str(exc), token), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return {"available": False, "reason": _redact(str(exc), token)}
     return _cached("gemini", _fetch)
 
 
@@ -253,6 +421,8 @@ def get_openrouter_usage(cfg: dict) -> dict:
     api_key = os.environ.get(env_var)
     if not api_key:
         return {"available": False, "reason": f"{env_var} not set"}
+    if not _usable_token(api_key):
+        return {"available": False, "reason": f"{env_var} is not a usable header value"}
     try:
         resp = _http._get("https://openrouter.ai/api/v1/auth/key", headers={"Authorization": f"Bearer {api_key}"})
         data = json.loads(resp).get("data", {})
@@ -285,7 +455,7 @@ def get_openrouter_usage(cfg: dict) -> dict:
             result["pct_used"] = round(100 * used / result["limit"])
         return result
     except Exception as exc:
-        return {"available": False, "reason": str(exc)}
+        return {"available": False, "reason": _redact(str(exc), api_key)}
 
 
 def get_claude_usage_summary() -> dict:
@@ -924,11 +1094,20 @@ def _read_morning_brief(identity: str) -> dict | None:
     todos = []
     non_todos = []
     for line in content.splitlines():
-        match = re.match(r"^\s*[-*] \[( |x|X)\] (.+)$", line)
+        match = re.match(r"^\s*[-*] \[( |x|X)\] (?:(\d{4}-\d{2}-\d{2})\s+(?=\S))?(.+)$", line)
         if match:
-            text = match.group(2).strip()
-            done = match.group(1) in ("x", "X")
-            todos.append({"text": text, "done": done, "source": "brief"})
+            mark = match.group(1)
+            date_str = match.group(2)
+            text = match.group(3).strip()
+            done = mark in ("x", "X")
+            date = None
+            if date_str:
+                try:
+                    _dt.date.fromisoformat(date_str)
+                    date = date_str
+                except ValueError:
+                    text = f"{date_str} {text}".strip()
+            todos.append({"text": text, "done": done, "date": date, "source": "brief"})
         else:
             non_todos.append(line)
     brief = "\n".join(non_todos).strip()

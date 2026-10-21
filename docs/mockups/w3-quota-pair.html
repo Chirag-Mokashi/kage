@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quota Pair And Active Seat</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#0c0f14; --panel:#16191f; --panel2:#111419; --rule:#262a33;
+  --text:#c8cdd8; --dim:#767d8b; --faint:#4a505c;
+  --trk:#20242c; --trk2:#191d24; --tick:#3a414d;
+  --mint:#97cdbb; --mintd:#3f8579; --blue:#4c79bc; --blued:#31598f;
+  --ok:#8fbf9f; --bad:#e8766a; --warn:#c9a04f;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--ground);color:var(--text);font:400 14px/1.6 Inter,system-ui,sans-serif;
+  padding-block:34px;padding-left:18px;padding-right:18px}
+.page{max-width:1280px;margin:0 auto}
+h1{font:600 25px/1.2 Inter,sans-serif;margin:0 0 4px;letter-spacing:-.3px;text-wrap:balance}
+.sub{color:var(--dim);font-size:12.5px;margin:0 0 2px}
+.axis{margin:16px 0 26px;padding:13px 15px;border-left:2px solid var(--mintd);background:var(--panel2);font-size:13px}
+.axis b{color:var(--mint);font-weight:500}
+h2{font:600 13px/1.3 Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim);
+  margin:40px 0 4px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
+h2 em{font-style:normal;color:var(--faint);letter-spacing:0;text-transform:none;font-weight:400;font-size:12px}
+p.lede{font-size:13px;color:var(--dim);margin:10px 0 20px;max-width:78ch}
+p.lede b{color:var(--text);font-weight:500}
+code,.m{font-family:var(--mono);font-size:.92em} .m{color:var(--mint)}
+.pass{color:var(--ok)} .fail{color:var(--bad)} .warnc{color:var(--warn)}
+
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.slot{display:flex;flex-direction:column;gap:8px}
+.slot>h4{font:600 10.5px/1 Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--mint);margin:0}
+.slot>h4 i{font-style:normal;color:var(--faint);font-weight:400;letter-spacing:.4px;text-transform:none;font-size:11px;margin-left:7px}
+.mh{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.4px}
+.mh b{color:var(--text);font-weight:400}
+
+/* ---- the widget ---- */
+.w{width:232px;background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:9px;
+  display:flex;flex-direction:column;gap:7px;flex:0 0 auto}
+.whd{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);
+  font-size:8.5px;letter-spacing:1.2px;color:var(--faint);padding-bottom:6px;border-bottom:1px solid var(--rule)}
+.whd .t{color:var(--dim)}
+.seat{display:flex;flex-direction:column;gap:3px;position:relative}
+.seat+.seat{padding-top:7px;border-top:1px solid var(--trk)}
+.cap{display:flex;justify-content:space-between;align-items:baseline;gap:6px;line-height:1.25}
+.nm{font-family:var(--mono);font-size:10.5px;color:var(--text);letter-spacing:.3px;white-space:nowrap}
+.nm i{font-style:normal;color:var(--faint);font-size:8.5px;margin-left:5px;letter-spacing:.7px}
+.worst{font-family:var(--mono);font-size:17px;font-weight:500;line-height:1;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.worst i{font-style:normal;font-size:7.5px;letter-spacing:1.1px;color:var(--faint);margin-left:3px;vertical-align:2px}
+.gr{display:flex;align-items:center;gap:6px;height:12px}
+.gtrk{position:relative;width:140px;height:7px;background:var(--trk);border-radius:2px;overflow:hidden;flex:0 0 140px}
+.gtrk i.f{position:absolute;left:0;top:0;bottom:0;border-radius:2px 0 0 2px}
+.gtrk i.hd{position:absolute;top:0;bottom:0;width:2px;border-radius:1px}
+.gn{font-family:var(--mono);font-size:8.5px;font-variant-numeric:tabular-nums;color:var(--text);
+  width:26px;text-align:right;flex:0 0 26px}
+.gt{font-family:var(--mono);font-size:8.5px;color:var(--faint);letter-spacing:.3px;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.gt u{text-decoration:none;color:var(--dim)}
+.bcw{width:140px;height:4px;background:repeating-linear-gradient(90deg,var(--tick) 0 .6px,transparent .6px 7px)}
+.pair{display:flex;gap:12px;justify-content:center}
+.cell{display:flex;flex-direction:column;gap:3px;align-items:center;width:100px}
+.ccd{font-family:var(--mono);font-size:8px;letter-spacing:.2px;color:var(--faint);
+  font-variant-numeric:tabular-nums;width:100%;display:flex;justify-content:space-between}
+.ccd u{text-decoration:none;color:var(--dim)}
+
+/* active-seat treatments */
+.mk-caret .nm.act::before{content:"\25B8";color:var(--mint);margin-right:4px}
+.mk-caret .nm:not(.act)::before{content:"\25B8";color:transparent;margin-right:4px}
+.mk-rail .seat.act::before{content:"";position:absolute;left:-9px;top:0;bottom:0;width:2px;background:var(--mint);border-radius:0 2px 2px 0}
+.mk-rail .cell.act{box-shadow:inset 2px 0 0 var(--mint);padding-left:4px}
+.mk-badge .nm.act::after{content:"ACTIVE";font-family:var(--mono);font-size:7px;letter-spacing:.9px;
+  color:#06130f;background:var(--mint);border-radius:2px;padding:1px 4px;margin-left:6px;vertical-align:1px}
+.mk-tint .seat.act{background:rgba(151,205,187,.055);border-radius:4px;
+  box-shadow:0 0 0 7px rgba(151,205,187,.055)}
+.mk-tint .cell.act{background:rgba(151,205,187,.07);border-radius:4px}
+.mk-weight .nm.act{color:var(--mint);font-weight:600}
+.mk-weight .nm:not(.act){color:var(--dim)}
+.mk-dim .seat:not(.act),.mk-dim .cell:not(.act){opacity:.46}
+.whd .who{display:none}
+.mk-hdr .whd .who{display:inline;color:var(--mint)}
+.mk-hdr .whd .who::before{content:"\25CF";margin-right:4px;font-size:7px;vertical-align:1px}
+
+/* ---- controls ---- */
+.ctl{background:var(--panel);border:1px solid var(--rule);padding:13px 15px;margin:0 0 18px;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:13px 20px;align-items:center}
+.sl{display:flex;flex-direction:column;gap:5px}
+.sl label{font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--dim);display:flex;justify-content:space-between}
+.sl label b{color:var(--text);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#ff4529;height:16px}
+.btns{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+button{font-family:var(--mono);font-size:10.5px;letter-spacing:.8px;background:var(--trk);color:var(--text);
+  border:1px solid var(--rule);border-radius:4px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:#6b7585} button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button.on{background:var(--mintd);border-color:var(--mint);color:#06130f}
+.read{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.5px}
+.read b{color:var(--text)}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:18px}
+.card{background:var(--panel2);border:1px solid var(--rule);padding:14px 15px;display:flex;flex-direction:column;gap:11px}
+.card.pick{border-color:var(--mintd)} .card.out{border-color:#4a2b28}
+.chd{display:flex;align-items:baseline;gap:8px}
+.chd .cid{font-family:var(--mono);font-size:13px;color:var(--mint)}
+.chd .cnm{font-size:13.5px;color:var(--text)}
+.chd .ctg{margin-left:auto;font-family:var(--mono);font-size:8.5px;letter-spacing:1px;color:var(--faint)}
+.card.pick .ctg{color:var(--mint)} .card.out .ctg{color:var(--bad)}
+.cnote{font-size:12px;color:var(--dim);line-height:1.55}
+.cnote b{color:var(--text);font-weight:500}
+
+.foot{margin-top:42px;padding-top:22px;border-top:1px solid var(--rule)}
+.foot h3{font:600 11px/1 Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--mint);margin:0 0 10px}
+.foot h3.warn{color:var(--warn)} .foot h3.open{color:var(--dim)}
+.foot p,.foot li{font-size:13px;color:var(--dim);max-width:88ch}
+.foot b{color:var(--text);font-weight:500}
+.foot ul{padding-left:19px;margin:8px 0 22px} .foot li{margin-bottom:7px}
+.reg{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--rule);
+  padding:12px 14px;color:var(--dim);line-height:1.8;overflow-x:auto}
+.reg b{color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>Quota Pair And Active Seat</h1>
+<p class="sub">Widget <span class="m">w3v1</span> &middot; round E &middot; both forms shipped, D2 checkerboard locked</p>
+
+<div class="axis">
+  <b>Locked:</b> the D2 gray checkerboard, 4px tile, 16% tonal gap. <b>Shipped:</b> both forms &mdash;
+  <span class="m">w3v1-bar</span> and <span class="m">w3v1-ring</span> &mdash; not one or the other.
+  <b>Axis of this round:</b> how the widget says which account you are actually on. Seven treatments,
+  each rendered on both widgets, because an indicator that works beside a bar may not work beside a ring.
+</div>
+
+<h2>The pair, tightened <em>&mdash; heights measured live, on this page, not estimated</em></h2>
+<p class="lede">The space came from one change in each form. <b>The bar</b> stops stacking: the head
+number and the countdown moved onto the same row as the gauge they describe, which deletes two
+11px number lanes and a countdown row per seat. <b>The ring</b> stops stacking too &mdash; the two
+seats sit side by side at 100px rather than one above the other at 120px, which is the layout the
+232px width was always wide enough for.</p>
+<div class="row mk-rail" id="shipped"></div>
+<p class="lede" id="budget" style="margin-top:18px"></p>
+
+<h2>Changing render <em>&mdash; both forms, one control, the checkerboard through the whole ramp</em></h2>
+<div class="ctl">
+  <div class="sl"><label for="sWk">WEEKLY <b><span id="vWk">48</span>%</b></label>
+    <input type="range" id="sWk" min="0" max="100" value="48" aria-label="weekly percent used"></div>
+  <div class="sl"><label for="sSe">SESSION <b><span id="vSe">72</span>%</b></label>
+    <input type="range" id="sSe" min="0" max="100" value="72" aria-label="session percent used"></div>
+  <div class="btns">
+    <button id="play" aria-label="play the transition">&#9654; PLAY</button>
+    <button id="swap" aria-label="switch the active account">&#8644; SWITCH SEAT</button>
+    <span class="read" id="read"></span>
+  </div>
+</div>
+<div class="row mk-rail" id="live"></div>
+
+<h2>Which account is active <em>&mdash; seven treatments, both forms each</em></h2>
+<p class="lede">Both seats are always on screen, so this is not a selector &mdash; it is a statement
+about <i>where your next request will go</i>. Which matters because the two numbers that need
+watching and the seat you are on are <b>frequently not the same seat</b>: right now you are on uni
+at 88%, while pro sits at 93% and nothing is spending it.</p>
+<div class="cards" id="marks"></div>
+
+<div class="foot">
+  <h3>Recommendation</h3>
+  <p id="rec"></p>
+  <h3 class="warn">The finding this axis produced</h3>
+  <p id="con"></p>
+  <h3 class="open">Still open</h3>
+  <ul>
+    <li><b>Nothing sets the active seat yet.</b> It is hardcoded to <code>uni</code> here. The real
+    source is whichever config directory the session is running under, and that is the same value
+    <code>claude-pool</code> derives from a folder name &mdash; which has been wrong three times.
+    The fix is the same one the seat labels got: derive it from the <code>limits[].kind</code> the
+    live response carries, not from where the credentials sit on disk.</li>
+    <li><b>Pro&rsquo;s weekly stop is still 2.19:1</b>, below the contrast floor before any pattern
+    or marker is applied. Carried from round Y, still a palette decision.</li>
+  </ul>
+  <h3>Settled-element regression <em>&mdash; checked by script against every rendered widget</em></h3>
+  <div class="reg" id="reg">running&hellip;</div>
+</div>
+
+</div>
+<script>
+(function(){
+"use strict";
+var RAMP=['#ff8c7a','#ff6952','#ff4529','#ff2200'];
+var ID={uni:{wk:'#3f8579',se:'#97cdbb',hd:'#d8ece4',kind:'scoped'},
+        pro:{wk:'#31598f',se:'#4c79bc',hd:'#bcd2f0',kind:'all'}};
+var GAP=0.16, TILE=4, CELLS=[[0,0,2,2],[2,2,2,2]];
+function band(v){ return v<60?-1:Math.min(3,Math.floor((v-60)/10)); }
+function hue(v,s,w){ var b=band(v); return b<0?ID[s][w]:RAMP[b]; }
+function head(v,s){ return band(v)<0?ID[s].hd:'#fff0ec'; }
+function num(v){ return v>=100?'FULL':String(Math.round(v)); }
+function el(t,c,h){ var e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e; }
+var NS='http://www.w3.org/2000/svg';
+function sv(t,a){ var e=document.createElementNS(NS,t); for(var k in a) e.setAttribute(k,a[k]); return e; }
+function polar(cx,cy,r,d){ var t=d*Math.PI/180; return [cx+r*Math.cos(t), cy-r*Math.sin(t)]; }
+function dk(c){ var h=c.replace('#',''),o='#';
+  for(var i=0;i<3;i++){ var v=Math.round(parseInt(h.substr(i*2,2),16)*(1-GAP)); o+=('0'+v.toString(16)).slice(-2); }
+  return o; }
+function tileBody(c2){ var b='';
+  CELLS.forEach(function(r){ b+='<rect x="'+r[0]+'" y="'+r[1]+'" width="'+r[2]+'" height="'+r[3]+'" fill="'+c2+'"/>'; });
+  return b; }
+function tileURL(c2){
+  var x='<svg xmlns="http://www.w3.org/2000/svg" width="'+TILE+'" height="'+TILE+'" viewBox="0 0 '+TILE+' '+TILE+
+        '" shape-rendering="crispEdges">'+tileBody(c2)+'</svg>';
+  return 'url("data:image/svg+xml,'+encodeURIComponent(x)+'")'; }
+function paint(e,c){
+  e.style.backgroundColor=c; e.style.backgroundImage=tileURL(dk(c));
+  e.style.backgroundSize=TILE+'px '+TILE+'px'; e.style.imageRendering='pixelated'; }
+var defs=null, uid=0;
+function svgPat(c2){
+  if(!defs){ var s=sv('svg',{width:0,height:0,'aria-hidden':'true',style:'position:absolute'});
+    defs=sv('defs',{}); s.appendChild(defs); document.body.appendChild(s); }
+  var id='p'+(uid++), pat=sv('pattern',{id:id,width:TILE,height:TILE,patternUnits:'userSpaceOnUse'});
+  CELLS.forEach(function(r){ pat.appendChild(sv('rect',{x:r[0],y:r[1],width:r[2],height:r[3],fill:c2,'shape-rendering':'crispEdges'})); });
+  defs.appendChild(pat); return id; }
+
+var SEATS=[{seat:'uni',wk:62,se:88,wkr:'6d 22h',ser:'1h 13m'},
+           {seat:'pro',wk:93,se:41,wkr:'2d 04h',ser:'3h 48m'}];
+var ACTIVE='uni';
+
+/* ---------------- w3v1-bar ---------------- */
+function gaugeRow(seat,v,w,resets){
+  var r=el('div','gr');
+  var t=el('div','gtrk');
+  var f=el('i','f'); f.style.width=v+'%'; paint(f,hue(v,seat,w)); t.appendChild(f);
+  if(w==='se'){ var h=el('i','hd'); h.style.left='calc('+v+'% - 1px)';
+    h.style.background=head(v,seat); t.appendChild(h); }
+  r.appendChild(t);
+  r.appendChild(el('div','gn',num(v)));
+  r.appendChild(el('div','gt','<u>'+(w==='wk'?'wk':'se')+'</u> '+resets));
+  return r;
+}
+function barWidget(data,act){
+  var w=el('div','w');
+  w.appendChild(el('div','whd','<span class="t">QUOTA</span><span class="who">'+act+'</span>'));
+  data.forEach(function(d){
+    var s=el('div','seat'+(d.seat===act?' act':''));
+    var cap=el('div','cap');
+    cap.appendChild(el('span','nm'+(d.seat===act?' act':''),d.seat+'<i>'+ID[d.seat].kind+'</i>'));
+    var wv=Math.max(d.wk,d.se), wkk=d.wk>=d.se?'WK':'SE';
+    var ws=el('span','worst',num(wv)+'<i>'+wkk+'</i>');
+    ws.style.color=hue(wv,d.seat,wkk==='WK'?'wk':'se'); cap.appendChild(ws);
+    s.appendChild(cap);
+    s.appendChild(gaugeRow(d.seat,d.wk,'wk',d.wkr));
+    s.appendChild(gaugeRow(d.seat,d.se,'se',d.ser));
+    s.appendChild(el('div','bcw'));
+    w.appendChild(s);
+  });
+  return w;
+}
+
+/* ---------------- w3v1-ring ---------------- */
+function ringCell(d,act){
+  var c=el('div','cell'+(d.seat===act?' act':''));
+  var cx=50,cy=50,g=sv('svg',{width:100,height:100,viewBox:'0 0 100 100'});
+  g.appendChild(sv('circle',{cx:cx,cy:cy,r:38,fill:'none',stroke:'#3a414d','stroke-width':1.2,pathLength:100,'stroke-dasharray':'0.5 4.5'}));
+  [['wk',31,7,d.wk],['se',21,5.5,d.se]].forEach(function(a){
+    var w=a[0],r=a[1],sw=a[2],v=a[3],col=hue(v,d.seat,w);
+    g.appendChild(sv('circle',{cx:cx,cy:cy,r:r,fill:'none',stroke:w==='wk'?'#20242c':'#191d24','stroke-width':sw}));
+    g.appendChild(sv('circle',{cx:cx,cy:cy,r:r,fill:'none',stroke:col,'stroke-width':sw,pathLength:100,
+      'stroke-dasharray':v+' 100',transform:'rotate(-90 '+cx+' '+cy+')'}));
+    g.appendChild(sv('circle',{'class':'tx',cx:cx,cy:cy,r:r,fill:'none',stroke:'url(#'+svgPat(dk(col))+')',
+      'stroke-width':sw,pathLength:100,'stroke-dasharray':v+' 100',transform:'rotate(-90 '+cx+' '+cy+')'}));
+  });
+  var ang=90-3.6*d.se, p1=polar(cx,cy,17.5,ang), p2=polar(cx,cy,25.5,ang);
+  g.appendChild(sv('line',{x1:p1[0],y1:p1[1],x2:p2[0],y2:p2[1],stroke:head(d.se,d.seat),'stroke-width':2}));
+  var wv=Math.max(d.wk,d.se), wkk=d.wk>=d.se?'WK':'SE';
+  var big=g.appendChild(sv('text',{x:cx,y:cy+2,'text-anchor':'middle',fill:hue(wv,d.seat,wkk==='WK'?'wk':'se'),
+    'font-size':wv>=100?12:15,'font-weight':500,'font-family':"'IBM Plex Mono',monospace"}));
+  big.textContent=num(wv);
+  g.appendChild(sv('text',{x:cx,y:cy+11,'text-anchor':'middle',fill:'#4a505c','font-size':6,'letter-spacing':1.1,'font-family':"'IBM Plex Mono',monospace"})).textContent=wkk;
+  /* N3 heads, both outside the rim; merged when they would collide */
+  if(Math.abs(d.wk-d.se)<6){
+    var hp=polar(cx,cy,44,90-3.6*(d.wk+d.se)/2);
+    g.appendChild(sv('text',{x:hp[0],y:hp[1]+2.5,'text-anchor':'middle',fill:'#c8cdd8','font-size':7.5,'font-family':"'IBM Plex Mono',monospace"})).textContent=num(d.wk)+'/'+num(d.se);
+  } else {
+    [['wk',d.wk],['se',d.se]].forEach(function(a){
+      var hp=polar(cx,cy,44,90-3.6*a[1]);
+      g.appendChild(sv('text',{x:hp[0],y:hp[1]+2.5,'text-anchor':'middle',fill:hue(a[1],d.seat,a[0]),
+        'font-size':7.5,'font-family':"'IBM Plex Mono',monospace"})).textContent=num(a[1]);
+    });
+  }
+  c.appendChild(g);
+  c.appendChild(el('div','cap','<span class="nm'+(d.seat===act?' act':'')+'">'+d.seat+'<i>'+ID[d.seat].kind+'</i></span>'));
+  c.appendChild(el('div','ccd','<span><u>wk</u> '+d.wkr+'</span>'));
+  c.appendChild(el('div','ccd','<span><u>se</u> '+d.ser+'</span>'));
+  return c;
+}
+function ringWidget(data,act){
+  var w=el('div','w');
+  w.appendChild(el('div','whd','<span class="t">QUOTA</span><span class="who">'+act+'</span>'));
+  var p=el('div','pair');
+  data.forEach(function(d){ p.appendChild(ringCell(d,act)); });
+  w.appendChild(p);
+  return w;
+}
+
+/* ---------------- the old pair, kept for the measured comparison ---------------- */
+function oldBar(data){
+  var w=el('div','w'); w.style.cssText+=';gap:9px;padding:10px';
+  var hd=el('div','whd','<span class="t">QUOTA · 2 SEATS</span><span>round Y</span>');
+  hd.style.cssText+=';font-size:9px;padding-bottom:7px'; w.appendChild(hd);
+  data.forEach(function(d,i){
+    var s=el('div','seat'); s.style.cssText+=';gap:5px'+(i?';padding-top:9px':'');
+    var cap=el('div','cap'); cap.style.lineHeight='1.6';
+    cap.appendChild(el('span','nm act',d.seat+'<i>'+ID[d.seat].kind+'</i>'));
+    var wv=Math.max(d.wk,d.se);
+    var ws=el('span','worst',num(wv)+'<i>'+(d.wk>=d.se?'WK':'SE')+'</i>');
+    ws.style.cssText+=';font-size:19px'; ws.style.color=hue(wv,d.seat,d.wk>=d.se?'wk':'se');
+    cap.appendChild(ws); s.appendChild(cap);
+    var lin=el('div'); lin.style.cssText='position:relative;padding:11px 0';
+    ['up','dn'].forEach(function(k,i){
+      var L=el('div'); L.style.cssText='position:absolute;left:0;right:0;height:11px;'+(i?'bottom:0':'top:0');
+      var v=i?d.se:d.wk, n=el('span',null,num(v));
+      n.style.cssText='position:absolute;transform:translateX(-50%);font-family:var(--mono);font-size:9px;'+
+        'line-height:11px;left:'+Math.max(5.4,Math.min(94.6,v))+'%;color:'+hue(v,d.seat,i?'se':'wk')+';'+(i?'bottom:0':'top:0');
+      L.appendChild(n); lin.appendChild(L);
+    });
+    var t=el('div'); t.style.cssText='position:relative;height:15px;background:var(--trk);border-radius:2px;overflow:hidden';
+    var a=el('i'); a.style.cssText='position:absolute;left:0;top:0;height:7px;width:'+d.wk+'%'; paint(a,hue(d.wk,d.seat,'wk'));
+    var sp=el('i'); sp.style.cssText='position:absolute;left:0;right:0;top:7px;height:1px;background:var(--panel)';
+    var b2=el('i'); b2.style.cssText='position:absolute;left:0;bottom:0;height:7px;width:'+d.se+'%'; paint(b2,hue(d.se,d.seat,'se'));
+    t.appendChild(a); t.appendChild(sp); t.appendChild(b2);
+    lin.insertBefore(t,lin.children[1]);
+    s.appendChild(lin);
+    var bc=el('div'); bc.style.cssText='height:5px;background:repeating-linear-gradient(90deg,var(--tick) 0 .6px,transparent .6px 10.6px)';
+    s.appendChild(bc);
+    var cdr=el('div','ccd','<span><u>wk</u> '+d.wkr+'</span><span><u>se</u> '+d.ser+'</span>');
+    cdr.style.cssText+=';font-size:8.5px;line-height:1.6'; s.appendChild(cdr);
+    w.appendChild(s);
+  });
+  return w;
+}
+
+/* ---------------- section 1 ---------------- */
+var shipped=document.getElementById('shipped');
+function slotOf(title,sub,node,id){
+  var s=el('div','slot');
+  s.appendChild(el('h4',null,title+'<i>'+sub+'</i>'));
+  var holder=el('div'); if(node) holder.appendChild(node); if(id) holder.id=id;
+  s.appendChild(holder);
+  s.appendChild(el('div','mh','&nbsp;'));
+  return s;
+}
+var sBar=slotOf('w3v1-bar','split track, D2','');
+var sRing=slotOf('w3v1-ring','two seats side by side','');
+shipped.appendChild(sBar); shipped.appendChild(sRing);
+shipped.appendChild(slotOf('round Y bar','before, for the measurement',''));
+function fillShipped(){
+  var holders=shipped.querySelectorAll('.slot');
+  function set(i,node){ var h=holders[i].children[1]; while(h.firstChild) h.removeChild(h.firstChild); h.appendChild(node); }
+  set(0,barWidget(SEATS,ACTIVE)); set(1,ringWidget(SEATS,ACTIVE)); set(2,oldBar(SEATS));
+  setTimeout(measure,0);
+}
+function measure(){
+  var hs=shipped.querySelectorAll('.slot');
+  var a=hs[0].children[1].firstChild.getBoundingClientRect().height;
+  var b=hs[1].children[1].firstChild.getBoundingClientRect().height;
+  var c=hs[2].children[1].firstChild.getBoundingClientRect().height;
+  function mh(i,t){ hs[i].children[2].innerHTML=t; }
+  mh(0,'<b>'+Math.round(a)+'px</b> tall');
+  mh(1,'<b>'+Math.round(b)+'px</b> tall');
+  mh(2,'<b>'+Math.round(c)+'px</b> tall');
+  document.getElementById('budget').innerHTML=
+    'Measured on this page as it rendered: the bar went <b>'+Math.round(c)+'px &rarr; '+Math.round(a)+'px</b>, a '+
+    Math.round(100-100*a/c)+'% cut, and the ring lands at <b>'+Math.round(b)+'px</b> against round Y’s 312px, a '+
+    Math.round(100-100*b/312)+'% cut. The bar’s gauge run drops 212px &rarr; 140px, so its 5% barcode goes from a '+
+    '10.6px pitch to 7.0px &mdash; still above the ~100px total-run floor where the barcode stops being a scale, '+
+    'and that is the price of the height. The ring’s rim goes the other way: 2 × π × 38 = '+
+    Math.round(2*Math.PI*38)+'px of run at an 11.9px pitch, <b>finer than the bar’s</b>, in a widget that is now shorter.';
+}
+fillShipped();
+
+/* ---------------- section 2: the changing render ---------------- */
+var live=document.getElementById('live');
+live.appendChild(slotOf('w3v1-bar','live',''));
+live.appendChild(slotOf('w3v1-ring','live',''));
+var sWk=document.getElementById('sWk'), sSe=document.getElementById('sSe');
+var vWk=document.getElementById('vWk'), vSe=document.getElementById('vSe'), read=document.getElementById('read');
+function bn(v){ var b=band(v); return b<0?'identity':'band '+(b+1)+' / '+(60+b*10)+'–'+(b===3?100:69+b*10); }
+function repaint(){
+  var wk=+sWk.value, se=+sSe.value;
+  vWk.textContent=wk; vSe.textContent=se;
+  read.innerHTML='weekly <b>'+bn(wk)+'</b> &nbsp;·&nbsp; session <b>'+bn(se)+'</b> &nbsp;·&nbsp; active <b>'+ACTIVE+'</b>';
+  var d=[{seat:'uni',wk:wk,se:se,wkr:'6d 22h',ser:'1h 13m'},
+         {seat:'pro',wk:wk,se:se,wkr:'2d 04h',ser:'3h 48m'}];
+  var hs=live.querySelectorAll('.slot');
+  [barWidget(d,ACTIVE),ringWidget(d,ACTIVE)].forEach(function(n,i){
+    var h=hs[i].children[1]; while(h.firstChild) h.removeChild(h.firstChild); h.appendChild(n);
+  });
+}
+sWk.addEventListener('input',repaint); sSe.addEventListener('input',repaint);
+var timer=null,tick=0,pb=document.getElementById('play');
+pb.addEventListener('click',function(){
+  if(timer){ clearInterval(timer); timer=null; pb.classList.remove('on'); pb.innerHTML='▶ PLAY'; return; }
+  pb.classList.add('on'); pb.innerHTML='■ STOP'; tick=0; sWk.value=0; sSe.value=0; repaint();
+  timer=setInterval(function(){
+    tick++; sSe.value=Math.min(100,+sSe.value+1);
+    if(tick%2===0) sWk.value=Math.min(100,+sWk.value+1);
+    repaint();
+    if(+sSe.value>=100&&+sWk.value>=100){ clearInterval(timer); timer=null;
+      pb.classList.remove('on'); pb.innerHTML='▶ PLAY'; }
+  },55);
+});
+document.getElementById('swap').addEventListener('click',function(){
+  ACTIVE = ACTIVE==='uni' ? 'pro' : 'uni'; repaint(); fillShipped(); renderMarks();
+});
+repaint();
+
+/* ---------------- section 3: active-seat treatments ---------------- */
+var MARKS=[
+ ['A1','caret','mk-caret','current',
+  "A <b>▸</b> before the active seat’s name, with a transparent one reserved on the other so nothing shifts. Costs 11px of width and no height at all. It is also the quietest thing on a panel that already has two red gauges competing for attention."],
+ ['A2','accent rail','mk-rail','RECOMMENDED',
+  "A 2px mint rail down the left edge of the active seat, in the padding the widget already has. <b>Nothing is added inside the content area and nothing is taken away from the other seat</b> — it reads at a glance from across a desk, which the caret does not, and it works identically beside a bar and beside a ring."],
+ ['A3','badge','mk-badge','',
+  "An explicit <code>ACTIVE</code> pill. Unambiguous, and the only treatment that needs no legend — but it adds 36px to a caption line that already carries the seat name, the kind and the worst number, and it is the loudest element in the widget while saying the least urgent thing."],
+ ['A4','tint','mk-tint','',
+  "A 5.5% mint wash behind the active seat. Quiet and spatial. At that strength it is nearly invisible on the ring cells, and raising it starts to tint the gauges sitting on top of it, which is a colour channel already spoken for by severity."],
+ ['A5','weight + hue','mk-weight','',
+  "Active seat in mint and semibold, inactive in grey. Zero pixels added. It does <b>re-use the identity hue for a second meaning</b>, which is the thing round W removed from the fills on purpose — though at label scale rather than gauge scale."],
+ ['A6','dim the other','mk-dim','RULED OUT',
+  "The inactive seat drops to 46% opacity. The sharpest at a glance and the one to reject: it fades pro at 93% precisely because you are not using pro, and <b>the seat you are not spending is the one most likely to be quietly near its wall</b>."],
+ ['A7','header statement','mk-hdr','',
+  "No row marker at all; the widget header reads <b>● uni</b>. Leaves both seats rendered absolutely identically, which is the strongest version of the argument against dimming. The cost is that the fact lives 40px away from the thing it describes."]
+];
+var marks=document.getElementById('marks');
+function renderMarks(){
+  while(marks.firstChild) marks.removeChild(marks.firstChild);
+  MARKS.forEach(function(m){
+    var c=el('div','card'+(m[3]==='RECOMMENDED'?' pick':'')+(m[3]==='RULED OUT'?' out':''));
+    c.appendChild(el('div','chd','<span class="cid">'+m[0]+'</span><span class="cnm">'+m[1]+'</span><span class="ctg">'+m[3]+'</span>'));
+    var r=el('div','row'); r.className='row '+m[2];
+    r.appendChild(barWidget(SEATS,ACTIVE)); r.appendChild(ringWidget(SEATS,ACTIVE));
+    c.appendChild(r); c.appendChild(el('div','cnote',m[4]));
+    marks.appendChild(c);
+  });
+}
+renderMarks();
+
+document.getElementById('rec').innerHTML=
+ "<b>A2, the accent rail.</b> It is the only treatment that adds a signal without either taking one "+
+ "away from the other seat or spending a channel the widget already uses. It lives in padding that "+
+ "exists anyway, so it costs zero content width and zero height; it reads from across a room, which "+
+ "A1’s 11px caret does not; and it needs no explanation, unlike A5’s hue, which asks you to "+
+ "know that mint means active here and identity everywhere else. <b>A7 is the principled runner-up</b> "+
+ "— by putting the fact in the header it leaves both seats rendered identically, which is exactly "+
+ "the property A6 violates. If you ever want the two seats to be provably comparable pixel for pixel, "+
+ "A7 is the one that guarantees it.";
+
+document.getElementById('con').innerHTML=
+ "Rendering all seven side by side made something obvious that a single treatment would have hidden: "+
+ "<b>an active-seat marker is a hierarchy, and this widget must not have one.</b> The reason both "+
+ "seats are on screen at once is that the account you are <i>not</i> using is the one nobody is "+
+ "watching — right now that is pro at 93% weekly, against uni’s 62%, and pro is the one that "+
+ "will surprise you. Any treatment that works by <i>reducing</i> the other seat (A6 dimming, and A4 "+
+ "tint at any strength strong enough to be useful) is therefore working against the widget’s own "+
+ "reason to exist. The ones that survive are all <b>additive</b>. That is a constraint, not a "+
+ "preference, and it is worth writing into the pitch.";
+
+var checks=[
+ ['both widgets render both seats', function(){
+    var bars=document.querySelectorAll('.w'); if(!bars.length) return false;
+    for(var i=0;i<bars.length;i++){
+      var n=bars[i].querySelectorAll('.seat').length+bars[i].querySelectorAll('.cell').length;
+      if(n!==2) return false; }
+    return true; }],
+ ['seat kind from kind, never a folder name', function(){
+    var h=marks.innerHTML; return h.indexOf('>scoped<')>0 && h.indexOf('>all<')>0; }],
+ ['every widget names exactly one active seat', function(){
+    var ws=document.querySelectorAll('#marks .w');
+    for(var i=0;i<ws.length;i++){
+      var n=ws[i].querySelectorAll('.nm.act').length;
+      if(n!==1) return false; }
+    return ws.length===MARKS.length*2; }],
+ ['tick barcode present in both forms', function(){
+    return document.querySelectorAll('#shipped .bcw').length===2 &&
+           document.querySelectorAll('#shipped .cell svg [stroke-dasharray="0.5 4.5"]').length===2; }],
+ ['weekly AND session countdown, every seat, both forms', function(){
+    var b=document.querySelectorAll('#shipped .seat .gt');
+    var r=document.querySelectorAll('#shipped .cell .ccd');
+    return b.length===4 && r.length===4; }],
+ ['session edge line on every session gauge', function(){
+    return document.querySelectorAll('#shipped .gtrk .hd').length===2 &&
+           document.querySelectorAll('#shipped .cell svg line').length===2; }],
+ ['N3 head number per gauge, both forms', function(){
+    return document.querySelectorAll('#shipped .seat .gn').length===4 &&
+           document.querySelectorAll('#shipped .cell svg text').length>=8; }],
+ ['N2 worst-number per seat, both forms', function(){
+    var first=document.querySelectorAll('#shipped .slot')[0];
+    return first.querySelectorAll('.worst').length===2 &&
+           document.querySelectorAll('#shipped .cell svg text').length>=8; }],
+ ['the before-widget is a faithful rebuild of round Y, not a lookalike', function(){
+    var hs=document.querySelectorAll('#shipped .slot');
+    var c=hs[2].children[1].firstChild.getBoundingClientRect().height;
+    return Math.abs(c-255)<=4; }],
+ ['identity hue below 60, red at and above', function(){
+    return hue(59,'uni','se')==='#97cdbb' && hue(60,'uni','se')==='#ff8c7a'; }],
+ ['D2 checkerboard on every live fill, both forms', function(){
+    var f=document.querySelectorAll('#shipped .gtrk i.f');
+    for(var i=0;i<f.length;i++) if(f[i].style.backgroundImage.indexOf('data:image/svg')<0) return false;
+    return f.length===4 && document.querySelectorAll('#shipped .cell svg .tx').length===4; }],
+ ['weekly and session never overlap in the bar', function(){
+    var t=document.querySelectorAll('#shipped .seat .gtrk');
+    if(t.length!==4) return false;
+    for(var i=0;i<t.length;i+=2){
+      var a=t[i].getBoundingClientRect(), b=t[i+1].getBoundingClientRect();
+      if(a.bottom>b.top+0.5) return false; }
+    return true; }],
+ ['the new pair is genuinely shorter than round Y', function(){
+    var hs=document.querySelectorAll('#shipped .slot');
+    var a=hs[0].children[1].firstChild.getBoundingClientRect().height;
+    var c=hs[2].children[1].firstChild.getBoundingClientRect().height;
+    return a>0 && c>0 && a < c; }],
+ ['ring head numbers merge instead of colliding', function(){
+    var t=[]; var g=ringCell({seat:'uni',wk:70,se:73,wkr:'x',ser:'y'},'uni').querySelector('svg');
+    g.querySelectorAll('text').forEach(function(n){ t.push(n.textContent); });
+    return t.indexOf('70/73')>=0; }],
+ ['A7 is the only treatment that names the seat in the header', function(){
+    var n=0;
+    MARKS.forEach(function(m){
+      var card=marks.querySelector('.'+m[2]);
+      var w=card.querySelectorAll('.whd .who');
+      for(var i=0;i<w.length;i++) if(getComputedStyle(w[i]).display!=='none') n++;
+    });
+    return n===2; }],
+ ['no treatment reduces the inactive seat', function(){
+    var bad=0;
+    MARKS.forEach(function(m){
+      if(m[2]==='mk-dim') return;
+      var card=marks.querySelector('.'+m[2]);
+      if(!card) { bad++; return; }
+      var seats=card.querySelectorAll('.seat');
+      for(var i=0;i<seats.length;i++){
+        var o=parseFloat(getComputedStyle(seats[i]).opacity);
+        if(o<0.99) bad++; }
+    });
+    return bad===0; }]
+];
+var out=[],bad=0;
+checks.forEach(function(c){ var o=false; try{ o=!!c[1](); }catch(e){ o=false; }
+  if(!o) bad++; out.push((o?'<b>PASS</b>':'<span style="color:#e8766a">FAIL</span>')+'  '+c[0]); });
+document.getElementById('reg').innerHTML=out.join('<br>')+'<br><br>'+
+  (bad?'<span style="color:#e8766a">'+bad+' failing.</span>'
+     :'<b>'+checks.length+' / '+checks.length+'</b> — both forms carry every settled element.');
+})();
+</script>
+</body>
+</html>

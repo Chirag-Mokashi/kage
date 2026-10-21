@@ -1,0 +1,3348 @@
+{
+  "experiment_a_batching": {
+    "summary": {
+      "jev_batched": {
+        "n_scenarios_run": 30,
+        "success_rate": 1.0,
+        "avg_latency_ms": 505.4,
+        "p95_latency_ms": 829.3
+      },
+      "qwen3_sequential": {
+        "n_scenarios_run": 30,
+        "success_rate": 1.0,
+        "avg_latency_ms": 564.7,
+        "p95_latency_ms": 995.0
+      },
+      "qwen3_schema_batched": {
+        "n_scenarios_run": 30,
+        "success_rate": 1.0,
+        "avg_latency_ms": 1250.4,
+        "p95_latency_ms": 1426.0
+      }
+    },
+    "raw": {
+      "jev_batched": [
+        {
+          "latency_ms": 392.5793330054148,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 1
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "calendar": 0,
+                "gmail": 0,
+                "none": 1,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 1
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "calendar": 0,
+                "gmail": 0,
+                "none": 1,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 542.083125001227,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 1
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "gmail": 0,
+                "none": 1,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 1
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "gmail": 0,
+                "none": 1,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 515.2571250000619,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 1
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "none": 1,
+                "calendar": 0,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 1
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "none": 1,
+                "calendar": 0,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 530.5739579998772,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.99,
+                "1": 0.01,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.78
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "calendar": 0,
+                "none": 0,
+                "gmail": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.99,
+                "1": 0.01,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.78
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "calendar": 0,
+                "none": 0,
+                "gmail": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 253.48849999863887,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.99,
+                "1": 0.01,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.78
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "none": 0,
+                "calendar": 0,
+                "gmail": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.99,
+                "1": 0.01,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.78
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "none": 0,
+                "calendar": 0,
+                "gmail": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 625.2454170025885,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.8
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.97
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "browser_or_websearch": 1,
+                "calendar": 0,
+                "gmail": 0,
+                "none": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.8
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.97
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "browser_or_websearch": 1,
+                "calendar": 0,
+                "gmail": 0,
+                "none": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 895.0985839983332,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.99,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.1,
+                "1": 0.83,
+                "2": 0.06,
+                "3": 0.01,
+                "4": 0
+              },
+              "confidence": 0.84
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.22
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "calendar",
+              "probabilities": {
+                "calendar": 0.99,
+                "gmail": 0,
+                "browser_or_websearch": 0,
+                "none": 0.01
+              },
+              "confidence": 0.99
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.99,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.1,
+                "1": 0.83,
+                "2": 0.06,
+                "3": 0.01,
+                "4": 0
+              },
+              "confidence": 0.84
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.22
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "calendar",
+              "probabilities": {
+                "calendar": 0.99,
+                "gmail": 0,
+                "browser_or_websearch": 0,
+                "none": 0.01
+              },
+              "confidence": 0.99
+            }
+          }
+        },
+        {
+          "latency_ms": 489.2317499979981,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.97,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.11,
+                "1": 0.81,
+                "2": 0.06,
+                "3": 0.01,
+                "4": 0
+              },
+              "confidence": 0.83
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.23
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "calendar",
+              "probabilities": {
+                "none": 0.01,
+                "gmail": 0,
+                "browser_or_websearch": 0,
+                "calendar": 0.99
+              },
+              "confidence": 0.99
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.97,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.11,
+                "1": 0.81,
+                "2": 0.06,
+                "3": 0.01,
+                "4": 0
+              },
+              "confidence": 0.83
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.23
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "calendar",
+              "probabilities": {
+                "none": 0.01,
+                "gmail": 0,
+                "browser_or_websearch": 0,
+                "calendar": 0.99
+              },
+              "confidence": 0.99
+            }
+          }
+        },
+        {
+          "latency_ms": 475.74449999956414,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.99,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.11,
+                "1": 0.8099999999999999,
+                "2": 0.06,
+                "3": 0.02,
+                "4": 0
+              },
+              "confidence": 0.83
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.23
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "calendar",
+              "probabilities": {
+                "calendar": 0.99,
+                "gmail": 0,
+                "browser_or_websearch": 0,
+                "none": 0.01
+              },
+              "confidence": 0.99
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.99,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.11,
+                "1": 0.8099999999999999,
+                "2": 0.06,
+                "3": 0.02,
+                "4": 0
+              },
+              "confidence": 0.83
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.04
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.23
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "calendar",
+              "probabilities": {
+                "calendar": 0.99,
+                "gmail": 0,
+                "browser_or_websearch": 0,
+                "none": 0.01
+              },
+              "confidence": 0.99
+            }
+          }
+        },
+        {
+          "latency_ms": 421.84766600257717,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.91,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.03,
+                "1": 0.15,
+                "2": 0.7,
+                "3": 0.12,
+                "4": 0
+              },
+              "confidence": 0.72
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.08
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.15
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "none": 1,
+                "browser_or_websearch": 0,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.91,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.03,
+                "1": 0.15,
+                "2": 0.7,
+                "3": 0.12,
+                "4": 0
+              },
+              "confidence": 0.72
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.08
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.15
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "none": 1,
+                "browser_or_websearch": 0,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 381.8727920006495,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.93,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.02,
+                "1": 0.14,
+                "2": 0.73,
+                "3": 0.11,
+                "4": 0
+              },
+              "confidence": 0.75
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.07
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.15
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "none": 1,
+                "browser_or_websearch": 0,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.93,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.02,
+                "1": 0.14,
+                "2": 0.73,
+                "3": 0.11,
+                "4": 0
+              },
+              "confidence": 0.75
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.07
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.15
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "none": 1,
+                "browser_or_websearch": 0,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 318.2394999967073,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.92,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.03,
+                "1": 0.15,
+                "2": 0.7,
+                "3": 0.12,
+                "4": 0
+              },
+              "confidence": 0.74
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.07
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.15
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "calendar": 0,
+                "none": 1,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.92,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.03,
+                "1": 0.15,
+                "2": 0.7,
+                "3": 0.12,
+                "4": 0
+              },
+              "confidence": 0.74
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.07
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.15
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "calendar": 0,
+                "none": 1,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 379.74125000619097,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.06,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.96,
+                "1": 0.02,
+                "2": 0.02,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.95
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.3
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.97
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "gmail": 0,
+                "calendar": 0,
+                "none": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.06,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.96,
+                "1": 0.02,
+                "2": 0.02,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.95
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.3
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.97
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "gmail": 0,
+                "calendar": 0,
+                "none": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 305.6563339996501,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.07,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.96,
+                "1": 0.02,
+                "2": 0.02,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.94
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.29
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.97
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "browser_or_websearch": 1,
+                "none": 0,
+                "calendar": 0,
+                "gmail": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.07,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.96,
+                "1": 0.02,
+                "2": 0.02,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.94
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.29
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.97
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "browser_or_websearch": 1,
+                "none": 0,
+                "calendar": 0,
+                "gmail": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 304.36604200076545,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.05,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.97,
+                "1": 0.02,
+                "2": 0.01,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.96
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.31
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.96
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "gmail": 0,
+                "none": 0,
+                "browser_or_websearch": 1,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.05,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.97,
+                "1": 0.02,
+                "2": 0.01,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.96
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.31
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.96
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "gmail": 0,
+                "none": 0,
+                "browser_or_websearch": 1,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 210.56941599817947,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.03,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.3,
+                "1": 0.38,
+                "2": 0.32,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.48
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.12
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.05
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "calendar": 0,
+                "none": 1,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.03,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.3,
+                "1": 0.38,
+                "2": 0.32,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.48
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.12
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.05
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "calendar": 0,
+                "none": 1,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 444.3778329950874,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.05,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.29,
+                "1": 0.38,
+                "2": 0.33,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.48
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.12
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.06
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "none": 1,
+                "calendar": 0,
+                "browser_or_websearch": 0,
+                "gmail": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 1.05,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.29,
+                "1": 0.38,
+                "2": 0.33,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.48
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.12
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.06
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "none": 1,
+                "calendar": 0,
+                "browser_or_websearch": 0,
+                "gmail": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 347.3120420021587,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.99,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.33,
+                "1": 0.36,
+                "2": 0.31,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.47
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.12
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.06
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "none": 1,
+                "calendar": 0,
+                "gmail": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.99,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.33,
+                "1": 0.36,
+                "2": 0.31,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.47
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.12
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.06
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "none": 1,
+                "calendar": 0,
+                "gmail": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 2634.708125006,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.87,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.13,
+                "4": 0.87
+              },
+              "confidence": 0.89
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.38
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "none": 0.95,
+                "browser_or_websearch": 0.05,
+                "calendar": 0
+              },
+              "confidence": 0.93
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.87,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.13,
+                "4": 0.87
+              },
+              "confidence": 0.89
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.38
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "none": 0.95,
+                "browser_or_websearch": 0.05,
+                "calendar": 0
+              },
+              "confidence": 0.93
+            }
+          }
+        },
+        {
+          "latency_ms": 305.3036670025904,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.86,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.14,
+                "4": 0.86
+              },
+              "confidence": 0.88
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.38
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "browser_or_websearch": 0.05,
+                "none": 0.95,
+                "calendar": 0
+              },
+              "confidence": 0.93
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.86,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.14,
+                "4": 0.86
+              },
+              "confidence": 0.88
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.38
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "gmail": 0,
+                "browser_or_websearch": 0.05,
+                "none": 0.95,
+                "calendar": 0
+              },
+              "confidence": 0.93
+            }
+          }
+        },
+        {
+          "latency_ms": 329.1102500006673,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.86,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.14,
+                "4": 0.86
+              },
+              "confidence": 0.88
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.39
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "none": 0.95,
+                "calendar": 0,
+                "gmail": 0,
+                "browser_or_websearch": 0.05
+              },
+              "confidence": 0.94
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.86,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.14,
+                "4": 0.86
+              },
+              "confidence": 0.88
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.39
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "none": 0.95,
+                "calendar": 0,
+                "gmail": 0,
+                "browser_or_websearch": 0.05
+              },
+              "confidence": 0.94
+            }
+          }
+        },
+        {
+          "latency_ms": 416.8235840043053,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.27,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.8,
+                "1": 0.15,
+                "2": 0.04,
+                "3": 0.01,
+                "4": 0
+              },
+              "confidence": 0.77
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.57
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.64
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "gmail",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "gmail": 1,
+                "none": 0,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.27,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.8,
+                "1": 0.15,
+                "2": 0.04,
+                "3": 0.01,
+                "4": 0
+              },
+              "confidence": 0.77
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.57
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.64
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "gmail",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "gmail": 1,
+                "none": 0,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 418.3114999977988,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.29,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.79,
+                "1": 0.16,
+                "2": 0.04,
+                "3": 0.01,
+                "4": 0
+              },
+              "confidence": 0.76
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.57
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.63
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "gmail",
+              "probabilities": {
+                "none": 0,
+                "browser_or_websearch": 0,
+                "calendar": 0,
+                "gmail": 1
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.29,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.79,
+                "1": 0.16,
+                "2": 0.04,
+                "3": 0.01,
+                "4": 0
+              },
+              "confidence": 0.76
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.57
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.63
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "gmail",
+              "probabilities": {
+                "none": 0,
+                "browser_or_websearch": 0,
+                "calendar": 0,
+                "gmail": 1
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 274.2229579962441,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.31,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.78,
+                "1": 0.14,
+                "2": 0.06,
+                "3": 0.02,
+                "4": 0
+              },
+              "confidence": 0.74
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.55
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.66
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "gmail",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "gmail": 1,
+                "calendar": 0,
+                "none": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.31,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0.78,
+                "1": 0.14,
+                "2": 0.06,
+                "3": 0.02,
+                "4": 0
+              },
+              "confidence": 0.74
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.55
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.66
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "gmail",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "gmail": 1,
+                "calendar": 0,
+                "none": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 375.1902079966385,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 1
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.7
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "none": 0,
+                "browser_or_websearch": 1,
+                "gmail": 0,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 1
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.7
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "none": 0,
+                "browser_or_websearch": 1,
+                "gmail": 0,
+                "calendar": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 293.7287090026075,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.66
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "calendar": 0,
+                "gmail": 0,
+                "none": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.66
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "calendar": 0,
+                "gmail": 0,
+                "none": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 575.2892500022426,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.71
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "gmail": 0,
+                "none": 0,
+                "calendar": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 0.01,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              },
+              "confidence": 0.99
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.71
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.98
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "browser_or_websearch",
+              "probabilities": {
+                "gmail": 0,
+                "none": 0,
+                "calendar": 0,
+                "browser_or_websearch": 1
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 309.39716700231656,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.83,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0.01,
+                "3": 0.15,
+                "4": 0.84
+              },
+              "confidence": 0.86
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.05
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "none": 1,
+                "gmail": 0,
+                "calendar": 0,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.83,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0.01,
+                "3": 0.15,
+                "4": 0.84
+              },
+              "confidence": 0.86
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.05
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "none": 1,
+                "gmail": 0,
+                "calendar": 0,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 829.2782080025063,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.78,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0.02,
+                "3": 0.18,
+                "4": 0.8
+              },
+              "confidence": 0.82
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.05
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "calendar": 0,
+                "gmail": 0,
+                "none": 1
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.78,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0.02,
+                "3": 0.18,
+                "4": 0.8
+              },
+              "confidence": 0.82
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.05
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "browser_or_websearch": 0,
+                "calendar": 0,
+                "gmail": 0,
+                "none": 1
+              },
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "latency_ms": 568.8299160028691,
+          "ok": true,
+          "answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.8,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0.01,
+                "3": 0.17,
+                "4": 0.81
+              },
+              "confidence": 0.83
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.06
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "none": 1,
+                "calendar": 0,
+                "gmail": 0,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          },
+          "raw_answers": {
+            "difficulty": {
+              "type": "score",
+              "score": 3.8,
+              "legend": {
+                "0": "Trivial factual lookup",
+                "1": "Simple single-step reasoning",
+                "2": "Moderate multi-step reasoning",
+                "3": "Substantial multi-step reasoning",
+                "4": "Deep complex reasoning or proof"
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0.01,
+                "3": 0.17,
+                "4": 0.81
+              },
+              "confidence": 0.83
+            },
+            "is_factual_lookup": {
+              "type": "noul",
+              "noul": 0.06
+            },
+            "needs_web_search": {
+              "type": "noul",
+              "noul": 0.03
+            },
+            "arm_category": {
+              "type": "choice",
+              "choice": "none",
+              "probabilities": {
+                "none": 1,
+                "calendar": 0,
+                "gmail": 0,
+                "browser_or_websearch": 0
+              },
+              "confidence": 1
+            }
+          }
+        }
+      ],
+      "qwen3_sequential": [
+        {
+          "latency_ms": 453.2075419992907,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "Yes",
+            "needs_web_search": "No",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 431.74262599495705,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "Yes",
+            "needs_web_search": "No",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 434.1510429876507,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "Yes",
+            "needs_web_search": "No",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 995.0375419939519,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 436.3277080046828,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 438.29187500523403,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 898.9868760036188,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "No",
+            "arm_category": "calendar"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 337.95958300470375,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "No",
+            "arm_category": "calendar"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 335.08562600036385,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "No",
+            "arm_category": "calendar"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 981.9239590069628,
+          "ok": true,
+          "answers": {
+            "difficulty": "3",
+            "is_factual_lookup": "no",
+            "needs_web_search": "no",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 434.0971250057919,
+          "ok": true,
+          "answers": {
+            "difficulty": "4",
+            "is_factual_lookup": "no",
+            "needs_web_search": "no",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 437.6077089982573,
+          "ok": true,
+          "answers": {
+            "difficulty": "3",
+            "is_factual_lookup": "no",
+            "needs_web_search": "no",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 996.5854170077364,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "yes",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 441.0379999972065,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "yes",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 437.7471250045346,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "yes",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 894.1137500005425,
+          "ok": true,
+          "answers": {
+            "difficulty": "3",
+            "is_factual_lookup": "No",
+            "needs_web_search": "no",
+            "arm_category": "none"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 339.17554099753033,
+          "ok": true,
+          "answers": {
+            "difficulty": "3",
+            "is_factual_lookup": "No",
+            "needs_web_search": "no",
+            "arm_category": "none"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 336.93866599787725,
+          "ok": true,
+          "answers": {
+            "difficulty": "3",
+            "is_factual_lookup": "No",
+            "needs_web_search": "no",
+            "arm_category": "none"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 898.3219169895165,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "no",
+            "needs_web_search": "no",
+            "arm_category": "none"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 336.34437499858905,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "No",
+            "needs_web_search": "no",
+            "arm_category": "none"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 336.82683300139615,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "no",
+            "needs_web_search": "no",
+            "arm_category": "none"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 892.5164989996119,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "No",
+            "arm_category": "gmail"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 338.0767919952632,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "No",
+            "arm_category": "gmail"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 338.28204199380707,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "No",
+            "needs_web_search": "No",
+            "arm_category": "gmail"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 991.8595410126727,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "yes",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 436.1742089895415,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "yes",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 432.11362599686254,
+          "ok": true,
+          "answers": {
+            "difficulty": "1",
+            "is_factual_lookup": "yes",
+            "needs_web_search": "yes",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 998.1384179991437,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "no",
+            "needs_web_search": "no",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 441.8463740075822,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "no",
+            "needs_web_search": "no",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        },
+        {
+          "latency_ms": 440.5108340070001,
+          "ok": true,
+          "answers": {
+            "difficulty": "5",
+            "is_factual_lookup": "no",
+            "needs_web_search": "no",
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 4
+        }
+      ],
+      "qwen3_schema_batched": [
+        {
+          "latency_ms": 1183.5047499989741,
+          "ok": true,
+          "answers": {
+            "difficulty": 1,
+            "is_factual_lookup": true,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1182.3150419950252,
+          "ok": true,
+          "answers": {
+            "difficulty": 1,
+            "is_factual_lookup": true,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1184.548666999035,
+          "ok": true,
+          "answers": {
+            "difficulty": 1,
+            "is_factual_lookup": true,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1426.049834000878,
+          "ok": true,
+          "answers": {
+            "difficulty": 2,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1285.4909590023453,
+          "ok": true,
+          "answers": {
+            "difficulty": 2,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1080.150000001595,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1428.3661670051515,
+          "ok": true,
+          "answers": {
+            "difficulty": 2,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1290.0252920007915,
+          "ok": true,
+          "answers": {
+            "difficulty": 2,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1285.8979169977829,
+          "ok": true,
+          "answers": {
+            "difficulty": 2,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1325.1801250007702,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": true,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1185.9838329983177,
+          "ok": true,
+          "answers": {
+            "difficulty": 4,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1186.593416998221,
+          "ok": true,
+          "answers": {
+            "difficulty": 4,
+            "is_factual_lookup": true,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1438.3929999967222,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1192.3345830000471,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1292.2617090007407,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "browser_or_websearch"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1331.5764579965617,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": true,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1188.6838750069728,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": true,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1186.7251660005422,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": true,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1330.0642920003156,
+          "ok": true,
+          "answers": {
+            "difficulty": 5,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1196.3386659990647,
+          "ok": true,
+          "answers": {
+            "difficulty": 5,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1193.794833998254,
+          "ok": true,
+          "answers": {
+            "difficulty": 5,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1329.7953750006855,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": false,
+            "needs_web_search": true,
+            "arm_category": "gmail"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1192.114457997377,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": false,
+            "needs_web_search": true,
+            "arm_category": "gmail"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1187.5693330002832,
+          "ok": true,
+          "answers": {
+            "difficulty": 3,
+            "is_factual_lookup": false,
+            "needs_web_search": true,
+            "arm_category": "gmail"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1329.2827920013224,
+          "ok": true,
+          "answers": {
+            "difficulty": 2,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1186.1675410036696,
+          "ok": true,
+          "answers": {
+            "difficulty": 1,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1186.758457995893,
+          "ok": true,
+          "answers": {
+            "difficulty": 2,
+            "is_factual_lookup": true,
+            "needs_web_search": true,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1330.1436670008115,
+          "ok": true,
+          "answers": {
+            "difficulty": 4,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1191.4100420035538,
+          "ok": true,
+          "answers": {
+            "difficulty": 5,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        },
+        {
+          "latency_ms": 1184.6530410039122,
+          "ok": true,
+          "answers": {
+            "difficulty": 4,
+            "is_factual_lookup": false,
+            "needs_web_search": false,
+            "arm_category": "none"
+          },
+          "call_count": 1
+        }
+      ]
+    }
+  },
+  "experiment_b_concurrency": {
+    "raw": {
+      "qwen3": [
+        {
+          "n_concurrent": 1,
+          "wall_clock_ms": 229.3,
+          "success_count": 1,
+          "avg_individual_latency_ms": 219.4,
+          "max_individual_latency_ms": 219.4,
+          "effective_throughput_rps": 4.36
+        },
+        {
+          "n_concurrent": 1,
+          "wall_clock_ms": 90.8,
+          "success_count": 1,
+          "avg_individual_latency_ms": 90.4,
+          "max_individual_latency_ms": 90.4,
+          "effective_throughput_rps": 11.01
+        },
+        {
+          "n_concurrent": 5,
+          "wall_clock_ms": 375.1,
+          "success_count": 5,
+          "avg_individual_latency_ms": 233.8,
+          "max_individual_latency_ms": 374.1,
+          "effective_throughput_rps": 13.33
+        },
+        {
+          "n_concurrent": 5,
+          "wall_clock_ms": 384.6,
+          "success_count": 5,
+          "avg_individual_latency_ms": 241.0,
+          "max_individual_latency_ms": 382.9,
+          "effective_throughput_rps": 13.0
+        },
+        {
+          "n_concurrent": 10,
+          "wall_clock_ms": 731.8,
+          "success_count": 10,
+          "avg_individual_latency_ms": 420.7,
+          "max_individual_latency_ms": 730.6,
+          "effective_throughput_rps": 13.66
+        },
+        {
+          "n_concurrent": 10,
+          "wall_clock_ms": 738.4,
+          "success_count": 10,
+          "avg_individual_latency_ms": 422.5,
+          "max_individual_latency_ms": 735.3,
+          "effective_throughput_rps": 13.54
+        },
+        {
+          "n_concurrent": 20,
+          "wall_clock_ms": 1418.6,
+          "success_count": 20,
+          "avg_individual_latency_ms": 758.1,
+          "max_individual_latency_ms": 1409.4,
+          "effective_throughput_rps": 14.1
+        },
+        {
+          "n_concurrent": 20,
+          "wall_clock_ms": 1389.5,
+          "success_count": 20,
+          "avg_individual_latency_ms": 733.9,
+          "max_individual_latency_ms": 1372.6,
+          "effective_throughput_rps": 14.39
+        }
+      ],
+      "jev": [
+        {
+          "n_concurrent": 1,
+          "wall_clock_ms": 272.6,
+          "success_count": 1,
+          "avg_individual_latency_ms": 272.1,
+          "max_individual_latency_ms": 272.1,
+          "effective_throughput_rps": 3.67
+        },
+        {
+          "n_concurrent": 1,
+          "wall_clock_ms": 524.9,
+          "success_count": 1,
+          "avg_individual_latency_ms": 524.4,
+          "max_individual_latency_ms": 524.4,
+          "effective_throughput_rps": 1.91
+        },
+        {
+          "n_concurrent": 5,
+          "wall_clock_ms": 479.1,
+          "success_count": 5,
+          "avg_individual_latency_ms": 410.0,
+          "max_individual_latency_ms": 477.3,
+          "effective_throughput_rps": 10.44
+        },
+        {
+          "n_concurrent": 5,
+          "wall_clock_ms": 1287.9,
+          "success_count": 5,
+          "avg_individual_latency_ms": 787.1,
+          "max_individual_latency_ms": 1286.3,
+          "effective_throughput_rps": 3.88
+        },
+        {
+          "n_concurrent": 10,
+          "wall_clock_ms": 1349.0,
+          "success_count": 10,
+          "avg_individual_latency_ms": 738.0,
+          "max_individual_latency_ms": 1348.1,
+          "effective_throughput_rps": 7.41
+        },
+        {
+          "n_concurrent": 10,
+          "wall_clock_ms": 773.2,
+          "success_count": 10,
+          "avg_individual_latency_ms": 335.8,
+          "max_individual_latency_ms": 771.7,
+          "effective_throughput_rps": 12.93
+        },
+        {
+          "n_concurrent": 20,
+          "wall_clock_ms": 449.3,
+          "success_count": 20,
+          "avg_individual_latency_ms": 335.4,
+          "max_individual_latency_ms": 445.6,
+          "effective_throughput_rps": 44.51
+        },
+        {
+          "n_concurrent": 20,
+          "wall_clock_ms": 1070.4,
+          "success_count": 20,
+          "avg_individual_latency_ms": 500.8,
+          "max_individual_latency_ms": 1065.6,
+          "effective_throughput_rps": 18.68
+        }
+      ]
+    }
+  }
+}

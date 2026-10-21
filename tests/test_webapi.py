@@ -1298,7 +1298,7 @@ def test_get_today_reads_morning_brief_todos_and_text(monkeypatch):
     (morning / "personal.md").write_text("# Morning brief\nAll checks green.\n- [ ] Tap away-on\n- [x] Dock the phone\n")
     result = asyncio.run(webapi.get_today("personal"))
     assert result["todos_synthetic"] is False
-    assert result["todos"] == [{"text": "Tap away-on", "done": False, "source": "brief"}, {"text": "Dock the phone", "done": True, "source": "brief"}]
+    assert result["todos"] == [{"text": "Tap away-on", "done": False, "date": None, "source": "brief"}, {"text": "Dock the phone", "done": True, "date": None, "source": "brief"}]
     assert result["brief"] == "# Morning brief\nAll checks green."
 
 def test_get_today_accepts_star_uppercase_and_indented_todos(monkeypatch):
@@ -1351,3 +1351,650 @@ def test_get_today_undecodable_brief_degrades_without_raising(monkeypatch):
     result = asyncio.run(webapi.get_today("personal"))
     assert result["todos_synthetic"] is True
     assert result["brief"] is None
+
+
+def test_get_today_parses_a_dated_entry(monkeypatch):
+    """Proves that a dated entry is parsed correctly."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [ ] 2026-09-30 ship the workbench\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "ship the workbench", "done": False, "date": "2026-09-30", "source": "brief"}]
+
+
+def test_get_today_treats_an_impossible_day_as_plain_text(monkeypatch):
+    """Proves that an impossible day is treated as plain text."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [ ] 2026-09-31 the ninth month has thirty days\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "2026-09-31 the ninth month has thirty days", "done": False, "date": None, "source": "brief"}]
+
+
+def test_get_today_entry_retains_original_text(monkeypatch):
+    """Confirms an entry containing only a date retains its original text without a day stamp."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [ ] 2026-09-30\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "2026-09-30", "done": False, "date": None, "source": "brief"}]
+    assert result["todos"][0]["text"] != ""
+
+
+def test_get_today_text_remains_unchanged_without_stamp(monkeypatch):
+    """Verifies the entry's text remains unchanged with no day stamp added."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [x] 2026 was a long year\n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "2026 was a long year", "done": True, "date": None, "source": "brief"}]
+
+
+def test_get_today_stamp_followed_only_by_spaces_is_not_a_stamp(monkeypatch):
+    """Proves that a stamp followed by only whitespace is not split into a stamp and empty text."""
+    async def fake_call_arm(arm_name, question, identity, timeout=30.0):
+        return "No events today or tomorrow."
+    monkeypatch.setattr(webapi._arms, "_call_arm", fake_call_arm)
+    morning = runtime.config.home / "state" / "morning"
+    morning.mkdir(parents=True)
+    (morning / "personal.md").write_text("- [ ] 2026-09-30   \n")
+    result = asyncio.run(webapi.get_today("personal"))
+    assert result["todos"] == [{"text": "2026-09-30", "done": False, "date": None, "source": "brief"}]
+    assert result["todos"][0]["text"].strip() != ""
+
+
+def test_normalize_quota_live_shape_keeps_session_and_flags_missing_weekly():
+    raw = {"five_hour": {"utilization": 23.0, "resets_at": "2026-10-02T20:20:00Z"}, "seven_day": None}
+    result = webapi._normalize_quota(raw)
+    assert result["session"]["percent"] == 23.0
+    assert result["session"]["resets_at"] == "2026-10-02T20:20:00Z"
+    assert result["session"]["kind"] is None
+    assert result["weekly"] is None
+    assert result["error"] == "no weekly limit in either shape"
+    assert result["source"] == "flat"
+
+
+def test_normalize_quota_limits_shape_records_the_weekly_kind():
+    raw = {"limits": [{"kind": "session", "percent": 4, "resets_at": "a"}, {"kind": "weekly_scoped", "percent": 18, "resets_at": "b"}]}
+    result = webapi._normalize_quota(raw)
+    assert result["seat"] == "uni"
+    assert result["weekly"]["percent"] == 18.0
+    assert result["weekly"]["kind"] == "weekly_scoped"
+    assert result["source"] == "limits"
+    assert result["error"] is None
+
+
+def test_normalize_quota_limits_wins_over_flat_when_both_present():
+    raw = {"limits": [{"kind": "session", "percent": 4, "resets_at": "a"}, {"kind": "weekly_all", "percent": 18, "resets_at": "b"}], "five_hour": {"utilization": 99, "resets_at": "flat"}, "seven_day": {"utilization": 99, "resets_at": "flat"}}
+    result = webapi._normalize_quota(raw)
+    assert result["session"]["resets_at"] == "a"
+    assert result["weekly"]["percent"] == 18.0
+
+
+def test_seat_comes_from_limit_kind_never_a_folder_name():
+    assert webapi._seat({"limits": [{"kind": "weekly_scoped"}]}) == "uni"
+    assert webapi._seat({"limits": [{"kind": "weekly_all"}]}) == "pro"
+    assert webapi._seat({"limits": []}) == "unknown"
+    assert webapi._seat({}) == "unknown"
+    assert webapi._seat({"limits": [{"kind": "session"}]}) == "unknown"
+
+
+def test_normalize_quota_never_raises_on_malformed_input():
+    inputs = [None, 5, "x", [], {}, {"limits": 5}, {"limits": "abc"}, {"limits": [None]}, {"limits": [{"kind": None}]}]
+    for raw in inputs:
+        result = webapi._normalize_quota(raw)
+        assert isinstance(result, dict)
+        assert isinstance(webapi._seat(raw), str)
+
+
+def test_normalize_quota_preserves_a_null_reset_time():
+    raw = {"five_hour": {"utilization": 23.0, "resets_at": None}, "seven_day": None}
+    result = webapi._normalize_quota(raw)
+    assert result["session"]["resets_at"] is None
+
+
+def test_normalize_quota_treats_a_weekly_without_a_number_as_missing():
+    raw = {"five_hour": {"utilization": 1}, "seven_day": {}}
+    result = webapi._normalize_quota(raw)
+    assert result["weekly"] is None
+    assert result["error"] == "no weekly limit in either shape"
+
+
+def test_same_seat_detects_one_account_read_twice():
+    result1 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 4, "resets_at": "a"}, {"kind": "weekly_scoped", "percent": 18, "resets_at": "b"}]})
+    assert webapi._same_seat(result1, result1) is True
+    result2 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 9, "resets_at": "c"}, {"kind": "weekly_all", "percent": 1, "resets_at": "d"}]})
+    assert webapi._same_seat(result1, result2) is False
+    assert webapi._same_seat("x", result1) is False
+
+
+# test_redact_removes_a_known_secret
+def test_redact_removes_a_known_secret():
+    assert webapi._redact("Bearer sk-SECRET tail", "sk-SECRET") == "Bearer <redacted> tail"
+    assert webapi._redact("nothing here", None) == "nothing here"
+    assert webapi._redact("nothing here", "") == "nothing here"
+    assert webapi._redact(12345, None) == "12345"
+
+
+# test_claude_oauth_token_never_returns_the_whole_blob
+def test_claude_oauth_token_never_returns_the_whole_blob(monkeypatch):
+    json_text = '{"claudeAiOauthRENAMED": {"accessToken": "sk-ant-SECRET", "refreshToken": "sk-ant-REFRESH"}}'
+    monkeypatch.setattr(webapi.subprocess, 'check_output', lambda *args, **kwargs: json_text.encode())
+    result = webapi._claude_oauth_token()
+    assert result is None
+    assert result != json_text
+    assert "refreshToken" not in str(result)
+
+
+# test_claude_oauth_token_still_reads_a_normal_blob
+def test_claude_oauth_token_still_reads_a_normal_blob(monkeypatch):
+    json_text = '{"claudeAiOauth": {"accessToken": "sk-ant-REAL"}}'
+    monkeypatch.setattr(webapi.subprocess, 'check_output', lambda *args, **kwargs: json_text.encode())
+    result = webapi._claude_oauth_token()
+    assert result == "sk-ant-REAL"
+    monkeypatch.setattr(webapi.subprocess, 'check_output', lambda *args, **kwargs: b'sk-ant-bare')
+    result = webapi._claude_oauth_token()
+    assert result == "sk-ant-bare"
+
+
+# test_claude_quota_audit_never_contains_the_credential
+def test_claude_quota_audit_never_contains_the_credential(monkeypatch):
+    audit_records = []
+    monkeypatch.setattr(webapi, '_claude_oauth_token', lambda: "sk-ant-oat01-SECRET")
+    def _raise_with_secret(*args, **kwargs):
+        raise ValueError("Invalid header value b'Bearer sk-ant-oat01-SECRET'")
+    monkeypatch.setattr(webapi._http, '_get', _raise_with_secret)
+    monkeypatch.setattr(webapi, '_write_audit', lambda record: audit_records.append(record))
+    result = webapi.get_claude_quota()
+    assert len(audit_records) == 1
+    assert "sk-ant-oat01-SECRET" not in audit_records[0]["reason"]
+    assert "<redacted>" in audit_records[0]["reason"]
+    assert "sk-ant-oat01-SECRET" not in result["reason"]
+    assert not result["available"]
+
+
+# test_claude_quota_audit_keeps_its_other_fields
+def test_claude_quota_audit_keeps_its_other_fields(monkeypatch):
+    audit_records = []
+    monkeypatch.setattr(webapi, '_claude_oauth_token', lambda: "sk-ant-oat01-SECRET")
+    def _raise_with_secret(*args, **kwargs):
+        raise ValueError("Invalid header value b'Bearer sk-ant-oat01-SECRET'")
+    monkeypatch.setattr(webapi._http, '_get', _raise_with_secret)
+    monkeypatch.setattr(webapi, '_write_audit', lambda record: audit_records.append(record))
+    webapi.get_claude_quota()
+    assert audit_records[0]["type"] == "quota_check"
+    assert audit_records[0]["provider"] == "claude"
+    assert audit_records[0]["outcome"] == "error"
+    assert "ts" in audit_records[0]
+
+
+def test_newer_shape_session_survives_old():
+    # older shape used to overwrite newer when newer had no weekly
+    raw = {
+        "limits": [{"kind": "session", "percent": 73, "resets_at": "LIMITS-TRUTH"}],
+        "five_hour": {"utilization": 9.0, "resets_at": "FLAT-STALE"},
+        "seven_day": None,
+    }
+    result = webapi._normalize_quota(raw)
+    assert result["session"] == {"percent": 73.0, "resets_at": "LIMITS-TRUTH", "kind": "session"}
+    assert result["source"] == "limits"
+
+
+def test_one_slot_from_each_shape_reports_mixed():
+    # older shape filled weekly, newer filled session
+    raw = {
+        "limits": [{"kind": "session", "percent": 73, "resets_at": "LIMITS-TRUTH"}],
+        "five_hour": None,
+        "seven_day": {"utilization": 85.0, "resets_at": "FLAT-STALE"},
+    }
+    result = webapi._normalize_quota(raw)
+    assert result["session"] == {"percent": 73.0, "resets_at": "LIMITS-TRUTH", "kind": "session"}
+    assert result["weekly"] == {"percent": 85.0, "resets_at": "FLAT-STALE", "kind": None}
+    assert result["source"] == "mixed"
+
+
+def test_older_shape_filling_both_slots_reports_flat():
+    # older shape filled both slots
+    raw = {
+        "five_hour": {"utilization": 73.0, "resets_at": "FLAT-STALE"},
+        "seven_day": {"utilization": 85.0, "resets_at": "FLAT-STALE"},
+    }
+    result = webapi._normalize_quota(raw)
+    assert result["source"] == "flat"
+    assert result["source"] != "mixed"
+
+
+def test_two_different_accounts_are_never_collapsed():
+    # two results with same numbers but different seat
+    result1 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 0, "resets_at": None}, {"kind": "weekly_scoped", "percent": 0, "resets_at": None}]})
+    result2 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 0, "resets_at": None}, {"kind": "weekly_all", "percent": 0, "resets_at": None}]})
+    assert result1["seat"] == "uni"
+    assert result2["seat"] == "pro"
+    assert not webapi._same_seat(result1, result2)
+    assert not webapi._same_seat(
+        {"seat": "account1", "session": {"percent": 0, "resets_at": None}, "weekly": {"percent": 0, "resets_at": None}},
+        {"seat": "account2", "session": {"percent": 0, "resets_at": None}, "weekly": {"percent": 0, "resets_at": None}},
+    )
+    result3 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 4, "resets_at": "2026-10-02T20:20:00Z"}, {"kind": "weekly_scoped", "percent": 4, "resets_at": "2026-10-02T20:20:00Z"}]})
+    result4 = webapi._normalize_quota({"limits": [{"kind": "session", "percent": 4, "resets_at": "2026-10-02T20:20:00Z"}, {"kind": "weekly_all", "percent": 4, "resets_at": "2026-10-02T20:20:00Z"}]})
+    assert not webapi._same_seat(result3, result4)
+
+
+
+
+def test_without_reset_marker_no_duplicate_claimed():
+    # no reset marker, so no duplicate
+    result1 = webapi._normalize_quota({"five_hour": {"utilization": 0, "resets_at": None}, "seven_day": {"utilization": 0, "resets_at": None}})
+    result2 = webapi._normalize_quota({"five_hour": {"utilization": 0, "resets_at": None}, "seven_day": {"utilization": 0, "resets_at": None}})
+    assert result1["seat"] == "unknown"
+    assert result2["seat"] == "unknown"
+    assert result1["weekly"] is not None
+    assert result2["weekly"] is not None
+    assert not webapi._same_seat(result1, result2)
+    result3 = webapi._normalize_quota({"five_hour": {"utilization": 4, "resets_at": "2026-10-02T20:20:00Z"}, "seven_day": {"utilization": 4, "resets_at": "2026-10-02T20:20:00Z"}})
+    result4 = webapi._normalize_quota({"five_hour": {"utilization": 4, "resets_at": "2026-10-02T20:20:00Z"}, "seven_day": {"utilization": 4, "resets_at": "2026-10-02T20:20:00Z"}})
+    assert webapi._same_seat(result3, result4)
+
+
+
+
+def test_no_exception_on_hostile_input():
+    # test _normalize_quota on hostile input
+    for raw in [None, 5, "x", [], {}, {"limits": 5}, {"limits": [None]}, {"limits": [{"kind": None}]}]:
+        result = webapi._normalize_quota(raw)
+        assert isinstance(result, dict)
+        assert result["source"] in ["limits", "flat", "mixed", "none"]
+    # test _same_seat on hostile input
+    for pair in [
+        ("x", {"seat": "unknown", "session": {"percent": 0, "resets_at": None}, "weekly": {"percent": 0, "resets_at": None}}),
+        ({}, {}),
+        (
+            {"session": {"percent": 0}, "weekly": {"percent": 0}},
+            {"session": {"percent": 0}, "weekly": {"percent": 0}},
+        ),
+    ]:
+        assert not webapi._same_seat(*pair)
+
+
+# Test that a pair where only one side identifies itself is never collapsed
+def test_unknown_is_not_a_name():
+    a = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b = {
+        'seat': 'unknown',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is False
+
+    a2 = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b2 = {
+        'seat': 'pro',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a2, b2) is False
+
+    a3 = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b3 = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a3, b3) is True
+
+# Test that two unidentified results can still be recognised as one account
+def test_unidentified_results_can_match():
+    a = {
+        'seat': 'unknown',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b = {
+        'seat': 'unknown',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is True
+
+# Test that a slot of the wrong type answers no instead of raising
+def test_wrong_type_slots_answer_no():
+    a = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z', 'percent': 18},
+        'source': None,
+        'error': None
+    }
+    b = {
+        'seat': 'uni',
+        'session': 'x',
+        'weekly': 'y',
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is False
+
+    b = {
+        'seat': 'uni',
+        'session': [1],
+        'weekly': 2,
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is False
+
+    b = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z', 'percent': 4},
+        'weekly': 'z',
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is False
+
+
+
+
+
+# Test that missing keys do not crash the comparison
+def test_missing_keys_do_not_crash():
+    a = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z'},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z'},
+        'source': None,
+        'error': None
+    }
+    b = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z'},
+        'weekly': {'resets_at': '2026-10-09T20:20:00Z'},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, b) is True
+
+    a3 = {
+        'seat': 'uni',
+        'session': {'resets_at': '2026-10-02T20:20:00Z'},
+        'weekly': {'resets_at': '2026-10-10T20:20:00Z'},
+        'source': None,
+        'error': None
+    }
+    assert webapi._same_seat(a, a3) is False
+
+
+def test_weekly_not_text_does_not_fill():
+    # Guard against kind that is not text filling the weekly slot
+    assert webapi._normalize_quota({"limits": [{"kind": True}]})["weekly"] is None
+    assert webapi._normalize_quota({"limits": [{"kind": True}]})["seat"] == "unknown"
+    assert webapi._normalize_quota({"limits": [{"kind": 5}]})["weekly"] is None
+    assert webapi._normalize_quota({"limits": [{"kind": 5}]})["seat"] == "unknown"
+
+def test_large_number_does_not_crash():
+    # Guard against whole numbers too large to represent crashing
+    big = 10 ** 400
+    assert webapi._normalize_quota({"five_hour": {"utilization": big}}) is not None
+    assert webapi._normalize_quota({"seven_day": {"utilization": big}}) is not None
+    assert webapi._normalize_quota({"limits": [{"kind": "session", "percent": big}]}) is not None
+    assert webapi._normalize_quota({"limits": [{"kind": "weekly_all", "percent": big}]}) is not None
+    assert webapi._normalize_quota({"limits": [{"kind": "session", "percent": big}]})["session"] is None
+
+def test_unusable_newer_does_not_block_older():
+    # Guard against unusable newer shape blocking older shape
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_all", "percent": None, "resets_at": "2026-10-09T20:20:00Z"}],
+        "seven_day": {"utilization": 3, "resets_at": "2026-10-09T20:20:00Z"}
+    })["weekly"]["percent"] == 3.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "session", "resets_at": "LIMITS"}],
+        "five_hour": {"utilization": 77, "resets_at": "FLAT"},
+        "seven_day": {"utilization": 5, "resets_at": "FLATW"}
+    })["session"]["percent"] == 77.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "session", "resets_at": "LIMITS"}],
+        "five_hour": {"utilization": 77, "resets_at": "FLAT"},
+        "seven_day": {"utilization": 5, "resets_at": "FLATW"}
+    })["session"]["resets_at"] == "FLAT"
+
+def test_newer_first_entry_wins():
+    # Guard against newer shape first entry not winning
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["seat"] == "uni"
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["kind"] == "weekly_scoped"
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["percent"] == 10.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["resets_at"] == "w1"
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": None, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["percent"] == 90.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "weekly_scoped", "percent": None, "resets_at": "w1"},
+                   {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
+    })["weekly"]["kind"] == "weekly_all"
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "session", "percent": 4, "resets_at": "s1"},
+                   {"kind": "session", "percent": 99, "resets_at": "s2"},
+                   {"kind": "weekly_all", "percent": 50, "resets_at": "w3"}]
+    })["session"]["percent"] == 4.0
+    assert webapi._normalize_quota({
+        "limits": [{"kind": "session", "percent": 4, "resets_at": "s1"},
+                   {"kind": "session", "percent": 99, "resets_at": "s2"},
+                   {"kind": "weekly_all", "percent": 50, "resets_at": "w3"}]
+    })["session"]["resets_at"] == "s1"
+
+
+def test_invalid_input_never_returns_a_real_account_name():
+    # the bare name is the DEFAULT account's real keychain item; returning it on bad input hands back another seat's credential
+    assert webapi._claude_slot(None) == "Claude Code-credentials"
+    assert webapi._claude_slot("") == "Claude Code-credentials"
+    for val in [5, True, b"x", [], {}, 3.5, webapi.Path("/Users/mokashi/.claude-pro")]:
+        assert webapi._claude_slot(val) == "Claude Code-credentials-invalid"
+        assert webapi._claude_slot(val) != "Claude Code-credentials"
+
+
+def test_two_spellings_of_one_directory_give_two_names():
+    # vendor v2.1.280 hashes the raw value, so a non-canonical spelling fails closed rather than resolving to the same account
+    assert webapi._claude_slot("/Users/mokashi/./.claude-pro") != webapi._claude_slot("/Users/mokashi/.claude-pro")
+    assert webapi._claude_slot("/Users/mokashi/.claude-pro/") != webapi._claude_slot("/Users/mokashi/.claude-pro")
+    assert webapi._claude_slot("/Users/mokashi/.claude-pro/../.claude-pro") != webapi._claude_slot("/Users/mokashi/.claude-pro")
+    assert webapi._claude_slot("/Users/mokashi/./.claude-pro") == "Claude Code-credentials-314d7697"
+
+
+def test_tilde_is_rejected_rather_than_expanded():
+    # expanding it would hash a different string than the vendor does; rejecting it lets config validation say why
+    assert webapi._claude_slot("~/.claude-pro") == "Claude Code-credentials-invalid"
+    assert webapi._claude_slot("~") == "Claude Code-credentials-invalid"
+    assert webapi._claude_slot("/Users/mokashi/~weird") == "Claude Code-credentials-invalid"
+    assert webapi._claude_slot("~/.claude-pro") != webapi._claude_slot(str(webapi.Path.home() / ".claude-pro"))
+
+
+def test_nfd_and_nfc_spellings_agree():
+    # NFC is the one normalisation the vendor does apply, so the two Unicode spellings of one real directory must find one item
+    nfc = "/Users/mokashi/.claude-caf" + chr(0xe9)
+    nfd = "/Users/mokashi/.claude-cafe" + chr(0x301)
+    assert nfc != nfd
+    assert webapi._claude_slot(nfc) == webapi._claude_slot(nfd)
+    assert webapi._claude_slot(nfc) != "Claude Code-credentials"
+
+
+
+def test_known_real_item_names():
+    # Defect: real item names are not correctly derived
+    assert webapi._claude_slot(None) == "Claude Code-credentials"
+    assert webapi._claude_slot("/Users/mokashi/.claude-pro") == "Claude Code-credentials-d1cbf149"
+    assert webapi._claude_slot("/Users/mokashi/.claude-university") == "Claude Code-credentials-43017753"
+    assert webapi._claude_slot("/Users/mokashi/.claude") == "Claude Code-credentials-42f967c7"
+
+
+def test_the_guard_refuses_the_secret_that_produced_a_real_header_failure(monkeypatch):
+    # the secret and the exception are REAL, produced by http.client itself: an earlier hand-written specimen used a newline-free secret, a case that cannot occur, and so passed against broken code
+    # _redact no longer cleans this message and no longer needs to, because _usable_token refuses the secret before any header is built
+    import http.client
+    import socket
+    def _no_network(*a, **k):
+        raise AssertionError("the test attempted a network connection")
+    monkeypatch.setattr(socket, "create_connection", _no_network)
+    secret = "sk-ant-oat01-FAKE" + chr(10) + "accessToken=sk-ant-oat01-ALSO" + chr(10)
+    conn = http.client.HTTPSConnection("example.invalid")
+    conn.putrequest("GET", "/")
+    captured = None
+    try:
+        conn.putheader("Authorization", "Bearer " + secret)
+    except ValueError as exc:
+        captured = str(exc)
+    assert captured is not None
+    assert "sk-ant-oat01-FAKE" in captured
+    assert webapi._usable_token(secret) is None
+    assert webapi._usable_token("sk-ant-oat01-ORDINARY") == "sk-ant-oat01-ORDINARY"
+
+
+def test_usable_token_rejects_what_cannot_be_a_header():
+    # every specimen here is 8 or more characters, so it can only be rejected for its control character and not for its length
+    # http.client itself accepts a folded newline and a null byte; this guard is deliberately stricter, so those two cases matter most
+    for token in ["sk-ant-TOKEN" + chr(10) + "second-line", "sk-ant-TOKEN" + chr(10) + " X-Injected: yes", "sk-ant-TOKEN" + chr(13) + "second-line", "sk-ant-TOKEN" + chr(0) + "trailing", "sk-ant-TOKEN" + chr(127) + "trailing", "sk-ant-TOKEN" + chr(9) + "trailing", None, 5, b"bytes-that-are-long-enough", ["x"]]:
+        assert webapi._usable_token(token) is None
+    assert webapi._usable_token("") is None
+    assert webapi._usable_token("k") == "k"
+    assert webapi._usable_token("sk-ant-oat01-NORMAL") == "sk-ant-oat01-NORMAL"
+    assert webapi._usable_token("x" * 8192) == "x" * 8192
+    assert webapi._usable_token("x" * 8193) is None
+
+
+def test_oauth_token_rejects_a_garbled_multiline_blob(monkeypatch):
+    # the non-JSON fallback is kept because a bare token is a real stored shape, but a multi-line blob carries refreshToken and mcpOAuth secrets and must not become a bearer
+    blob = "NOT-JSON" + chr(10) + "refreshToken=sk-ant-ort01-FAKE" + chr(10)
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: blob.encode())
+    assert webapi._claude_oauth_token() is None
+
+
+def test_oauth_token_keeps_the_legitimate_bare_token(monkeypatch):
+    # the fallback still has to work for the shape it exists for
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: b"sk-ant-oat01-BARE")
+    assert webapi._claude_oauth_token() == "sk-ant-oat01-BARE"
+
+
+def test_redact_leaves_the_diagnostic_readable_for_a_short_secret():
+    # a two-character value once turned "nodename nor servname" into "nodename n<redacted> servname", destroying the message this cycle exists to make readable
+    message = "urlopen error nodename nor servname provided"
+    for tiny in ["or", "e", "not", "provid"]:
+        assert webapi._redact(message, tiny) == message
+    assert webapi._redact(message + " sk-ant-oat01-REALKEY", "sk-ant-oat01-REALKEY") != message
+
+
+def test_gemini_token_with_a_folded_newline_is_refused(monkeypatch):
+    # http.client accepts a folded newline, so without this guard the injected header reaches googleapis
+    import json as _json
+    creds = {"access_token": "ya29.FAKE-TOKEN" + chr(10) + " X-Injected: yes", "expiry_date": 9999999999999}
+    monkeypatch.setattr(webapi.Path, "home", staticmethod(lambda: webapi.Path("/nonexistent-home")))
+    monkeypatch.setattr(webapi.json, "loads", lambda *a, **kw: creds)
+    monkeypatch.setattr(webapi.Path, "read_text", lambda self, *a, **kw: _json.dumps(creds))
+    monkeypatch.setattr(webapi.Path, "exists", lambda self: True)
+    token, reason = webapi._gemini_oauth_token()
+    assert token is None
+    assert "not a usable header value" in reason
+
+
+def test_openrouter_key_with_a_folded_newline_is_refused(monkeypatch):
+    # same guard on the third credential path, and this is the reachable shape: os.environ refuses a null byte outright, but accepts a newline
+    # a newline followed by a space is legal header folding, which http.client accepts, so the injected header would reach openrouter
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-FAKE" + chr(10) + " X-Injected: yes")
+    cfg = {"providers": {"openrouter": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"}}}
+    result = webapi.get_openrouter_usage(cfg)
+    assert result["available"] is False
+    assert "not a usable header value" in result["reason"]
+
+
+def test_token_for_a_config_dir_asks_for_that_dirs_slot(monkeypatch):
+    # the whole point of the new function: a second seat must be read from its own keychain item, never the default one
+    captured = []
+    def fake(*a, **kw):
+        captured.append(a[0])
+        return b"sk-ant-oat01-FAKESEAT"
+    monkeypatch.setattr(webapi.subprocess, "check_output", fake)
+    result = webapi._claude_oauth_token_for("/Users/mokashi/.claude-pro")
+    assert result == "sk-ant-oat01-FAKESEAT"
+    assert captured[0][3] == "Claude Code-credentials-d1cbf149"
+    assert captured[0][3] == webapi._claude_slot("/Users/mokashi/.claude-pro")
+
+
+def test_the_zero_argument_reader_still_asks_for_the_default_slot(monkeypatch):
+    # regression guard: seven tests replace this function with a zero-argument lambda, so its signature and its slot must both stay as they were
+    captured = []
+    def fake(*a, **kw):
+        captured.append(a[0])
+        return b"sk-ant-oat01-FAKESEAT"
+    monkeypatch.setattr(webapi.subprocess, "check_output", fake)
+    result = webapi._claude_oauth_token()
+    assert result == "sk-ant-oat01-FAKESEAT"
+    assert captured[0][3] == "Claude Code-credentials"
+
+
+def test_token_for_a_tilde_path_fails_closed(monkeypatch):
+    # a tilde is rejected by the slot derivation, so the lookup asks for a name no real item can have
+    captured = []
+    def fake(*a, **kw):
+        captured.append(a[0])
+        return b"sk-ant-oat01-FAKESEAT"
+    monkeypatch.setattr(webapi.subprocess, "check_output", fake)
+    webapi._claude_oauth_token_for("~/.claude-pro")
+    assert captured[0][3] == "Claude Code-credentials-invalid"
+    assert captured[0][3] != "Claude Code-credentials"
+
+
+def test_token_for_a_config_dir_inherits_the_usable_token_guard(monkeypatch):
+    # the new entry point must not bypass the control-character guard the default one goes through
+    blob = "NOT-JSON" + chr(10) + "refreshToken=sk-ant-ort01-FAKE"
+    monkeypatch.setattr(webapi.subprocess, "check_output", lambda *a, **kw: blob.encode())
+    assert webapi._claude_oauth_token_for("/Users/mokashi/.claude-pro") is None

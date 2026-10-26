@@ -449,8 +449,12 @@ private code.
 directly, and the profile README does the grouping. Reversible: repos can move into an org
 later with stars and history intact, if contributors join or a product brand is wanted.
 
-**Open:** whether kage itself goes private (§11), which decides what "shipped from kage"
-links to; broker contents (is routing in?).
+**DECIDED 2026-10-26 (Chirag): kage stays public for now.** So "shipped from kage" links
+straight to the kage repo, and the §11 private-repo + fresh-history showcase is deferred,
+not dropped. Consequence unchanged by this choice: the network exposure described in public
+docs must be fixed *on the Mac* (§11, §16 step 5).
+
+**Open:** broker contents (is routing in?).
 
 ## 13a. Can role-designated agents run in parallel?
 

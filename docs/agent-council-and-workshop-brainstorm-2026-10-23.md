@@ -34,6 +34,7 @@ was logged.*
  12. kage as a private workshop that ships public repos ............ §13
  13. Role-designated agents running in parallel ................... §13a
  14. A GPU box on the LAN (vs eGPU, vs cloud) ...................... §13b
+ 15. Direction: private kage, many small shipped repos ........... §13c
 ```
 
 ---
@@ -402,6 +403,50 @@ default). The process itself is the story.
 
 Order: fix exposure → private → ship **one** repo (the gate) **by hand** first, to learn
 what the pipeline needs before kage automates it.
+
+## 13c. Direction confirmed (2026-10-25): private kage, many small shipped repos
+
+Chirag's own statement of the goal, which refines §10, §11 and §13:
+
+> kage will be a personal thing I keep working on. Meanwhile we open new repositories and
+> ship skills and any small parts we can — so (1) we have the whole context thing, and
+> (2) we get reach where people only require specific things. My GitHub profile becomes
+> multiple repos, and we can show that kage shipped them.
+
+```
+   kage (private, ongoing) ─ the personal profile, keeps growing
+        │ extracts and ships
+        ▼
+   public repos ─ each small, standalone, one job
+     skill · skill · plugin · mod · privacy gate · context broker
+        │
+        ▼
+   GitHub profile ─ many repos, each "shipped from kage"
+```
+
+**Reframes §10:** the split line is **personal vs shippable**, not core-vs-optional-agents.
+The broker is pulled *out* as its own project; kage becomes "broker + personal layer".
+Dependency direction: gate ← broker ← kage; nothing personal flows down.
+
+**Ship forms and first candidates:**
+
+| Form | What it is | Candidates |
+|---|---|---|
+| Skill | instruction file for Claude Code | `research-verification`, `test-strategy`, `render-alternates`, cross-model-review rule (each de-kage-d) |
+| Plugin | bundle: skills + commands + hooks + MCP config | broker plugin (MCP server + recall/remember); dev-workflow plugin (local writes, cloud reviews, corrections logged) |
+| Mod | change to Claude's own interface | quota/seat status line (`claude_usage.py`, Cycle 81); privacy-receipt hook |
+| Project | installable repo | privacy gate; context broker (memory + identity×project wall + gate + routing + MCP); fine-tune study; fake-test detector |
+
+**Showing provenance if kage is private:** a profile README (`Chirag-Mokashi/Chirag-Mokashi`)
+listing kage and everything it shipped; an "extracted from kage" line + how-it-was-built note
+in every shipped repo; a public kage showcase (architecture, brain map, decisions) without
+private code.
+
+**Suggested order:** one skill → privacy gate → context broker; other skills/plugins/mods as ready.
+
+**Open:** (a) personal account vs (b) a GitHub org for the shipped repos — leaning (a);
+whether kage itself goes private (§11), which decides what "shipped from kage" links to;
+broker contents (is routing in?).
 
 ## 13a. Can role-designated agents run in parallel?
 

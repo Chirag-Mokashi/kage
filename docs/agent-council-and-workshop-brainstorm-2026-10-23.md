@@ -444,9 +444,13 @@ private code.
 
 **Suggested order:** one skill → privacy gate → context broker; other skills/plugins/mods as ready.
 
-**Open:** (a) personal account vs (b) a GitHub org for the shipped repos — leaning (a);
-whether kage itself goes private (§11), which decides what "shipped from kage" links to;
-broker contents (is routing in?).
+**DECIDED 2026-10-26 (Chirag): shipped repos live on the personal account**
+(`github.com/Chirag-Mokashi/<repo>`), not a GitHub org — each repo counts on the profile
+directly, and the profile README does the grouping. Reversible: repos can move into an org
+later with stars and history intact, if contributors join or a product brand is wanted.
+
+**Open:** whether kage itself goes private (§11), which decides what "shipped from kage"
+links to; broker contents (is routing in?).
 
 ## 13a. Can role-designated agents run in parallel?
 

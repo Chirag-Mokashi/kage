@@ -35,6 +35,7 @@ was logged.*
  13. Role-designated agents running in parallel ................... §13a
  14. A GPU box on the LAN (vs eGPU, vs cloud) ...................... §13b
  15. Direction: private kage, many small shipped repos ........... §13c
+ 16. A shipping pipeline (parked for more brainstorming) ......... §13d
 ```
 
 ---
@@ -455,6 +456,48 @@ not dropped. Consequence unchanged by this choice: the network exposure describe
 docs must be fixed *on the Mac* (§11, §16 step 5).
 
 **Open:** broker contents (is routing in?).
+
+## 13d. A shipping pipeline — extract, de-personalise, verify clean, publish (2026-10-26)
+
+Chirag: should an agent automatically take small parts of kage, make them ship-ready, and
+verify them in a new environment so we know they work separately from kage?
+**Status: needs more brainstorming — parked by Chirag, 2026-10-26.**
+
+**Leaning: yes eventually, in three stages** — ship 1-2 by hand, turn the repeated steps into
+a script, then hand the script to an agent. Research found nobody automating the full
+extract → package → clean-verify → publish loop end to end.
+
+```
+   1. pick a part ........ judgement → agent / Chirag
+   2. extract ............ Copybara or git-filter-repo (existing tools)
+   3. de-personalise ..... strip paths, names, kage imports → kage's own privacy gate
+   4. standalone tests ... the part's tests, running without kage
+   5. clean environment .. fresh machine, no ~/.kage, no kage installed
+   6. skill/plugin check . `claude plugin eval` (with vs without the plugin)
+   7. README + provenance  model drafts, Chirag edits
+   8. publish ............ always Chirag's approval
+```
+
+- **Extract:** Copybara (Google; Dagster runs a private hub → public spokes with it) for
+  rule-based export; git-filter-repo `--subdirectory-filter` for one folder with history.
+- **De-personalise:** run kage's own gate over the export, plus a hard fail on `import kage`,
+  `~/.kage`, personal paths and name.
+- **Clean environment:** the **Vivobook** — different OS, no kage, SSH already works — plus
+  Linux CI.
+- **Skills/plugins:** `claude plugin eval` re-runs each case without the plugin by default,
+  which is exactly "does it add anything outside kage".
+- **Behaviour vs skill (Cycle 65):** steps 2-6 and 8 are deterministic → a script; only 1
+  and 7 need a model.
+
+**Owner options:** (a) Smith — §13 already says Smith "builds and maintains what ships";
+(b) a separate shipwright agent; (c) no agent — a skill + script run on demand.
+Leaning (c) now, (a) once 2-3 ships went through cleanly.
+
+Sources: [Dagster on Copybara](https://dagster.io/blog/monorepos-the-hub-and-spoke-model-and-copybara) ·
+[git-filter-repo subdirectory](https://www.mintlify.com/newren/git-filter-repo/use-cases/extracting-subdirectory) ·
+[GitHub: splitting a subfolder](https://docs.github.com/en/get-started/using-git/splitting-a-subfolder-out-into-a-new-repository) ·
+[Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals) ·
+[JetBrains agentization cookbook](https://www.jetbrains.com/help/air/agentization-cookbook.html)
 
 ## 13a. Can role-designated agents run in parallel?
 

@@ -170,8 +170,8 @@ REQUIRED_FIELDS = {
     "title": (rf'{_K}title\s*:\s*"([^"]*)"', re.compile(r"\A.+\Z", re.S)),
     "width": (rf"{_K}width\s*:\s*(\d+)", None),
     "reaches_network": (rf"{_K}reaches_network\s*:\s*(true|false)", None),
-    "build": (rf"{_K}build\s*:\s*(\w+)", None),
-    "count": (rf"{_K}count\s*:\s*(\w+)", None),
+    "build": (rf'{_K}build\s*:\s*"([^"]*)"', re.compile(r"\A\w+\Z")),
+    "count": (rf'{_K}count\s*:\s*"([^"]*)"', re.compile(r"\A\w+\Z")),
 }
 
 # (R0) A check that never ran was indistinguishable from one that passed, and a
@@ -179,7 +179,7 @@ REQUIRED_FIELDS = {
 STATIC_EXPECTED = [
     "file readable", "no markup sinks", "catalogue not tampered", "manifest parses",
     "no off-origin reach", "reaches_network honest", "catalogue field reads",
-    "registry agreement", "tokens defined",
+    "registry agreement", "tokens defined", "dispatch keys match", "widget markers unique",
 ]
 
 
@@ -593,6 +593,61 @@ def check_tokens(src, r):
         r.add("PASS", "no token values duplicated", "none outside :root")
 
 
+def check_dispatch(src, r):
+    src = _blank_code(src)
+    count = len(re.findall(r'\bvar\s+FN\s*=', src))
+    if count > 1:
+        r.add("FAIL", "dispatch keys match", f"found {count} assignments")
+        return
+    match = re.search(r'\bvar\s+FN\s*=\s*{([^}]*)}', src, re.S)
+    if not match:
+        r.add("PASS", "dispatch keys match", "file declares no dispatch table")
+        return
+    body = match.group(1)
+    pairs = re.findall(r'(\b\w+\b)\s*:\s*([a-zA-Z0-9\$\.]+)', body)
+    if not pairs:
+        r.add("FAIL", "dispatch keys match", "table declares no entries")
+        return
+    mismatches = []
+    for k, v in pairs:
+        if k != v:
+            mismatches.append(f"{k}:{v}")
+    if mismatches:
+        r.add("FAIL", "dispatch keys match", ", ".join(mismatches))
+    else:
+        r.add("PASS", "dispatch keys match", f"checked {len(pairs)} entries")
+
+
+def check_markers(src, r):
+    starts = {}
+    ends = {}
+    for m in re.finditer(r'WIDGET-(w\d+)-START', src):
+        starts.setdefault(m.group(1), []).append(m.start())
+    for m in re.finditer(r'WIDGET-(w\d+)-END', src):
+        ends.setdefault(m.group(1), []).append(m.start())
+    if not starts and not ends:
+        r.add("PASS", "widget markers unique", "file declares no widget markers")
+        return
+    issues = []
+    for wid in starts:
+        if wid not in ends:
+            issues.append(f"{wid} END missing")
+        else:
+            if len(starts[wid]) != 1:
+                issues.append(f"{wid} START x{len(starts[wid])}")
+            if len(ends[wid]) != 1:
+                issues.append(f"{wid} END x{len(ends[wid])}")
+            if starts[wid][0] > ends[wid][0]:
+                issues.append(f"{wid} END before START")
+    for wid in ends:
+        if wid not in starts:
+            issues.append(f"{wid} START missing")
+    if issues:
+        r.add("FAIL", "widget markers unique", ", ".join(issues))
+        return
+    r.add("PASS", "widget markers unique", f"found {len(starts)} widget blocks")
+
+
 def run(path: pathlib.Path, render: bool = False) -> Result:
     r = Result(STATIC_EXPECTED + (RENDER_EXPECTED if render else []))
     try:
@@ -609,6 +664,8 @@ def run(path: pathlib.Path, render: bool = False) -> Result:
     check_field_reads(src, cat, r)
     check_registry(cat, r)
     check_tokens(src, r)
+    check_dispatch(src, r)
+    check_markers(src, r)
     if render:
         render_checks(path, r)
     return r
@@ -782,12 +839,12 @@ MUTANTS = [
         'todo:{ id:"w1", v:1, title:"TODO", width:234,',
         'todo:{ uuid:"w1", rev:1, subtitle:"TODO", minwidth:234,', 1)),
     ("a version that drifts from the registry", lambda s: s.replace('id:"w1", v:1,', 'id:"w1", v:7,', 1)),
-    ("a build fn that does not exist", lambda s: s.replace("build:buildTodo", "build:buildNothing", 1)),
+    ("a build fn that does not exist", lambda s: s.replace('build:"buildTodo"', 'build:"buildNothing"', 1)),
     ("a duplicate widget id", lambda s: s.replace(
-        'desc:"rolling week + today\'s zones", build:buildTodo, count:todoCount }',
-        'desc:"rolling week + today\'s zones", build:buildTodo, count:todoCount },\n'
+        'desc:"rolling week + today\'s zones", build:"buildTodo", count:"todoCount" }',
+        'desc:"rolling week + today\'s zones", build:"buildTodo", count:"todoCount" },\n'
         '    clone:{ id:"w1", v:1, title:"CLONE", width:100, reaches_network:false,\n'
-        '           desc:"dupe", build:buildTodo, count:todoCount }', 1)),
+        '           desc:"dupe", build:"buildTodo", count:"todoCount" }', 1)),
     # (R3) Proves _blank_strings. Before it, `id` and `title` were searched in
     # UNBLANKED text, so this entry reported id=w1 and passed the registry check
     # while actually declaring w9. The width decoy below is the same trick on a
@@ -813,6 +870,10 @@ MUTANTS = [
         'todo:{ id:"w1", v:1, title:"TODO", width:234,',
         'todo:{ id:"w1", v:1, title:"TODO", desc:"use width:234 by default", width:0,', 1)),
     ("an invented token", lambda s: s.replace("var(--accent)", "var(--surface-elevated)", 1)),
+    ("an FN key renamed away from its identifier", lambda s: s.replace(
+        "buildTodo: buildTodo", "buildTodoX: buildTodo", 1)),
+    ("a duplicated widget delimiter comment", lambda s: s.replace(
+        "/* WIDGET-w1-START */", "/* WIDGET-w1-START */\n  /* WIDGET-w1-START */", 1)),
 ]
 
 
@@ -838,6 +899,8 @@ RENDER_MUTANTS = [
     # does not take, so deleting it applied cleanly and changed nothing. A
     # mutation that "applied" is not a mutation that reached the live path.
     ("a boot that never settles", lambda s: s.replace("}, 5000);", "}, 999000);", 1)),
+    ("a build name that exists but is not registered", lambda s: s.replace(
+        'build:"buildTodo"', 'build:"fillTodo"', 1)),
 ]
 
 

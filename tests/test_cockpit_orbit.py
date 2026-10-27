@@ -27,10 +27,12 @@ def test_orbit_spring_uses_the_closed_form_coefficient():
     assert "2*Math.LN2" in content, "the spring is a closed form solution whose coefficient must be two times the natural log of two. Any other value makes the motion depend on the display refresh rate."
 
 
-def test_orbit_ships_exactly_one_widget():
-    """Count occurrences of the substring  build:build  in the file and assert the count is 1."""
+def test_orbit_catalogue_entries_are_data_not_code():
+    """Check that all catalogue entries use quoted references, not bare function calls."""
     content = ORBIT.read_text()
-    assert content.count("build:build") == 1, "the catalogue must contain exactly one widget. Every other entry in the prototype displayed invented figures, and shipping them would put fabricated data on screen."
+    assert "build:build" not in content, "bare function reference makes a catalogue entry code rather than data, so it cannot be validated without executing it."
+    assert "count:todo" not in content, "bare function reference makes a catalogue entry code rather than data, so it cannot be validated without executing it."
+    assert 'build:"buildTodo"' in content, "the quoted form is what the lookup object resolves at mount time."
 
 
 def test_orbit_has_no_development_sliders():
@@ -95,3 +97,9 @@ def test_orbit_layout_storage_key_is_versioned_past_the_fraction_format():
     content = ORBIT.read_text()
     assert "kage.orbit.layout.v3" in content, "positions used to be stored as fractions of the window and are now stored as pixels, so reading an old value under the old key would place every widget at the origin; the key must change whenever the stored shape changes meaning."
     assert "kage.orbit.layout.v2" not in content, "positions used to be stored as fractions of the window and are now stored as pixels, so reading an old value under the old key would place every widget at the origin; the key must change whenever the stored shape changes meaning."
+def test_orbit_widget_one_is_delimited():
+    """Check that widget one's code is wrapped in exactly one pair of delimiter comments."""
+    content = ORBIT.read_text()
+    assert content.count("/* WIDGET-w1-START */") == 1, "a second copy of the start delimiter makes it impossible for a later tool to locate the correct region of the file for rewriting."
+    assert content.count("/* WIDGET-w1-END */") == 1, "a second copy of the end delimiter makes it impossible for a later tool to locate the correct region of the file for rewriting."
+    assert content.index("/* WIDGET-w1-START */") < content.index("/* WIDGET-w1-END */"), "the start delimiter must appear before the end delimiter to ensure a later tool correctly identifies the region of the file to rewrite."

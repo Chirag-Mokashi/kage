@@ -440,12 +440,32 @@
   /* ================= catalogue ================= */
   var CAT={
     todo:{ id:"w1", v:1, title:"TODO", width:234, reaches_network:false,
-           desc:"rolling week + today's zones", build:buildTodo, count:todoCount }
+           desc:"rolling week + today's zones", build:"buildTodo", count:"todoCount" }
   };
+  var FN={
+    buildTodo: buildTodo,
+    todoCount: todoCount
+  };
+  for (var _k in CAT) {
+    if (Object.prototype.hasOwnProperty.call(CAT, _k)) {
+      var _e = CAT[_k];
+      var _names=["build","count"];
+      for(var _i=0;_i<_names.length;_i++){
+        var _f=_names[_i];
+        if (Object.prototype.hasOwnProperty.call(_e, _f)) {
+          var _v = _e[_f];
+          if (!Object.prototype.hasOwnProperty.call(FN, _v) || typeof FN[_v] !== "function") {
+            throw new Error("unknown " + _f + " value: " + _v);
+          }
+        }
+      }
+    }
+  }
   var DEFAULTS=[
     {kind:"todo",   x:64, y:60, g:null}
   ];
 
+  /* WIDGET-w1-START */
   function todoCount(){var n=0;TODO.forEach(function(i){if(!i.done)n++;});return n+" OPEN";}
 
   function fillTodo(body) {
@@ -593,6 +613,7 @@
       cell.classList.toggle("empty", !total(d.counts));
     });
   }
+  /* WIDGET-w1-END */
 
 
   /* ================= layout state ================= */
@@ -655,9 +676,9 @@
     var t=e("div","wt");
     t.appendChild(e("span","link"));
     t.appendChild(document.createTextNode(c.title));
-    if(c.count) t.appendChild(e("span","n",c.count()));
+    if(c.count) t.appendChild(e("span","n",FN[c.count]()));
     w.appendChild(t);
-    c.build(w);
+    FN[c.build](w);
     var x=e("button","x","×");
     x.setAttribute("aria-label","unpin "+c.title);
     x.addEventListener("click",function(ev){ ev.stopPropagation(); unpin(kind); });

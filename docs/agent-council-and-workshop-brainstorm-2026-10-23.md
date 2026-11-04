@@ -36,6 +36,7 @@ was logged.*
  14. A GPU box on the LAN (vs eGPU, vs cloud) ...................... §13b
  15. Direction: private kage, many small shipped repos ........... §13c
  16. A shipping pipeline (parked for more brainstorming) ......... §13d
+ 17. Agent roster: jobs, hierarchy, naming (research done) ...... §13e
 ```
 
 ---
@@ -554,6 +555,133 @@ and Cycle 65-type work (fine-tuning) wants NVIDIA compute.
 - **Exposure:** a new always-on LAN host; same key-only SSH, LAN-scoped posture as the Mac and
   Vivobook, and its model endpoint bound to the LAN only.
 - **Power/noise/cost** vs renting.
+
+## 13e. The agent roster — jobs, hierarchy, naming (2026-11-03)
+
+**Status: BRAINSTORM, nothing locked.** Chirag: *"we need to build a roster of agents with
+small jobs so they can function collaboratively"*, with a hierarchy and **new names for the
+agents**. Order agreed: jobs first, then roster and hierarchy, names last — a name describes
+a job that already exists. Chirag asked for more web research on jobs and hierarchy (done,
+below) and **"our own naming scheme for each agent"** (direction not yet chosen).
+
+### What triggered it — a live example (2026-11-03)
+Travel Mode was switched on and the Mac was on the Pixel hotspot. Three small jobs surfaced
+that no agent owns: **which network am I on** (macOS shows the SSID as `<redacted>` to CLI
+tools; `networksetup -setairportnetwork` failed `-3900` while already associated, and the
+internet probe still returned HTTP 200); **a fact went stale** — the hotspot handed out
+`172.28.114.229` / gw `.209`, not the `10.98.183.x` the Cycle 72 doc recorded on 2026-09-15
+(Android appears to pick a new hotspot range); **reachability changed silently** — every
+LAN SSH key is pinned to `192.0.2.0/24`, so Vivobook/phone ↔ Mac SSH died on the hotspot.
+
+### Agents as ID cards (state of the roster before any redesign)
+
+```
+   SCOUT ....... the outside world                         BUILT (Cycle 14)
+     • fetch from 5 sources  • local shortlist  • cloud digest → Librarian
+   LIBRARIAN ... memory                                    BUILT (Cycle 15)
+     • distil and judge  • human approval queue  • the ONLY memory writer
+   MONITOR ..... your behaviour                            BUILT (Cycle 16), paused
+     • watch app switches  • screen OCR fallback  • daily digest
+   LEARNER ..... kage learn (Layer 6)                      BUILT (Cycle 22)
+     • read kage-corrections  • rewrite prompts  • Librarian learns from approve/reject
+   GATE ........ privacy, the reflex                       BUILT (Cycles 27/85)
+     • mask secrets  • detect names  • cannot be overruled (bounded override)
+   SMITH ....... refines, corrects, upgrades                PROPOSED (Cycle 88), name+scope OPEN
+   ORCHESTRATOR  the host, like Vision                      PROPOSED, "the hole" (§9)
+   POSSIBILITY . what's newly possible                      IDEA (§8)
+   SHIPWRIGHT .. extract and ship parts                     IDEA (§13d), maybe Smith's job
+   ULTRON ...... the open adversary                         QUESTION (§15)
+```
+
+### Job inventory (draft — Chirag wants more research before it's settled)
+
+| Area | Jobs | Owner today |
+|---|---|---|
+| Outside world | fetch sources, spot trends, check repo/licence claims | Scout (partly) |
+| Memory | distil, approve writes, find stale facts, fix identity tags | Librarian (partly) |
+| You | watch activity, daily digest, notice habits | Monitor (paused) |
+| Learning | read corrections, improve prompts | Learner |
+| Build quality | review local code, run tests, mutation checks, log corrections | by hand in sessions |
+| Refining | fix what breaks, reduce future breakage, upgrade | Smith (proposed) |
+| Shipping | extract, de-personalise, clean-machine verify, publish | nobody |
+| Devices & network | which network, SSH reachability, hotspot fallback, device health | scripts, no agent |
+| Privacy & security | masking, name detection, exposure checks (port 22) | Gate (masking only) |
+| Inbox & calendar | mail brief, todos, calendar proposals | half-built (Cycle 86) |
+| Possibility | dated rejections, resurfacing | nobody |
+| Coordination | weigh voices, decide, report disagreements | nobody (the hole) |
+
+**Added by the 2026-11-03 web research:** stall detection + re-planning (Magentic-One's
+progress ledger) · idle-time preparation — tidy memory, pre-build the brief, re-index (Letta
+sleep-time agents) · reviewer and tester as distinct roles (ChatDev) · a named command-runner
+(kage has the agent loop, not the role) · memory transparency — show what's remembered and let
+Chirag correct it (a personal-assistant builder's biggest trust win).
+
+### Research findings (2026-11-03)
+
+| System | Roster | What it adds |
+|---|---|---|
+| Magentic-One (Microsoft) | Orchestrator + WebSurfer, FileSurfer, Coder, ComputerTerminal | **task ledger** (facts, guesses, plan) + **progress ledger** (am I stuck?); re-plans on stall |
+| Anthropic research system | lead + parallel subagents | each brief = objective · output format · tools · boundaries (an ID card); +90% vs single agent on internal eval, ~15× tokens; sequential early version was ~10× slower |
+| MetaGPT | PM, architect, engineer, QA following SOPs | shared **message pool**, agents subscribe by message type instead of calling each other |
+| ChatDev | programmers, reviewers, testers | reviewer/tester as separate roles |
+| Letta sleep-time agents | main + background agent sharing memory | work while idle; paper reports ~5× less test-time compute for equal accuracy |
+| Two-agent memory designs | chat + memory agent | confirms the Librarian split |
+| Brooks subsumption (1986) | layered reactive control | all layers run at once; **lower layers keep working if a higher one fails** |
+| HMAS taxonomy (arXiv 2508.12683) | 5 axes | control hierarchy · information flow · role delegation · **timescale** · communication |
+
+Caveat: several figures are from secondary summaries; verify against the primary papers
+before any of them drives a decision.
+
+### Hierarchy — three options (none chosen)
+
+- **(a) Brain-map layers** — leaning; derived from the locked `cognitive-architecture.md`, not
+  invented. Refined by the research into five layers with timescales:
+
+```
+   EXECUTIVE ...... orchestrator: task ledger, progress ledger, re-plans    minutes
+        │           (if it fails, everything below keeps running)
+   COUNCIL ........ judgement voices, each with its own evidence            minutes–hours
+        │           post findings to the board, never call each other
+   WORKERS ........ small, scripted, always on                              seconds
+        │           network · device health · clean-machine check · runner
+   SLEEP-TIME ..... runs when Chirag is idle                                overnight
+        │           tidy memory · pre-build brief · re-index · stale facts
+   REFLEXES ....... cannot be overruled by anything above                   instant
+                    privacy gate · exposure check
+```
+
+  Difference from Brooks, kept deliberately: in subsumption higher layers suppress lower
+  ones; here the reflex layer must win against everything — the awareness doc's **bounded
+  override**.
+- **(b) Flat council + host** — simpler; small factual jobs end up "debating".
+- **(c) Departments with leads** (e.g. Librarian leads memory workers) — scales, but adds
+  middle management early.
+
+VisionQuest mapping: council = JARVIS / FRIDAY / EDITH; workers = DUM-E / U; the reflex is
+the one rule even Vision cannot override.
+
+### Naming — Chirag wants "our own naming scheme for each agent"
+
+Names come after the roster settles; the *scheme* can be picked first. Suggested rules: one
+role noun per agent (as Scout/Librarian are); short and CLI-friendly (`kage <name> run`); the
+scheme shows the tier (the show names the main AIs, labels DUM-E/U). Directions offered, none
+chosen: **(i) shadow theme** (*kage* = shadow); **(ii) the house** — a household like Vision's
+mansion (steward, keeper, watchman, smith, groundskeepers); **(iii) Chirag names each one** and
+the names are checked against the rules. Earlier-offered Japanese words also stay live:
+鍛冶 *kaji* (smithing), 蔵 *kura* (storehouse), 守り *mamori* (protection), 斥候 *sekkō* (scout),
+番人 *bannin* (watchman). Smith's own rename is already open (memory
+`project_smith_is_the_refiner`: keep Smith / Wright / Temper / Forge).
+
+**Rename cost:** CLI commands, `dev.kage.*` launchd labels, memory project names, docs — one
+cycle, so name everything once and rename in a single pass.
+
+**Next:** settle the job inventory → choose hierarchy → choose naming scheme → name each agent.
+
+Sources: [Magentic-One](https://microsoft.github.io/autogen/stable/_sources/user-guide/agentchat-user-guide/magentic-one.md.txt) ·
+[Anthropic multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) ·
+[HMAS taxonomy](https://arxiv.org/abs/2508.12683v1) · [MetaGPT](https://www.alphaxiv.org/overview/2308.00352) ·
+[Sleep-time compute](https://arxiv.org/html/2504.13171v1) · [Letta sleep-time agents](https://docs.letta.com/guides/agents/sleep-time-agents) ·
+[Subsumption architecture](https://en.wikipedia.org/wiki/Subsumption_architecture) · [M2A memory agent](https://arxiv.org/pdf/2602.07624)
 
 ## 14. Prior art (from the research pass)
 

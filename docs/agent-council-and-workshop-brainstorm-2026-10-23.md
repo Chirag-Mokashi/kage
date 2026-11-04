@@ -37,6 +37,7 @@ was logged.*
  15. Direction: private kage, many small shipped repos ........... §13c
  16. A shipping pipeline (parked for more brainstorming) ......... §13d
  17. Agent roster: jobs, hierarchy, naming (research done) ...... §13e
+ 18. Smith = one maker engine; ship target A (widgets) first ..... §13f
 ```
 
 ---
@@ -682,6 +683,39 @@ Sources: [Magentic-One](https://microsoft.github.io/autogen/stable/_sources/user
 [HMAS taxonomy](https://arxiv.org/abs/2508.12683v1) · [MetaGPT](https://www.alphaxiv.org/overview/2308.00352) ·
 [Sleep-time compute](https://arxiv.org/html/2504.13171v1) · [Letta sleep-time agents](https://docs.letta.com/guides/agents/sleep-time-agents) ·
 [Subsumption architecture](https://en.wikipedia.org/wiki/Subsumption_architecture) · [M2A memory agent](https://arxiv.org/pdf/2602.07624)
+
+## 13f. Smith's purpose decided by the goal, not the name (2026-11-04)
+
+Chirag reframed the Smith brainstorm around what he actually wants: *"something so we can
+either make it build cockpit, widgets and anything small that might be useful without our
+HITL, or we build an agent that starts shipping small parts of kage as individual products —
+so we need to decide everything based on it."*
+
+**DECIDED 2026-11-04 (Chirag: "fine, let's focus and ship A so we always have something
+moving"):**
+- **One engine, two targets.** Smith = the maker loop: pick a small job → generate → verify →
+  fix → verify … → boundary. No HITL inside the loop (already Cycle 87 D2).
+- **Target A first — build cockpit widgets and small tools for kage.** Reversible, private,
+  fast feedback, and its verifier (gate v2) is being built in Cycle 87.
+- **Target B later — ship parts of kage as products (§13d)**, reusing the same loop with a
+  stricter verifier (gate scan, clean-machine test, `claude plugin eval`).
+- **Path to A:** finish Cycle 87 S3–S6 (w4 provider-quota widget, browser test, registry, doc
+  counts) → Cycle 88 Smith. Cycle 88 is blocked on 87 by design: the gate must tell a working
+  widget from a broken one (measured 0/5 before) before anything generates unreviewed.
+
+**What this settles for Smith's open scope** (memory `project_smith_is_the_refiner`):
+scope = **both, in order** (A then B); his evidence = gate verdicts, failing tests, the
+correction log, and which shelf widgets Chirag keeps or removes (→ §5 trust weights);
+reviewer/tester become **his verifiers** (worker-tier scripts), not council agents;
+shipwright becomes **his second target**, not a separate agent. **Name still open** (§13e
+naming pass).
+
+**Still open — Chirag's call:**
+1. **Experimental shelf for A:** widgets go live automatically into a labelled sandbox area of
+   the cockpit, removable in one click; only promotion needs Chirag. Would amend locked
+   Cycle 87 D2 (HITL at go-live). Matters for Cycle 88, not 87.
+2. **B's boundary:** one approval tap at publish (recommended — public, irreversible, and
+   kage's write-action rule) vs none.
 
 ## 14. Prior art (from the research pass)
 

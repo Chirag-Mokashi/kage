@@ -663,6 +663,17 @@ the one rule even Vision cannot override.
 
 ### Naming — Chirag wants "our own naming scheme for each agent"
 
+**DECIDED 2026-11-04 (Chirag): no shared scheme. Each agent is named when it ships, from any
+source** — persona names, Japanese words and plain English can sit side by side; *"it's not
+necessary everything should be from One Piece."* So §15's "personas vs job titles" is answered
+per agent, not globally, and the scheme directions below stay as a pool of ideas, not a rule.
+**Smith's front-runner: Franky** (One Piece — the Straw Hats' shipwright, who built and keeps
+upgrading the Thousand Sunny, an inventor of small machines, a cyborg who upgrades himself,
+trained under master shipwright Tom): one name for maker (A), maintainer and shipper (B).
+Confirmed or replaced when Cycle 88 ships. Caution kept: a character name is fine for an
+internal agent; anything *published* (target B products) gets a plain name, to avoid
+trademark trouble.
+
 Names come after the roster settles; the *scheme* can be picked first. Suggested rules: one
 role noun per agent (as Scout/Librarian are); short and CLI-friendly (`kage <name> run`); the
 scheme shows the tier (the show names the main AIs, labels DUM-E/U). Directions offered, none

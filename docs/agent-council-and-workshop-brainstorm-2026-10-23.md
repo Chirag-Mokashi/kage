@@ -711,7 +711,7 @@ shipwright becomes **his second target**, not a separate agent. **Name still ope
 naming pass).
 
 **Still open — Chirag's call:**
-1. **Experimental shelf for A:** widgets go live automatically into a labelled sandbox area of
+1. ~~**Experimental shelf for A**~~ — **DECIDED 2026-11-04 (Chirag): "they don't go live for now."** Cycle 87 D2 stands unchanged: Smith iterates unreviewed, a human approves go-live. Original option, kept for the record: widgets go live automatically into a labelled sandbox area of
    the cockpit, removable in one click; only promotion needs Chirag. Would amend locked
    Cycle 87 D2 (HITL at go-live). Matters for Cycle 88, not 87.
 2. **B's boundary:** one approval tap at publish (recommended — public, irreversible, and

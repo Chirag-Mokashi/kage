@@ -1,7 +1,14 @@
 # Cycle 87 — w4v1 provider quota, and the seam that makes a second widget possible
 
-*Status: draft 4. **S1+S2 SHIPPED `582335e` 2026-10-27; S3 onward not started. Three cold
-reviews.**
+*Status: **SHIPPED 2026-11-05, v0.74.0.** S1+S2 `582335e` (2026-10-27); S3+S4 `e138d15`,
+environment-test fixes `1e5f7a4`, cluster tests + clock layering `37dbc26`. Every Definition of
+Done item ticked, the by-hand one on Chirag's own look at the real ledger. Full suite 1787
+passed, 5 xfailed; `ruff check src/kage` clean. Every code and test step written by local Qwen3
+and reviewed by cloud; corrections logged to `kage-corrections`. Remote CI had not run on these
+commits at tag time (no open PR) — see the release commit.*
+
+*Pitch history: draft 4. Three cold
+reviews.*
 Round 1 found 18 defects (6 HIGH), including an INVARIANT ENUMERATION failure in draft 1's own
 enumeration section. Round 2 found 19 more (8 HIGH) — draft 2 had fixed the enumeration it was
 asked about and then undercounted a **different** invariant, the test suite, by the same

@@ -12,6 +12,22 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Test junk in the real audit ledger renders as a provider in w4 (found 2026-11-04)
+
+The Orbit quota widget (w4) shows a provider `totally` with model `unconfigured-provider-xyz`,
+from **one** record in the real `~/.kage/audit.jsonl` (line 15, `ts 2026-08-24T17:21:00+05:30`,
+`provider: "totally-unconfigured-provider-xyz"`, `outcome: "dispatched"`). It sits in a burst of
+hand-run probes that day (`project: "diag4"` nearby), not a pytest leak. The record is **left in
+place**: the ledger is append-only (Cycle 87 §6, D5b), and rewriting audit history to tidy a
+widget is the wrong trade. Open, in order:
+- [ ] Find what wrote it: a probe dispatching to a name absent from config still logged
+      `outcome: "dispatched"`, which is itself suspect — an unconfigured provider cannot have
+      been dispatched to.
+- [ ] Stop probes writing to the real home (run them under a temp `KAGE_HOME`, as the test
+      suite's autouse fixture already does).
+- [ ] Optionally, a read-time filter in `/kage/limits` for providers absent from config *and*
+      from the known-provider list — only if the record keeps recurring.
+
 ## The todo widget has no data pipeline and never had one (found 2026-10-18)
 
 *Not a regression — a gap nobody had named. Blocks the stated goal of "the todo widget shows

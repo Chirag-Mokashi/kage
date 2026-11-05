@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>w4 Aligned Lane</title>
+<!-- Cycle 87 S3 design pass, round 3. Round 2 (w4-quota-pip-overflow.html) rejected: words and
+     marks were not cleanly separated, and lanes started at different x. Locked here: one name
+     column, every lane (sub-rows included) starts at the same x on a visible track, one scale
+     for all rows. Built to orbit.html's CSP: no external loads, no innerHTML sink.
+     Data: real webapi.get_limits(), 2026-11-04, plus a labelled stress set. -->
+<style>
+  :root{
+    --bg:#08090b; --ink:#d2d4dd; --ink-2:#9ea2b2;
+    --muted:#61657a; --faint:#464a5c; --edge:#22242e;
+    --accent:#9aa1c4;
+    --ok:#7fae8a;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;
+       padding:28px 16px 60px}
+  h1{font-family:var(--mono);font-size:12px;letter-spacing:2px;text-transform:uppercase;
+     color:var(--ink-2);font-weight:500;margin:0 0 6px}
+  .axis{font-size:13px;color:var(--muted);margin:0 0 4px;max-width:760px;line-height:1.5}
+  .axis b{color:var(--ink)}
+  .ctl{display:flex;gap:6px;margin:16px 0 26px;flex-wrap:wrap;align-items:center;
+       font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.8px}
+  .ctl button{font:inherit;color:var(--ink-2);background:rgba(255,255,255,.04);
+       border:1px solid var(--edge);border-radius:6px;padding:5px 9px;cursor:pointer}
+  .ctl button[aria-pressed="true"]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+  .grid{display:flex;flex-wrap:wrap;gap:22px 18px;align-items:flex-start}
+  .cell{width:234px}
+  .lab{font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--accent);margin-bottom:3px}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.4;min-height:64px;margin-bottom:9px}
+  .rec{color:var(--ok)}
+
+  /* ---- orbit.html widget material, copied ---- */
+  .w{position:relative;width:234px;border-radius:11px;padding:13px 14px;
+     background:rgba(15,19,25,.42);border:1px solid rgba(255,255,255,.075);
+     box-shadow:0 10px 34px rgba(0,0,0,.40);display:flex;flex-direction:column;overflow:hidden}
+  .wt{font-family:var(--mono);font-size:9.5px;letter-spacing:1.4px;text-transform:uppercase;
+      color:rgba(230,234,242,.66);display:flex;align-items:center;gap:7px;margin-bottom:11px;flex:none}
+  .wt .n{margin-left:auto;font-size:8.5px;letter-spacing:.9px;color:var(--faint)}
+
+  /* the locked row grid: [caret][mark][name] | [lane] [count] — same columns for every row */
+  .qrow{display:grid;grid-template-columns:8px 7px 64px 1fr 22px;column-gap:7px;align-items:center;
+        margin-bottom:8px;cursor:default}
+  .qrow.exp{cursor:pointer}
+  .sub{margin:-3px 0 8px}
+  .sub .qrow{margin-bottom:5px}
+  .ql{font-family:var(--mono);font-size:9px;letter-spacing:.6px;color:rgba(228,234,245,.7);
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub .ql{color:var(--ink-2);padding-left:8px}
+  .qv{font-family:var(--mono);font-size:9px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .car{font-family:var(--mono);font-size:8px;color:var(--faint)}
+  .mk{width:7px;height:7px;border-radius:50%}
+  .mk.use{background:var(--ok)}
+  .mk.idle{border:1.2px solid var(--ok)}
+  .mk.gone{height:1.5px;border-radius:1px;background:var(--muted)}
+
+  /* the lane: a visible track, so "used" and "not used" are both on screen */
+  .lane{height:6px;border-radius:2px;background:rgba(220,228,240,.07);position:relative;
+        display:flex;gap:1px;align-items:stretch;overflow:hidden}
+  .lane i{display:block;background:var(--accent);opacity:.85;border-radius:1px}
+  .lane.g i{background:var(--muted)}
+  .lane i.slot{flex:1}
+  .lane i.slot.o{background:transparent}
+  .lane i.pip{width:5px;flex:none}
+  .lane i.bar{position:absolute;left:0;top:0;bottom:0}
+  .lane b{position:absolute;right:1px;top:-2px;font-family:var(--mono);font-size:8px;font-weight:400;
+          color:var(--ink-2);line-height:1}
+
+  .foot{font-family:var(--mono);font-size:8.5px;letter-spacing:.6px;color:var(--faint);
+        margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
+  .foot span{display:flex;align-items:center;gap:4px}
+  .sk{height:7px;border-radius:3px;background:rgba(220,228,240,.08);margin-bottom:9px}
+  .empty{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.6px;line-height:1.5}
+  .find{max-width:760px;margin-top:34px;border-top:1px solid var(--edge);padding-top:16px;
+        font-size:13px;color:var(--ink-2);line-height:1.55}
+  .find b{color:var(--ink)}
+  @media (max-width:520px){ .cell{width:100%} .w{width:234px} }
+</style>
+</head>
+<body>
+<h1>w4 · provider quota — aligned lane, round 3</h1>
+<p class="axis"><b>Locked from your round 2 feedback:</b> names in one column, then every lane
+(sub-rows too) starts at the <b>same x</b> on a visible track, all on <b>one scale</b>, so any two
+rows compare directly. Q3's state mark stays in front of the name.</p>
+<p class="axis"><b>Axis:</b> what fills the lane. Switch to <b>stress</b> (claude 124, mistral 48,
+openrouter·reason 12; invented) to see how each one copes when one provider dwarfs the rest.</p>
+<div class="ctl" role="group" aria-label="state">
+  STATE
+  <button data-s="data" aria-pressed="true">real data</button>
+  <button data-s="stress" aria-pressed="false">stress</button>
+  <button data-s="load" aria-pressed="false">loading skeleton</button>
+  <button data-s="empty" aria-pressed="false">empty []</button>
+</div>
+<div class="grid" id="grid"></div>
+<div class="find" id="find"></div>
+
+<script>
+(function(){
+  var REAL=[
+    {provider:"claude",models:[{m:"claude",configured:false,total:4},{m:"opus",configured:false,total:2}]},
+    {provider:"fireworks",models:[{m:"fireworks",configured:true,total:1}]},
+    {provider:"gemini",models:[{m:"gemini",configured:false,total:1},{m:"2-5-pro",configured:false,total:1}]},
+    {provider:"groq",models:[{m:"groq",configured:false,total:1}]},
+    {provider:"mistral",models:[{m:"mistral",configured:true,total:7}]},
+    {provider:"openai",models:[{m:"openai",configured:false,total:3}]},
+    {provider:"openrouter",models:[{m:"free",configured:true,total:1},{m:"code",configured:true,total:1},
+      {m:"reason",configured:true,total:2},{m:"fast",configured:true,total:1},
+      {m:"general",configured:true,total:1},{m:"long",configured:true,total:1}]},
+    {provider:"totally",models:[{m:"unconfigured-provider-xyz",configured:false,total:1}]}
+  ];
+  var STRESS=JSON.parse(JSON.stringify(REAL));
+  STRESS[0].models[0].total=100;STRESS[0].models[1].total=24;
+  STRESS[4].models[0].total=48;STRESS[6].models[2].total=12;
+
+  function sum(p){var t=0;p.models.forEach(function(m){t+=m.total;});return t;}
+  function conf(p){return p.models.some(function(m){return m.configured;});}
+  function state(p){return conf(p)?(sum(p)>0?"use":"idle"):"gone";}
+  function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
+
+  var V=[
+    {id:"L1 · pips from one start",mode:"pips",
+     note:"One 5px pip per call, all starting at the lane's left edge. Capped at 9; past that, 8 and a +. Exact for small counts, then stops comparing."},
+    {id:"L2 · ten-slot ruler",mode:"ruler",
+     note:"The lane is always 10 slots, one per call; filled vs empty is used vs not. Fixed scale, so 3 always looks like 3. Past 10, full plus a +."},
+    {id:"L3 · ten slots, scaled",mode:"scaled",
+     note:"10 slots, filled in proportion to the busiest provider. Never overflows, no data-driven style. Coarse: rounds up, so any non-zero count shows at least one slot."},
+    {id:"L4 · continuous bar",mode:"bar",rec:true,
+     note:"A solid bar, length = calls / busiest provider. The most exact comparison. Needs one width style per row computed from data, which D5d cut, so this reopens D5d."},
+    {id:"L5 · continuous, log scale",mode:"log",
+     note:"Same bar on a log scale, so groq's 1 call stays visible next to claude's 124. Every row stays readable, but lengths are no longer proportional: 2× the bar is not 2× the calls."}
+  ];
+
+  function lane(count,st,v,max){
+    var ln=el("span","lane"+(st==="gone"?" g":""));
+    if(v.mode==="pips"){
+      var over=count>9, n=over?8:count;
+      for(var i=0;i<n;i++)ln.appendChild(el("i","pip"));
+      if(over)ln.appendChild(el("b",null,"+"));
+    } else if(v.mode==="ruler"||v.mode==="scaled"){
+      var f=v.mode==="ruler"?Math.min(count,10):(count?Math.max(1,Math.round(count/max*10)):0);
+      for(var k=0;k<10;k++)ln.appendChild(el("i","slot"+(k<f?"":" o")));
+      if(v.mode==="ruler"&&count>10)ln.appendChild(el("b",null,"+"));
+    } else {
+      var frac=v.mode==="bar"?count/max:Math.log(1+count)/Math.log(1+max);
+      var b=el("i","bar");
+      // ponytail: min 2px so one call never renders as nothing
+      b.style.width="max(2px,"+Math.round(Math.min(1,Math.max(0,frac))*100)+"%)";
+      if(count)ln.appendChild(b);
+    }
+    return ln;
+  }
+  function row(name,count,st,v,max,isSub){
+    var r=el("div","qrow");
+    r.appendChild(el("span","car",""));
+    r.appendChild(el("i","mk "+st));
+    r.appendChild(el("span","ql",name));
+    r.appendChild(lane(count,st,v,max));
+    r.appendChild(el("span","qv",String(count)));
+    return r;
+  }
+  function provider(p,v,max,body){
+    var st=state(p), multi=p.models.length>1;
+    var r=row(p.provider,sum(p),st,v,max);
+    var car=r.firstChild;
+    body.appendChild(r);
+    if(multi){
+      car.textContent="▸";
+      r.classList.add("exp");r.setAttribute("role","button");r.tabIndex=0;r.setAttribute("aria-expanded","false");
+      var sub=el("div","sub");sub.hidden=true;
+      // one scale for everything: sub-rows use the same max as providers
+      p.models.forEach(function(m){sub.appendChild(row(m.m,m.total,m.configured?"use":"gone",v,max,true));});
+      body.appendChild(sub);
+      function t(){sub.hidden=!sub.hidden;car.textContent=sub.hidden?"▸":"▾";r.setAttribute("aria-expanded",String(!sub.hidden));}
+      r.addEventListener("click",t);r.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();t();}});
+    }
+  }
+  function widget(v,s){
+    var data=s==="stress"?STRESS:REAL;
+    var w=el("div","w"),h=el("div","wt");h.appendChild(el("span",null,"QUOTA"));
+    var total=0;data.forEach(function(p){total+=sum(p);});
+    h.appendChild(el("span","n",s==="load"?"— CALLS":s==="empty"?"0 CALLS":total+" CALLS"));
+    w.appendChild(h);
+    if(s==="load"){for(var i=0;i<8;i++)w.appendChild(el("div","sk"));return w;}
+    if(s==="empty"){w.appendChild(el("div","empty","no cloud calls recorded yet"));return w;}
+    var max=Math.max.apply(null,data.map(sum));
+    data.forEach(function(p){provider(p,v,max,w);});
+    var f=el("div","foot");
+    [["use","in use"],["idle","never used"],["gone","keys gone"]].forEach(function(k){
+      var s2=el("span");s2.appendChild(el("i","mk "+k[0]));s2.appendChild(el("span",null,k[1]));f.appendChild(s2);});
+    w.appendChild(f);
+    return w;
+  }
+  function render(s){
+    var g=document.getElementById("grid");g.textContent="";
+    V.forEach(function(v){var c=el("div","cell");var l=el("div","lab",v.id+(v.rec?"  ·  recommended":""));if(v.rec)l.classList.add("rec");
+      c.appendChild(l);c.appendChild(el("div","note",v.note));c.appendChild(widget(v,s));g.appendChild(c);});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".ctl button"),function(b){
+    b.addEventListener("click",function(){
+      Array.prototype.forEach.call(document.querySelectorAll(".ctl button"),function(x){x.setAttribute("aria-pressed","false");});
+      b.setAttribute("aria-pressed","true");render(b.getAttribute("data-s"));});
+  });
+  render("data");
+  var f=document.getElementById("find");
+  [["What \"not used\" means here. ","kage records calls, not limits, for every provider except OpenRouter, so the empty part of the track is \"fewer calls than the busiest provider\" (L3-L5) or \"fewer than 10\" (L2), never \"quota left\". A real used-vs-limit bar needs limit data, which is the OpenRouter bar D5d moved to w4v2."],
+   ["One scale. ","Sub-rows share the provider scale, so opus and claude's sub-bars add up to claude's bar and every row compares with every other."]]
+  .forEach(function(x){var p=el("p");p.appendChild(el("b",null,x[0]));p.appendChild(document.createTextNode(x[1]));f.appendChild(p);});
+})();
+</script>
+</body>
+</html>

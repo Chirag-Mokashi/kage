@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>w4 Pip Overflow</title>
+<!-- Cycle 87 S3 design pass, round 2. Chirag picked Q3 (state mark) + Q5 (count pips) from
+     round 1 (w4-quota-row-forms.html). Built to orbit.html's CSP: no external loads, no
+     innerHTML sink. Data: real webapi.get_limits(), 2026-11-04, plus a labelled stress set. -->
+<style>
+  :root{
+    --bg:#08090b; --ink:#d2d4dd; --ink-2:#9ea2b2;
+    --muted:#61657a; --faint:#464a5c; --edge:#22242e;
+    --accent:#9aa1c4;
+    --ok:#7fae8a;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;
+       padding:28px 16px 60px}
+  h1{font-family:var(--mono);font-size:12px;letter-spacing:2px;text-transform:uppercase;
+     color:var(--ink-2);font-weight:500;margin:0 0 6px}
+  .axis{font-size:13px;color:var(--muted);margin:0 0 4px;max-width:760px;line-height:1.5}
+  .axis b{color:var(--ink)}
+  .ctl{display:flex;gap:6px;margin:16px 0 26px;flex-wrap:wrap;align-items:center;
+       font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.8px}
+  .ctl button{font:inherit;color:var(--ink-2);background:rgba(255,255,255,.04);
+       border:1px solid var(--edge);border-radius:6px;padding:5px 9px;cursor:pointer}
+  .ctl button[aria-pressed="true"]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+  .grid{display:flex;flex-wrap:wrap;gap:22px 18px;align-items:flex-start}
+  .cell{width:234px}
+  .lab{font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--accent);margin-bottom:3px}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.4;min-height:64px;margin-bottom:9px}
+  .rec{color:var(--ok)}
+
+  /* ---- orbit.html widget material, copied ---- */
+  .w{position:relative;width:234px;border-radius:11px;padding:13px 14px;
+     background:rgba(15,19,25,.42);border:1px solid rgba(255,255,255,.075);
+     box-shadow:0 10px 34px rgba(0,0,0,.40);display:flex;flex-direction:column;overflow:hidden}
+  .wt{font-family:var(--mono);font-size:9.5px;letter-spacing:1.4px;text-transform:uppercase;
+      color:rgba(230,234,242,.66);display:flex;align-items:center;gap:7px;margin-bottom:11px;flex:none}
+  .wt .n{margin-left:auto;font-size:8.5px;letter-spacing:.9px;color:var(--faint)}
+  .qrow{display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:default}
+  .qrow.exp{cursor:pointer}
+  .qrow .ql{font-family:var(--mono);font-size:9px;letter-spacing:.6px;color:rgba(228,234,245,.7);
+            flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qrow .qv{font-family:var(--mono);font-size:9px;color:var(--muted);width:30px;text-align:right;
+            flex:none;font-variant-numeric:tabular-nums;margin-left:auto}
+  .car{font-family:var(--mono);font-size:8px;color:var(--faint);width:8px;flex:none}
+  .sub{margin:-3px 0 8px 14px}
+  .sub .qrow{margin-bottom:5px}
+  .sub .ql{color:var(--ink-2)}
+  .foot{font-family:var(--mono);font-size:8.5px;letter-spacing:.6px;color:var(--faint);
+        margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
+  .foot span{display:flex;align-items:center;gap:4px}
+  .mk{width:7px;height:7px;flex:none;border-radius:50%}
+  .mk.use{background:var(--ok)}
+  .mk.idle{border:1.2px solid var(--ok)}
+  .mk.gone{height:1.5px;border-radius:1px;background:var(--muted)}
+  .pips{display:flex;flex:1;min-width:0;align-items:center;flex-wrap:nowrap;overflow:hidden}
+  .pips.wrap{flex-wrap:wrap;align-content:center}
+  .pips i{border-radius:1px;background:var(--accent);display:block;flex:none;opacity:.85}
+  .pips i.o{background:rgba(220,228,240,.11);opacity:1}
+  .pips.g i:not(.o){background:var(--muted)}
+  .pips b{font-family:var(--mono);font-size:8px;font-weight:400;color:var(--ink-2);line-height:1;flex:none}
+  .sk{height:7px;border-radius:3px;background:rgba(220,228,240,.08);margin-bottom:9px}
+  .empty{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.6px;line-height:1.5}
+  .find{max-width:760px;margin-top:34px;border-top:1px solid var(--edge);padding-top:16px;
+        font-size:13px;color:var(--ink-2);line-height:1.55}
+  .find b{color:var(--ink)}
+  @media (max-width:520px){ .cell{width:100%} .w{width:234px} }
+</style>
+</head>
+<body>
+<h1>w4 · provider quota — pip overflow, round 2</h1>
+<p class="axis"><b>Picked in round 1:</b> Q3 state mark + Q5 count pips.</p>
+<p class="axis"><b>Axis:</b> what the pips do when a provider has more calls than fit. With the
+mark in the row, the pip lane at Q5's sizing holds <b>5</b> pips (37px), and mistral already
+has 7. Today's counts are small; they will not stay small.</p>
+<p class="axis"><b>Held constant:</b> everything settled in round 1, plus the Q3 mark and its key,
+grey pips for keys-gone rows, and the number on the right as the exact count in every variant.
+Switch to <b>stress</b> to see larger counts (claude 124, mistral 48, openrouter·reason 12;
+this set is invented, not real).</p>
+<div class="ctl" role="group" aria-label="state">
+  STATE
+  <button data-s="data" aria-pressed="true">real data</button>
+  <button data-s="stress" aria-pressed="false">stress</button>
+  <button data-s="load" aria-pressed="false">loading skeleton</button>
+  <button data-s="empty" aria-pressed="false">empty []</button>
+</div>
+<div class="grid" id="grid"></div>
+<div class="find" id="find"></div>
+
+<script>
+(function(){
+  var REAL=[
+    {provider:"claude",models:[{m:"claude",configured:false,total:4},{m:"opus",configured:false,total:2}]},
+    {provider:"fireworks",models:[{m:"fireworks",configured:true,total:1}]},
+    {provider:"gemini",models:[{m:"gemini",configured:false,total:1},{m:"2-5-pro",configured:false,total:1}]},
+    {provider:"groq",models:[{m:"groq",configured:false,total:1}]},
+    {provider:"mistral",models:[{m:"mistral",configured:true,total:7}]},
+    {provider:"openai",models:[{m:"openai",configured:false,total:3}]},
+    {provider:"openrouter",models:[{m:"free",configured:true,total:1},{m:"code",configured:true,total:1},
+      {m:"reason",configured:true,total:2},{m:"fast",configured:true,total:1},
+      {m:"general",configured:true,total:1},{m:"long",configured:true,total:1}]},
+    {provider:"totally",models:[{m:"unconfigured-provider-xyz",configured:false,total:1}]}
+  ];
+  var STRESS=JSON.parse(JSON.stringify(REAL));
+  STRESS[0].models[0].total=100;STRESS[0].models[1].total=24;
+  STRESS[4].models[0].total=48;STRESS[6].models[2].total=12;
+
+  function sum(p){var t=0;p.models.forEach(function(m){t+=m.total;});return t;}
+  function conf(p){return p.models.some(function(m){return m.configured;});}
+  function state(p){return conf(p)?(sum(p)>0?"use":"idle"):"gone";}
+  function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
+
+  // Each variant: label width L, pip size s, pip gap g, cap (max pips drawn), wrap, mode.
+  // Caps are computed from the measured lane, not chosen: lane = 204 - 77 - L for a provider row.
+  var V=[
+    {id:"P1 · cap + plus",L:90,s:5,g:2,cap:5,mode:"cap",
+     note:"Q5's pips as-is. Up to 5 pips; past 5 it draws 4 and a +. The number on the right carries the real count. Simplest, but it already overflows on today's data (claude, mistral, openrouter)."},
+    {id:"P2 · fine pips in fives",L:90,s:3,g:1,cap:8,mode:"five",
+     note:"3px pips, grouped in fives with a wider gap, like tally marks, so 7 reads as 5+2 without counting. Holds 8 before the +. Smallest marks of the set."},
+    {id:"P3 · wrap to two rows",L:90,s:5,g:2,cap:10,mode:"wrap",
+     note:"Q5 sizing, but pips wrap to a second line: 5 per line, 10 total, then +. Measured cost: a wrapped row grows from 10px to 12px, or 15px with the +, so the list stops being an even rhythm."},
+    {id:"P4 · shorter label",L:64,s:5,g:2,cap:9,mode:"cap",rec:true,
+     note:"Q5 sizing; the name column shrinks from 90px to 64px, which still fits openrouter. The lane grows to 63px, holding 9 pips before the +. Same marks, more room."},
+    {id:"P5 · five slots, scaled",L:90,s:5,g:2,cap:5,mode:"scale",
+     note:"Five fixed slots, filled in proportion to the busiest provider. Never overflows, but a pip no longer means one call: it is a quantised bar, the thing D5d cut."}
+  ];
+
+  function pips(count,st,v,max){
+    var ps=el("span","pips"+(st==="gone"?" g":"")+(v.mode==="wrap"?" wrap":""));
+    if(v.mode==="wrap"){ps.style.maxWidth=(5*v.s+4*v.g)+"px";ps.style.rowGap=v.g+"px";}
+    function pip(extra,ml){var i=el("i",extra||null);i.style.width=v.s+"px";i.style.height=v.s+"px";
+      if(ml)i.style.marginLeft=ml+"px";ps.appendChild(i);}
+    if(v.mode==="scale"){
+      var n=max?Math.ceil(count/max*5):0;
+      for(var k=0;k<5;k++)pip(k<n?"":"o",k?v.g:0);
+      return ps;
+    }
+    var over=count>v.cap, draw=over?v.cap-1:count;
+    for(var j=0;j<draw;j++){
+      var ml=j===0?0:(v.mode==="five"&&j%5===0?v.g*3:v.g);
+      if(v.mode==="wrap")ml=j%5===0?0:v.g;
+      pip("",ml);
+    }
+    if(over){var b=el("b",null,"+");b.style.marginLeft=v.g+"px";ps.appendChild(b);}
+    return ps;
+  }
+  function row(name,count,st,v,max,isSub){
+    var r=el("div","qrow");
+    r.appendChild(el("i","mk "+st));
+    var l=el("span","ql",name);l.style.width=(isSub?v.L-14:v.L)+"px";r.appendChild(l);
+    r.appendChild(pips(count,st,v,max));
+    r.appendChild(el("span","qv",String(count)));
+    return r;
+  }
+  function provider(p,v,max,body){
+    var st=state(p), multi=p.models.length>1;
+    var r=row(p.provider,sum(p),st,v,max);
+    var car=el("span","car",multi?"▸":"");r.insertBefore(car,r.firstChild);
+    body.appendChild(r);
+    if(multi){
+      r.classList.add("exp");r.setAttribute("role","button");r.tabIndex=0;r.setAttribute("aria-expanded","false");
+      var sub=el("div","sub");sub.hidden=true;
+      var smax=Math.max.apply(null,p.models.map(function(m){return m.total;}));
+      p.models.forEach(function(m){sub.appendChild(row(m.m,m.total,m.configured?"use":"gone",v,smax,true));});
+      body.appendChild(sub);
+      function t(){sub.hidden=!sub.hidden;car.textContent=sub.hidden?"▸":"▾";r.setAttribute("aria-expanded",String(!sub.hidden));}
+      r.addEventListener("click",t);r.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();t();}});
+    }
+  }
+  function widget(v,s){
+    var data=s==="stress"?STRESS:REAL;
+    var w=el("div","w"),h=el("div","wt");h.appendChild(el("span",null,"QUOTA"));
+    var total=0;data.forEach(function(p){total+=sum(p);});
+    h.appendChild(el("span","n",s==="load"?"— CALLS":s==="empty"?"0 CALLS":total+" CALLS"));
+    w.appendChild(h);
+    if(s==="load"){for(var i=0;i<8;i++)w.appendChild(el("div","sk"));return w;}
+    if(s==="empty"){w.appendChild(el("div","empty","no cloud calls recorded yet"));return w;}
+    var max=Math.max.apply(null,data.map(sum));
+    data.forEach(function(p){provider(p,v,max,w);});
+    var f=el("div","foot");
+    [["use","in use"],["idle","never used"],["gone","keys gone"]].forEach(function(k){
+      var s2=el("span");s2.appendChild(el("i","mk "+k[0]));s2.appendChild(el("span",null,k[1]));f.appendChild(s2);});
+    w.appendChild(f);
+    return w;
+  }
+  function render(s){
+    var g=document.getElementById("grid");g.textContent="";
+    V.forEach(function(v){var c=el("div","cell");var l=el("div","lab",v.id+(v.rec?"  ·  recommended":""));if(v.rec)l.classList.add("rec");
+      c.appendChild(l);c.appendChild(el("div","note",v.note));c.appendChild(widget(v,s));g.appendChild(c);});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".ctl button"),function(b){
+    b.addEventListener("click",function(){
+      Array.prototype.forEach.call(document.querySelectorAll(".ctl button"),function(x){x.setAttribute("aria-pressed","false");});
+      b.setAttribute("aria-pressed","true");render(b.getAttribute("data-s"));});
+  });
+  render("data");
+  var f=document.getElementById("find");
+  [["Lane budget. ","Provider row inner width 204px = caret 8 + mark 7 + name L + pips + count 30 + four 8px gaps. At L = 90 the pip lane is 37px (5 pips at 5px+2px). At L = 64 it is 63px (9 pips). Sub-rows have no caret and are indented 14px, which leaves them a little more room."],
+   ["Implementation note. ","Every variant except P3 is plain element creation, with no style writes that depend on data. P3 needs a max-width on the lane; P5 is the D5d bar in disguise."]]
+  .forEach(function(x){var p=el("p");p.appendChild(el("b",null,x[0]));p.appendChild(document.createTextNode(x[1]));f.appendChild(p);});
+})();
+</script>
+</body>
+</html>

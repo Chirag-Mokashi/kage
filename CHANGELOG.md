@@ -26,6 +26,54 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.74.0] — 2026-11-05
+
+**Cycle 87 — w4v1, the provider quota widget, and the seam that made a second widget
+possible.** Orbit (Cycle 80) shipped with one widget in its catalogue, and that was not only a
+scope limit: three of its mechanics — latching, rigid cluster drag, rigid render clamp — are
+built for N widgets and could not be tested with one. Cycle 80 left its M12 mutation surviving
+on purpose for exactly that reason. This cycle adds the second widget and closes all three.
+
+**The seam (S1+S2).** Catalogue entries became pure data: `build`/`count` are quoted names
+resolved through a module-level `FN` table, so a catalogue can be validated without executing
+it. A boot loop throws on any unregistered name, because quoting turns a parse-time
+`ReferenceError` into a silent `undefined`. w1 is delimited by `WIDGET-w1-START/END` so a later
+generator can rewrite one widget without reparsing the file. Alongside it,
+`scripts/probes/widget_gate.py` — an acceptance gate with a static pass and an optional
+Playwright render pass, tested on both sides of its verdict (mutants it must reject, honest
+edits it must accept) after five adversarial rounds, each finding a defect inside the previous
+round's fix. Its first real catch was in shipped code: Orbit's drag ghost read
+`CAT[kind].w`, a field that does not exist, so the latch dropzone's width was the string
+`"undefinedpx"`.
+
+**w4v1 (S3–S6).** Reads `/kage/limits` read-only and draws one row per provider: a state mark,
+a fixed-width name, a 10-part bar that starts at the same x for every row on one shared scale,
+and the count. Providers with several models get a dropdown, collapsed by default; open state
+survives a full re-render. The fetched JSON is validated as untrusted input, names reach the DOM
+as text only, and there are no data-driven style writes (D5d), which let the gate's dead
+`RUNTIME_TOKENS` exemption be deleted after measuring that dropping it changed nothing. The row
+form (D5g) was chosen from three rounds of rendered alternates; the first two were rejected
+because no form separated words from bar or started every bar at one point.
+
+**An environment test against the real ledger found four things no fixture could.** Run on a
+second, temporary server with the Orbit layout set in memory only, every row, count and bar fill
+matched values computed from `/kage/limits` beforehand — and it surfaced three defects, all
+fixed and mutation-tested: the legend said "in use" for a key that is only *set* (five
+configured endpoints answer 404), now "key set"; the hover close button overlapped the header
+badge by 7px; and the anchor clock was Cycle 80's hardcoded `7:55 / sun 28 sep`, now live local
+time. Chirag's own look at a ~541px window found a fourth, also Cycle 80's: the clock and the
+widget field shared `z-index:1`, so the clock painted *over* the widgets, contrary to Cycle 80's
+own design that the clock is the ground. The fourth finding — a junk `totally` provider from a
+2026-08-24 probe record — is left in the append-only ledger and recorded in `docs/backlog.md`.
+
+**Tests.** Four browser tests for w4 and the fixes, plus three cluster tests: w4 latches onto w1
+exactly one gutter away and pulls back out (the leftover singleton dissolved), a cluster drags
+as one rigid body sampled mid-drag, and a cluster is clamped as one body on a narrower window.
+**Cycle 80's M12 now fails a test**, as do "the handle moves alone", "never latch" and "never
+dissolve". Three pitch cold reviews found 54 defects (22 HIGH) across drafts 1–3, including the
+same undercount shape three times running. 1787 passed, 5 xfailed. See
+`docs/cycle-87-w4v1-provider-quota.md`.
+
 ## [0.73.0] — 2026-10-18
 
 **Cycle 85 — an FM name stage in the two-pass gate.** The privacy gate could never find a

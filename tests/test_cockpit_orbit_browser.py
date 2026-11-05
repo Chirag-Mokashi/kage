@@ -368,3 +368,106 @@ def test_orbit_clock_is_live_and_quota_header_is_honest(orbit_server):
             assert not errors, "no page errors"
         finally:
             browser.close()
+
+
+def _drag(page, kind, dx, dy):
+    """Simulate dragging a widget of the given kind by dx, dy."""
+    box = page.locator(f".w[data-kind={kind}] .wt").bounding_box()
+    x = box["x"] + 20; y = box["y"] + box["height"] / 2
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + dx, y + dy, steps=12); page.mouse.up()
+    page.wait_for_timeout(400)
+
+
+def test_orbit_w4_latches_onto_w1_and_pulls_back_out(orbit_server):
+    """Test that quota latches onto todo and pulls back out."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(reduced_motion="reduce")
+        try:
+            page.goto(orbit_server); page.wait_for_timeout(6000)
+            def groups(): return {e["kind"]: e["g"] for e in page.evaluate("() => window.__kage.layout()")}
+            def box(kind): return page.evaluate(f"() => {{ const r = document.querySelector('.w[data-kind={kind}]'); return {{left: r.offsetLeft, top: r.offsetTop, right: r.offsetLeft + r.offsetWidth}}; }}")
+            assert groups() == {"todo": None, "quota": None}, "the default layout starts with no cluster"
+            _drag(page, "quota", 300, 250)
+            assert groups() == {"todo": None, "quota": None}, "a widget dropped in open space stays alone"
+            todo = box("todo"); quota = box("quota")
+            _drag(page, "quota", todo["right"] + 12 + 4 - quota["left"], todo["top"] + 3 - quota["top"])
+            g = groups()
+            assert g["todo"] is not None and g["todo"] == g["quota"], "dropped within the catch radius of todo's right slot, quota must join todo's cluster"
+            todo = box("todo"); quota = box("quota")
+            assert quota["left"] - todo["right"] == 12 and quota["top"] == todo["top"], f"a latched widget sits exactly one gutter away, got gap {quota['left'] - todo['right']} and tops {quota['top']}/{todo['top']}"
+            _drag(page, "quota", 300, 250)
+            assert groups() == {"todo": None, "quota": None}, "quota is not the handle, so dragging it pulls it out alone, and the cluster of one it leaves behind must be dissolved"
+        finally:
+            browser.close()
+
+
+def test_orbit_cluster_drags_as_one_rigid_body(orbit_server):
+    """Test that a cluster of widgets drags as one rigid body."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(reduced_motion="reduce")
+        try:
+            page.goto(orbit_server)
+            page.evaluate("v => localStorage.setItem('kage.orbit.layout.v3', v)", json.dumps([{"kind": "todo", "x": 64, "y": 60, "g": 1}, {"kind": "quota", "x": 310, "y": 60, "g": 1}]))
+            page.reload()
+            page.wait_for_timeout(6000)
+            def box(kind): return page.evaluate(f"() => {{ const r = document.querySelector('.w[data-kind={kind}]').getBoundingClientRect(); return {{left: r.left, top: r.top, right: r.right}}; }}")
+            start = box("todo")
+            handle = page.locator(".w[data-kind=todo] .wt").bounding_box()
+            x = handle["x"] + 20
+            y = handle["y"] + handle["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            for k in range(1, 7):
+                page.mouse.move(x + 40 * k, y + 25 * k, steps=3)
+                todo = box("todo")
+                quota = box("quota")
+                assert abs(quota["left"] - todo["right"] - 12) < 0.5 and abs(quota["top"] - todo["top"]) < 0.5, f"mid-drag step {k}: the cluster must not stretch or shear, got gap {quota['left'] - todo['right']}"
+            page.mouse.up()
+            page.wait_for_timeout(400)
+            todo = box("todo")
+            quota = box("quota")
+            assert todo["left"] - start["left"] > 200, "dragging the handle must actually move it"
+            assert abs(quota["left"] - todo["right"] - 12) < 0.5 and abs(quota["top"] - todo["top"]) < 0.5, "the cluster lands as one body"
+            gs = [e["g"] for e in page.evaluate("() => window.__kage.layout()")]
+            assert gs[0] is not None and gs[0] == gs[1], "moving the cluster by its handle keeps it a cluster"
+        finally:
+            browser.close()
+
+
+def test_orbit_cluster_is_clamped_as_one_rigid_body(orbit_server):
+    """Test that a cluster of widgets is clamped as one rigid body."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1600, "height": 900})
+        try:
+            page.goto(orbit_server)
+            page.evaluate("v => localStorage.setItem('kage.orbit.layout.v3', v)", json.dumps([{"kind": "todo", "x": 1000, "y": 60, "g": 1}, {"kind": "quota", "x": 1246, "y": 60, "g": 1}]))
+            page.reload()
+            page.wait_for_timeout(6000)
+            def box(kind): return page.evaluate(f"() => {{ const r = document.querySelector('.w[data-kind={kind}]').getBoundingClientRect(); return {{left: r.left, top: r.top, right: r.right}}; }}")
+            assert box("todo")["left"] == 1000 and box("quota")["left"] == 1246, "on the wide window the cluster renders where it was saved"
+            page.set_viewport_size({"width": 1000, "height": 900})
+            page.reload()
+            page.wait_for_timeout(6000)
+            todo = box("todo")
+            quota = box("quota")
+            assert quota["right"] <= 1000 - 8, "the cluster is pulled back inside the narrower window"
+            assert abs(quota["left"] - todo["right"] - 12) < 0.5 and abs(quota["top"] - todo["top"]) < 0.5, f"clamped one member at a time, the cluster tears apart; got gap {quota['left'] - todo['right']}"
+        finally:
+            browser.close()
+
+
+def test_orbit_clock_sits_behind_the_widgets(orbit_server):
+    """Verify the clock sits behind the widgets with correct z-index."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 541, "height": 516})
+        try:
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            z = page.evaluate("() => [getComputedStyle(document.getElementById('anchor')).zIndex, getComputedStyle(document.getElementById('field')).zIndex].map(Number)")
+            assert z[0] < z[1], f"the clock is the ground the widgets sit on, so it must stack below them; got clock {z[0]}, widgets {z[1]}"
+        finally:
+            browser.close()

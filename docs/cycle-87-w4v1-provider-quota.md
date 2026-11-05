@@ -239,6 +239,36 @@ Two consequences:
 - **`renderChips` (746–751) gives w4 a drawer chip the moment it enters `CAT`**, independently of
   `DEFAULTS`.
 
+**Re-run on the built file, 2026-11-05** (the DoD item; same instrument, line numbers moved):
+
+```
+$ grep -nE "\bCAT\b" src/kage/static/orbit.html
+454:  var CAT={
+466:  for (var _k in CAT) {
+467:    if (Object.prototype.hasOwnProperty.call(CAT, _k)) {
+468:      var _e = CAT[_k];
+890:      typeof en.kind === 'string' && Object.prototype.hasOwnProperty.call(CAT, en.kind) &&
+936:    var c=CAT[kind];
+1016:      if(!CAT[p.kind]) return;
+1030:    Object.keys(CAT).forEach(function(kind){
+1031:      var placed=!!entry(kind), c=CAT[kind];
+1336:      var gw=CAT[kind].width, ghh=ghost.offsetHeight;
+$ grep -nE "\bCAT\b" src/kage/static/orbit.html | wc -l
+      10
+```
+
+**10 hits: the 7 above plus 3 new ones, every one owned by a slice.**
+
+| Line | Was | Slice |
+|---|---|---|
+| 454 | 441 | S3 adds the `quota:{ id:"w4", v:1, … }` entry; S1+S2 made entries data (quoted `build`/`count`) |
+| 466–468 | new | S1+S2's startup validation loop (throws on an unknown `build`/`count` name) |
+| 890 | 606 | unchanged; `validEntry` accepts a stored `quota` entry because it is in `CAT` (S4's corrupt-layout test pins it) |
+| 936 | 652 | S1+S2: `makeWidget` resolves `c.build`/`c.count` through `FN` |
+| 1016 | 732 | unchanged; `render` skips kinds not in `CAT` |
+| 1030–1031 | 746–747 | S3: w4's drawer chip, as predicted above |
+| 1336 | 1052 | S3: the chip ghost takes w4's `width:234` |
+
 **Startup validation.** Today a bad name is a parse-time `ReferenceError`. Under Option C it is
 silent `undefined`:
 
@@ -436,12 +466,18 @@ Only bite once a *generator* writes widgets; a hand-built w4 matches the file ar
 
 Discharging §1's argument — the three mechanics Cycle 80 could not verify at N = 1:
 
-- [ ] **Latching:** a test drags w4 out of its default cluster and asserts its group becomes
-      null and `dissolveSingletons()` clears the remainder
-- [ ] **Rigid cluster drag:** a test asserts both members move together and their separation
-      stays `GUTTER` throughout
-- [ ] **Rigid clamp:** **Cycle 80's M12 mutation — widget kind restored to the cluster bucket
-      key — now FAILS a test.** It survives today only because `CAT` ships one widget
+- [x] **Latching:** a test drags w4 out of its default cluster and asserts its group becomes
+      null and `dissolveSingletons()` clears the remainder — `test_orbit_w4_latches_onto_w1_and_pulls_back_out`.
+      The default pair is *not* a cluster at boot (D6a), so the test forms one with a real pointer
+      drag into todo's right slot (gap measured 12), then pulls w4 out. Kills "never latch" and
+      "never dissolve a singleton" (2026-11-05)
+- [x] **Rigid cluster drag:** a test asserts both members move together and their separation
+      stays `GUTTER` throughout — `test_orbit_cluster_drags_as_one_rigid_body`, sampled at six
+      points mid-drag. Kills "the handle moves alone" (2026-11-05)
+- [x] **Rigid clamp:** **Cycle 80's M12 mutation — widget kind restored to the cluster bucket
+      key — now FAILS a test.** It survives today only because `CAT` ships one widget —
+      `test_orbit_cluster_is_clamped_as_one_rigid_body`: a cluster saved at x 1000/1246 on a
+      1600px window, reopened at 1000px, must stay one gutter apart. Mutated, it fails (2026-11-05)
 
 Seam and gate:
 
@@ -460,8 +496,9 @@ Seam and gate:
       in review, not by a test
 - [x] Boot validation **throws**, and the unregistered-name mutant proves the gate sees it —
       measured ACCEPT static / REJECT render on the same file
-- [ ] The cold review's own `grep -nE "\bCAT\b" src/kage/static/orbit.html` output is pasted
-      into §4 with its hit count, and **every hit is accounted for by a named slice**
+- [x] The cold review's own `grep -nE "\bCAT\b" src/kage/static/orbit.html` output is pasted
+      into §4 with its hit count, and **every hit is accounted for by a named slice** — 10 hits,
+      re-run on the built file 2026-11-05, table in §4
 - [x] w1 wrapped in `WIDGET-w1-START/END` (`orbit.html:468` and `:616`), with a
       marker-uniqueness check in the gate and a mutation-verified pytest test for their
       presence in `orbit.html` specifically, which the gate by design cannot enforce
@@ -492,7 +529,7 @@ Widget and tests:
       `uv run pytest tests/test_docs_current.py` green — 1760 → 1762 by AST
 - [x] Visual alternates presented and a form chosen before S3 is called done — D5g, three
       rounds, 2026-11-04
-- [ ] **By hand, in a running cockpit:** w4 shows real `/kage/limits` data. S4 uses a fixture, so
+- [x] **By hand, in a running cockpit:** w4 shows real `/kage/limits` data. S4 uses a fixture, so
       no automated test covers this and the DoD does not imply one.
       *Automated stand-in, 2026-11-04:* a second server on :11436 (`cockpit_layout` set in
       memory only) served the real ledger to Chromium; all 8 rows, counts, part fills and the
@@ -502,7 +539,13 @@ Widget and tests:
       (fireworks and four openrouter models are configured but return 404) — now "key set";
       the hover × overlapped the badge by 7px — `.wt .n` gains `margin-right:10px`; and the
       anchor clock was the Cycle 80 placeholder `7:55 / sun 28 sep` — now live local time.
-      Left unticked: this item asks for a look by hand.
+      *By hand, 2026-11-05:* Chirag opened it at a ~541x516 window and found the anchor clock
+      drawn **over** both widgets — a Cycle 80 defect, not w4's: `.anchor` and `.field` were both
+      `z-index:1` and the anchor comes later in the DOM, so it painted on top, contradicting
+      Cycle 80 D2 (the clock is the ground the widgets focus over). Invisible on a large window,
+      where the clock never meets a widget. Now `z-index:0`, pinned by
+      `test_orbit_clock_sits_behind_the_widgets` (fails with the old value).
+      Ticked 2026-11-05 on Chirag's own look at his real ledger: "the widget seems fine".
 
 ## 8. Open questions
 

@@ -162,6 +162,7 @@ see S3's deletion step.
 | **D5d** | **CUT to w4v2** — no OpenRouter percentage bar in w4v1 | *Changed after cold-review round 3.* It is the only part needing a second endpoint, the only writer of `--v`/`--c` (so the `RUNTIME_TOKENS` deletion goes with it), the only reason D5f's limitation exists, and the only part local got the denominator wrong on. w4v1 is one row per provider with its summed `total`, expandable to per-model counts — still enough to make `CAT` two-widget, which is §1's entire argument. Per-model rows stay labelled **counts** when the bar returns |
 | **D5e** | **Claude IS shown**, noted as superseded when w3 ships | `cycle-81-w3v1` is PITCH, partly built, nothing committed, no registry row. Excluding Claude would put the largest non-mistral entry in no surface at all, contradicting D5b |
 | **D5f** | **`reaches_network: false`**, with the limitation written into §6 | *New in draft 3.* The gate's own comment says the field means **off this machine**. The *page's* reach is same-origin; the *server* calls `https://openrouter.ai/api/v1/auth/key` (`webapi.py:427`) when w4 reads `/kage/openrouter-usage`. `false` describes the page, which is what the field is read for in a widget manifest — but this is the transport-vs-policy conflation Cycle 49 rewrote `arm_reaches_network` to remove, and **no gate check can tell the two apart**, so it is recorded rather than assumed |
+| **D5g** | **Row form: round 3's L3** — Q3 state mark (filled = in use, ring = configured never used, dash = keys gone), name in a fixed 64px column, then a **10-part bar starting at one x** for every row (sub-rows included), then the count. Parts filled `round(count / busiest × 10)`, minimum 1 when count > 0, **whole parts only**, one scale for providers and models. Dropdown **only** on providers with >1 model (today claude, gemini, openrouter), collapsed by default, Enter/Space toggle, `aria-expanded` kept in sync | *Decided 2026-11-04, three rounds.* Round 1 (`docs/mockups/w4-quota-row-forms.html`, Q1–Q6): Chirag picked Q3 marks + Q5 pips. Round 2 (`w4-quota-pip-overflow.html`, P1–P5): rejected — names and marks not cleanly separated from the count, lanes started at different x. Round 3 (`w4-quota-aligned-lane.html`, L1–L5): Chirag asked for the continuous bar's comparability split into 10 equal parts so "8 parts = 80%" reads at a glance, which is L3. Whole parts keep that read honest and need **no data-driven style**, so **D5d stays closed** and the `RUNTIME_TOKENS` deletion still applies. The empty part of the track means *fewer calls than the busiest provider*, never quota left — limits exist only for OpenRouter, which is w4v2. Locked render: `docs/mockups/w4-quota-final.html`, every dropdown and state click-tested in Playwright |
 | **D6a** | **w4 enters `DEFAULTS` at `x:310, y:60`** | Without a `DEFAULTS` row, every Playwright context and the gate's `--render` start with empty `localStorage`, so w4 **never mounts in either instrument** — defeating §1. `x:310` places it exactly one `GUTTER` right of w1 (w1 spans 64→298, `GUTTER=12`) so the pair is visually adjacent. **It does NOT make them a cluster** — draft 3 claimed it did and that was false, found by cold review round 3: `g` is assigned a number only at `orbit.html:867` inside `reclip()`, which is reachable only from a drag commit (`:983`) or a chip drop (`:1116`), never from boot. `DEFAULTS` rows carry `g:null`, so the default pair renders as two `solo:`-bucketed singletons with no `.clipped` rim. **S7 must form the cluster explicitly**, via the exported `window.__kage.reclip(['todo','quota'])` + `render()` (`orbit.html:1212`), or by seeding `localStorage` with `g:1` on both entries — `validEntry:609` accepts any finite number, and `g:1` avoids colliding with `nextG`, which starts at 100. `kage.orbit.layout.v3` needs **no** bump — `validEntry` gates on `hasOwnProperty.call(CAT, …)` and a stored `todo`-only array stays valid. `todo` stays **first** in `DEFAULTS` (see S4) |
 | **D6b** | An existing saved layout gets w4 **in the drawer, not placed** | `load()` returns stored layout and never consults `DEFAULTS` for an unstored kind. Rearranging a laid-out board is more surprising. Recorded, not fixed |
 
@@ -317,9 +318,9 @@ so D1 says "module-level dispatch table", not "frozen".
 ### S3 — w4v1, the provider quota widget *(lands with S5)*
 
 Reads `/kage/limits`. One row per provider showing its summed `total`; a provider with more than
-one model expands on click to per-model counts; OpenRouter additionally carries a real
-percentage bar from `/kage/openrouter-usage` (50 req/day) using the existing `.qbar`
-(`orbit.html:190-192`). Claude is shown per D5e. `reaches_network: false` per D5f.
+one model expands on click to per-model counts; the row form is D5g. *(This paragraph said
+OpenRouter "additionally carries a real percentage bar" until 2026-11-04 — stale since D5d
+cut that bar to w4v2.)* Claude is shown per D5e. `reaches_network: false` per D5f.
 
 **HARD CONSTRAINTS, each from a measurement:**
 
@@ -479,7 +480,8 @@ Widget and tests:
       added; version matches filename, registry and artifact
 - [ ] README.md and CLAUDE.md test counts updated in the same commit;
       `uv run pytest tests/test_docs_current.py` green
-- [ ] Visual alternates presented and a form chosen before S3 is called done
+- [x] Visual alternates presented and a form chosen before S3 is called done — D5g, three
+      rounds, 2026-11-04
 - [ ] **By hand, in a running cockpit:** w4 shows real `/kage/limits` data. S4 uses a fixture, so
       no automated test covers this and the DoD does not imply one
 

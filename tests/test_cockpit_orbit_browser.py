@@ -43,7 +43,8 @@ def test_orbit_boots_under_the_real_server_without_errors(orbit_server):
         assert not errors, f"JavaScript errors: {errors}"
         assert not console_messages, f"Console messages: {console_messages}"
         assert page.evaluate("() => window.KAGE_TOKEN") == "orbittoken123"
-        assert page.evaluate("() => document.querySelectorAll('.field .w').length") == 1
+        assert page.evaluate("() => document.querySelectorAll('.field .w').length") == 2
+        assert page.evaluate("() => [...document.querySelectorAll('.field .w')].map(w => w.dataset.kind)") == ["todo", "quota"], "both DEFAULTS widgets mount, todo first"
         browser.close()
 
 
@@ -129,7 +130,7 @@ def test_orbit_w1_renders_fetched_todos(orbit_server):
         assert page.evaluate("() => document.querySelectorAll('.w1b .item').length") == 2, "Two todo items should be rendered"
         assert "cold review the pitch" in page.inner_text(".w1b .zone"), "Todo text should be present in the zone"
         assert page.evaluate("() => document.querySelectorAll('.w1b .item.done').length") == 1, "One todo item should be marked as done"
-        assert page.inner_text(".wt .n") == "1 OPEN", "The open count should be 1"
+        assert page.inner_text("[data-kind=todo] .wt .n") == "1 OPEN", "The open count should be 1"
         browser.close()
 
 
@@ -236,7 +237,7 @@ def test_orbit_survives_a_corrupt_saved_layout(orbit_server):
             page.wait_for_timeout(6000)
             assert not errors, "none of those entries may reach the renderer and throw there, which is what used to happen and left the whole field blank."
             assert page.evaluate("document.querySelectorAll('#field [data-kind=\"todo\"]').length") == 1, "every stored entry was unusable, so the default layout must be mounted rather than nothing at all."
-            assert page.evaluate("window.__kage.layout().length") == 1, "the unusable entries must be dropped, not carried forward in memory."
+            assert page.evaluate("window.__kage.layout().map(p => p.kind)") == ["todo", "quota"], "the unusable entries must be dropped, not carried forward in memory."
         finally:
             browser.close()
 
@@ -254,5 +255,90 @@ def test_orbit_clamps_a_too_wide_widget_to_the_left_edge(orbit_server):
             left = page.evaluate("() => document.querySelector('#field [data-kind=todo]').offsetLeft")
             assert left == 8, "the widget is wider than the window, so pulling its right edge inside would drag its left edge off screen; the left edge wins, because that is where the widget's title and cluster handle are, and a handle that cannot be reached cannot be dragged back."
             assert left >= 0, "under the opposite ordering this value goes negative and the widget becomes unreachable."
+        finally:
+            browser.close()
+
+
+def test_orbit_w4_handles_an_empty_and_a_failed_fetch(orbit_server):
+    """Test handling of empty and failed fetches in the quota widget."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            errors = []
+            page.on("pageerror", lambda error: errors.append(error))
+            page.goto(orbit_server)
+            page.wait_for_timeout(3000)
+            assert page.inner_text("[data-kind=quota] .w4b") == "no cloud calls recorded yet", "empty fetch should show default message"
+            assert page.inner_text("[data-kind=quota] .wt .n") == "0 CALLS", "empty fetch should show zero calls"
+            page.route("**/kage/limits", lambda route: route.fulfill(status=500, body="boom"))
+            page.reload()
+            page.wait_for_timeout(3000)
+            assert page.inner_text("[data-kind=quota] .w4b") == "quota unavailable", "failed fetch should show error message"
+            assert not errors, "a failed fetch must be caught, not thrown"
+        finally:
+            browser.close()
+
+
+def test_orbit_w4_renders_fetched_quota(orbit_server):
+    """Test that orbit_w4 renders fetched quota data correctly."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            seen = {}
+            def handle(route):
+                seen["auth"] = route.request.headers.get("authorization")
+                route.fulfill(status=200, content_type="application/json", body=json.dumps([
+                    {"provider": "claude", "models": [{"m": "claude", "configured": False, "total": 4}, {"m": "opus", "configured": False, "total": 2}]},
+                    {"provider": "mistral", "models": [{"m": "mistral", "configured": True, "total": 7}]},
+                    {"provider": "<b>x</b>", "models": [{"m": "<b>x</b>", "configured": True, "total": -3}]},
+                    {"provider": 5, "models": [{"m": "x", "configured": True, "total": 1}]}
+                ]))
+            page.route("**/kage/limits", handle)
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            assert seen["auth"] == "Bearer orbittoken123", "the fetch must send the bearer token, or the real server answers 401"
+            rows = page.locator("[data-kind=quota] .w4b > .qrow")
+            assert rows.count() == 3, "the entry whose provider is the number 5 must be dropped"
+            assert [rows.nth(i).locator(".ql").inner_text() for i in range(3)] == ["claude", "mistral", "<b>x</b>"]
+            assert page.locator("[data-kind=quota] .w4b b").count() == 0, "provider names are text, never markup"
+            assert [rows.nth(i).locator(".qv").inner_text() for i in range(3)] == ["6", "7", "0"], "a negative total is clamped to 0"
+            assert page.inner_text("[data-kind=quota] .wt .n") == "13 CALLS"
+            def filled(row):
+                return row.locator(".qlane i:not(.o)").count()
+            assert filled(rows.nth(0)) == 9, "scale: the busiest provider, mistral with 7, fills 10 parts; claude's 6 is round(6/7*10) = 9"
+            assert filled(rows.nth(1)) == 10, "scale: the busiest provider, mistral with 7, fills 10 parts; claude's 6 is round(6/7*10) = 9"
+            assert filled(rows.nth(2)) == 0, "scale: the busiest provider, mistral with 7, fills 10 parts; claude's 6 is round(6/7*10) = 9"
+            assert "gone" in rows.nth(0).locator("i.qm").get_attribute("class"), "claude's mark class should contain 'gone'"
+            assert "use" in rows.nth(1).locator("i.qm").get_attribute("class"), "mistral's mark class should contain 'use'"
+            claude = rows.nth(0)
+            sub = page.locator("[data-kind=quota] .qsub").first
+            assert claude.get_attribute("aria-expanded") == "false" and sub.is_hidden(), "claude's row should not be expanded and sub should be hidden"
+            assert "exp" not in rows.nth(1).get_attribute("class"), "a single-model provider has no dropdown"
+            before = page.evaluate("() => document.querySelector('[data-kind=quota]').getBoundingClientRect().left")
+            claude.click()
+            page.wait_for_timeout(500)
+            after = page.evaluate("() => document.querySelector('[data-kind=quota]').getBoundingClientRect().left")
+            assert claude.get_attribute("aria-expanded") == "true" and sub.is_visible() and after == before, "clicking a dropdown must not drag the widget"
+            assert sub.locator(".qrow").nth(0).locator(".ql").inner_text() == "claude", "sub's first row's name should be 'claude'"
+            assert sub.locator(".qrow").nth(1).locator(".ql").inner_text() == "opus", "sub's second row's name should be 'opus'"
+            assert filled(sub.locator(".qrow").nth(1)) == 3, "opus's filled count should be 3"
+            page.evaluate("() => window.__kage.render()")
+            page.wait_for_timeout(300)
+            claude2 = page.locator("[data-kind=quota] .w4b > .qrow").nth(0)
+            assert claude2.get_attribute("aria-expanded") == "true" and page.locator("[data-kind=quota] .qsub").first.is_visible(), "an open dropdown survives a full re-render"
+            row = page.locator("[data-kind=quota] .w4b > .qrow").nth(0)
+            box = row.bounding_box()
+            x = box["x"] + box["width"] / 2
+            y = box["y"] + box["height"] / 2
+            start = page.evaluate("() => { const r = document.querySelector('[data-kind=quota]').getBoundingClientRect(); return [r.left, r.top]; }")
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 30, y + 20, steps=5)
+            page.mouse.up()
+            page.wait_for_timeout(1500)
+            end = page.evaluate("() => { const r = document.querySelector('[data-kind=quota]').getBoundingClientRect(); return [r.left, r.top]; }")
+            assert end == start, "pressing a dropdown row and moving must not drag the widget"
         finally:
             browser.close()

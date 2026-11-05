@@ -137,20 +137,8 @@ EXTERNAL_MARKUP = [
     (r"@import", "CSS @import"),
 ]
 
-# (R0) Custom properties a widget legitimately sets at runtime through
-# style.cssText, which no static scan can see. The shipped file relies on all
-# three: `.qbar i` reads --v/--c for the unbuilt quota widget, and --d is set by
-# w.style.setProperty("--d", ...). Naming them as DATA is what lets every OTHER
-# undefined token go back to being a hard failure -- the previous version
-# softened the whole check to a warning, and so accepted a widget whose entire
-# visual identity resolved to nothing.
-# (R5) `--d` was removed after measuring: orbit.html defines it itself at
-# `setProperty("--d"` (line 1185), so `defined` already contains it and its
-# membership here was dead -- the comment below had cited that very call as the
-# reason the exemption was needed. Verified by dropping each member in turn:
-# without --c and without --v the shipped file REJECTS, without --d it ACCEPTS.
-# Safe only because the setProperty pattern above now accepts either quote.
-RUNTIME_TOKENS = {"--c", "--v"}
+# (R6) RUNTIME_TOKENS deleted 2026-11-04 once the quota widget shipped without --c/--v
+# (R6) dropping it was measured to leave orbit.html ACCEPTED
 
 # (R0) anchored. Unanchored, `rebuild:` satisfied `build`, `rowcount:` satisfied
 # `count` and `uuid:"w1"` satisfied `id` -- a manifest with none of the seven
@@ -568,14 +556,12 @@ def check_registry(cat, r):
 def check_tokens(src, r):
     defined = set(re.findall(r"(--[\w-]+)\s*:", src)) | set(re.findall(r"setProperty\(\s*['\"](--[\w-]+)['\"]", src))
     used = set(re.findall(r"var\((--[\w-]+)", src))
-    undefined = sorted(u for u in used if u not in defined and u not in RUNTIME_TOKENS)
+    undefined = sorted(u for u in used if u not in defined)
     if undefined:
         r.add("FAIL", "tokens defined",
-              "used, never defined, not a known runtime token: " + ", ".join(undefined))
+              "used, never defined: " + ", ".join(undefined))
     else:
-        runtime = sorted(u for u in used if u in RUNTIME_TOKENS and u not in defined)
-        note = f"; {len(runtime)} set at runtime ({', '.join(runtime)})" if runtime else ""
-        r.add("PASS", "tokens defined", f"{len(used)} used, all accounted for{note}")
+        r.add("PASS", "tokens defined", f"{len(used)} used, all defined")
 
     hexes = dict(re.findall(r"(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{3,8})", src))
     by_val = {}
@@ -874,6 +860,9 @@ MUTANTS = [
         "buildTodo: buildTodo", "buildTodoX: buildTodo", 1)),
     ("a duplicated widget delimiter comment", lambda s: s.replace(
         "/* WIDGET-w1-START */", "/* WIDGET-w1-START */\n  /* WIDGET-w1-START */", 1)),
+    # (R6) every older manifest mutant hits todo only
+    ("a missing manifest field on the second widget", lambda s: s.replace('quota:{ id:"w4", v:1,', 'quota:{ id:"w4",', 1)),
+    ("a version on the second widget that drifts from the registry", lambda s: s.replace('quota:{ id:"w4", v:1,', 'quota:{ id:"w4", v:7,', 1)),
 ]
 
 

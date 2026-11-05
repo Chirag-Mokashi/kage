@@ -468,18 +468,28 @@ Seam and gate:
 
 Widget and tests:
 
-- [ ] w4 paints a synchronous skeleton, `.catch`es its rejection, and **repaints its count
-      badge** after the fetch resolves
-- [ ] Decided, with the measurement recorded: whether the 10 existing browser tests route
-      `/kage/limits` or rely on the real handler's `[]`
-- [ ] Browser test asserts rendered numbers **and** `authorization == "Bearer orbittoken123"`
-- [ ] `test_cockpit_orbit.py:33`, `test_cockpit_orbit_browser.py:46` and `:239` updated;
-      `:132` scoped to `[data-kind=todo]`
-- [ ] `RUNTIME_TOKENS` deleted and the file still ACCEPTs, or kept with a stated reason
-- [ ] `w4` row in the registry landing with S3; w2's "one widget" prose fixed; `w3`'s missing row
-      added; version matches filename, registry and artifact
-- [ ] README.md and CLAUDE.md test counts updated in the same commit;
-      `uv run pytest tests/test_docs_current.py` green
+- [x] w4 paints a synchronous skeleton, `.catch`es its rejection, and **repaints its count
+      badge** after the fetch resolves — skeleton is `QSTATE='load'` → 8 `.qsk`; the 500 path is
+      `test_orbit_w4_handles_an_empty_and_a_failed_fetch`; badge asserted `13 CALLS` / `0 CALLS`
+- [x] Decided, with the measurement recorded: whether the 10 existing browser tests route
+      `/kage/limits` or rely on the real handler's `[]` — **rely on `[]`**: all 10 pass unrouted,
+      and the new empty-path test asserts that response renders "no cloud calls recorded yet"
+- [x] Browser test asserts rendered numbers **and** `authorization == "Bearer orbittoken123"` —
+      `test_orbit_w4_renders_fetched_quota`; six mutants (no auth, inverted fill, count-0 fill,
+      no drag exemption, open state lost on rebuild, no provider-type check) each killed by its
+      own assert after an unmutated baseline pass. Two survived the first draft and forced
+      fixture/test changes: see the Cycle 87 S4 kage-corrections entry
+- [x] `test_cockpit_orbit.py:33`, `test_cockpit_orbit_browser.py:46` and `:239` updated;
+      `:132` scoped to `[data-kind=todo]` — `:33` now rejects a bare `build:`/`count:` identifier on
+      **any** entry (mutation `count:quotaCount` killed; the old asserts named todo only)
+- [x] `RUNTIME_TOKENS` deleted and the file still ACCEPTs, or kept with a stated reason — deleted;
+      under D5g w4 writes no `--v`/`--c`, the dead `.qrow/.qbar` CSS that read them was replaced,
+      and emptying the set was measured ACCEPT before the deletion. Two w4-targeted static mutants
+      added; selfcheck `26 mutants, 0 survived`, each new one killed by the w4-specific check
+- [x] `w4` row in the registry landing with S3; w2's "one widget" prose fixed; `w3`'s missing row
+      added; version matches filename, registry and artifact — gate `registry agreement [w4]: both say v1`
+- [x] README.md and CLAUDE.md test counts updated in the same commit;
+      `uv run pytest tests/test_docs_current.py` green — 1760 → 1762 by AST
 - [x] Visual alternates presented and a form chosen before S3 is called done — D5g, three
       rounds, 2026-11-04
 - [ ] **By hand, in a running cockpit:** w4 shows real `/kage/limits` data. S4 uses a fixture, so

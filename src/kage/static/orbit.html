@@ -184,14 +184,27 @@
         display:flex;gap:7px;align-items:center;margin-top:auto}
   .foot b{color:rgba(228,234,245,.8);font-weight:600}
 
-  .qrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-  .qrow .ql{font-family:var(--mono);font-size:9px;letter-spacing:.6px;color:rgba(228,234,245,.7);
-            width:90px;flex:none;white-space:nowrap}
-  .qbar{flex:1;height:5px;border-radius:3px;background:rgba(220,228,240,.11);position:relative;
-        overflow:hidden}
-  .qbar i{position:absolute;inset:0;width:var(--v);border-radius:3px;background:var(--c);display:block}
-  .qrow .qv{font-family:var(--mono);font-size:9px;color:var(--muted);width:30px;text-align:right;
-            flex:none;font-variant-numeric:tabular-nums}
+  .qrow { display: grid; grid-template-columns: 8px 7px 64px 1fr 22px; column-gap: 7px; align-items: center; margin-bottom: 8px; cursor: default }
+  .qrow.exp { cursor: pointer }
+  .qsub { margin: -3px 0 8px 0 }
+  .qsub .qrow { margin-bottom: 5px }
+  .qrow .ql { font-family: var(--mono); font-size: 9px; letter-spacing: .6px; color: rgba(228,234,245,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .qsub .ql { color: var(--ink-2); padding-left: 8px }
+  .qrow .qv { font-family: var(--mono); font-size: 9px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums }
+  .qrow .qc { font-family: var(--mono); font-size: 8px; color: var(--faint) }
+  .qm { width: 7px; height: 7px; border-radius: 50%; display: block }
+  .qm.use { background: var(--ok) }
+  .qm.idle { border: 1.2px solid var(--ok) }
+  .qm.gone { height: 1.5px; border-radius: 1px; background: var(--muted) }
+  .qlane { height: 6px; border-radius: 2px; background: rgba(220,228,240,.07); display: flex; gap: 1px; overflow: hidden }
+  .qlane i { flex: 1; display: block; background: var(--accent); opacity: .85; border-radius: 1px }
+  .qlane i.o { background: transparent }
+  .qlane.g i { background: var(--muted) }
+  .qlane.g i.o { background: transparent }
+  .qsk { height: 7px; border-radius: 3px; background: rgba(220,228,240,.08); margin-bottom: 9px }
+  .qempty { font-family: var(--mono); font-size: 9px; color: var(--faint); letter-spacing: .6px; line-height: 1.5 }
+  .qkey { font-family: var(--mono); font-size: 8.5px; letter-spacing: .6px; color: var(--faint); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap }
+  .qkey span { display: flex; align-items: center; gap: 4px }
 
   .arow{display:flex;align-items:center;gap:9px;margin-bottom:9px;font-size:11.5px;
         color:rgba(228,234,245,.82)}
@@ -440,11 +453,15 @@
   /* ================= catalogue ================= */
   var CAT={
     todo:{ id:"w1", v:1, title:"TODO", width:234, reaches_network:false,
-           desc:"rolling week + today's zones", build:"buildTodo", count:"todoCount" }
+           desc:"rolling week + today's zones", build:"buildTodo", count:"todoCount" },
+    quota:{ id:"w4", v:1, title:"QUOTA", width:234, reaches_network:false,
+            desc:"cloud calls per provider", build:"buildQuota", count:"quotaCount" }
   };
   var FN={
     buildTodo: buildTodo,
-    todoCount: todoCount
+    todoCount: todoCount,
+    buildQuota: buildQuota,
+    quotaCount: quotaCount
   };
   for (var _k in CAT) {
     if (Object.prototype.hasOwnProperty.call(CAT, _k)) {
@@ -462,7 +479,8 @@
     }
   }
   var DEFAULTS=[
-    {kind:"todo",   x:64, y:60, g:null}
+    {kind:"todo",   x:64, y:60, g:null},
+    {kind:"quota",  x:310, y:60, g:null}
   ];
 
   /* WIDGET-w1-START */
@@ -614,6 +632,251 @@
     });
   }
   /* WIDGET-w1-END */
+
+  /* WIDGET-w4-START */
+  var QUOTA = [];
+  var QSTATE = 'load';
+  var QOPEN = {};
+
+  function quotaCount() {
+    if (QSTATE === 'load') {
+      return '— CALLS';
+    } else {
+      var total = 0;
+      for (var i = 0; i < QUOTA.length; i++) {
+        total += quotaSum(QUOTA[i]);
+      }
+      return total + ' CALLS';
+    }
+  }
+
+  function quotaSum(p) {
+    var sum = 0;
+    for (var j = 0; j < p.models.length; j++) {
+      sum += p.models[j].total;
+    }
+    return sum;
+  }
+
+  function quotaState(configured, count) {
+    if (!configured) {
+      return 'gone';
+    } else if (count > 0) {
+      return 'use';
+    } else {
+      return 'idle';
+    }
+  }
+
+  function quotaRow(name, count, state, max) {
+    var div = e('div', 'qrow');
+    var caret = e('span', 'qc');
+    div.appendChild(caret);
+    var stateIcon = e('i', 'qm ' + state);
+    div.appendChild(stateIcon);
+    var nameSpan = e('span', 'ql', name);
+    div.appendChild(nameSpan);
+    var lane = quotaLane(count, max, state === 'gone');
+    div.appendChild(lane);
+    var countSpan = e('span', 'qv', count.toString());
+    div.appendChild(countSpan);
+    return div;
+  }
+
+  function quotaLane(count, max, gone) {
+    var filled = 0;
+    if (count > 0) {
+      filled = Math.round(count / max * 10);
+      if (filled < 1) {
+        filled = 1;
+      } else if (filled > 10) {
+        filled = 10;
+      }
+    }
+    var span = e('span', gone ? 'qlane g' : 'qlane');
+    for (var i = 0; i < 10; i++) {
+      var iEl = e('i');
+      if (i < filled) {
+        span.appendChild(iEl);
+      } else {
+        iEl.className = 'o';
+        span.appendChild(iEl);
+      }
+    }
+    return span;
+  }
+
+  function quotaProvider(body, p, max) {
+    var count = quotaSum(p);
+    var configured = false;
+    for (var i = 0; i < p.models.length; i++) {
+      if (p.models[i].configured) {
+        configured = true;
+        break;
+      }
+    }
+    var row = quotaRow(p.provider, count, quotaState(configured, count), max);
+    body.appendChild(row);
+    if (p.models.length <= 1) {
+      return;
+    }
+    var sub = e('div', 'qsub');
+    for (var i = 0; i < p.models.length; i++) {
+      var model = p.models[i];
+      var modelRow = quotaRow(model.m, model.total, quotaState(model.configured, model.total), max);
+      sub.appendChild(modelRow);
+    }
+    body.appendChild(sub);
+    var caret = row.firstChild;
+
+    var sync = function() {
+      sub.hidden = !QOPEN[p.provider];
+      caret.textContent = QOPEN[p.provider] ? '▾' : '▸';
+      row.setAttribute('aria-expanded', QOPEN[p.provider] ? 'true' : 'false');
+    };
+
+    var toggle = function() {
+      QOPEN[p.provider] = !QOPEN[p.provider];
+      sync();
+    };
+
+    row.classList.add('exp');
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+
+    row.addEventListener('click', toggle);
+
+    row.addEventListener('keydown', function(ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        toggle();
+      }
+    });
+
+    sync();
+  }
+
+  function fillQuota(body) {
+    if (QSTATE === 'load') {
+      for (var i = 0; i < 8; i++) {
+        body.appendChild(e('div', 'qsk'));
+      }
+      return;
+    }
+    if (QSTATE === 'error') {
+      body.appendChild(e('div', 'qempty', 'quota unavailable'));
+      return;
+    }
+    if (QUOTA.length === 0) {
+      body.appendChild(e('div', 'qempty', 'no cloud calls recorded yet'));
+      return;
+    }
+    var max = 1;
+    for (var i = 0; i < QUOTA.length; i++) {
+      var currentMax = quotaSum(QUOTA[i]);
+      if (currentMax > max) {
+        max = currentMax;
+      }
+    }
+    for (var i = 0; i < QUOTA.length; i++) {
+      quotaProvider(body, QUOTA[i], max);
+    }
+    var key = e('div', 'qkey');
+    var pairs = [['use', 'in use'], ['idle', 'never used'], ['gone', 'keys gone']];
+    for (var i = 0; i < pairs.length; i++) {
+      var pair = pairs[i];
+      var s = e('span');
+      var iEl = e('i', 'qm ' + pair[0]);
+      var span = e('span', null, pair[1]);
+      s.appendChild(iEl);
+      s.appendChild(span);
+      key.appendChild(s);
+    }
+    body.appendChild(key);
+  }
+
+  function buildQuota(w) {
+    var el = e('div', 'w4b', '');
+    w.appendChild(el);
+    fillQuota(el);
+  }
+
+  function repaintQuota() {
+    var el = field.querySelector('[data-kind="quota"]');
+    if (!el) {
+      return;
+    }
+    var body = el.querySelector('.w4b');
+    if (!body) {
+      return;
+    }
+    body.textContent = '';
+    fillQuota(body);
+    var n = el.querySelector('.wt .n');
+    if (n) {
+      n.textContent = quotaCount();
+    }
+  }
+
+  function applyQuota(d) {
+    if (!Array.isArray(d)) {
+      QUOTA = [];
+      QSTATE = 'error';
+      repaintQuota();
+      return;
+    }
+    var out = [];
+    for (var i = 0; i < d.length; i++) {
+      var entry = d[i];
+      if (typeof entry !== 'object' || entry === null || typeof entry.provider !== 'string' || !Array.isArray(entry.models)) {
+        continue;
+      }
+      var models = [];
+      for (var j = 0; j < entry.models.length; j++) {
+        var model = entry.models[j];
+        if (typeof model !== 'object' || model === null || typeof model.m !== 'string') {
+          continue;
+        }
+        var t = 0;
+        if (typeof model.total === 'number' && isFinite(model.total) && model.total > 0) {
+          t = Math.floor(model.total);
+        }
+        models.push({
+          m: model.m,
+          configured: model.configured === true,
+          total: t
+        });
+      }
+      if (models.length === 0) {
+        continue;
+      }
+      out.push({
+        provider: entry.provider,
+        models: models
+      });
+    }
+    QUOTA = out;
+    QSTATE = 'ok';
+    repaintQuota();
+  }
+
+  function loadQuota() {
+    fetch('/kage/limits', {
+      headers: {
+        Authorization: 'Bearer ' + window.KAGE_TOKEN
+      }
+    }).then(function(response) {
+      if (!response.ok) {
+        throw new Error;
+      }
+      return response.json();
+    }).then(function(parsed) {
+      applyQuota(parsed);
+    }).catch(function() {
+      applyQuota(null);
+    });
+  }
+  /* WIDGET-w4-END */
 
 
   /* ================= layout state ================= */
@@ -1049,7 +1312,7 @@
   function makeDraggable(w,kind){
     w.addEventListener("pointerdown", function(ev){
       if(ev.button!==0) return;
-      if(ev.target.closest(".item") || ev.target.closest(".x")) return;
+      if(ev.target.closest(".item") || ev.target.closest(".x") || ev.target.closest(".qrow.exp")) return;
       ev.preventDefault();
       var sess=beginMove(kind);
       if(!sess) return;
@@ -1237,6 +1500,7 @@
 
   render();
   loadToday();
+  loadQuota();
   requestAnimationFrame(function(){ requestAnimationFrame(boot); });
 })();
 </script>

@@ -493,7 +493,16 @@ Widget and tests:
 - [x] Visual alternates presented and a form chosen before S3 is called done — D5g, three
       rounds, 2026-11-04
 - [ ] **By hand, in a running cockpit:** w4 shows real `/kage/limits` data. S4 uses a fixture, so
-      no automated test covers this and the DoD does not imply one
+      no automated test covers this and the DoD does not imply one.
+      *Automated stand-in, 2026-11-04:* a second server on :11436 (`cockpit_layout` set in
+      memory only) served the real ledger to Chromium; all 8 rows, counts, part fills and the
+      28-call badge matched values computed from `/kage/limits` beforehand. It surfaced three
+      defects, fixed and covered by `test_orbit_clock_is_live_and_quota_header_is_honest`
+      (each fix mutation-killed): the legend said "in use" for a key that is only *set*
+      (fireworks and four openrouter models are configured but return 404) — now "key set";
+      the hover × overlapped the badge by 7px — `.wt .n` gains `margin-right:10px`; and the
+      anchor clock was the Cycle 80 placeholder `7:55 / sun 28 sep` — now live local time.
+      Left unticked: this item asks for a look by hand.
 
 ## 8. Open questions
 

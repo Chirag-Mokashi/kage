@@ -342,3 +342,29 @@ def test_orbit_w4_renders_fetched_quota(orbit_server):
             assert end == start, "pressing a dropdown row and moving must not drag the widget"
         finally:
             browser.close()
+
+
+def test_orbit_clock_is_live_and_quota_header_is_honest(orbit_server):
+    """Test that the orbit clock is live and quota header is honest."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            errors = []
+            page.on("pageerror", lambda error: errors.append(error))
+            from datetime import datetime
+            page.clock.set_fixed_time(datetime(2026, 3, 9, 0, 5))
+            page.route("**/kage/limits", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps([{"provider": "mistral", "models": [{"m": "mistral", "configured": True, "total": 7}]}])))
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            assert page.text_content("#anchor .t") == "12:05", "midnight shows as 12 on a 12-hour clock, minutes two digits"
+            assert page.text_content("#anchor .d") == "mon 9 mar", "the date is today's, not the placeholder"
+            assert "key set" in page.inner_text(".w[data-kind=quota] .qkey") and "in use" not in page.inner_text(".w[data-kind=quota] .qkey"), "a configured key is not proof a provider works"
+            page.hover(".w[data-kind=quota] .wt")
+            page.wait_for_timeout(400)
+            badge = page.evaluate("() => document.querySelector('.w[data-kind=quota] .wt .n').getBoundingClientRect().right")
+            close = page.evaluate("() => document.querySelector('.w[data-kind=quota] .x').getBoundingClientRect().left")
+            assert badge <= close, f"the badge ends at {badge}px but the close button starts at {close}px"
+            assert not errors, "no page errors"
+        finally:
+            browser.close()

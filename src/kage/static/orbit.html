@@ -47,7 +47,7 @@
                            0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent)}
   .wt{font-family:var(--mono);font-size:9.5px;letter-spacing:1.4px;text-transform:uppercase;
       color:rgba(230,234,242,.66);display:flex;align-items:center;gap:7px;margin-bottom:11px;flex:none}
-  .wt .n{margin-left:auto;font-size:8.5px;letter-spacing:.9px;color:var(--faint)}
+  .wt .n{margin-left:auto;margin-right:10px;font-size:8.5px;letter-spacing:.9px;color:var(--faint)}
   .wt .link{width:5px;height:5px;border-radius:50%;flex:none;display:none;
             box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 52%,transparent)}
   .w.clipped .wt .link{display:block}
@@ -782,7 +782,7 @@
       quotaProvider(body, QUOTA[i], max);
     }
     var key = e('div', 'qkey');
-    var pairs = [['use', 'in use'], ['idle', 'never used'], ['gone', 'keys gone']];
+    var pairs = [['use', 'key set'], ['idle', 'never used'], ['gone', 'keys gone']];
     for (var i = 0; i < pairs.length; i++) {
       var pair = pairs[i];
       var s = e('span');
@@ -1500,6 +1500,23 @@
 
   render();
   loadToday();
+  function tickClock() {
+    var now = new Date();
+    var h = now.getHours() % 12;
+    h = h === 0 ? 12 : h;
+    var mm = now.getMinutes().toString().padStart(2, '0');
+    var dayNames = ["sun","mon","tue","wed","thu","fri","sat"];
+    var monthNames = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+    var day = dayNames[now.getDay()];
+    var date = day + " " + now.getDate() + " " + monthNames[now.getMonth()];
+    var tEl = document.querySelector("#anchor .t");
+    var dEl = document.querySelector("#anchor .d");
+    if (!tEl || !dEl) return;
+    tEl.textContent = h + ":" + mm;
+    dEl.textContent = date;
+  }
+  tickClock();
+  setInterval(tickClock, 10000);
   loadQuota();
   requestAnimationFrame(function(){ requestAnimationFrame(boot); });
 })();

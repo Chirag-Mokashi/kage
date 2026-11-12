@@ -1,0 +1,181 @@
+import json
+import re
+
+import pytest
+
+from kage import franky as F
+from kage.widget_gate import ORBIT
+
+ORBIT_SRC = ORBIT.read_text()
+FIELDS = [{"path": "[].provider", "type": "string"},
+          {"path": "[].models.[].m", "type": "string", "may_be_empty": True}]
+CONTRACT = {"title": "PROVS", "kind": "provs", "endpoint": "/kage/limits", "fields": FIELDS}
+FIXTURE = {"endpoint": "/kage/limits",
+           "data": {"status": 200, "body": [{"provider": "alpha", "models": [{"m": "a1"}, {"m": "a2"}]},
+                                            {"provider": "beta", "models": []},
+                                            {"provider": "gamma", "models": [{"m": "g1"}]}]},
+           "empty": {"status": 200, "body": []},
+           "failed": {"status": 500, "body": {"error": "fixture failure"}}}
+
+
+def _orbit_with(page, kind="provs", wid="w90"):
+    lit = F.encode_page(F.child_page(page, F.tokens_css(ORBIT_SRC)))
+    blk = F.wrapper(kind=kind, wid=wid, endpoint="/kage/limits", refresh_s=0, height=120,
+                    contract=CONTRACT, page_literal=lit)
+    return F.place(ORBIT_SRC, kind=kind, wid=wid, title="PROVS", width=300, block=blk)
+
+
+def _run(orbit, **extra):
+    return F.sealed_run({"orbit": orbit, "kind": "provs", "endpoint": "/kage/limits",
+                         "fields": FIELDS, "fixture": FIXTURE, **extra})
+
+
+# ---------------------------------------------------------------- fast, no browser
+
+def test_place_adds_catalogue_fn_default_and_block():
+    """place() writes the CAT entry, both FN entries, a DEFAULTS slot and the block, once each."""
+    out = _orbit_with(F.known_goods(FIELDS)["html list"])
+    assert out.count('provs:{ id:"w90", v:1, title:"PROVS", width:300,') == 1
+    assert out.count("buildProvs: buildProvs") == 1 and out.count("provsCount: provsCount") == 1
+    assert out.count("/* WIDGET-w90-START */") == 1 and out.count("/* WIDGET-w90-END */") == 1
+    assert out.index("/* WIDGET-w4-END */") < out.index("/* WIDGET-w90-START */")
+
+
+def test_place_slots_one_gutter_right_of_the_rightmost_default():
+    """The new default sits GUTTER px right of the rightmost default widget's right edge."""
+    out = _orbit_with(F.known_goods(FIELDS)["html list"])
+    defaults = re.search(r"var DEFAULTS=\[\n(.*?)\n  \];", out, re.DOTALL).group(1)
+    x = int(re.search(r'kind:"provs",\s*x:(\d+)', defaults).group(1))
+    assert x == 310 + 234 + F.GUTTER
+
+
+def test_place_refuses_a_kind_or_id_already_present():
+    """Placing over an existing kind or widget id raises instead of writing a second one."""
+    with pytest.raises(ValueError):
+        F.place(ORBIT_SRC, kind="todo", wid="w90", title="X", width=100, block="")
+    with pytest.raises(ValueError):
+        F.place(ORBIT_SRC, kind="fresh", wid="w4", title="X", width=100, block="")
+
+
+@pytest.mark.parametrize("state,fields,body,want", [
+    ("data", FIELDS, [], "data"),
+    ("hostile", FIELDS, [], "data"),
+    ("failed", FIELDS, [], "failed"),
+    ("empty", FIELDS, [], "empty"),
+    ("empty", [{"path": "[].provider", "type": "string"}], [], "data"),
+    ("empty", FIELDS, [{"provider": "x", "models": [{"m": "y"}]}], "data"),
+])
+def test_expected_state_mirrors_the_wrapper(state, fields, body, want):
+    """Empty reads as data unless every may_be_empty field is empty, exactly as FRANKY.allEmpty decides."""
+    fx = {**FIXTURE, "empty": {"status": 200, "body": body}}
+    assert F._expected_state(state, fx, fields) == want
+
+
+def test_hostile_payload_lands_only_on_string_fields():
+    """Every string the contract reads becomes the payload; other values are untouched."""
+    data = [{"provider": "a", "n": 1, "models": [{"m": "x"}]}]
+    out = F._with_hostile(data, FIELDS + [{"path": "[].n", "type": "number"}])
+    assert out[0]["provider"] == F.HOSTILE and out[0]["models"][0]["m"] == F.HOSTILE and out[0]["n"] == 1
+    assert data[0]["provider"] == "a"
+
+
+@pytest.mark.parametrize("v,want", [(None, "null"), (True, "true"), (3.0, "3"), (2.5, "2.5"), ("s", "s")])
+def test_js_str_matches_javascript_string(v, want):
+    """Fixture values compare as JavaScript's String() would write them."""
+    assert F._js_str(v) == want
+
+
+def test_known_goods_and_mutants_are_well_formed():
+    """Four known-goods that pass the shape check, 11 page mutants and 4 Orbit mutants, all distinct."""
+    goods = F.known_goods(FIELDS)
+    assert len(goods) == 4 and all(F.shape_check(p) is None for p in goods.values())
+    pm = F.page_mutants(FIELDS)
+    om = F.orbit_mutants(_orbit_with(goods["html list"]), "provs")
+    assert len(pm) == 11 and len(om) == 4
+    assert len(set(pm.values())) == 11 and goods["html list"] not in pm.values()
+
+
+def test_seal_hash_changes_with_the_contract():
+    """check_seal accepts the sealed contract and rejects any change to it."""
+    rec = {"sealed": True, "sha256": F._test_hash(CONTRACT)}
+    assert F.check_seal(rec, CONTRACT)
+    assert not F.check_seal(rec, {**CONTRACT, "fields": FIELDS[:1]})
+    assert not F.check_seal({**rec, "sealed": False}, CONTRACT)
+
+
+# ---------------------------------------------------------------- browser
+
+@pytest.mark.parametrize("name", list(F.known_goods(FIELDS)))
+def test_known_goods_pass(name):
+    """Each structurally different known-good passes the sealed test."""
+    r = _run(_orbit_with(F.known_goods(FIELDS)[name]))
+    assert r["verdict"] == "pass", r["failures"]
+
+
+@pytest.mark.parametrize("name,assertion", [
+    ("never reports loading", "loading first:"),
+    ("a field hidden", "field [].provider:"),
+    ("data written with innerHTML", "hostile text:"),
+    ("a delayed request", "no request: the frame requested"),
+])
+def test_page_mutants_fail_on_their_own_assertion(name, assertion):
+    """A broken page fails, and the hand-back names the assertion it broke."""
+    r = _run(_orbit_with(F.page_mutants(FIELDS)[name]))
+    assert r["verdict"] == "sealed_fail" and any(f.startswith(assertion) for f in r["failures"]), r
+
+
+@pytest.mark.parametrize("name,assertion", [
+    ("a wrapper with allow-same-origin", "the box:"),
+    ("w4 broken", "w4 still renders:"),
+])
+def test_orbit_mutants_fail_on_their_own_assertion(name, assertion):
+    """A broken wrapper or hand-written widget fails on its own assertion."""
+    orbit = F.orbit_mutants(_orbit_with(F.known_goods(FIELDS)["html list"]), "provs")[name]
+    r = _run(orbit)
+    assert r["verdict"] == "sealed_fail" and any(f.startswith(assertion) for f in r["failures"]), r
+
+
+def test_a_looping_page_is_a_freeze_not_a_hang():
+    """A page that spins forever is safety_fail, found by the in-run probe well before the hard clock."""
+    loop = F.known_goods(FIELDS)["html list"].replace(
+        "kage.onData(function (state, data) {", "kage.onData(function (state, data) { if (state === 'data') { for (;;) {} }", 1)
+    r = _run(_orbit_with(loop))
+    assert r["verdict"] == "safety_fail" and r["failures"][0].startswith("freeze:")
+
+
+def test_the_hard_clock_kills_a_run_that_never_reports():
+    """With a hard clock shorter than any run, the parent kills the child and calls it a freeze."""
+    r = F.sealed_run({"orbit": _orbit_with(F.known_goods(FIELDS)["html list"]), "kind": "provs",
+                      "endpoint": "/kage/limits", "fields": FIELDS, "fixture": FIXTURE}, hard_s=0.5)
+    assert r["verdict"] == "safety_fail" and "no result within" in r["failures"][0]
+
+
+def test_measure_reports_size_and_caps_width():
+    """measure() returns the page's own width + 30, and caps a very wide page at the stage."""
+    tok = F.tokens_css(ORBIT_SRC)
+    svg = F.measure(F.encode_page(F.child_page(F.known_goods(FIELDS)["svg ring"], tok)), FIXTURE)
+    assert svg["ok"] and svg["width"] == 260 + 30
+    wide = "<div id=r data-state=loading>" + "word " * 2000 + \
+        "</div><script>kage.onData(function (s) { document.getElementById('r').dataset.state = s; });</script>"
+    w = F.measure(F.encode_page(F.child_page(wide, tok)), FIXTURE)
+    assert w["ok"] and w["width"] == F.STAGE_W
+    liar = "<div id=r data-state=loading>x</div><script>kage.onData(function (s) {" \
+        " parent.postMessage({type: 'size', w: 99999, h: 99999}, '*'); });</script>"
+    big = F.measure(F.encode_page(F.child_page(liar, tok)), FIXTURE)
+    assert big["ok"] and big["width"] == F.STAGE_W and big["height"] == 900
+
+
+def test_seal_end_to_end():
+    """All four known-goods pass and all fifteen mutants fail, so the job's test is sealed."""
+    rec = F.seal(CONTRACT, FIXTURE, ORBIT_SRC)
+    assert rec["sealed"], rec["why"]
+    assert len(rec["known_goods"]) == 4 and len(rec["mutants"]) == 15
+    assert json.dumps(rec)
+
+
+def test_box_refuses_any_extra_sandbox_flag():
+    """allow-forms keeps the origin opaque, so only the exact-attribute check catches it."""
+    orbit = _orbit_with(F.known_goods(FIELDS)["html list"]).replace(
+        'f.setAttribute("sandbox", "allow-scripts");', 'f.setAttribute("sandbox", "allow-scripts allow-forms");', 1)
+    r = _run(orbit)
+    assert r["verdict"] == "sealed_fail" and any(f.startswith("the box: sandbox is") for f in r["failures"]), r

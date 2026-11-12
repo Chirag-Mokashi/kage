@@ -451,6 +451,76 @@
   function monthLabel(a){var m=[];a.forEach(function(d){if(m.indexOf(d.mon)===-1)m.push(d.mon);});return m.join(" – ");}
 
   /* ================= catalogue ================= */
+  /* FRANKY-RUNTIME-START */
+  var FRANKY = {
+    safe: new URLSearchParams(location.search).has("safe"),
+    frames: [], started: {}, timers: {}, last: {}, heights: {}, loaders: {}
+  };
+  FRANKY.recFor = function (src) {
+    for (var i = 0; i < FRANKY.frames.length; i++) {
+      if (FRANKY.frames[i].frame.contentWindow === src) return FRANKY.frames[i];
+    }
+    return null;
+  };
+  FRANKY.prune = function () {
+    FRANKY.frames = FRANKY.frames.filter(function (r) { return document.contains(r.frame); });
+  };
+  FRANKY.stop = function (kind) {
+    FRANKY.prune();
+    if (FRANKY.frames.some(function (r) { return r.kind === kind; })) return;
+    clearInterval(FRANKY.timers[kind]);
+    delete FRANKY.timers[kind];
+    delete FRANKY.started[kind];
+  };
+  FRANKY.send = function (rec, msg) {
+    if (rec.frame.contentWindow) rec.frame.contentWindow.postMessage(msg, "*");
+  };
+  FRANKY.sendState = function (rec) {
+    var L = FRANKY.last[rec.kind];
+    FRANKY.send(rec, L ? {type: "data", state: L.state, data: L.data}
+                       : {type: "data", state: "loading", data: null});
+  };
+  FRANKY.broadcast = function (kind) {
+    FRANKY.prune();
+    FRANKY.frames.forEach(function (r) { if (r.kind === kind) FRANKY.sendState(r); });
+  };
+  FRANKY.vals = function (d, path) {
+    var cur = [d];
+    for (var i = 0; i < path.length; i++) {
+      var next = [];
+      for (var j = 0; j < cur.length; j++) {
+        var v = cur[j];
+        if (v == null) continue;
+        if (path[i] === "[]") { if (Array.isArray(v)) next = next.concat(v); }
+        else if (typeof v === "object" && Object.prototype.hasOwnProperty.call(v, path[i])) next.push(v[path[i]]);
+      }
+      cur = next;
+    }
+    return cur;
+  };
+  FRANKY.allEmpty = function (d, paths) {
+    return paths.every(function (p) {
+      return FRANKY.vals(d, p).every(function (v) {
+        return v == null || v === "" || (Array.isArray(v) && v.length === 0);
+      });
+    });
+  };
+  window.addEventListener("message", function (e) {
+    var rec = FRANKY.recFor(e.source);
+    if (!rec || !e.data || typeof e.data !== "object") return;
+    if (e.data.type === "size") {
+      var h = Number(e.data.h);
+      if (!isFinite(h)) return;
+      h = Math.max(16, Math.min(Math.round(h), stage.clientHeight || 900));
+      rec.frame.style.height = h + "px";
+      FRANKY.heights[rec.kind] = h;
+    } else if (e.data.type === "count") {
+      var t = String(e.data.text).slice(0, 24);
+      if (rec.countEl) rec.countEl.textContent = t;
+      if (FRANKY.last[rec.kind]) FRANKY.last[rec.kind].count = t;
+    }
+  });
+  /* FRANKY-RUNTIME-END */
   var CAT={
     todo:{ id:"w1", v:1, title:"TODO", width:234, reaches_network:false,
            desc:"rolling week + today's zones", build:"buildTodo", count:"todoCount" },
@@ -932,7 +1002,7 @@
     var l=leadOf(g); return !!l && l.kind===kind;
   }
 
-  function makeWidget(kind){
+  function makeWidget(kind, opts){
     var c=CAT[kind];
     var w=e("div","w"); w.dataset.kind=kind;
     css(w,"width:"+c.width+"px;");
@@ -941,7 +1011,7 @@
     t.appendChild(document.createTextNode(c.title));
     if(c.count) t.appendChild(e("span","n",FN[c.count]()));
     w.appendChild(t);
-    FN[c.build](w);
+    FN[c.build](w, opts);
     var x=e("button","x","×");
     x.setAttribute("aria-label","unpin "+c.title);
     x.addEventListener("click",function(ev){ ev.stopPropagation(); unpin(kind); });
@@ -1040,6 +1110,7 @@
   function unpin(kind){
     layout=layout.filter(function(p){return p.kind!==kind;});
     dissolveSingletons(); save(); render();
+    FRANKY.stop(kind);
   }
   /* a "cluster" of one is not a cluster */
   function dissolveSingletons(){
@@ -1329,7 +1400,7 @@
     chip.addEventListener("pointerdown", function(ev){
       if(ev.button!==0) return;
       ev.preventDefault();
-      var ghost=makeWidget(kind);
+      var ghost=makeWidget(kind, {ghost: true});
       ghost.classList.add("ghost");
       var xb=ghost.querySelector(".x"); if(xb) xb.remove();
       document.body.appendChild(ghost);

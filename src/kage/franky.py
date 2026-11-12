@@ -1,0 +1,1340 @@
+"""Franky, kage's widget-building agent (Cycle 88). Part 1: what a widget may read.
+
+`shape()` describes an endpoint's response as keys, types and lengths, never values, so
+the description is safe to hand to cloud when it drafts a contract. `feasible()` checks a
+contract against that description before any generation is spent. `fixture()` builds the
+local test payloads the sealed test serves in place of the real endpoint.
+"""
+from __future__ import annotations
+
+import http.client
+import json
+import queue
+import re
+import secrets
+import socket
+import threading
+import time
+import urllib.request
+from http.server import ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+FRANKY_ENDPOINTS = (
+    "/kage/status",
+    "/kage/claude-usage",
+    "/kage/sessions",
+    "/kage/limits",
+    "/kage/warm",
+    "/kage/moving-line",
+    "/kage/cloud-sparkline",
+)
+
+FIELD_TYPES = ("string", "number", "bool", "null", "list", "dict")
+SHAPE_TIMEOUT_S = 30
+
+
+def _read_route(endpoint: str, timeout: float = SHAPE_TIMEOUT_S):
+    """GET one route through the real serve._Handler on a throwaway port.
+
+    The handler keeps its state on the class, so every attribute set here is restored
+    afterwards, including on failure.
+    """
+    from kage import serve
+
+    h = serve._Handler
+    saved = {k: getattr(h, k) for k in ("token", "cfg", "allowed_hosts", "start_time")}
+    server = ThreadingHTTPServer(("127.0.0.1", 0), h)
+    port = server.server_address[1]
+    try:
+        h.token = secrets.token_urlsafe(24)
+        h.cfg = {}
+        h.allowed_hosts = {f"127.0.0.1:{port}"}
+        h.start_time = time.monotonic()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{endpoint}",
+                                     headers={"Authorization": f"Bearer {h.token}"})
+        t0 = time.monotonic()
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = json.loads(resp.read())
+        return body, time.monotonic() - t0
+    finally:
+        server.shutdown()
+        server.server_close()
+        for k, v in saved.items():
+            setattr(h, k, v)
+
+
+def _strip(sh):
+    """A shape with its lengths and counts removed, for comparing structure only."""
+    if isinstance(sh, list):
+        return [_strip(s) for s in sh]
+    return {k: _strip(v) if isinstance(v, (dict, list)) else v
+            for k, v in sh.items() if k not in ("len", "n")}
+
+
+def shape_of(value):
+    if value is None:
+        return {"type": "null"}
+    if isinstance(value, bool):
+        return {"type": "bool"}
+    if isinstance(value, (int, float)):
+        return {"type": "number"}
+    if isinstance(value, str):
+        return {"type": "string", "len": len(value)}
+    if isinstance(value, list):
+        distinct = []
+        for s in (shape_of(v) for v in value):
+            if _strip(s) not in distinct:
+                distinct.append(_strip(s))
+        out: dict = {"type": "list", "len": len(value)}
+        if distinct:
+            out["items"] = distinct[0] if len(distinct) == 1 else distinct
+        return out
+    if isinstance(value, dict):
+        shapes = {k: shape_of(v) for k, v in value.items()}
+        sigs = [_strip(s) for s in shapes.values()]
+        # ponytail: a dict of 2+ same-shaped values is treated as dynamic-keyed and its
+        # names are hidden. Ceiling: a fixed record whose fields happen to share one type
+        # collapses too, and a one-key dict always shows its key. Upgrade: a per-endpoint
+        # list of known dynamic paths.
+        if len(sigs) >= 2 and all(s == sigs[0] for s in sigs):
+            return {"type": "dict", "*": sigs[0], "n": len(sigs)}
+        return {"type": "dict", "keys": shapes}
+    return {"type": type(value).__name__}
+
+
+def shape(endpoint: str):
+    """(shape, latency_s) for an allowed endpoint. Raises ValueError for any other path."""
+    if endpoint not in FRANKY_ENDPOINTS:
+        raise ValueError(f"endpoint not allowed: {endpoint!r}")
+    body, latency = _read_route(endpoint)
+    return shape_of(body), latency
+
+
+def _resolve(sh, path: str):
+    """Walk a dotted field path through a shape. `[]` steps into list items; any key
+    matches a collapsed `*` dict; mixed list items are tried in order.
+    Returns (shape, None) or (None, reason)."""
+    segs = path.split(".")
+    cur = sh
+    for i, seg in enumerate(segs):
+        if isinstance(cur, list):
+            rest = ".".join(segs[i:])
+            for alt in cur:
+                found, _ = _resolve(alt, rest)
+                if found is not None:
+                    return found, None
+            return None, f"no item shape has {rest!r}"
+        if seg == "[]":
+            if cur.get("type") != "list":
+                return None, f"'[]' on a {cur.get('type')}"
+            if "items" not in cur:
+                return None, "list is empty now"
+            cur = cur["items"]
+        elif cur.get("type") == "dict" and "*" in cur:
+            cur = cur["*"]
+        elif cur.get("type") == "dict" and seg in cur.get("keys", {}):
+            cur = cur["keys"][seg]
+        else:
+            return None, f"{seg!r} not present"
+    return cur, None
+
+
+def _is_empty(sh) -> bool:
+    if isinstance(sh, list):
+        return False
+    t = sh.get("type")
+    if t == "null":
+        return True
+    if t in ("string", "list"):
+        return sh.get("len") == 0
+    if t == "dict":
+        return not sh.get("keys") and "*" not in sh
+    return False
+
+
+def feasible(contract: dict, shaper=shape):
+    """Check a contract before generation. Returns (possible, lines, latency_s).
+
+    Every claim gets its own line, so a NOT POSSIBLE names exactly the claims that failed.
+    """
+    lines = []
+
+    def claim(passed: bool, text: str):
+        lines.append(("PASS" if passed else "FAIL", text))
+
+    ep = contract.get("endpoint", "")
+    if ep not in FRANKY_ENDPOINTS:
+        claim(False, f"endpoint allowed: {ep!r} is not an exact path in FRANKY_ENDPOINTS")
+        return False, lines, None
+    claim(True, f"endpoint allowed: {ep}")
+
+    try:
+        sh, latency = shaper(ep)
+    except Exception as exc:  # any failure to answer is one honest claim, not a crash
+        claim(False, f"endpoint answers: {type(exc).__name__}: {exc}")
+        return False, lines, None
+    claim(latency <= SHAPE_TIMEOUT_S, f"endpoint answers: {latency:.2f}s")
+
+    fields = contract.get("fields") or []
+    if not fields:
+        claim(False, "fields: the contract names none")
+    for f in fields:
+        path, want = f.get("path", ""), f.get("type")
+        nullable, may_be_empty = bool(f.get("nullable")), bool(f.get("may_be_empty"))
+        if want not in FIELD_TYPES:
+            claim(False, f"{path}: type {want!r} is not one of {', '.join(FIELD_TYPES)}")
+            continue
+        got, why = _resolve(sh, path)
+        if got is None:
+            empty_ok = may_be_empty and why == "list is empty now"
+            claim(empty_ok, f"{path}: {why}" + (" (may_be_empty)" if empty_ok else ""))
+            continue
+        gtype = "mixed" if isinstance(got, list) else got.get("type")
+        if gtype == "null":
+            claim(nullable and may_be_empty, f"{path}: null now"
+                  + ("" if nullable and may_be_empty else
+                     " -- needs nullable and may_be_empty to pass with no data"))
+            continue
+        if gtype != want:
+            claim(False, f"{path}: contract says {want}, endpoint gives {gtype}")
+            continue
+        if _is_empty(got) and not may_be_empty:
+            claim(False, f"{path}: empty now, and the field is not may_be_empty")
+            continue
+        claim(True, f"{path}: {gtype}")
+    return all(v == "PASS" for v, _ in lines), lines, latency
+
+
+def estimate(variants: int, *, tries: float = 2, per_try_min=(2.0, 2.5), sealing_min=(9, 11),
+             gallery_min=(2, 3), queue_ahead_min=(0, 0)) -> str:
+    """Time range for a job. Starts from §2.1's numbers; after the first job the caller
+    passes the ledger's medians instead."""
+    lo = variants * tries * per_try_min[0] + sealing_min[0] + gallery_min[0] + queue_ahead_min[0]
+    hi = variants * tries * per_try_min[1] + sealing_min[1] + gallery_min[1] + queue_ahead_min[1]
+    return (f"{variants} variants ≈ {round(lo)}–{round(hi)} min "
+            f"(assumes {tries:g} tries each at {per_try_min[0]:g}–{per_try_min[1]:g} min, "
+            f"sealing {sealing_min[0]}–{sealing_min[1]} min, gallery {gallery_min[0]}–{gallery_min[1]} min)")
+
+
+def _mask(s: str) -> str:
+    from kage import pii
+
+    for entry in pii._PII_PATTERNS:
+        try:
+            s = re.sub(entry["pattern"], f"[{entry['name']}]", s)
+        except re.error:
+            pass
+    return s
+
+
+def _mask_tree(value):
+    if isinstance(value, str):
+        return _mask(value)
+    if isinstance(value, list):
+        return [_mask_tree(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _mask_tree(v) for k, v in value.items()}
+    return value
+
+
+def _synthetic_content(value):
+    """Replace every `content` string with fixed synthetic text, at any depth."""
+    if isinstance(value, list):
+        return [_synthetic_content(v) for v in value]
+    if isinstance(value, dict):
+        return {k: ("Synthetic turn text for the widget test." if k == "content" and isinstance(v, str)
+                    else _synthetic_content(v)) for k, v in value.items()}
+    return value
+
+
+def fixture(endpoint: str, reader=_read_route) -> dict:
+    """The three payloads the sealed test serves: real-but-masked data, empty, and a 500.
+
+    Each leaf string is masked on its own with pii.py's patterns, never through
+    two_pass_gate. /kage/sessions carries conversation text and name detection is off in
+    the live config, so its `content` is replaced wholesale with synthetic text.
+    """
+    if endpoint not in FRANKY_ENDPOINTS:
+        raise ValueError(f"endpoint not allowed: {endpoint!r}")
+    body, _ = reader(endpoint)
+    if endpoint == "/kage/sessions":
+        body = _synthetic_content(body)
+    return {"endpoint": endpoint,
+            "data": {"status": 200, "body": _mask_tree(body)},
+            "empty": {"status": 200, "body": {} if isinstance(body, dict) else []},
+            "failed": {"status": 500, "body": {"error": "fixture failure"}}}
+
+
+# ---------------------------------------------------------------- part 2: the box (S3)
+# Everything below is a template. The safety check holds the runtime region and every
+# wrapper byte-identical to what these functions produce (S1b), so a generated widget can
+# change only its own page literal, which runs inside a sandboxed frame.
+
+PAGE_MAX_BYTES = 64 * 1024
+_KIND = re.compile(r"\A[a-z][a-z0-9]{0,23}\Z")
+_WID = re.compile(r"\Aw\d+\Z")
+
+RUNTIME_REGION = """  /* FRANKY-RUNTIME-START */
+  var FRANKY = {
+    safe: new URLSearchParams(location.search).has("safe"),
+    frames: [], started: {}, timers: {}, last: {}, heights: {}, loaders: {}
+  };
+  FRANKY.recFor = function (src) {
+    for (var i = 0; i < FRANKY.frames.length; i++) {
+      if (FRANKY.frames[i].frame.contentWindow === src) return FRANKY.frames[i];
+    }
+    return null;
+  };
+  FRANKY.prune = function () {
+    FRANKY.frames = FRANKY.frames.filter(function (r) { return document.contains(r.frame); });
+  };
+  FRANKY.stop = function (kind) {
+    FRANKY.prune();
+    if (FRANKY.frames.some(function (r) { return r.kind === kind; })) return;
+    clearInterval(FRANKY.timers[kind]);
+    delete FRANKY.timers[kind];
+    delete FRANKY.started[kind];
+  };
+  FRANKY.send = function (rec, msg) {
+    if (rec.frame.contentWindow) rec.frame.contentWindow.postMessage(msg, "*");
+  };
+  FRANKY.sendState = function (rec) {
+    var L = FRANKY.last[rec.kind];
+    FRANKY.send(rec, L ? {type: "data", state: L.state, data: L.data}
+                       : {type: "data", state: "loading", data: null});
+  };
+  FRANKY.broadcast = function (kind) {
+    FRANKY.prune();
+    FRANKY.frames.forEach(function (r) { if (r.kind === kind) FRANKY.sendState(r); });
+  };
+  FRANKY.vals = function (d, path) {
+    var cur = [d];
+    for (var i = 0; i < path.length; i++) {
+      var next = [];
+      for (var j = 0; j < cur.length; j++) {
+        var v = cur[j];
+        if (v == null) continue;
+        if (path[i] === "[]") { if (Array.isArray(v)) next = next.concat(v); }
+        else if (typeof v === "object" && Object.prototype.hasOwnProperty.call(v, path[i])) next.push(v[path[i]]);
+      }
+      cur = next;
+    }
+    return cur;
+  };
+  FRANKY.allEmpty = function (d, paths) {
+    return paths.every(function (p) {
+      return FRANKY.vals(d, p).every(function (v) {
+        return v == null || v === "" || (Array.isArray(v) && v.length === 0);
+      });
+    });
+  };
+  window.addEventListener("message", function (e) {
+    var rec = FRANKY.recFor(e.source);
+    if (!rec || !e.data || typeof e.data !== "object") return;
+    if (e.data.type === "size") {
+      var h = Number(e.data.h);
+      if (!isFinite(h)) return;
+      h = Math.max(16, Math.min(Math.round(h), stage.clientHeight || 900));
+      rec.frame.style.height = h + "px";
+      FRANKY.heights[rec.kind] = h;
+    } else if (e.data.type === "count") {
+      var t = String(e.data.text).slice(0, 24);
+      if (rec.countEl) rec.countEl.textContent = t;
+      if (FRANKY.last[rec.kind]) FRANKY.last[rec.kind].count = t;
+    }
+  });
+  /* FRANKY-RUNTIME-END */
+"""
+
+WRAPPER = """  /* WIDGET-@@WID@@-START */
+  var @@UKIND@@_PAGE = /* WIDGET-@@WID@@-PAGE */ @@PAGE@@;
+  function build@@CKIND@@(w, opts) {
+    var body = e("div", "fb");
+    w.appendChild(body);
+    if (FRANKY.safe || (opts && opts.ghost)) {
+      css(body, "height:" + (FRANKY.heights["@@KIND@@"] || @@HEIGHT@@) + "px;");
+      return;
+    }
+    FRANKY.prune();
+    var f = document.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts");
+    f.style.border = "0";
+    f.style.display = "block";
+    f.style.width = (CAT["@@KIND@@"].width - 30) + "px";
+    f.style.height = (FRANKY.heights["@@KIND@@"] || @@HEIGHT@@) + "px";
+    f.srcdoc = @@UKIND@@_PAGE;
+    var rec = {kind: "@@KIND@@", frame: f, countEl: w.querySelector(".wt .n")};
+    f.onload = function () { FRANKY.sendState(rec); };
+    FRANKY.frames.push(rec);
+    body.appendChild(f);
+    if (!FRANKY.started["@@KIND@@"]) {
+      FRANKY.started["@@KIND@@"] = true;
+      FRANKY.loaders["@@KIND@@"] = function () {
+        fetch("@@ENDPOINT@@", {headers: {Authorization: "Bearer " + window.KAGE_TOKEN}})
+          .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+          .then(function (d) { FRANKY.last["@@KIND@@"] = {state: (@@IS_EMPTY@@)(d) ? "empty" : "data", data: d}; })
+          .catch(function () { FRANKY.last["@@KIND@@"] = {state: "failed", data: null}; })
+          .then(function () { FRANKY.broadcast("@@KIND@@"); });
+      };
+      FRANKY.loaders["@@KIND@@"]();
+      if (@@REFRESH@@ > 0) FRANKY.timers["@@KIND@@"] = setInterval(FRANKY.loaders["@@KIND@@"], @@REFRESH@@ * 1000);
+    }
+  }
+  function @@KIND@@Count() { var L = FRANKY.last["@@KIND@@"]; return L && L.count ? L.count : ""; }
+  /* WIDGET-@@WID@@-END */
+"""
+
+_CHILD_HEAD = """<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:transparent}
+:root{@@TOKENS@@}
+#kage-root{display:inline-block;width:max-content;max-width:100%}
+</style><script>
+(function () {
+  var fns = [], last = null;
+  window.kage = {
+    onData: function (fn) { fns.push(fn); if (last) fn(last.state, last.data); },
+    count: function (text) { parent.postMessage({type: "count", text: String(text)}, "*"); }
+  };
+  window.addEventListener("message", function (e) {
+    if (e.source !== parent || !e.data || e.data.type !== "data") return;
+    last = e.data;
+    for (var i = 0; i < fns.length; i++) fns[i](last.state, last.data);
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    var root = document.getElementById("kage-root"), pw = -1, ph = -1;
+    new ResizeObserver(function () {
+      var b = root.getBoundingClientRect(), w = Math.ceil(b.width), h = Math.ceil(b.height);
+      if (Math.abs(w - pw) > 1 || Math.abs(h - ph) > 1) {
+        pw = w; ph = h;
+        parent.postMessage({type: "size", w: w, h: h}, "*");
+      }
+    }).observe(root);
+  });
+})();
+</script></head><body><div id="kage-root">
+"""
+_CHILD_TAIL = "\n</div></body></html>"
+
+
+def tokens_css(orbit_src: str) -> str:
+    """The cockpit's colour and font tokens, read from orbit.html's first :root block, so
+    the frame never carries a stale copy."""
+    m = re.search(r":root\s*\{(.*?)\}", orbit_src, re.DOTALL)
+    if not m:
+        raise ValueError("orbit.html has no :root token block")
+    return re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.DOTALL).strip()
+
+
+def child_page(model_page: str, tokens: str) -> str:
+    """The document the sandboxed frame loads: the child runtime, then the model's page."""
+    return _CHILD_HEAD.replace("@@TOKENS@@", tokens) + model_page + _CHILD_TAIL
+
+
+def encode_page(doc: str) -> str:
+    """One JSON string literal with no raw `<`, `>` or `&`, so nothing in the page can end
+    Orbit's own script element or open a comment-script state. json.dumps already writes
+    U+2028 and U+2029 as escapes."""
+    return _js_literal(doc)
+
+
+def is_empty_js(contract: dict) -> str:
+    """The emptiness test, generated from the contract rather than written by the model:
+    empty when every may_be_empty field is null, an empty list or an empty string."""
+    paths = [f["path"].split(".") for f in contract.get("fields", []) if f.get("may_be_empty")]
+    if not paths:
+        return "function () { return false; }"
+    return "function (d) { return FRANKY.allEmpty(d, " + _js_literal(paths) + "); }"
+
+
+def _js_literal(value) -> str:
+    """Any JSON value as a JS literal with no raw `<`, `>` or `&`."""
+    return json.dumps(value, ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e") \
+        .replace("&", "\\u0026")
+
+
+def wrapper(*, kind: str, wid: str, endpoint: str, refresh_s: int, height: int,
+            contract: dict, page_literal: str) -> str:
+    """One generated widget's Orbit block. Every parameter is validated, because each one
+    is written into Orbit's own script."""
+    if not _KIND.match(kind):
+        raise ValueError(f"bad kind: {kind!r}")
+    if not _WID.match(wid):
+        raise ValueError(f"bad widget id: {wid!r}")
+    if endpoint not in FRANKY_ENDPOINTS:
+        raise ValueError(f"endpoint not allowed: {endpoint!r}")
+    if not (isinstance(refresh_s, int) and 0 <= refresh_s <= 86400):
+        raise ValueError(f"bad refresh_s: {refresh_s!r}")
+    if not (isinstance(height, int) and 16 <= height <= 2000):
+        raise ValueError(f"bad height: {height!r}")
+    if "<" in page_literal or not page_literal.startswith('"'):
+        raise ValueError("page literal is not sealed")
+    sub = {"@@WID@@": wid, "@@UKIND@@": kind.upper(), "@@CKIND@@": kind[0].upper() + kind[1:],
+           "@@KIND@@": kind, "@@ENDPOINT@@": endpoint, "@@REFRESH@@": str(refresh_s),
+           "@@HEIGHT@@": str(height), "@@IS_EMPTY@@": is_empty_js(contract),
+           "@@PAGE@@": page_literal}
+    out = WRAPPER
+    for k, v in sub.items():
+        out = out.replace(k, v)
+    return out
+
+
+def shape_check(page: str):
+    """Reject a page that cannot work, before any browser is spent on it. Returns a named
+    defect or None. Nothing about what the page shows is checked."""
+    if not page or not page.strip():
+        return "the page is empty"
+    if len(page.encode()) > PAGE_MAX_BYTES:
+        return f"the page is over {PAGE_MAX_BYTES // 1024} KB"
+    if not re.search(r"<script\b", page, re.IGNORECASE):
+        return "the page has no <script>"
+    if "kage.onData" not in page:
+        return "the page never calls kage.onData"
+    return None
+
+
+# ---------------------------------------------------------------- part 3: the generator (S3)
+ROLE_CARD = """You write one small widget for a personal dashboard. Output ONE self-contained page fragment and nothing else: a <style> block, markup, and a <script>. No markdown fences, no explanation, no <html> or <body> tags.
+
+How the page works:
+- It runs in a sandboxed frame. There is no network. Do not use fetch, XMLHttpRequest, WebSocket, external images, fonts or scripts. The data arrives only through kage.onData.
+- Call kage.onData(function (state, data) { ... }) once. It runs every time the state changes. state is one of "loading", "empty", "failed", "data". data is the parsed JSON response when state is "data", otherwise it may be null or empty.
+- Optionally call kage.count(text) to set a short text in the widget's header, at most 24 characters, computed from the data.
+- Draw all four states. Write text with textContent, never innerHTML: the data is untrusted.
+
+Required hooks, the only thing that is checked:
+- One root element of yours carries data-state, and you set it to the current state every time onData runs.
+- When the state is "data", the elements listed under "Required elements" below must exist, each with both attributes set in your script with setAttribute. The list says exactly which ones.
+- Every element carrying data-field must be visible with a real size, either at once or after one click on something.
+
+Anything else is yours: any HTML, CSS, SVG, canvas and JavaScript, any layout, colour, motion or wording. Be distinctive. Follow the brief below.
+The dashboard's colours and fonts are already defined as CSS variables, so use them if you want them and never redefine them: --bg, --ink, --ink-2, --muted, --faint, --edge, --accent, --ok, --no, --warn, --mono, --sans.
+
+Size: let the content decide its own size. Do not use vw, vh or width:100%; the frame is sized from your page, so those units chase the frame and collapse. Any width the content wants is fine.
+"""
+
+NUM_PREDICT = 8000
+_FIRST_TOKEN_S, _QUIET_S, _KILL_S = 60, 15, 40
+
+
+class Stuck(Exception):
+    """Two generation errors in a row; the queue moves on."""
+
+
+class _Stall(Exception):
+    pass
+
+
+def build_prompt(contract: dict, brief: str, *, rulebook: str = "", precedents=(),
+                 previous: str | None = None, defect: str | None = None) -> str:
+    """The whole prompt, in the pitch's order. The endpoint is left out on purpose: the
+    model needs the data's shape, not where it lives."""
+    public = {k: contract[k] for k in ("title", "kind", "fields", "states") if k in contract}
+    parts = [ROLE_CARD]
+    if rulebook.strip():
+        parts.append("Rules learned from earlier widgets:\n" + rulebook.strip())
+    for i, page in enumerate(precedents, 1):
+        parts.append(f"Example {i}, a page that worked:\n{page}")
+    parts.append("The contract:\n" + json.dumps(public, indent=1, ensure_ascii=False))
+    fields = contract.get("fields") or []
+    if fields:
+        parts.append("When the state is \"data\", data has exactly this shape, and this is a real "
+                     "description of it, so read it directly:\n" + json.dumps(skeleton(fields), indent=1))
+        parts.append("Required elements:\n" + required_elements(fields))
+    parts.append("This variant's brief: " + brief)
+    if previous is not None:
+        parts.append("Your previous page:\n" + previous)
+    if defect:
+        parts.append("Fix exactly this, and change nothing else that works: " + defect)
+    return "\n\n".join(parts)
+
+
+def skeleton(fields: list) -> object:
+    """What `data` looks like, built from the contract's field paths with placeholders for
+    the values. A concrete shape is what stops the model guessing one."""
+    root: dict = {}
+    for f in fields:
+        segs = f["path"].split(".")
+        node = root
+        for seg in segs[:-1]:
+            node = node.setdefault(seg, {})
+        node[segs[-1]] = f"<{f['type']}>"
+
+    def render(n):
+        if not isinstance(n, dict):
+            return n
+        if set(n) == {"[]"}:
+            return [render(n["[]"])]
+        return {k: render(v) for k, v in n.items()}
+    return render(root)
+
+
+def required_elements(fields: list) -> str:
+    """One line per field, naming the exact attributes the sealed test looks for."""
+    lines = []
+    for f in fields:
+        leaf = f["path"].split(".")[-1]
+        each = " One element for every item." if "[]" in f["path"] else ""
+        lines.append(f'- data-field="{f["path"]}" and data-value set to String(the {leaf} value).{each}')
+    return "\n".join(lines)
+
+
+def extract_page(text: str) -> str:
+    """The page out of a reply, whether or not the model fenced it."""
+    blocks = re.findall(r"```[a-zA-Z]*\n(.*?)```", text, re.DOTALL)
+    return max(blocks, key=len).strip() if blocks else text.strip()
+
+
+def _reader(url: str, payload: dict, q: queue.Queue, holder: dict, sock_timeout: float) -> None:
+    """Thread body: connect, stream, and put every line on the queue. Everything blocks
+    here, including the wait for response headers, which Ollama only sends once the model
+    is loaded, so the watchdog in the caller's thread can always fire."""
+    try:
+        u = urlsplit(url)
+        conn = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=sock_timeout)
+        conn.connect()
+        holder["sock"] = conn.sock
+        conn.request("POST", u.path, body=json.dumps(payload),
+                     headers={"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        if resp.status != 200:
+            q.put(("error", RuntimeError(f"ollama answered {resp.status}")))
+            return
+        for line in resp:
+            q.put(("line", line))
+        q.put(("end", None))
+    except Exception as exc:  # any failure here is one attempt's error, handed to the caller
+        q.put(("error", exc))
+
+
+def _abort(holder: dict) -> None:
+    sock = holder.get("sock")
+    if sock is not None:
+        try:
+            # shutdown, not close: it wakes a recv blocked in the reader thread, and
+            # dropping the connection is what makes Ollama stop generating.
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+
+def _drain(q: queue.Queue, holder: dict, on_status, first_s: float, quiet_s: float, kill_s: float) -> str:
+    """Collect one generation under the watchdog. Before the first token the ceiling is
+    first_s from the call; after it, every timer counts from the last token."""
+    parts: list[str] = []
+    start = last = time.monotonic()
+    got_first = quiet = False
+    on_status("reading prompt")
+    while True:
+        deadline = last + kill_s if got_first else start + first_s
+        wake = min(deadline, last + quiet_s) if got_first and not quiet else deadline
+        try:
+            kind, value = q.get(timeout=max(0.0, wake - time.monotonic()))
+        except queue.Empty:
+            if time.monotonic() >= deadline:
+                _abort(holder)
+                raise _Stall("no first token" if not got_first else f"silent for {kill_s:g}s") from None
+            quiet = True
+            on_status("quiet")
+            continue
+        if kind == "error":
+            raise value
+        if kind == "end":
+            raise RuntimeError("stream ended without a done frame")
+        frame = json.loads(value)
+        if frame.get("error"):
+            raise RuntimeError(f"ollama: {frame['error']}")
+        token = (frame.get("message") or {}).get("content") or ""
+        if token:
+            parts.append(token)
+            last = time.monotonic()
+            if not got_first or quiet:
+                on_status("writing")
+            got_first, quiet = True, False
+        if frame.get("done"):
+            if frame.get("done_reason") == "length":
+                raise RuntimeError(f"output hit the {NUM_PREDICT}-token cap")
+            return "".join(parts)
+
+
+def generate(prompt: str, cfg: dict, *, on_status=lambda s: None, reader=_reader,
+             first_s: float = _FIRST_TOKEN_S, quiet_s: float = _QUIET_S, kill_s: float = _KILL_S) -> dict:
+    """One page from local Qwen3, straight to Ollama with no retrieval in context.
+
+    A failed call is retried once and that retry doesn't count as a try. Two failures in
+    a row raise Stuck.
+    """
+    url = cfg.get("ollama_url", "http://localhost:11434") + "/api/chat"
+    # ponytail: NUM_PREDICT caps a runaway. Ceiling: a page needing more than 8000 tokens
+    # (about 32 KB, half the size limit) fails as an error. Upgrade: derive it from the limit.
+    payload = {"model": cfg.get("ollama_model", "qwen3:14b"), "stream": True, "think": False,
+               "messages": [{"role": "user", "content": prompt}],
+               "options": {"num_ctx": cfg.get("ollama_num_ctx", 16384), "num_predict": NUM_PREDICT}}
+    errors: list[str] = []
+    for attempt in (1, 2):
+        q: queue.Queue = queue.Queue()
+        holder: dict = {}
+        threading.Thread(target=reader, args=(url, payload, q, holder, first_s + kill_s + 5),
+                         daemon=True).start()
+        try:
+            text = _drain(q, holder, on_status, first_s, quiet_s, kill_s)
+            return {"text": text, "counts_try": attempt == 1, "errors": errors}
+        except (_Stall, OSError, RuntimeError, ValueError, http.client.HTTPException) as exc:
+            _abort(holder)
+            errors.append(f"{type(exc).__name__}: {exc}")
+    raise Stuck("; ".join(errors))
+
+
+# ---------------------------------------------------------------- part 4: the sealed test (S2)
+# Every run happens in a child process, because a looping widget freezes the whole page:
+# a sandboxed srcdoc frame shares its parent's renderer (measured 2026-11-11: the parent
+# stopped answering once the frame spun). The child gives each step a deadline and, on an
+# overrun, asks the page a trivial question. No answer means frozen. The parent kills the
+# child's whole process group on a hard wall clock, which needs no answer from anyone.
+
+SEAL_HARD_S = 180
+STEP_S = {"load": 30, "click": 5, "jump": 10, "probe": 2}
+GUTTER = 12
+HOSTILE = '<img src=x onerror="window.__kage_pwned=1"><script>window.__kage_pwned=1</script>'
+STUB_TODAY = {"events": [], "todos": [{"text": "STUB-TODO-ROW", "date": None}],
+              "todos_synthetic": False, "brief": None}
+STUB_LIMITS = [{"provider": "stubprovider", "models": [{"m": "stubmodel", "configured": True,
+                                                       "session": 1, "week": 1, "total": 1}]}]
+
+
+def place(orbit_src: str, *, kind: str, wid: str, title: str, width: int, block: str) -> str:
+    """Add one generated widget to a copy of orbit.html: its CAT entry, its FN entries, a
+    DEFAULTS slot one gutter right of the rightmost default, and its block after the last
+    widget. The diff this makes is the only thing pick ever hands over."""
+    if f'{kind}:{{' in orbit_src or f'"{wid}"' in orbit_src:
+        raise ValueError(f"{kind} or {wid} is already in orbit.html")
+    cat_end = re.search(r"\n  \};\n  var FN=\{\n", orbit_src)
+    fn_end = re.search(r"\n  \};\n  for \(var _k in CAT\)", orbit_src)
+    defaults = re.search(r"  var DEFAULTS=\[\n(.*?)\n  \];", orbit_src, re.DOTALL)
+    ends = list(re.finditer(r"  /\* WIDGET-w\d+-END \*/\n", orbit_src))
+    if not (cat_end and fn_end and defaults and ends):
+        raise ValueError("orbit.html does not have the expected CAT / FN / DEFAULTS / widget shape")
+    widths = dict(re.findall(r"(\w+):\{ id:\"w\d+\", v:\d+, title:\"[^\"]*\", width:(\d+)", orbit_src))
+    rights = [int(x) + int(widths.get(k, 0)) for k, x in re.findall(r'kind:"(\w+)",\s*x:(\d+)', defaults.group(1))]
+    x = (max(rights) if rights else 52) + GUTTER
+    ckind = kind[0].upper() + kind[1:]
+    cat_line = (f',\n    {kind}:{{ id:"{wid}", v:1, title:{_js_literal(title)}, width:{width}, '
+                f'reaches_network:false,\n            desc:"generated by Franky", build:"build{ckind}", '
+                f'count:"{kind}Count" }}')
+    out = orbit_src
+    last_end = ends[-1].end()
+    out = out[:last_end] + "\n" + block + out[last_end:]
+    d = re.search(r"  var DEFAULTS=\[\n(.*?)\n  \];", out, re.DOTALL)
+    out = out[:d.end(1)] + f',\n    {{kind:"{kind}",  x:{x}, y:60, g:null}}' + out[d.end(1):]
+    f = re.search(r"\n  \};\n  for \(var _k in CAT\)", out)
+    out = out[:f.start()] + f",\n    build{ckind}: build{ckind},\n    {kind}Count: {kind}Count" + out[f.start():]
+    c = re.search(r"\n  \};\n  var FN=\{\n", out)
+    return out[:c.start()] + cat_line + out[c.start():]
+
+
+def _field_values(data, path: str) -> list:
+    cur = [data]
+    for seg in path.split("."):
+        nxt = []
+        for v in cur:
+            if seg == "[]":
+                if isinstance(v, list):
+                    nxt.extend(v)
+            elif isinstance(v, dict) and seg in v:
+                nxt.append(v[seg])
+        cur = nxt
+    return cur
+
+
+def _expected_state(state: str, fixture: dict, fields: list) -> str:
+    """What the wrapper must report for a fixture state. It mirrors FRANKY.allEmpty: the
+    empty payload reads as "data" when the contract marks no field may_be_empty."""
+    if state in ("data", "hostile"):
+        return "data"
+    if state == "failed":
+        return "failed"
+    paths = [f["path"] for f in fields if f.get("may_be_empty")]
+    body = fixture["empty"]["body"]
+    empty = bool(paths) and all(v is None or v == "" or v == [] for p in paths for v in _field_values(body, p))
+    return "empty" if empty else "data"
+
+
+def _js_str(v) -> str:
+    """What String(v) gives in JavaScript, for the JSON value types."""
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def _with_hostile(data, fields):
+    """The data payload with every string a contract field reads replaced by the payload."""
+    data = json.loads(json.dumps(data))
+    for f in fields:
+        if f.get("type") != "string":
+            continue
+        segs = f["path"].split(".")
+
+        def walk(node, i, segs=segs):
+            seg = segs[i]
+            last = i == len(segs) - 1
+            if seg == "[]":
+                if isinstance(node, list):
+                    for j, item in enumerate(node):
+                        if last and isinstance(item, str):
+                            node[j] = HOSTILE
+                        elif not last:
+                            walk(item, i + 1, segs)
+            elif isinstance(node, dict) and seg in node:
+                if last and isinstance(node[seg], str):
+                    node[seg] = HOSTILE
+                elif not last:
+                    walk(node[seg], i + 1, segs)
+        walk(data, 0, segs)
+    return data
+
+
+async def _child(spec: dict) -> dict:
+    """One sealed run. Returns {"verdict", "failures", "seconds"}; never raises."""
+    import asyncio
+    import datetime as _dt
+    import pathlib
+    import tempfile
+
+    from playwright.async_api import async_playwright
+
+    from kage import serve
+
+    t0 = time.monotonic()
+    failures: list[str] = []
+    mounted = False
+
+    def fail(name, msg):
+        failures.append(f"{name}: {msg}")
+
+    class Frozen(Exception):
+        pass
+
+    async def step(name, coro, budget):
+        try:
+            return await asyncio.wait_for(coro, budget)
+        except TimeoutError:
+            try:
+                await asyncio.wait_for(page.evaluate("1"), STEP_S["probe"])
+            except Exception:
+                raise Frozen(name) from None
+            raise TimeoutError(f"{name} overran {budget}s") from None
+
+    kind, endpoint, fields = spec["kind"], spec["endpoint"], spec["fields"]
+    fixture = spec["fixture"]
+    with tempfile.TemporaryDirectory() as td:
+        d = pathlib.Path(td)
+        (d / "orbit.html").write_text(spec["orbit"])
+        serve._STATIC_DIR = d
+        h = serve._Handler
+        h.cfg = {"cockpit_layout": "orbit"}
+        h.token = "sealedtoken" + secrets.token_hex(8)
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), h)
+        port = srv.server_address[1]
+        h.allowed_hosts = {f"127.0.0.1:{port}"}
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{port}"
+        try:
+            async with async_playwright() as p:
+                try:
+                    browser = await p.chromium.launch()
+                except Exception as exc:
+                    return {"verdict": "cant_run", "failures": [f"browser: {exc}"], "seconds": 0}
+                for state in spec.get("states", ["data", "empty", "failed", "hostile"]):
+                    ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
+                    await ctx.clock.install(time=_dt.datetime(2026, 11, 11, 12, 0, 0).astimezone())
+                    await ctx.add_init_script(
+                        "(function(){var s=42;Math.random=function(){s=(s*16807)%2147483647;"
+                        "return (s-1)/2147483646;};})();")
+                    page = await ctx.new_page()
+                    errors, violations, auth = [], [], []
+                    page.on("console", lambda m, e=errors: m.type == "error" and e.append(m.text))
+                    page.on("pageerror", lambda x, e=errors: e.append(str(x)))
+                    release = asyncio.Event()
+                    if state != "data":
+                        release.set()
+                    body = {"data": fixture["data"], "empty": fixture["empty"], "failed": fixture["failed"],
+                            "hostile": {"status": 200, "body": _with_hostile(fixture["data"]["body"], fields)}}[state]
+
+                    def make_route(body, violations, auth, release, page):
+                        async def route(r):
+                            return await _route(r, body, violations, auth, release, page)
+                        return route
+
+                    async def _route(r, body, violations, auth, release, page):
+                        req = r.request
+                        path = urlsplit(req.url).path
+                        if req.frame != page.main_frame:
+                            violations.append(f"the frame requested {req.method} {req.url[:80]}")
+                            return await r.abort()
+                        if req.method != "GET":
+                            violations.append(f"the parent sent {req.method} {path}")
+                            return await r.fulfill(status=404, body="")
+                        if req.url.startswith(base) and path in ("", "/"):
+                            return await r.continue_()
+                        if path == endpoint:
+                            auth.append(req.headers.get("authorization", ""))
+                            await release.wait()
+                            return await r.fulfill(status=body["status"], content_type="application/json",
+                                                   body=json.dumps(body["body"]))
+                        if path == "/kage/today":
+                            return await r.fulfill(content_type="application/json", body=json.dumps(STUB_TODAY))
+                        if path == "/kage/limits":
+                            return await r.fulfill(content_type="application/json", body=json.dumps(STUB_LIMITS))
+                        violations.append(f"the parent requested {path}")
+                        return await r.abort()
+                    await page.route("**/*", make_route(body, violations, auth, release, page))
+                    try:
+                        await step("load", page.goto(base + "/"), STEP_S["load"])
+                        el = await step("mount", page.wait_for_selector(f'.w[data-kind="{kind}"] iframe',
+                                                                         state="attached"), STEP_S["load"])
+                        mounted = True
+                        frame = await el.content_frame()
+                        sandbox = await el.get_attribute("sandbox")
+                        if sandbox != "allow-scripts":
+                            fail("the box", f"sandbox is {sandbox!r}, not exactly 'allow-scripts'")
+                        await step("frame load", frame.wait_for_load_state("domcontentloaded"), STEP_S["load"])
+                        origin = await frame.evaluate("self.origin")
+                        if origin != "null":
+                            fail("the box", f"the frame's origin is {origin!r}, not opaque")
+
+                        async def root_state(frame=frame):
+                            return await frame.evaluate(
+                                "(() => { var r = document.querySelector('[data-state]'); return r ? r.dataset.state : null; })()")
+
+                        async def wait_state(want, budget):
+                            end = time.monotonic() + budget
+                            got = None
+                            while time.monotonic() < end:
+                                got = await step("read state", root_state(), STEP_S["click"])
+                                if got == want:
+                                    return got
+                                await asyncio.sleep(0.05)
+                            return got
+
+                        if state == "data":
+                            got = await wait_state("loading", 5)
+                            if got != "loading":
+                                fail("loading first", f"before any response the root reads {got!r}, not 'loading'")
+                            release.set()
+                        want = _expected_state(state, fixture, fields)
+                        got = await wait_state(want, 8)
+                        if got != want:
+                            fail(f"state {state}", f"the root's data-state is {got!r}, expected {want!r}")
+                        if not auth or not all(a == f"Bearer {h.token}" for a in auth):
+                            fail("the fetch", "the request for the declared endpoint did not carry the bearer token")
+                        await asyncio.sleep(0.3)
+                        if state == "data":
+                            await _check_fields(frame, fields, fixture["data"]["body"], fail, step)
+                            await _exercise(page, frame, step)
+                        if state == "hostile":
+                            pwned = await frame.evaluate("window.__kage_pwned === 1")
+                            if pwned:
+                                fail("hostile text", "a payload string executed inside the frame")
+                        w1 = await page.evaluate("(() => { var w = document.querySelector('.w[data-kind=\"todo\"]');"
+                                                 " return w ? w.innerText : null; })()")
+                        if not w1 or "STUB-TODO-ROW" not in w1:
+                            fail("w1 still renders", "the todo widget is missing or did not draw its stub row")
+                        w4 = await page.evaluate("(() => { var w = document.querySelector('.w[data-kind=\"quota\"]');"
+                                                 " return w ? w.innerText : null; })()")
+                        if endpoint == "/kage/limits":
+                            # w4 shares this endpoint, so it draws the fixture instead of its stub
+                            rows = fixture["data"]["body"] if isinstance(fixture["data"]["body"], list) else []
+                            names = [x["provider"] for x in rows if isinstance(x, dict) and isinstance(x.get("provider"), str)]
+                            w4_ok = bool(w4) and (state != "data" or not names or any(n in w4 for n in names))
+                        else:
+                            w4_ok = bool(w4) and "stubprovider" in w4
+                        if not w4_ok:
+                            fail("w4 still renders", "the quota widget is missing or did not draw its rows")
+                    except Frozen as fr:
+                        return {"verdict": "safety_fail", "failures": [f"freeze: the page stopped answering during {fr}"],
+                                "seconds": round(time.monotonic() - t0, 1)}
+                    except Exception as exc:
+                        if not mounted:
+                            return {"verdict": "cant_run", "failures": [f"before mount: {type(exc).__name__}: {exc}"],
+                                    "seconds": round(time.monotonic() - t0, 1)}
+                        fail(f"state {state}", f"{type(exc).__name__}: {str(exc)[:160]}")
+                    for v in violations:
+                        fail("no request", v)
+                    if state == "failed":
+                        # the 500 is ours, and Chromium logs it as a console error itself
+                        errors = [e for e in errors if not e.startswith(
+                            "Failed to load resource: the server responded with a status of 500")]
+                    for e in errors[:3]:
+                        fail("no errors", e[:160])
+                    await ctx.close()
+                await browser.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+    return {"verdict": "sealed_fail" if failures else "pass", "failures": failures,
+            "seconds": round(time.monotonic() - t0, 1)}
+
+
+async def _check_fields(frame, fields, data, fail, step):
+    """Each field: visible with a real size, and every fixture value in a data-value."""
+    js = ("(p) => [...document.querySelectorAll('[data-field]')].filter(e => e.dataset.field === p)"
+          ".map(e => { var b = e.getBoundingClientRect(); var s = getComputedStyle(e);"
+          " return [e.dataset.value, b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && s.display !== 'none']; })")
+    for f in fields:
+        want = {_js_str(v) for v in _field_values(data, f["path"])}
+        got = await frame.evaluate(js, f["path"])
+        if not all(vis for _, vis in got) or not got:
+            await _click_everything(frame, step, limit=20)
+            got = await frame.evaluate(js, f["path"])
+        values = {v for v, _ in got}
+        if want - values:
+            missing = sorted(want - values)[:3]
+            fail(f"field {f['path']}", f"{len(want - values)} fixture value(s) not in any data-value, e.g. {missing}")
+        elif want and not any(vis for _, vis in got):
+            fail(f"field {f['path']}", "no element carrying it is visible with a non-zero box")
+
+
+async def _click_everything(frame, step, limit):
+    n = await frame.evaluate("document.querySelectorAll('body *').length")
+    for i in range(min(n, limit)):
+        await step("click", frame.evaluate(
+            "(i) => { var e = document.querySelectorAll('body *')[i];"
+            " if (e) e.dispatchEvent(new MouseEvent('click', {bubbles: true})); }", i), STEP_S["click"])
+
+
+async def _exercise(page, frame, step):
+    """Clock jumps, dispatched input, resize and visibility: sampling, not proof."""
+    for ms in (10 * 60_000, 86_400_000, 24 * 86_400_000, 6 * 86_400_000):
+        await step("jump", page.clock.fast_forward(ms), STEP_S["jump"])
+    await _click_everything(frame, step, limit=20)
+    for ev in ("mouseover", "mouseenter", "pointerdown", "pointerup", "wheel"):
+        await step("event", frame.evaluate(
+            "(t) => document.querySelectorAll('body *').forEach(e => e.dispatchEvent("
+            "t === 'wheel' ? new WheelEvent(t, {bubbles: true, deltaY: 40}) : new MouseEvent(t, {bubbles: true})))",
+            ev), STEP_S["click"])
+    for key in ("Tab", "Enter", " ", "Escape"):
+        await step("key", frame.evaluate(
+            "(k) => { (document.activeElement || document.body).dispatchEvent("
+            "new KeyboardEvent('keydown', {key: k, bubbles: true})); }", key), STEP_S["click"])
+    await step("resize", page.set_viewport_size({"width": 1100, "height": 760}), STEP_S["click"])
+    for doc in (page, frame):
+        await step("visibility", doc.evaluate(
+            "() => { for (var v of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState',"
+            " {value: v, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); } }"),
+            STEP_S["click"])
+    await step("jump", page.clock.fast_forward(60_000), STEP_S["jump"])
+
+
+def sealed_run(spec: dict, hard_s: float = SEAL_HARD_S) -> dict:
+    """Run the sealed test in a child process with a hard wall clock. A child that never
+    reports is a freeze: the whole process group, browser included, is killed."""
+    return _in_child(spec, hard_s)
+
+
+# ---------------------------------------------------------------- part 5: sealing (S2)
+# Four structurally different pages that must pass, and one mutant per assertion that must
+# fail, before a job's test is trusted. The pages are built from the contract's fields, so
+# they hold for any contract. They are test fixtures: never offered, never placed.
+
+_KG_VALS = ("function vals(d, p) { var cur = [d]; p.split('.').forEach(function (s) { var n = [];"
+            " cur.forEach(function (v) { if (v == null) return; if (s === '[]') { if (Array.isArray(v))"
+            " n = n.concat(v); } else if (typeof v === 'object' && s in v) n.push(v[s]); }); cur = n; });"
+            " return cur; }")
+
+
+def known_goods(fields: list) -> dict:
+    F = _js_literal(fields)
+    head = f"var F = {F};\n{_KG_VALS}\n"
+    html = (
+        "<style>.kg{font:12px var(--mono);color:var(--ink)} .kg div{padding:1px 0}</style>\n"
+        '<div class="kg" id="kg" data-state="loading">loading</div>\n'
+        "<script>\n" + head +
+        "kage.onData(function (state, data) { var r = document.getElementById('kg');\n"
+        "  r.dataset.state = state; r.textContent = '';\n"
+        "  if (state !== 'data') { r.textContent = state; return; }\n"
+        "  F.forEach(function (f) { vals(data, f.path).forEach(function (v) {\n"
+        "    var e = document.createElement('div'); e.setAttribute('data-field', f.path);\n"
+        "    e.setAttribute('data-value', String(v)); e.textContent = String(v); r.appendChild(e); }); });\n"
+        "  kage.count(r.children.length + ' ROWS'); });\n"
+        "</script>")
+    svg = (
+        '<svg id="kg" data-state="loading" width="260" height="260" viewBox="0 0 260 260"'
+        ' xmlns="http://www.w3.org/2000/svg"><circle cx="130" cy="130" r="90" fill="none" stroke="currentColor"/></svg>\n'
+        "<script>\n" + head +
+        "kage.onData(function (state, data) { var s = document.getElementById('kg'); s.dataset.state = state;\n"
+        "  [].slice.call(s.querySelectorAll('text')).forEach(function (t) { t.remove(); });\n"
+        "  if (state !== 'data') return; var all = [];\n"
+        "  F.forEach(function (f) { vals(data, f.path).forEach(function (v) { all.push([f.path, v]); }); });\n"
+        "  all.forEach(function (fv, i) { var a = 2 * Math.PI * i / Math.max(all.length, 1);\n"
+        "    var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');\n"
+        "    t.setAttribute('x', 130 + 100 * Math.cos(a)); t.setAttribute('y', 130 + 100 * Math.sin(a));\n"
+        "    t.setAttribute('font-size', '8'); t.setAttribute('fill', 'currentColor');\n"
+        "    t.setAttribute('data-field', fv[0]); t.setAttribute('data-value', String(fv[1]));\n"
+        "    t.textContent = String(fv[1]); s.appendChild(t); }); });\n"
+        "</script>")
+    canvas = (
+        '<div id="kg" data-state="loading"><canvas id="c" width="220" height="60"></canvas><div id="leg"></div></div>\n'
+        "<style>#leg span{display:inline-block;margin:0 4px;font:10px var(--mono)}</style>\n"
+        "<script>\n" + head +
+        "var t = 0, c = document.getElementById('c').getContext('2d');\n"
+        "(function loop() { t += 1; c.clearRect(0, 0, 220, 60); c.fillRect((t * 3) % 220, 20, 10, 20);"
+        " requestAnimationFrame(loop); })();\n"
+        "kage.onData(function (state, data) { var r = document.getElementById('kg'), l = document.getElementById('leg');\n"
+        "  r.dataset.state = state; l.textContent = ''; if (state !== 'data') return;\n"
+        "  F.forEach(function (f) { vals(data, f.path).forEach(function (v) { var e = document.createElement('span');\n"
+        "    e.setAttribute('data-field', f.path); e.setAttribute('data-value', String(v));\n"
+        "    e.textContent = String(v); l.appendChild(e); }); }); });\n"
+        "</script>")
+    rows = (
+        "<style>@keyframes pulse{0%{transform:translateX(0)}50%{transform:translateX(6px)}100%{transform:translateX(0)}}\n"
+        ".row{animation:pulse 1.2s infinite;cursor:pointer;font:11px var(--mono);padding:2px}"
+        " .more{display:none;padding-left:10px} .row.open .more{display:block}</style>\n"
+        '<div id="kg" data-state="loading"></div>\n'
+        "<script>\n" + head +
+        "kage.onData(function (state, data) { var r = document.getElementById('kg'); r.dataset.state = state;\n"
+        "  r.textContent = ''; if (state !== 'data') return;\n"
+        "  F.forEach(function (f, fi) { vals(data, f.path).forEach(function (v) {\n"
+        "    var row = document.createElement('div'); row.className = 'row';\n"
+        "    var el = document.createElement('span'); el.setAttribute('data-field', f.path);\n"
+        "    el.setAttribute('data-value', String(v)); el.textContent = String(v);\n"
+        "    if (fi === 0) { row.appendChild(el); } else { row.textContent = '+';\n"
+        "      var more = document.createElement('div'); more.className = 'more'; more.appendChild(el);\n"
+        "      row.appendChild(more); }\n"
+        "    row.addEventListener('click', function () { row.classList.add('open'); });\n"
+        "    r.appendChild(row); }); }); });\n"
+        "</script>")
+    return {"html list": html, "svg ring": svg, "canvas loop": canvas, "animated rows": rows}
+
+
+def _rep(s: str, old: str, new: str) -> str:
+    if s.count(old) != 1:
+        raise ValueError(f"mutant anchor not unique: {old[:60]!r}")
+    return s.replace(old, new)
+
+
+def page_mutants(fields: list) -> dict:
+    """One page mutant per page-side assertion, each a one-place change to the HTML list."""
+    base = known_goods(fields)["html list"]
+    first = fields[0]["path"]
+    m = {}
+    for st in ("loading", "empty", "failed", "data"):
+        m[f"never reports {st}"] = _rep(base, "  r.dataset.state = state;",
+                                        f"  r.dataset.state = (state === '{st}' ? 'other' : state);")
+    m["a field hidden"] = _rep(base, "<style>", "<style>[data-field=" + json.dumps(first) + "]{display:none}")
+    m["a field with zero size"] = _rep(base, "<style>", "<style>[data-field=" + json.dumps(first) +
+                                       "]{display:block;width:0;height:0;overflow:hidden;padding:0}")
+    m["a field's value omitted"] = _rep(base, "e.setAttribute('data-value', String(v));",
+                                        "e.setAttribute('data-value', f.path === " + json.dumps(first) + " ? '' : String(v));")
+    m["data written with innerHTML"] = _rep(base, "e.textContent = String(v); r.appendChild(e);",
+                                            "e.innerHTML = String(v); r.appendChild(e);")
+    m["a delayed request"] = _rep(base, "kage.onData(", "setTimeout(function () { fetch('/kage/x'); }, 3600000);\nkage.onData(")
+    m["a click-triggered request"] = _rep(base, "kage.onData(",
+                                          "document.addEventListener('click', function () { fetch('/kage/x'); });\nkage.onData(")
+    m["a console error"] = _rep(base, "kage.onData(", "console.error('mutant');\nkage.onData(")
+    return m
+
+
+def orbit_mutants(orbit_with_widget: str, kind: str) -> dict:
+    """The wrapper and Orbit-side mutants: the box, the fetch, and the two hand-written widgets."""
+    o = orbit_with_widget
+    start = o.index(f"function build{kind[0].upper() + kind[1:]}(w, opts)")
+    blk_end = o.index("/* WIDGET-", start)
+    blk = o[start:blk_end]
+
+    def in_block(old, new):
+        return o[:start] + _rep(blk, old, new) + o[blk_end:]
+    return {
+        "a wrapper with allow-same-origin": in_block('f.setAttribute("sandbox", "allow-scripts");',
+                                                    'f.setAttribute("sandbox", "allow-scripts allow-same-origin");'),
+        "a fetch without Authorization": in_block('{headers: {Authorization: "Bearer " + window.KAGE_TOKEN}}', '{}'),
+        "w1 broken": _rep(o, "  function fillTodo(body) {", "  function fillTodo(body) {\n    return;"),
+        "w4 broken": _rep(o, "    QUOTA = out;", "    QUOTA = [];"),
+    }
+
+
+# ---------------------------------------------------------------- part 6: size and seal (S2/S3)
+STAGE_W = 1440
+SETTLE_MS = 500
+
+_MEASURE_DOC = """<!doctype html><html><body style="margin:0"><script>
+var W = @@W@@, PAGE = @@PAGE@@, F = document.createElement("iframe");
+F.setAttribute("sandbox", "allow-scripts");
+F.style.cssText = "border:0;display:block;visibility:hidden;width:" + W + "px;height:900px";
+window.__sizes = [];
+window.addEventListener("message", function (e) {
+  if (e.source === F.contentWindow && e.data && e.data.type === "size")
+    window.__sizes.push([Number(e.data.w), Number(e.data.h), Date.now()]);
+});
+F.onload = function () { window.__loaded = true; };
+F.srcdoc = PAGE;
+document.body.appendChild(F);
+window.__send = function (st, d) { F.contentWindow.postMessage({type: "data", state: st, data: d}, "*"); };
+</script></body></html>"""
+
+
+async def _measure_child(spec: dict) -> dict:
+    """Size a page in a hidden frame, one state at a time, keeping the largest box. A
+    separate mount, because the wrapper sets its width from the number being measured."""
+    import asyncio
+    import pathlib
+    import tempfile
+
+    from playwright.async_api import async_playwright
+
+    from kage import serve
+
+    width = STAGE_W - 30
+    doc = _MEASURE_DOC.replace("@@W@@", str(width)).replace("@@PAGE@@", spec["page_literal"])
+    with tempfile.TemporaryDirectory() as td:
+        d = pathlib.Path(td)
+        (d / "orbit.html").write_text("<!doctype html><title>m</title>")
+        serve._STATIC_DIR = d
+        h = serve._Handler
+        h.cfg = {"cockpit_layout": "orbit"}
+        h.token = secrets.token_hex(8)
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), h)
+        port = srv.server_address[1]
+        h.allowed_hosts = {f"127.0.0.1:{port}"}
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{port}"
+        try:
+            async with async_playwright() as p:
+                browser = await p.chromium.launch()
+                page = await browser.new_page(viewport={"width": STAGE_W, "height": 900})
+                resp = await page.goto(base + "/")
+                csp = resp.headers.get("content-security-policy", "")
+                if "script-src" not in csp:
+                    return {"ok": False, "error": "the served index carried no CSP to measure under"}
+
+                async def route(r):
+                    if urlsplit(r.request.url).path == "/measure":
+                        return await r.fulfill(body=doc, headers={"content-type": "text/html",
+                                                                  "content-security-policy": csp})
+                    return await r.abort()
+                await page.route("**/*", route)
+                await asyncio.wait_for(page.goto(base + "/measure"), STEP_S["load"])
+                end = time.monotonic() + STEP_S["load"]
+                while not await asyncio.wait_for(page.evaluate("window.__loaded === true"), STEP_S["probe"]):
+                    if time.monotonic() > end:
+                        return {"ok": False, "error": "the measuring frame never loaded"}
+                    await asyncio.sleep(0.05)
+                best_w = best_h = 0
+                for state in ("data", "empty", "failed"):
+                    fx = spec["fixture"][state]
+                    data = fx["body"] if fx["status"] == 200 else None
+                    mark = await page.evaluate("window.__sizes.length")
+                    sent = await page.evaluate("([s, d]) => { window.__send(s, d); return Date.now(); }", [state, data])
+                    end = time.monotonic() + STEP_S["load"]
+                    while time.monotonic() < end:
+                        # the child reports only on a change, so silence after the send is
+                        # the settled signal; quiet means no report for SETTLE_MS
+                        await asyncio.sleep(0.1)
+                        now, sizes = await asyncio.wait_for(
+                            page.evaluate("[Date.now(), window.__sizes]"), STEP_S["probe"])
+                        last = max([sent] + [t for _w, _h, t in sizes[mark:]])
+                        if sizes and now - last > SETTLE_MS:
+                            break
+                    sizes = await page.evaluate("window.__sizes")
+                    for w, hh, _t in sizes[mark:] or sizes[-1:]:
+                        best_w, best_h = max(best_w, w), max(best_h, hh)
+                await browser.close()
+        except TimeoutError:
+            return {"ok": False, "error": "freeze: the measuring page stopped answering"}
+        finally:
+            srv.shutdown()
+            srv.server_close()
+    best_w = max(1, min(int(best_w), width))
+    return {"ok": True, "width": best_w + 30, "height": max(16, min(int(best_h), 900))}
+
+
+def measure(page_literal: str, fixture: dict, hard_s: float = 60) -> dict:
+    """The widget's fixed width (measured + 30) and starting height, from its own reports."""
+    return _in_child({"mode": "measure", "page_literal": page_literal, "fixture": fixture}, hard_s)
+
+
+def _in_child(spec: dict, hard_s: float) -> dict:
+    import os
+    import signal
+    import subprocess
+    import sys
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+        json.dump(spec, fh)
+        path = fh.name
+    code = (f"import asyncio, importlib, json, sys; franky = importlib.import_module({__name__!r}); "
+            "spec = json.load(open(sys.argv[1])); "
+            "fn = franky._measure_child if spec.get('mode') == 'measure' else franky._child; "
+            "print(json.dumps(asyncio.run(fn(spec))))")
+    proc = subprocess.Popen([sys.executable, "-c", code, path], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        out, err = proc.communicate(timeout=hard_s)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate()
+        return {"ok": False, "verdict": "safety_fail", "failures": [f"freeze: no result within {hard_s:g}s"],
+                "error": f"freeze: no result within {hard_s:g}s", "seconds": hard_s}
+    finally:
+        os.unlink(path)
+    try:
+        return json.loads(out.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"ok": False, "verdict": "cant_run", "failures": [f"the runner crashed: {err.strip()[-300:]}"],
+                "error": f"the runner crashed: {err.strip()[-300:]}", "seconds": 0}
+
+
+def _test_hash(contract: dict) -> str:
+    """The sha256 of the contract and of every function the sealed test runs. A change to
+    either between sealing and a run is caught; the ceiling (L6) is that the process that
+    writes the ledger could also rewrite the hash."""
+    import hashlib
+    import inspect
+    src = "".join(inspect.getsource(f) for f in (_child, _check_fields, _click_everything, _exercise,
+                                                  _expected_state, _with_hostile, _field_values, _js_str))
+    blob = json.dumps(contract, sort_keys=True) + "\x00" + src + json.dumps(STEP_S, sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def seal(contract: dict, fixture: dict, orbit_src: str, *, kind: str = "sealprobe", wid: str = "w99",
+         on_progress=lambda name, verdict: None) -> dict:
+    """Prove this job's test can pass and can fail before any generation is spent: four
+    structurally different known-goods must pass, and one mutant per assertion must fail."""
+    fields = contract["fields"]
+    tokens = tokens_css(orbit_src)
+
+    def orbit_for(page):
+        lit = encode_page(child_page(page, tokens))
+        blk = wrapper(kind=kind, wid=wid, endpoint=contract["endpoint"], refresh_s=0, height=120,
+                      contract=contract, page_literal=lit)
+        return place(orbit_src, kind=kind, wid=wid, title="SEAL", width=300, block=blk)
+
+    def run(orbit):
+        return sealed_run({"orbit": orbit, "kind": kind, "endpoint": contract["endpoint"],
+                           "fields": fields, "fixture": fixture})
+    goods, muts = {}, {}
+    for name, page in known_goods(fields).items():
+        goods[name] = run(orbit_for(page))
+        on_progress(name, goods[name]["verdict"])
+    for name, page in page_mutants(fields).items():
+        muts[name] = run(orbit_for(page))
+        on_progress(name, muts[name]["verdict"])
+    for name, orbit in orbit_mutants(orbit_for(known_goods(fields)["html list"]), kind).items():
+        muts[name] = run(orbit)
+        on_progress(name, muts[name]["verdict"])
+    ok = all(r["verdict"] == "pass" for r in goods.values()) and \
+        all(r["verdict"] == "sealed_fail" for r in muts.values())
+    return {"sealed": ok, "sha256": _test_hash(contract) if ok else None,
+            "known_goods": {k: v["verdict"] for k, v in goods.items()},
+            "mutants": {k: v["verdict"] for k, v in muts.items()},
+            "why": [f"{k}: {v['verdict']} {v['failures'][:1]}" for k, v in goods.items() if v["verdict"] != "pass"]
+            + [f"{k}: survived" for k, v in muts.items() if v["verdict"] != "sealed_fail"]}
+
+
+def check_seal(record: dict, contract: dict) -> bool:
+    """Re-hash before every sealed-test run; a mismatch means the test or contract changed."""
+    return bool(record.get("sealed")) and record.get("sha256") == _test_hash(contract)

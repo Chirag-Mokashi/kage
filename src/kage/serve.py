@@ -65,6 +65,21 @@ class _Handler(BaseHTTPRequestHandler):
     def _host_ok(self) -> bool:
         return self.headers.get("Host", "") in self.allowed_hosts
 
+    def _fetch_ok(self, is_index: bool) -> bool:
+        """Check if the request is from a browser and meets fetch policy rules."""
+        if is_index:
+            dest = self.headers.get("Sec-Fetch-Dest")
+            if dest not in {"document", "iframe"} and dest is not None:
+                return False
+            mode = self.headers.get("Sec-Fetch-Mode")
+            return mode is None or mode == "navigate"
+        allowed_origins = {"http://" + h for h in self.allowed_hosts}
+        origin = self.headers.get("Origin")
+        if origin not in allowed_origins and origin is not None:
+            return False
+        site = self.headers.get("Sec-Fetch-Site")
+        return site is None or site in {"same-origin", "none"}
+
     def _serve_index(self) -> None:
         layout = self.cfg.get("cockpit_layout", "rails")
         if layout == "orbit":
@@ -82,7 +97,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(bytes_content)))
-        self.send_header("Content-Security-Policy", "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors vscode-webview: vscode-file:")
         self.end_headers()
         self.wfile.write(bytes_content)
 
@@ -111,6 +126,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json(403, {"error": "forbidden host"})
             return
         path = urlsplit(self.path).path.rstrip("/")
+        if not self._fetch_ok(path == ""):
+            self._send_json(403, {"error": "forbidden request"})
+            return
         if path == "":
             self._serve_index()
             return
@@ -229,6 +247,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self._host_ok():
             self._send_json(403, {"error": "forbidden host"})
+            return
+        if not self._fetch_ok(False):
+            self._send_json(403, {"error": "forbidden request"})
             return
         if not self._authed():
             self._send_json(401, {"error": "unauthorized"})

@@ -1210,3 +1210,156 @@ def test_serve_chat_completions_carries_the_name_detection_field(live_server):
     )
     resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
     assert resp["kage_provenance"]["name_detection"] == "not-gated"
+
+
+def _status(url, headers=None, data=None, method=None):
+    if headers is None:
+        headers = {}
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as res:
+            return res.getcode()
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def _port(base_url):
+    return base_url.split(":")[-1]
+
+
+def _get(url, headers=None):
+    if headers is None:
+        headers = {}
+    req = urllib.request.Request(url, headers=headers)
+    return urllib.request.urlopen(req, timeout=5)
+
+
+@pytest.mark.parametrize("headers", [
+    {"Origin": "null"},
+    {"Origin": "http://evil.example"},
+    {"Origin": "http://127.0.0.1:1"},
+    {"Sec-Fetch-Site": "cross-site"},
+    {"Sec-Fetch-Site": "same-site"},
+    {"Origin": "http://127.0.0.1:PORT", "Sec-Fetch-Site": "cross-site"},
+])
+def test_guard_refuses_bad_browser_headers_off_index(live_server, headers):
+    """Test that bad browser headers are rejected for /kage/status."""
+    base_url, calls = live_server
+    port = _port(base_url)
+    new_headers = {k: v.replace("PORT", port) if k == "Origin" else v for k, v in headers.items()}
+    new_headers["Authorization"] = "Bearer testtoken123"
+    status = _status(base_url + "/kage/status", headers=new_headers)
+    assert status == 403
+
+
+def test_guard_refuses_null_origin_post(live_server):
+    """Test that POST with null Origin is rejected."""
+    base_url, calls = live_server
+    headers = {
+        "Authorization": "Bearer testtoken123",
+        "Content-Type": "application/json",
+        "Origin": "null"
+    }
+    data = json.dumps({"messages": [{"role": "user", "content": "hi"}]}).encode()
+    status = _status(base_url + "/v1/chat/completions", headers=headers, data=data)
+    assert status == 403
+    assert len(calls) == 0
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost"])
+def test_guard_allows_cockpit_own_requests(live_server, host):
+    """Test that cockpit's own requests are allowed."""
+    base_url, calls = live_server
+    port = _port(base_url)
+    headers = {
+        "Authorization": "Bearer testtoken123",
+        "Origin": f"http://{host}:{port}",
+        "Sec-Fetch-Site": "same-origin"
+    }
+    status = _status(base_url + "/kage/status", headers=headers)
+    assert status == 200
+    headers["Content-Type"] = "application/json"
+    data = json.dumps({"messages": [{"role": "user", "content": "hi"}]}).encode()
+    status = _status(base_url + "/v1/chat/completions", headers=headers, data=data)
+    assert status == 200
+
+
+def test_guard_allows_requests_without_browser_headers(live_server):
+    """Test that requests without browser headers are allowed."""
+    base_url, calls = live_server
+    headers = {"Authorization": "Bearer testtoken123"}
+    status = _status(base_url + "/kage/status", headers=headers)
+    assert status == 200
+
+
+@pytest.mark.parametrize("headers", [
+    {},
+    {"Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "none"},
+    {"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "cross-site"},
+    {"Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "same-site", "Origin": "null"},
+])
+def test_index_served_to_page_and_frame_loads(live_server, headers):
+    """Test that index is served to page and frame loads."""
+    base_url, calls = live_server
+    status = _status(base_url + "/", headers=headers)
+    assert status == 200
+
+
+@pytest.mark.parametrize("headers", [
+    {"Sec-Fetch-Dest": "empty"},
+    {"Sec-Fetch-Dest": "script"},
+    {"Sec-Fetch-Dest": "image"},
+    {"Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "cors"},
+    {"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "no-cors"},
+])
+def test_index_refused_as_subresource(live_server, headers):
+    """Test that index is refused as subresource."""
+    base_url, calls = live_server
+    status = _status(base_url + "/", headers=headers)
+    assert status == 403
+
+
+def test_index_csp_allows_only_editor_panel_framing(live_server):
+    """Test that index CSP allows only editor panel framing."""
+    base_url, calls = live_server
+    resp = _get(base_url + "/")
+    assert "frame-ancestors vscode-webview: vscode-file:" in resp.headers.get("Content-Security-Policy", "")
+    assert "frame-ancestors 'none'" not in resp.headers.get("Content-Security-Policy", "")
+
+
+def test_runbook_keeps_the_site_check(live_server):
+    """Test that runbook keeps the site check."""
+    base_url, calls = live_server
+    headers = {"Sec-Fetch-Site": "cross-site"}
+    status = _status(base_url + "/kage/runbook", headers=headers)
+    assert status == 403
+    status = _status(base_url + "/kage/runbook")
+    assert status == 200
+
+
+def test_cross_origin_preflight_to_agent_fails(live_server):
+    """Test that cross-origin preflight to agent fails."""
+    base_url, calls = live_server
+    headers = {
+        "Origin": "null",
+        "Access-Control-Request-Method": "POST"
+    }
+    status = _status(base_url + "/v1/agent", headers=headers, method="OPTIONS")
+    assert not (200 <= status < 300)
+
+
+@pytest.mark.parametrize("path", ["/kage/status", "/kage/runbook"])
+def test_guard_allows_address_bar_requests_off_index(live_server, path):
+    """Test that address bar requests to non-index paths with Sec-Fetch-Site: none are allowed."""
+    base_url, calls = live_server
+    url = base_url + path
+    headers = {"Authorization": "Bearer testtoken123", "Sec-Fetch-Site": "none"}
+    assert _status(url, headers=headers, method="GET") == 200
+
+
+def test_index_refuses_empty_fetch_dest(live_server):
+    """Test that GET / with Sec-Fetch-Dest: "" is forbidden."""
+    base_url, calls = live_server
+    url = base_url + "/"
+    headers = {"Sec-Fetch-Dest": ""}
+    assert _status(url, headers=headers, method="GET") == 403

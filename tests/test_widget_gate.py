@@ -1,4 +1,6 @@
 import pytest
+
+from kage import franky
 from kage import widget_gate as g
 
 
@@ -71,3 +73,152 @@ def test_registry_argument_is_used(tmp_path):
     res = g.run(path, registry=registry_path)
     assert not res.failed
     assert _verdicts(res, "registry agreement [w9]") == ["PASS"]
+
+
+def _franky(tmp_path, text=None):
+    placed, registry_text = g._franky_src()
+    reg = tmp_path / "registry.md"
+    reg.write_text(registry_text)
+    path = tmp_path / "franky.html"
+    path.write_text(placed if text is None else text)
+    return path, reg
+
+def test_franky_selfcheck_is_clean():
+    """Proves that _franky_selfcheck returns (0, 0)."""
+    assert g._franky_selfcheck() == (0, 0)
+
+@pytest.mark.parametrize("label,row", [
+    ("a wrapper with allow-same-origin", "sandbox flags exact"),
+    ("a wrapper with a query on the endpoint", "endpoint literal"),
+    ("a page literal with a raw </script>", "page literal sealed"),
+    ("a page literal with a raw <!--<script>", "page literal sealed"),
+    ("an edited wrapper line", "wrapper matches template"),
+    ("a second fetch in the wrapper", "endpoint literal"),
+    ("an emptiness test not generated from the contract", "wrapper matches template"),
+    ("a second runtime region", "runtime matches template"),
+    ("an edited runtime line", "runtime matches template"),
+    ("a missing Orbit hook", "Orbit hooks intact"),
+    ("a duplicated Orbit hook", "Orbit hooks intact"),
+    ("an unsandboxed iframe in hand-written code", "sandbox flags exact"),
+    ("a fake page marker hiding a sink in hand-written code", "page literal sealed"),
+    ("an Orbit hook inside a comment", "Orbit hooks intact"),
+    ("a runtime region inside a template string", "runtime matches template"),
+])
+def test_each_new_row_fails_on_its_own_mutant(tmp_path, label, row):
+    """Proves that each mutant causes a failure on its own row."""
+    mutate = dict(g.FRANKY_MUTANTS)[label]
+    placed, _ = g._franky_src()
+    path, reg = _franky(tmp_path, mutate(placed))
+    res = g.run(path, registry=reg)
+    assert _verdicts(res, row) == ["FAIL"]
+
+
+def test_a_marker_inside_a_literal_is_not_a_literal():
+    """Proves that a marker inside a literal is not considered a literal."""
+    src = 'x /* WIDGET-w5-PAGE */ "a /* WIDGET-w6-PAGE */ b";\n'
+    lits = g._page_literals(src)
+    assert len(lits) == 1
+    assert lits[0][0] == "w5"
+    assert lits[0][3] is None
+
+def test_blank_literals_keeps_offsets():
+    """Proves that _blank_literals keeps the offsets."""
+    src = 'a /* WIDGET-w5-PAGE */ "xyz";\n'
+    out = g._blank_literals(src, g._page_literals(src))
+    assert len(out) == len(src)
+    assert out == 'a /* WIDGET-w5-PAGE */ "   ";\n'
+
+def test_view_hides_srcdoc_only_in_a_verified_wrapper():
+    """Proves that franky_view hides srcdoc only in a verified wrapper."""
+    placed, _ = g._franky_src()
+    view = g.franky_view(placed)
+    assert len(view) == len(placed)
+    assert "f.srcdoc" not in view
+    edited = dict(g.FRANKY_MUTANTS)["an edited wrapper line"](placed)
+    assert "f.srcdoc" in g.franky_view(edited)
+
+
+@pytest.mark.parametrize("old,new,reason", [
+    ("GATEPROBE", "GATEPROBX", "kind spelled two ways"),
+    ("buildGateprobe", "buildGateprobx", "kind spelled two ways"),
+    ('fetch("/kage/limits"', 'fetch("/kage/runbook"', "endpoint not allowed"),
+    ("|| 120)", "|| 9999)", "height out of range"),
+    ("if (0 > 0)", "if (99999 > 0)", "refresh out of range"),
+])
+def test_wrapper_match_names_the_reason(old, new, reason):
+    """Proves that wrapper_match names the reason for a mismatch."""
+    placed, _ = g._franky_src()
+    a, b = g._generated_blocks(placed)["w99"]
+    block = placed[a:b]
+    assert old in block
+    edited = block.replace(old, new)
+    if reason == "refresh out of range":
+        edited = edited.replace(", 0 * 1000)", ", 99999 * 1000)")
+    assert g._wrapper_match(edited, "w99") == (None, reason)
+
+
+def test_wrapper_match_refuses_a_wrong_widget_id():
+    """Proves that wrapper_match refuses a wrong widget id."""
+    placed, _ = g._franky_src()
+    a, b = g._generated_blocks(placed)["w99"]
+    block = placed[a:b]
+    assert g._wrapper_match(block, "w98") == (None, "marker id and block id disagree")
+    assert g._wrapper_match(block, "w99")[0] is not None
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("function () { return false; }", True),
+    ('function (d) { return FRANKY.allEmpty(d, [["[]", "provider"]]); }', True),
+    ("function (d) { return FRANKY.allEmpty(d, []); }", True),
+    ('function (d) { return FRANKY.allEmpty(d, [["a", 1]]); }', False),
+    ('function (d) { return FRANKY.allEmpty(d, ["a"]); }', False),
+    ('function (d) { return FRANKY.allEmpty(d, [["\\u003c"], ["<"]]); }', False),
+    ("function (d) { return FRANKY.allEmpty(d, [[); }", False),
+    ("function () { return true; }", False),
+])
+def test_empty_test_ok(text, ok):
+    """Proves that empty_test_ok correctly identifies valid empty tests."""
+    assert g._empty_test_ok(text) is ok
+
+
+def test_runtime_row_names_the_line_that_differs(tmp_path):
+    """Proves that runtime_row names the line that differs."""
+    placed, _ = g._franky_src()
+    mutate = dict(g.FRANKY_MUTANTS)["an edited runtime line"]
+    path, reg = _franky(tmp_path, mutate(placed))
+    res = g.run(path, registry=reg)
+    want = next(i for i, line in enumerate(franky.RUNTIME_REGION.split("\n"), 1) if "h = Math.max(16," in line)
+    details = [d for v, c, d in res.rows if c == "runtime matches template"]
+    assert details == [f"differs from the template at region line {want}"]
+
+
+def test_a_missing_end_marker_is_reported_not_raised(tmp_path):
+    """Proves that a missing end marker is reported, not raised."""
+    placed, _ = g._franky_src()
+    assert placed.count("  /* WIDGET-w99-END */\n") == 1
+    path, reg = _franky(tmp_path, placed.replace("  /* WIDGET-w99-END */\n", "", 1))
+    res = g.run(path, registry=reg)
+    for name in ["wrapper matches template", "endpoint literal"]:
+        rows = [(v, d) for v, c, d in res.rows if c == name]
+        assert rows == [("FAIL", "w99: markers missing or repeated")]
+
+
+def test_safety_profile_never_softens_a_new_row(tmp_path):
+    """Proves that safety profile never softens a new row."""
+    placed, _ = g._franky_src()
+    mutate = dict(g.FRANKY_MUTANTS)["a wrapper with allow-same-origin"]
+    path, reg = _franky(tmp_path, mutate(placed))
+    res = g.run(path, registry=reg, profile="safety")
+    assert _verdicts(res, "sandbox flags exact") == ["FAIL"]
+    assert _verdicts(res, "wrapper matches template") == ["FAIL"]
+
+
+def test_a_fake_page_marker_hides_nothing(tmp_path):
+    """A marker copied into ordinary code neither hides the code after it nor passes as a literal."""
+    placed, _ = g._franky_src()
+    mutate = dict(g.FRANKY_MUTANTS)["a fake page marker hiding a sink in hand-written code"]
+    path, reg = _franky(tmp_path, mutate(placed))
+    res = g.run(path, registry=reg)
+    assert _verdicts(res, "no markup sinks") == ["FAIL"]
+    sealed = [d for v, c, d in res.rows if c == "page literal sealed"]
+    assert sealed == ["1 page marker(s) outside a verified wrapper"]

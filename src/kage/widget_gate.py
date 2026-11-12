@@ -100,6 +100,8 @@ import re
 import sys
 import tempfile
 
+from kage import franky
+
 REPO = pathlib.Path(__file__).resolve().parent.parent.parent
 ORBIT = REPO / "src" / "kage" / "static" / "orbit.html"
 REGISTRY = REPO / "docs" / "widget-registry.md"
@@ -168,6 +170,7 @@ STATIC_EXPECTED = [
     "file readable", "no markup sinks", "catalogue not tampered", "manifest parses",
     "no off-origin reach", "reaches_network honest", "catalogue field reads",
     "registry agreement", "tokens defined", "dispatch keys match", "widget markers unique",
+    "wrapper matches template", "page literal sealed", "endpoint literal", "sandbox flags exact", "runtime matches template", "Orbit hooks intact",
 ]
 
 
@@ -196,7 +199,13 @@ ROW_GROUPS = {
     "render: widgets visible": "integrity",
     "tokens defined": "look",
     "no token values duplicated": "look",
-    "render: boxes fit": "look"
+    "render: boxes fit": "look",
+    "wrapper matches template": "reach",
+    "page literal sealed": "reach",
+    "endpoint literal": "reach",
+    "sandbox flags exact": "reach",
+    "runtime matches template": "reach",
+    "Orbit hooks intact": "reach"
 }
 
 
@@ -679,6 +688,374 @@ def check_markers(src, r):
     r.add("PASS", "widget markers unique", f"found {len(starts)} widget blocks")
 
 
+def _page_literals(src: str) -> list[tuple[str, int, int, str | None]]:
+    """Extract widget page literals with validation."""
+    result = []
+    last_end = 0
+    for m in re.finditer(r"/\* WIDGET-(w\d+)-PAGE \*/ ", src):
+        wid = m.group(1)
+        if m.start() < last_end:
+            continue
+        start = m.end()
+        try:
+            value, end = json.JSONDecoder().raw_decode(src, start)
+            last_end = end
+            if not isinstance(value, str):
+                result.append((wid, start, end, "not a string"))
+            elif src[end:end + 1] != ";":
+                result.append((wid, start, end, "not followed by ;"))
+            else:
+                result.append((wid, start, end, None))
+        except ValueError:
+            result.append((wid, start, start, "not a JSON string literal"))
+    return result
+
+
+def _blank_literals(src: str, spans) -> str:
+    """Replace characters inside quoted literals with spaces, preserving quotes."""
+    chars = list(src)
+    for span in spans:
+        start, end = span[1], span[2]
+        if end - start >= 2:
+            chars[start + 1:end - 1] = " " * (end - start - 2)
+    return "".join(chars)
+
+
+def _generated_blocks(src: str) -> dict[str, tuple[int, int] | None]:
+    """Find generated blocks and validate their markers."""
+    lits = _page_literals(src)
+    flat = _blank_literals(src, lits)
+    blocks = {}
+    seen_wids = set()
+    for wid, _, _, _ in lits:
+        if wid in seen_wids:
+            continue
+        seen_wids.add(wid)
+        start_pat = re.compile(re.escape(f"  /* WIDGET-{wid}-START */\n"))
+        end_pat = re.compile(re.escape(f"  /* WIDGET-{wid}-END */\n"))
+        start_matches = list(start_pat.finditer(flat))
+        end_matches = list(end_pat.finditer(flat))
+        if len(start_matches) != 1 or len(end_matches) != 1:
+            blocks[wid] = None
+            continue
+        start = start_matches[0].start()
+        end = end_matches[0].end()
+        if end < start:
+            blocks[wid] = None
+            continue
+        blocks[wid] = (start, end)
+    return blocks
+
+
+_WRAPPER_GROUPS = {
+    "WID": r"w\d+",
+    "UKIND": r"[A-Z][A-Z0-9]{0,23}",
+    "CKIND": r"[A-Z][a-z0-9]{0,23}",
+    "KIND": r"[a-z][a-z0-9]{0,23}",
+    "ENDPOINT": r'[^"\\\n]*',
+    "REFRESH": r"\d{1,5}",
+    "HEIGHT": r"\d{1,4}",
+    "PAGE": r'"(?:[^"\\\n]|\\.)*"',
+    "IS_EMPTY": r"function \(\) \{ return false; \}|function \(d\) \{ return FRANKY\.allEmpty\(d, \[[^\n]*?\]\); \}",
+}
+
+
+def _wrapper_regex() -> re.Pattern:
+    """
+    Compile a regex pattern from franky.WRAPPER with named groups.
+    """
+    parts = re.split(r"(@@[A-Z_]+@@)", franky.WRAPPER)
+    seen = set()
+    out = []
+    for part in parts:
+        if part.startswith("@@") and part.endswith("@@"):
+            name = part[2:-2]
+            if name not in _WRAPPER_GROUPS:
+                raise ValueError(f"unknown placeholder {name}")
+            if name not in seen:
+                seen.add(name)
+                out.append(f"(?P<{name}>" + _WRAPPER_GROUPS[name] + ")")
+            else:
+                out.append(f"(?P={name})")
+        else:
+            out.append(re.escape(part))
+    return re.compile("".join(out))
+
+
+def _empty_test_ok(is_empty: str) -> bool:
+    """Check if the JavaScript function string matches form 1 or valid form 2."""
+    if is_empty == "function () { return false; }":
+        return True
+    if is_empty.startswith("function (d) { return FRANKY.allEmpty(d, ") and is_empty.endswith("); }"):
+        content = is_empty[len("function (d) { return FRANKY.allEmpty(d, "): -len("); }")]
+        if "<" in content:
+            return False
+        try:
+            data = json.loads(content)
+            if not isinstance(data, list):
+                return False
+            for item in data:
+                if not isinstance(item, list):
+                    return False
+                for subitem in item:
+                    if not isinstance(subitem, str):
+                        return False
+            return True
+        except ValueError:
+            return False
+    return False
+
+
+def _wrapper_match(block: str, wid: str) -> tuple[dict | None, str]:
+    """Check if block matches wrapper template and validate fields."""
+    m = _wrapper_regex().fullmatch(block)
+    if not m:
+        return (None, "differs from the wrapper template")
+    p = m.groupdict()
+    if p["WID"] != wid:
+        return (None, "marker id and block id disagree")
+    if p["UKIND"] != p["KIND"].upper():
+        return (None, "kind spelled two ways")
+    if p["CKIND"] != p["KIND"][0].upper() + p["KIND"][1:]:
+        return (None, "kind spelled two ways")
+    if p["ENDPOINT"] not in franky.FRANKY_ENDPOINTS:
+        return (None, "endpoint not allowed")
+    if int(p["REFRESH"]) > 86400:
+        return (None, "refresh out of range")
+    if not 16 <= int(p["HEIGHT"]) <= 2000:
+        return (None, "height out of range")
+    if not _empty_test_ok(p["IS_EMPTY"]):
+        return (None, "emptiness test is not generated")
+    return (p, "")
+
+
+def _verified_spans(src: str) -> list[tuple[str, int, int]]:
+    """Extract spans of page literals from verified wrappers."""
+    result = []
+    for wid, pos in _generated_blocks(src).items():
+        if pos is None:
+            continue
+        a, b = pos
+        p, _ = _wrapper_match(src[a:b], wid)
+        if not p:
+            continue
+        marker = "/* WIDGET-" + wid + "-PAGE */ "
+        try:
+            idx = src[a:b].index(marker)
+        except ValueError:
+            continue
+        start = a + idx + len(marker)
+        result.append((wid, start, start + len(p["PAGE"])))
+    return result
+
+
+def _verified_flat(src: str) -> str:
+    """Return src with verified page literals blanked out."""
+    return _blank_literals(src, _verified_spans(src))
+
+
+def franky_view(src: str) -> str:
+    """The text every older row reads: verified page literals and their one srcdoc line blanked."""
+    view = _verified_flat(src)
+    for wid, pos in _generated_blocks(src).items():
+        if pos is None:
+            continue
+        a, b = pos
+        p, _ = _wrapper_match(src[a:b], wid)
+        if p is None:
+            continue
+        line = "    f.srcdoc = " + p["UKIND"] + "_PAGE;"
+        i = view.find(line, a, b)
+        if i != -1:
+            view = view[:i] + " " * len(line) + view[i + len(line):]
+    return view
+
+
+_FETCH_RE = re.compile(r'fetch\("([^"]*)", \{headers: \{Authorization: "Bearer " \+ window\.KAGE_TOKEN\}\}\)')
+
+
+def check_endpoint(src, r):
+    """Check endpoint literals in generated widgets."""
+    blocks = _generated_blocks(src)
+    if not blocks:
+        r.add("PASS", "endpoint literal", "no generated widgets")
+        return
+    flat = _verified_flat(src)
+    problems = []
+    for wid, pos in blocks.items():
+        if pos is None:
+            problems.append(f"{wid}: markers missing or repeated")
+            continue
+        a, b = pos
+        part = flat[a:b]
+        n = len(re.findall(r"\bfetch\s*\(", part))
+        if n != 1:
+            problems.append(f"{wid}: {n} fetch calls")
+            continue
+        m = _FETCH_RE.search(part)
+        if not m:
+            problems.append(f"{wid}: fetch is not the template call")
+        elif m.group(1) not in franky.FRANKY_ENDPOINTS:
+            problems.append(f"{wid}: endpoint {m.group(1)!r} not allowed")
+    if problems:
+        r.add("FAIL", "endpoint literal", "; ".join(problems))
+    else:
+        r.add("PASS", "endpoint literal", f"{len(blocks)} widget(s), one fetch each, to an allowed path")
+
+
+def check_wrapper(src, r):
+    """Check if all generated blocks match the wrapper template."""
+    blocks = _generated_blocks(src)
+    if not blocks:
+        r.add("PASS", "wrapper matches template", "no generated widgets")
+        return
+    problems = []
+    for wid, pos in blocks.items():
+        if not pos:
+            problems.append(f"{wid}: markers missing or repeated")
+            continue
+        a, b = pos
+        params, reason = _wrapper_match(src[a:b], wid)
+        if not params:
+            problems.append(f"{wid}: {reason}")
+    if problems:
+        r.add("FAIL", "wrapper matches template", "; ".join(problems))
+    else:
+        r.add("PASS", "wrapper matches template", f"{len(blocks)} generated widget(s), each identical to the template")
+
+
+def check_page_literal(src, r):
+    """Check page literals for raw characters and canonical encoding."""
+    lits = _page_literals(src)
+    if not lits:
+        r.add("PASS", "page literal sealed", "no page literals")
+        return
+    problems = []
+    stray = len(re.findall(r"WIDGET-w\d+-PAGE", _verified_flat(src))) - len(_verified_spans(src))
+    if stray:
+        problems.append(f"{stray} page marker(s) outside a verified wrapper")
+    for wid, start, end, error in lits:
+        if error is not None:
+            problems.append(f"{wid}: {error}")
+            continue
+        text = src[start:end]
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            problems.append(f"{wid}: invalid JSON")
+            continue
+        for ch in ("<", ">", "&", chr(0x2028), chr(0x2029)):
+            if ch in text:
+                problems.append(f"{wid}: raw {ch!r}")
+                break
+        else:
+            if franky.encode_page(value) != text:
+                problems.append(f"{wid}: not the canonical encoding")
+    if problems:
+        r.add("FAIL", "page literal sealed", "; ".join(problems))
+    else:
+        r.add("PASS", "page literal sealed", f"{len(lits)} literal(s), no raw < > or &")
+
+
+def check_sandbox(src, r):
+    """Check sandbox flags exact."""
+    flat = _verified_flat(src)
+    ok_sandbox = set()
+    ok_iframe = set()
+    for wid, pos in _generated_blocks(src).items():
+        if pos is None:
+            continue
+        a, b = pos
+        block = src[a:b]
+        params, _ = _wrapper_match(block, wid)
+        if params is None:
+            continue
+        try:
+            idx = block.index('f.setAttribute("sandbox", "allow-scripts");')
+            ok_sandbox.add(a + idx + len('f.setAttribute("'))
+        except ValueError:
+            pass
+        try:
+            idx = block.index('document.createElement("iframe")')
+            ok_iframe.add(a + idx + len('document.createElement("'))
+        except ValueError:
+            pass
+    bad = []
+    for m in re.finditer(r"sandbox", flat, re.IGNORECASE):
+        if m.start() not in ok_sandbox:
+            bad.append(m.start())
+    for m in re.finditer(r"iframe", flat, re.IGNORECASE):
+        if m.start() not in ok_iframe:
+            bad.append(m.start())
+    if bad:
+        r.add("FAIL", "sandbox flags exact", f"{len(bad)} sandbox or iframe use(s) outside a verified wrapper, at line(s) " + ", ".join(str(flat.count("\n", 0, i) + 1) for i in sorted(bad)))
+    elif not ok_sandbox:
+        r.add("PASS", "sandbox flags exact", "no frames")
+    else:
+        r.add("PASS", "sandbox flags exact", f"{len(ok_sandbox)} frame(s), each sandbox=\"allow-scripts\" exactly")
+
+
+def check_runtime(src, r):
+    """The one runtime region is live code, byte-identical to the template."""
+    flat = _verified_flat(src)
+    bc = _blank_code(flat)
+
+    def real(word):
+        return [m.start() for m in re.finditer(word, flat)
+                if flat[m.start() - 3:m.start()] == "/* " and bc[m.start() - 3:m.start() - 1] == "/*"]
+
+    starts, ends = real("FRANKY-RUNTIME-START"), real("FRANKY-RUNTIME-END")
+    if not starts and not ends:
+        if _generated_blocks(src):
+            r.add("FAIL", "runtime matches template", "generated widgets but no runtime region")
+        else:
+            r.add("PASS", "runtime matches template", "no runtime region")
+        return
+    if len(starts) != 1 or len(ends) != 1:
+        r.add("FAIL", "runtime matches template", f"START x{len(starts)}, END x{len(ends)}")
+        return
+    i, j = starts[0], ends[0]
+    if j < i:
+        r.add("FAIL", "runtime matches template", "END before START")
+        return
+    a = src.rfind("\n", 0, i) + 1
+    b = src.find("\n", j)
+    b = len(src) if b == -1 else b + 1
+    region = src[a:b]
+    if region != franky.RUNTIME_REGION:
+        got = region.split("\n")
+        want = franky.RUNTIME_REGION.split("\n")
+        for n in range(max(len(got), len(want))):
+            g = got[n] if n < len(got) else None
+            w = want[n] if n < len(want) else None
+            if g != w:
+                r.add("FAIL", "runtime matches template", f"differs from the template at region line {n + 1}")
+                return
+    r.add("PASS", "runtime matches template", f"{region.count(chr(10))} lines, identical to the template")
+
+
+ORBIT_HOOKS = (
+    "  function makeWidget(kind, opts){",
+    "    FN[c.build](w, opts);",
+    "    FRANKY.stop(kind);",
+    "      var ghost=makeWidget(kind, {ghost: true});",
+)
+
+
+def check_hooks(src, r):
+    """Check Orbit hooks presence and count."""
+    flat = _verified_flat(src)
+    if "FRANKY-RUNTIME-START" not in flat and not _generated_blocks(src):
+        r.add("PASS", "Orbit hooks intact", "no Franky surface")
+        return
+    lines = _blank_code(flat).split("\n")
+    problems = [f"{h.strip()!r} x{lines.count(h)}" for h in ORBIT_HOOKS if lines.count(h) != 1]
+    if problems:
+        r.add("FAIL", "Orbit hooks intact", "; ".join(problems))
+    else:
+        r.add("PASS", "Orbit hooks intact", f"{len(ORBIT_HOOKS)} hook lines, each exactly once")
+
+
 def run(path: pathlib.Path, render: bool = False, registry=None, profile: str = "full") -> Result:
     r = Result(STATIC_EXPECTED + (RENDER_EXPECTED if render else []), profile=profile)
     try:
@@ -687,16 +1064,23 @@ def run(path: pathlib.Path, render: bool = False, registry=None, profile: str = 
         r.add("FAIL", "file readable", f"{path}: {type(e).__name__}")
         return r
     r.add("PASS", "file readable", f"{path.name}, {len(src.splitlines())} lines")
-    check_sinks(src, r)
-    check_tamper(src, r)
-    cat = parse_catalogue(src)
-    check_manifest(src, cat, r)
-    check_network(src, cat, r)
-    check_field_reads(src, cat, r)
+    view = franky_view(src)
+    check_sinks(view, r)
+    check_tamper(view, r)
+    cat = parse_catalogue(view)
+    check_manifest(view, cat, r)
+    check_network(view, cat, r)
+    check_field_reads(view, cat, r)
     check_registry(cat, r, REGISTRY if registry is None else registry)
-    check_tokens(src, r)
-    check_dispatch(src, r)
-    check_markers(src, r)
+    check_tokens(view, r)
+    check_dispatch(view, r)
+    check_markers(view, r)
+    check_wrapper(src, r)
+    check_page_literal(src, r)
+    check_endpoint(src, r)
+    check_sandbox(src, r)
+    check_runtime(src, r)
+    check_hooks(src, r)
     if render:
         render_checks(path, r)
     return r
@@ -985,18 +1369,19 @@ HONEST = [
 ]
 
 
-def _run_honest(src, render):
+def _run_honest(src, render, registry=None, cases=None):
+    """Run honest edits on the source, using given cases or default HONEST."""
     bad = 0
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td) / "honest.html"
-        for label, mutate in HONEST:
+        for label, mutate in (cases if cases is not None else HONEST):
             edited = mutate(src)
             if edited == src:
                 print(f"  FAIL  edit did not apply: {label}")
                 bad += 1
                 continue
             tmp.write_text(edited)
-            res = run(tmp, render=render)
+            res = run(tmp, render=render, registry=registry)
             if res.ungrouped():
                 print(f"  FAIL  ungrouped row(s) {res.ungrouped()}: {label}")
                 bad += 1
@@ -1010,7 +1395,8 @@ def _run_honest(src, render):
     return bad
 
 
-def _run_mutants(src, mutants, render):
+def _run_mutants(src, mutants, render, registry=None):
+    """Run mutants on the source, checking if they are rejected."""
     bad = 0
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td) / "mutant.html"
@@ -1021,7 +1407,7 @@ def _run_mutants(src, mutants, render):
                 bad += 1
                 continue
             tmp.write_text(mutated)
-            res = run(tmp, render=render)
+            res = run(tmp, render=render, registry=registry)
             if res.ungrouped():
                 print(f"  FAIL  ungrouped row(s) {res.ungrouped()}: {label}")
                 bad += 1
@@ -1033,6 +1419,68 @@ def _run_mutants(src, mutants, render):
                 print(f"  FAIL  SURVIVED: {label}")
                 bad += 1
     return bad
+
+
+def _franky_src() -> tuple[str, str]:
+    """Builds Orbit with one generated widget and registry entry."""
+    src = ORBIT.read_text()
+    fields = [{"path": "[].provider", "type": "string"}, {"path": "[].models.[].m", "type": "string", "may_be_empty": True}]
+    contract = {"title": "GATE", "kind": "gateprobe", "endpoint": "/kage/limits", "fields": fields}
+    lit = franky.encode_page(franky.child_page(franky.known_goods(fields)["html list"], franky.tokens_css(src)))
+    blk = franky.wrapper(kind="gateprobe", wid="w99", endpoint="/kage/limits", refresh_s=0, height=120, contract=contract, page_literal=lit)
+    placed = franky.place(src, kind="gateprobe", wid="w99", title="GATE", width=300, block=blk)
+    registry = REGISTRY.read_text().rstrip("\n") + "\n| w99 | gate probe | v1 | selfcheck only | - | - |\n"
+    return placed, registry
+
+
+FRANKY_MUTANTS = [
+    ("a wrapper with allow-same-origin", lambda s: s.replace('"sandbox", "allow-scripts");', '"sandbox", "allow-scripts allow-same-origin");', 1)),
+    ("a wrapper with a query on the endpoint", lambda s: s.replace('fetch("/kage/limits"', 'fetch("/kage/limits?all=1"', 1)),
+    ("a page literal with a raw </script>", lambda s: s.replace('/* WIDGET-w99-PAGE */ "', '/* WIDGET-w99-PAGE */ "</script>', 1)),
+    ("a page literal with a raw <!--<script>", lambda s: s.replace('/* WIDGET-w99-PAGE */ "', '/* WIDGET-w99-PAGE */ "<!--<script>', 1)),
+    ("an edited wrapper line", lambda s: s.replace('f.style.border = "0";', 'f.style.border = "1px";', 1)),
+    ("a second fetch in the wrapper", lambda s: s.replace('    FRANKY.prune();\n    var f = document', '    FRANKY.prune();\n    fetch("/kage/status");\n    var f = document', 1)),
+    ("an emptiness test not generated from the contract", lambda s: s.replace("FRANKY.allEmpty(d, ", "FRANKY.allEmpty(d, [[\"x\"]]) || FRANKY.allEmpty(d, ", 1)),
+    ("a second runtime region", lambda s: s.replace("  var CAT={", franky.RUNTIME_REGION + "  var CAT={", 1)),
+    ("an edited runtime line", lambda s: s.replace("h = Math.max(16,", "h = Math.max(0,", 1)),
+    ("a missing Orbit hook", lambda s: s.replace("    FRANKY.stop(kind);\n", "", 1)),
+    ("a duplicated Orbit hook", lambda s: s.replace("    FN[c.build](w, opts);\n", "    FN[c.build](w, opts);\n    FN[c.build](w, opts);\n", 1)),
+    ("an unsandboxed iframe in hand-written code", lambda s: s.replace("function e(t,c,x){", 'function e(t,c,x){ document.createElement("iframe");', 1)),
+    ("a fake page marker hiding a sink in hand-written code", lambda s: s.replace("function e(t,c,x){", 'function e(t,c,x){ var _m = "/* WIDGET-w99-PAGE */ "; document.body.innerHTML = ";";', 1)),
+    ("an Orbit hook inside a comment", lambda s: s.replace("    FRANKY.stop(kind);\n", "    /*\n    FRANKY.stop(kind);\n    */\n", 1)),
+    ("a runtime region inside a template string", lambda s: s.replace("  /* FRANKY-RUNTIME-START */\n", "  var _t = `\n  /* FRANKY-RUNTIME-START */\n", 1).replace("  /* FRANKY-RUNTIME-END */\n", "  /* FRANKY-RUNTIME-END */\n  `;\n", 1)),
+]
+
+
+FRANKY_HONEST = [
+    ("page text that names the gate's own patterns", lambda s: s.replace("kage.onData(", "/* sandbox iframe fetch( FRANKY-RUNTIME-START WIDGET-w1-START innerHTML */ kage.onData(", 1)),
+    ("the runtime marker text inside an ordinary string", lambda s: s.replace("function e(t,c,x){", 'function e(t,c,x){ var _s = "FRANKY-RUNTIME-START";', 1)),
+]
+
+
+def _franky_selfcheck() -> tuple[int, int]:
+    """Run self-check for Franky, returning (mutant_failures, honest_failures)."""
+    placed, registry_text = _franky_src()
+    with tempfile.TemporaryDirectory() as td:
+        reg = pathlib.Path(td) / "registry.md"
+        reg.write_text(registry_text)
+        good = pathlib.Path(td) / "franky.html"
+        good.write_text(placed)
+        print("\n--- Orbit with one generated widget must be ACCEPTED ---")
+        res = run(good, registry=reg)
+        if res.failed:
+            for v, c, d in res.rows:
+                if v == "FAIL":
+                    print(f"  FAIL  {c}: {d}")
+            for name in res.missing():
+                print(f"  FAIL  {name}: check did not run at all")
+            return (1, 0)
+        print("  ok    accepted")
+        print("\n--- each Franky mutant must be REJECTED ---")
+        m = _run_mutants(placed, FRANKY_MUTANTS, render=False, registry=reg)
+        print("\n--- each Franky honest edit must still be ACCEPTED ---")
+        h = _run_honest(placed, render=False, registry=reg, cases=FRANKY_HONEST)
+        return (m, h)
 
 
 def selfcheck(render: bool = False) -> int:
@@ -1060,6 +1508,10 @@ def selfcheck(render: bool = False) -> int:
     honest_bad = _run_honest(src, render=render)
     print(f"\n  {len(HONEST)} honest edits, {honest_bad} wrongly rejected")
     bad += honest_bad
+    fb, fh = _franky_selfcheck()
+    total += len(FRANKY_MUTANTS)
+    honest_bad += fh
+    bad += fb + fh
 
     print(f"  {total} mutants, {bad - honest_bad} survived")
     if bad:

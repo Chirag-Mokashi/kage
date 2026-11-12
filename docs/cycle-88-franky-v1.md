@@ -749,6 +749,8 @@ row → `stuck`, and the queue moves on.
 
 ### S4 — the loop, rounds, gallery, queue and park
 
+*Progress (2026-11-12): built in three parts. **Part 1 landed** (cloud-authored, three `/gate-unlock`s, logged): `_in_child` takes the sandbox env inside the spec and gains a third mode, the safety check (`_safety_child`, sync, so outside asyncio); part 7 of `franky.py` adds `Ledger` (append-only, flocked, torn last line skipped), `sandbox_env` (exactly PATH, LANG, HOME, KAGE_HOME, PLAYWRIGHT_BROWSERS_PATH; fresh `{"cockpit_layout": "orbit"}` config), `next_widget_id` (never below w6), `safety_verdict`, `try_variant` and `run_variant` (5 counted tries, free tries capped at 10, `stuck` and `cant_run` stop at once and spend nothing). Measured: one variant end to end in 28.6s with a stand-in model, try 1 `sealed_fail` on its own assertion, the defect and the page handed back, try 2 kept as w6 in a working copy with its own registry row. A sandbox env with no browser cache fails its child on Playwright's missing-executable error, which proves the env is the child's whole environment. `tests/test_franky_loop.py`: 22 collected. **Gaps found:** `generate` reports only `reading prompt`/`writing`/`quiet`, so the ledger has `first_token` but no `heartbeat` token counts until the reader grows a count callback; `proc_start.pid` is null because `_in_child` doesn't expose the child's pid. **Part 2** (rounds, briefs, shortlist, refine, gallery, pick and give up) and **part 3** (model lock, yield rule, headroom, preflight, restart replay) are not built.*
+
 - **Working copy:** `jobs/<job>/r<round>/v<k>/` holds `orbit.html` (a copy of the live file;
   its sha256 is recorded at job creation) and `widget-registry.md` (a copy plus this
   variant's row).

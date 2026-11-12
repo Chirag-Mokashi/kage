@@ -1257,21 +1257,28 @@ def measure(page_literal: str, fixture: dict, hard_s: float = 60) -> dict:
 
 
 def _in_child(spec: dict, hard_s: float) -> dict:
+    """Run one browser job in a child process with a hard wall clock. `spec["env"]`, when
+    present, is the child's whole environment (the S4 sandbox); it never reaches the child's
+    spec file. Mode "safety" is the safety check, which drives a sync browser and so runs
+    outside asyncio."""
     import os
     import signal
     import subprocess
     import sys
     import tempfile
 
+    spec = dict(spec)
+    env = spec.pop("env", None)
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
         json.dump(spec, fh)
         path = fh.name
     code = (f"import asyncio, importlib, json, sys; franky = importlib.import_module({__name__!r}); "
-            "spec = json.load(open(sys.argv[1])); "
-            "fn = franky._measure_child if spec.get('mode') == 'measure' else franky._child; "
-            "print(json.dumps(asyncio.run(fn(spec))))")
+            "spec = json.load(open(sys.argv[1])); mode = spec.get('mode'); "
+            "out = franky._safety_child(spec) if mode == 'safety' else asyncio.run("
+            "(franky._measure_child if mode == 'measure' else franky._child)(spec)); "
+            "print(json.dumps(out))")
     proc = subprocess.Popen([sys.executable, "-c", code, path], stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, start_new_session=True)
+                            stderr=subprocess.PIPE, text=True, start_new_session=True, env=env)
     try:
         out, err = proc.communicate(timeout=hard_s)
     except subprocess.TimeoutExpired:
@@ -1338,3 +1345,215 @@ def seal(contract: dict, fixture: dict, orbit_src: str, *, kind: str = "sealprob
 def check_seal(record: dict, contract: dict) -> bool:
     """Re-hash before every sealed-test run; a mismatch means the test or contract changed."""
     return bool(record.get("sealed")) and record.get("sha256") == _test_hash(contract)
+
+
+# ---------------------------------------------------------------- part 7: one variant, end to end (S4)
+# generate -> shape check -> measure -> wrap and place into a working copy -> the safety
+# check -> the sealed test -> keep, or hand the defect back. Every browser runs in a child
+# under a sandbox env built from scratch, so nothing a widget does can reach the real home.
+
+MAX_TRIES = 5
+SAFETY_HARD_S = 60
+MEASURE_HARD_S = 60
+
+
+def franky_home():
+    """Franky's own directory under the kage home (KAGE_HOME is honoured)."""
+    from kage.config import Config
+    return Config.from_env().home / "franky"
+
+
+class Ledger:
+    """`ledger.jsonl`: append-only, written only here, flocked per record. Every record
+    carries ts, job, round, variant, try and kind; the last four are null where they don't
+    apply."""
+
+    def __init__(self, path=None):
+        import pathlib
+        self.path = pathlib.Path(path) if path else franky_home() / "ledger.jsonl"
+
+    def write(self, kind: str, *, job: str, rnd=None, variant=None, attempt=None, **extra) -> dict:
+        import datetime
+        import fcntl
+        rec = {"ts": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "job": job,
+               "round": rnd, "variant": variant, "try": attempt, "kind": kind, **extra}
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.path, "a") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        return rec
+
+    def read(self) -> list:
+        """Every whole record. A torn last line (a crash mid-write) is skipped, not fatal."""
+        if not self.path.exists():
+            return []
+        out = []
+        for line in self.path.read_text().splitlines():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+        return out
+
+
+def sandbox_env(root) -> dict:
+    """The whole environment of every subprocess a try starts, built from nothing (B3):
+    HOME and KAGE_HOME inside the sandbox, a config that says only `cockpit_layout: orbit`,
+    and the real Playwright cache so a browser can launch at all."""
+    import os
+    import pathlib
+    root = pathlib.Path(root)
+    browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or str(pathlib.Path.home() / "Library" / "Caches" / "ms-playwright")
+    kh = root / ".kage"
+    kh.mkdir(parents=True, exist_ok=True)
+    (kh / "config.json").write_text(json.dumps({"cockpit_layout": "orbit"}))
+    return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": os.environ.get("LANG", "en_US.UTF-8"),
+            "HOME": str(root), "KAGE_HOME": str(kh), "PLAYWRIGHT_BROWSERS_PATH": browsers}
+
+
+def next_widget_id(*texts: str) -> str:
+    """One past the highest `wN` named anywhere in the given texts, and never below w6
+    (w5 is reserved for Franky's own status widget)."""
+    ids = {int(n) for t in texts for n in re.findall(r"\bw(\d+)\b", t)} | {5}
+    return f"w{max(ids) + 1}"
+
+
+def _safety_child(spec: dict) -> dict:
+    """The safety check, run inside the sandboxed child. Rows come back with their group."""
+    import pathlib
+
+    from kage import widget_gate as G
+    r = G.run(pathlib.Path(spec["path"]), render=True, registry=pathlib.Path(spec["registry"]), profile="safety")
+    return {"rows": [[v, c, d, G.group_of(c)] for v, c, d in r.rows], "missing": r.missing()}
+
+
+def safety_verdict(res: dict):
+    """(verdict, defect, notes) from a safety-check result. A missing browser is the
+    harness's problem, not the widget's; a run that never reported is a freeze."""
+    if "rows" not in res:
+        return res.get("verdict", "cant_run"), (res.get("failures") or ["no result"])[0], []
+    rows = res["rows"]
+    notes = [f"{c}: {d}" for v, c, d, _g in rows if v == "NOTE"]
+    if any(v == "FAIL" and c == "render: available" for v, c, _d, _g in rows):
+        return "cant_run", "render: available: the browser is missing", notes
+    fails = [f"{c}: {d}" for v, c, d, _g in rows if v == "FAIL"] + [f"{m}: did not run" for m in res["missing"]]
+    return ("safety_fail", "; ".join(fails[:3]), notes) if fails else ("pass", None, notes)
+
+
+def try_variant(*, job: str, rnd: int, k: int, attempt: int, contract: dict, fixture: dict,
+                seal_record: dict, orbit_src: str, registry_src: str, brief: str, wc, env: dict,
+                cfg: dict, ledger: Ledger, wid: str, previous: str | None = None,
+                defect: str | None = None, gen=None) -> dict:
+    """One try. Returns {outcome, defect, counts_try, page, ...}; never raises for anything
+    the widget or the model did."""
+    import hashlib
+    gen = gen or generate
+
+    def log(kind, **x):
+        return ledger.write(kind, job=job, rnd=rnd, variant=k, attempt=attempt, **x)
+
+    def end(outcome, why=None, page=None, counts=True, **x):
+        log("try_end", outcome="error" if outcome in ("cant_run", "stuck") else outcome,
+            defect=why, counts_try=counts)
+        if outcome == "cant_run":
+            log("cant_run", proc=x.pop("proc", "try"), reason=why, fix=x.pop("fix", "see the reason"))
+        return {"outcome": outcome, "defect": why, "counts_try": counts, "page": page, **x}
+
+    prompt = build_prompt(contract, brief, previous=previous, defect=defect)
+    seen = {"first": False}
+
+    def status(s):
+        if s == "writing" and not seen["first"]:
+            seen["first"] = True
+            log("first_token")
+
+    log("proc_start", proc="model", pid=None)
+    try:
+        out = gen(prompt, cfg, on_status=status)
+    except Stuck as exc:
+        log("proc_end", proc="model", ok=False, detail=str(exc))
+        return end("stuck", f"the model call failed twice: {exc}", previous, counts=False)
+    log("proc_end", proc="model", ok=True, detail=f"{len(out['text'])} chars")
+    counts = bool(out.get("counts_try", True))
+    page = extract_page(out["text"])
+
+    bad = shape_check(page)
+    log("proc_end", proc="shape", ok=bad is None, detail=bad or "")
+    if bad:
+        return end("shape_fail", bad, page, counts)
+
+    lit = encode_page(child_page(page, tokens_css(orbit_src)))
+    m = _in_child({"mode": "measure", "page_literal": lit, "fixture": fixture, "env": env}, MEASURE_HARD_S)
+    if not m.get("ok"):
+        err = m.get("error", "measuring failed")
+        if err.startswith("freeze"):
+            return end("safety_fail", "widget stopped the page responding while being measured", page, counts)
+        return end("cant_run", err, page, False, proc="measure", fix="check the browser and the measuring mount")
+
+    kind = contract["kind"]
+    blk = wrapper(kind=kind, wid=wid, endpoint=contract["endpoint"], refresh_s=int(contract.get("refresh_s", 300)),
+                  height=int(m["height"]), contract=contract, page_literal=lit)
+    placed = place(orbit_src, kind=kind, wid=wid, title=contract["title"], width=int(m["width"]), block=blk)
+    row = f"| {wid} | {contract['title']} | v1 | generated by Franky ({job} r{rnd}·v{k}), not shipped | - | - |"
+    wc.mkdir(parents=True, exist_ok=True)
+    (wc / "orbit.html").write_text(placed)
+    (wc / "widget-registry.md").write_text(registry_src.rstrip("\n") + "\n" + row + "\n")
+
+    log("proc_start", proc="safety", pid=None)
+    s = _in_child({"mode": "safety", "path": str(wc / "orbit.html"),
+                   "registry": str(wc / "widget-registry.md"), "env": env}, SAFETY_HARD_S)
+    for v, c, d, g in s.get("rows", []):
+        log("safety_check", check=c, group=g, verdict=v, detail=d)
+    verdict, why, notes = safety_verdict(s)
+    log("proc_end", proc="safety", ok=verdict == "pass", detail=why or "")
+    if verdict == "cant_run":
+        return end("cant_run", why, page, False, proc="safety", fix="run `uv run playwright install chromium`")
+    if verdict != "pass":
+        return end("safety_fail", why, page, counts)
+
+    if not check_seal(seal_record, contract):
+        return end("cant_run", "the sealed test changed after it was sealed", page, False,
+                   proc="sealed_test", fix="re-seal the job")
+    log("proc_start", proc="sealed_test", pid=None)
+    t = _in_child({"orbit": placed, "kind": kind, "endpoint": contract["endpoint"],
+                   "fields": contract["fields"], "fixture": fixture, "env": env}, SEAL_HARD_S)
+    for f in t.get("failures", []):
+        log("sealed_assert", name=f.split(":", 1)[0], ok=False, message=f)
+    log("proc_end", proc="sealed_test", ok=t.get("verdict") == "pass", detail=f"{t.get('seconds', 0)}s")
+    if t.get("verdict") == "cant_run":
+        return end("cant_run", "; ".join(t.get("failures", [])[:1]), page, False, proc="sealed_test",
+                   fix="check the browser")
+    if t.get("verdict") != "pass":
+        return end(t.get("verdict", "sealed_fail"), "; ".join(t.get("failures", [])[:3]), page, counts)
+
+    sha = hashlib.sha256(placed.encode()).hexdigest()
+    return end("pass", None, page, counts, sha256=sha, width=int(m["width"]), notes=notes,
+               path=str(wc / "orbit.html"))
+
+
+def run_variant(*, job: str, rnd: int, k: int, brief: str, ledger: Ledger, max_tries: int = MAX_TRIES,
+                **kw) -> dict:
+    """Up to `max_tries` counted tries, each handed the last defect and the page that had
+    it. Ends kept, failed (every try spent), stuck (the model call failed twice) or
+    cant_run (a harness problem; the job is blocked and no try is spent)."""
+    previous = defect = None
+    counted = 0
+    last: dict = {}
+    # ponytail: a try that doesn't count (the model's first call failed, its retry worked)
+    # still costs time, so the loop is also capped at twice the tries. Ceiling: a model that
+    # always needs its retry gets 2*max_tries attempts, not max_tries.
+    for attempt in range(1, 2 * max_tries + 1):
+        last = try_variant(job=job, rnd=rnd, k=k, attempt=attempt, brief=brief, ledger=ledger,
+                           previous=previous, defect=defect, **kw)
+        if last["outcome"] == "pass":
+            ledger.write("variant_kept", job=job, rnd=rnd, variant=k, brief=brief, path=last["path"],
+                         sha256=last["sha256"], width=last["width"], notes=last["notes"])
+            return last
+        if last["outcome"] in ("cant_run", "stuck"):
+            return last
+        counted += bool(last["counts_try"])
+        previous, defect = last["page"] or previous, last["defect"]
+        if counted >= max_tries:
+            break
+    ledger.write("variant_failed", job=job, rnd=rnd, variant=k, brief=brief, last_defect=last.get("defect"))
+    return {**last, "outcome": "failed"}

@@ -222,3 +222,32 @@ def test_a_fake_page_marker_hides_nothing(tmp_path):
     assert _verdicts(res, "no markup sinks") == ["FAIL"]
     sealed = [d for v, c, d in res.rows if c == "page literal sealed"]
     assert sealed == ["1 page marker(s) outside a verified wrapper"]
+
+
+def test_a_fetch_inside_the_page_literal_is_not_declared():
+    """A fetch inside the sealed page literal never counts as a path the parent declares."""
+    placed, _ = g._franky_src()
+    leaky = placed.replace("kage.onData(", "fetch('/kage/warm'); kage.onData(", 1)
+    assert leaky != placed
+    assert "/kage/warm" not in g._declared_paths(leaky)
+    assert g._declared_paths(placed) == {"/kage/today", "/kage/limits"}
+
+
+def test_render_accepts_orbit_with_a_generated_widget(tmp_path):
+    """Proves that rendering an orbit with a generated widget passes checks."""
+    path, reg = _franky(tmp_path)
+    res = g.run(path, render=True, registry=reg)
+    assert not res.failed
+    assert _verdicts(res, "render: no off-origin requests") == ["PASS"]
+
+
+@pytest.mark.parametrize("label,refused", [("a page that fetches from inside its frame", "widget frame http://gate.invalid/kage/limits"), ("a parent request to a computed path", "parent http://gate.invalid/kage/status"), ("a parent request to a declared path on another origin", "parent https://evil.example/kage/today")])
+def test_render_refuses_an_undeclared_request(tmp_path, label, refused):
+    """Proves that rendering refuses undeclared requests for specified labels and whos."""
+    placed, _ = g._franky_src()
+    path, reg = _franky(tmp_path, dict(g.FRANKY_RENDER_MUTANTS)[label](placed))
+    res = g.run(path, render=True, registry=reg)
+    rows = [(v, d) for v, c, d in res.rows if c == "render: no off-origin requests"]
+    assert len(rows) == 1
+    assert rows[0][0] == "FAIL"
+    assert refused in rows[0][1]

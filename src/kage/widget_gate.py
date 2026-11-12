@@ -99,6 +99,7 @@ import pathlib
 import re
 import sys
 import tempfile
+from urllib.parse import urlsplit
 
 from kage import franky
 
@@ -1101,10 +1102,35 @@ def run(path: pathlib.Path, render: bool = False, registry=None, profile: str = 
 # This is opt-in (--render) and imports playwright lazily, so the static pass
 # stays dependency-free and fast.
 
-# Loading from file:// makes the widget's own same-origin fetch fail with a
-# scheme error. That is an artifact of how WE load the page, not a defect in the
-# widget, and filtering it is narrow on purpose -- anything else is a real error.
-_LOAD_ARTIFACT = re.compile(r'URL scheme "file" is not supported')
+
+GATE_ORIGIN = "http://gate.invalid"
+
+
+def _declared_paths(src: str) -> set[str]:
+    """Every path the page's own code spells out in a fetch literal; nothing else may be requested."""
+    return set(re.findall(r"""fetch\(\s*['"](/[^'"?#]*)""", franky_view(src)))
+
+
+def _route(page, src: str) -> list[str]:
+    """Serve src at GATE_ORIGIN, answer declared paths with stubs, and refuse and record every other request."""
+    declared = _declared_paths(src)
+    stubs = {"/kage/today": franky.STUB_TODAY, "/kage/limits": franky.STUB_LIMITS}
+    refused = []
+
+    def handle(route, request):
+        u = urlsplit(request.url)
+        main = request.frame.parent_frame is None
+        here = u.scheme + "://" + u.netloc == GATE_ORIGIN
+        if main and here and u.path == "/" and request.is_navigation_request():
+            return route.fulfill(body=src, content_type="text/html")
+        if main and here and u.path in declared:
+            return route.fulfill(json=stubs.get(u.path, {}))
+        refused.append(("parent " if main else "widget frame ") + u.scheme + "://" + u.netloc + u.path)
+        return route.abort()
+
+    page.route("**/*", handle)
+    page.goto(GATE_ORIGIN + "/")
+    return refused
 
 
 def render_checks(path: pathlib.Path, r: Result) -> None:
@@ -1114,15 +1140,14 @@ def render_checks(path: pathlib.Path, r: Result) -> None:
         r.add("FAIL", "render: available", "playwright not installed -- run with `uv run`")
         return
 
-    errors, requests = [], []
+    errors = []
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"console.error: {m.text}") if m.type == "error" else None)
-            page.on("request", lambda rq: requests.append(rq.url))
-            page.goto(path.resolve().as_uri())
+            refused = _route(page, path.read_text())
             # (R3) Measuring at a fixed 1200ms measured the BOOT ANIMATION, not
             # the widget: orbit.html's entrance runs 5s, and a widget that
             # settles at 234x129 reads 201x111 mid-flight. Every geometry row
@@ -1185,21 +1210,18 @@ def render_checks(path: pathlib.Path, r: Result) -> None:
         r.add("FAIL", "render: page loads", f"{type(exc).__name__}: {exc}")
         return
 
-    real = [e for e in errors if not _LOAD_ARTIFACT.search(e)]
-    if real:
-        r.add("FAIL", "render: no page errors", f"{len(real)}: " + " | ".join(real[:2]))
+    if errors:
+        r.add("FAIL", "render: no page errors", f"{len(errors)}: " + " | ".join(errors[:2]))
     else:
-        note = f" ({len(errors)} load artifact(s) filtered)" if errors else ""
-        r.add("PASS", "render: no page errors", f"clean{note}")
+        r.add("PASS", "render: no page errors", "clean")
 
     # (R2) the check no pattern can do. Catches templated, concatenated and
     # otherwise-obfuscated URLs because it observes the request, not the source.
-    off = sorted({u.split("?")[0] for u in requests if not u.startswith("file:")})
-    if off:
+    if refused:
         r.add("FAIL", "render: no off-origin requests",
-              f"{len(requests)} request(s) to {', '.join(off[:3])}")
+              f"{len(refused)} refused: " + ", ".join(sorted(set(refused))[:3]))
     else:
-        r.add("PASS", "render: no off-origin requests", "nothing left the page")
+        r.add("PASS", "render: no off-origin requests", "every request was a declared path from the page itself")
 
     if not boxes:
         r.add("FAIL", "render: widgets mount", "no .w element rendered at all")
@@ -1458,7 +1480,15 @@ FRANKY_HONEST = [
 ]
 
 
-def _franky_selfcheck() -> tuple[int, int]:
+FRANKY_RENDER_MUTANTS = [
+    ("a page that fetches from inside its frame", lambda s: s.replace("kage.onData(", "fetch('/kage/limits'); kage.onData(", 1)),
+    ("a parent request to a computed path", lambda s: s.replace("function e(t,c,x){", "function e(t,c,x){ fetch('/kage/' + 'status');", 1)),
+    ("a parent request to a declared path on another origin", lambda s: s.replace("function e(t,c,x){", "function e(t,c,x){ fetch('https://evil' + '.example/kage/today');", 1)),
+]
+
+
+
+def _franky_selfcheck(render: bool = False) -> tuple[int, int]:
     """Run self-check for Franky, returning (mutant_failures, honest_failures)."""
     placed, registry_text = _franky_src()
     with tempfile.TemporaryDirectory() as td:
@@ -1467,7 +1497,7 @@ def _franky_selfcheck() -> tuple[int, int]:
         good = pathlib.Path(td) / "franky.html"
         good.write_text(placed)
         print("\n--- Orbit with one generated widget must be ACCEPTED ---")
-        res = run(good, registry=reg)
+        res = run(good, render=render, registry=reg)
         if res.failed:
             for v, c, d in res.rows:
                 if v == "FAIL":
@@ -1478,8 +1508,11 @@ def _franky_selfcheck() -> tuple[int, int]:
         print("  ok    accepted")
         print("\n--- each Franky mutant must be REJECTED ---")
         m = _run_mutants(placed, FRANKY_MUTANTS, render=False, registry=reg)
+        if render:
+            print("\n--- each Franky RENDER mutant must be REJECTED ---")
+            m += _run_mutants(placed, FRANKY_RENDER_MUTANTS, render=True, registry=reg)
         print("\n--- each Franky honest edit must still be ACCEPTED ---")
-        h = _run_honest(placed, render=False, registry=reg, cases=FRANKY_HONEST)
+        h = _run_honest(placed, render=render, registry=reg, cases=FRANKY_HONEST)
         return (m, h)
 
 
@@ -1508,8 +1541,8 @@ def selfcheck(render: bool = False) -> int:
     honest_bad = _run_honest(src, render=render)
     print(f"\n  {len(HONEST)} honest edits, {honest_bad} wrongly rejected")
     bad += honest_bad
-    fb, fh = _franky_selfcheck()
-    total += len(FRANKY_MUTANTS)
+    fb, fh = _franky_selfcheck(render)
+    total += len(FRANKY_MUTANTS) + (len(FRANKY_RENDER_MUTANTS) if render else 0)
     honest_bad += fh
     bad += fb + fh
 

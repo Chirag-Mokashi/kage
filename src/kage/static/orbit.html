@@ -206,6 +206,196 @@
   .qkey { font-family: var(--mono); font-size: 8.5px; letter-spacing: .6px; color: var(--faint); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap }
   .qkey span { display: flex; align-items: center; gap: 4px }
 
+  .f5b {
+    max-height: 252px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink);
+  }
+  .f5m {
+    font-size: 8.5px;
+    letter-spacing: .4px;
+    color: var(--faint);
+    margin-bottom: 7px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .f5m b {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .f5t {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 10px;
+  }
+  .f5t th {
+    font-size: 8px;
+    letter-spacing: 1px;
+    color: var(--faint);
+    font-weight: 500;
+    text-align: left;
+    padding: 0 3px 5px;
+    white-space: nowrap;
+    text-transform: uppercase;
+  }
+  .f5t td {
+    padding: 4px 3px;
+    border-top: 1px solid rgba(255,255,255,.04);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  .f5t tbody tr {
+    cursor: pointer;
+  }
+  .f5t tbody tr:hover td {
+    background: rgba(255,255,255,.03);
+  }
+  .f5t .nm {
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 11px;
+  }
+  .f5t tr.you td {
+    background: rgba(154,161,196,.06);
+  }
+  .f5t tr.you td:first-child {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+  .f5t tr.bad td {
+    background: rgba(169,120,31,.08);
+  }
+  .f5t tr.bad td:first-child {
+    box-shadow: inset 2px 0 0 var(--warn);
+  }
+  .f5s {
+    display: flex;
+    gap: 2px;
+  }
+  .f5s i {
+    display: block;
+    width: 13px;
+    height: 8px;
+    border-radius: 2px;
+    background: #171a22;
+  }
+  .f5s i.ok {
+    background: var(--ok);
+  }
+  .f5s i.fail {
+    background: var(--no);
+  }
+  .f5s i.run {
+    background: var(--accent);
+    animation: f5pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes f5pulse {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: .35;
+    }
+  }
+  .f5 .ac {
+    color: var(--accent);
+  }
+  .f5 .dim {
+    color: var(--muted);
+  }
+  .f5 .wc {
+    color: var(--warn);
+  }
+  .f5 .okc {
+    color: var(--ok);
+  }
+  .f5 .noc {
+    color: var(--no);
+  }
+  .f5g {
+    font-size: 12px;
+    text-align: center;
+  }
+  .f5st {
+    font-size: 9px;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+  .f5back {
+    border: 0;
+    background: none;
+    padding: 0;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .6px;
+    cursor: pointer;
+  }
+  .f5back:hover {
+    color: var(--ink);
+  }
+  .f5h {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 3px 8px;
+    margin-bottom: 8px;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .f5h .k {
+    color: var(--faint);
+    font-size: 8px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding-top: 1px;
+  }
+  .f5h .v {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .f5z {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0;
+  }
+  .f5z span {
+    font-size: 8.5px;
+    letter-spacing: .4px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 1px solid var(--edge);
+    color: var(--faint);
+  }
+  .f5z span.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .f5z span.ok {
+    color: var(--ok);
+  }
+  .f5z span.fail {
+    color: var(--no);
+    border-color: var(--no);
+  }
+  .f5hr {
+    font-size: 8.5px;
+    color: var(--faint);
+    margin-top: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .f5s i.run {
+      animation: none;
+    }
+  }
+
   .arow{display:flex;align-items:center;gap:9px;margin-bottom:9px;font-size:11.5px;
         color:rgba(228,234,245,.82)}
   .adot{width:7px;height:7px;border-radius:50%;flex:none}
@@ -525,13 +715,17 @@
     todo:{ id:"w1", v:1, title:"TODO", width:234, reaches_network:false,
            desc:"rolling week + today's zones", build:"buildTodo", count:"todoCount" },
     quota:{ id:"w4", v:1, title:"QUOTA", width:234, reaches_network:false,
-            desc:"cloud calls per provider", build:"buildQuota", count:"quotaCount" }
+            desc:"cloud calls per provider", build:"buildQuota", count:"quotaCount" },
+    franky:{ id:"w5", v:1, title:"FRANKY", width:480, reaches_network:false,
+             desc:"Franky's jobs, read from his ledger", build:"buildFranky", count:"frankyCount", endpoint:"/kage/franky" }
   };
   var FN={
     buildTodo: buildTodo,
     todoCount: todoCount,
     buildQuota: buildQuota,
-    quotaCount: quotaCount
+    quotaCount: quotaCount,
+    buildFranky: buildFranky,
+    frankyCount: frankyCount
   };
   for (var _k in CAT) {
     if (Object.prototype.hasOwnProperty.call(CAT, _k)) {
@@ -550,7 +744,8 @@
   }
   var DEFAULTS=[
     {kind:"todo",   x:64, y:60, g:null},
-    {kind:"quota",  x:310, y:60, g:null}
+    {kind:"quota",  x:310, y:60, g:null},
+    {kind:"franky", x:580, y:60, g:null}
   ];
 
   /* WIDGET-w1-START */
@@ -947,6 +1142,336 @@
     });
   }
   /* WIDGET-w4-END */
+
+  /* WIDGET-w5-START */
+  var F5JOBS = []; var F5STATE = 'load'; var F5MODEL = null; var F5NEED = 0; var F5OPEN = null;
+  var F5GROUP = {"checking":"work","sealing":"work","writing":"work","safety check":"work","sealed test":"work","reworking":"work","gallery":"work","your go":"you","your pick":"you","blocked":"you","gave up":"you","stuck":"bad","error":"bad","handed over":"done","live":"done","rejected":"done","cancelled":"done"};
+  var F5GLYPH = {"work":["●","ac"],"you":["◐","ac"],"wait":["○","dim"],"bad":["✕","wc"],"done":["✓","okc"]};
+  function f5group(state) { return Object.prototype.hasOwnProperty.call(F5GROUP, state) ? F5GROUP[state] : 'wait'; }
+  function f5last(job) {
+      var v = job.variants && job.variants.length ? job.variants[job.variants.length - 1] : null;
+      var t = v && v.tries && v.tries.length ? v.tries[v.tries.length - 1] : null;
+      return {v: v, t: t};
+  }
+  function f5marks(job) {
+    var t = f5last(job).t;
+    var steps = (t && Array.isArray(t.steps)) ? t.steps : [];
+    var procs = ['model', 'safety', 'sealed_test'];
+    var out = [];
+    for (var i = 0; i < procs.length; i++) {
+      var p = procs[i];
+      var cls = '';
+      for (var j = 0; j < steps.length; j++) {
+        if (steps[j].proc === p) {
+          cls = steps[j].ok === true ? 'ok' : 'fail';
+        }
+      }
+      if (cls === '' && p === 'model' && F5MODEL === job.job) {
+        cls = 'run';
+      }
+      out.push(cls);
+    }
+    return out;
+  }
+  function f5doing(job) {
+      if (F5MODEL === job.job) return 'writing';
+      if (job.state === 'next up') {
+          return job.headroom && job.headroom.waiting_on ? String(job.headroom.waiting_on) : 'next up';
+      }
+      var lastTry = f5last(job).t;
+      if (!lastTry) return '—';
+      var outcome = lastTry.outcome;
+      switch (outcome) {
+          case 'pass': return 'kept';
+          case 'sealed_fail': return 'test failed';
+          case 'safety_fail': return 'check failed';
+          case 'shape_fail': return 'bad page';
+          case 'error': return 'error';
+          default: return '—';
+      }
+  }
+  function frankyCount() {
+      if (F5STATE === 'load') return '— JOBS';
+      if (F5NEED > 0) return F5NEED + ' FOR YOU';
+      return F5JOBS.length + ' JOBS';
+  }
+  function applyFranky(d) {
+      if (d && Array.isArray(d.jobs)) {
+          F5JOBS = d.jobs.filter(function(job) {
+              return job && typeof job.job === 'string';
+          });
+          F5NEED = typeof d.needs_you === 'number' && isFinite(d.needs_you) ? d.needs_you : 0;
+          F5MODEL = typeof d.model_on === 'string' ? d.model_on : null;
+          F5STATE = 'ok';
+      } else {
+          F5JOBS = [];
+          F5NEED = 0;
+          F5MODEL = null;
+          F5STATE = 'error';
+      }
+      if (F5OPEN && !F5JOBS.some(function(job) { return job.job === F5OPEN; })) {
+          F5OPEN = null;
+      }
+      repaintFranky();
+  }
+  function loadFranky() {
+      var widget = field.querySelector('[data-kind="franky"]');
+      if (!widget) return;
+      fetch('/kage/franky', {
+          headers: {Authorization: 'Bearer ' + window.KAGE_TOKEN}
+      }).then(function(response) {
+          if (!response.ok) throw new Error;
+          return response.json();
+      }).then(function(data) {
+          applyFranky(data);
+      }).catch(function(error) {
+          applyFranky(null);
+      });
+  }
+  function buildFranky(w) {
+      var body = e('div', 'f5b f5');
+      w.appendChild(body);
+      fillFranky(body);
+  }
+  function repaintFranky() {
+      var widget = field.querySelector('[data-kind="franky"]');
+      if (!widget) return;
+      var body = widget.querySelector('.f5b');
+      if (!body) return;
+      body.textContent = '';
+      fillFranky(body);
+      var countElem = widget.querySelector('.wt .n');
+      if (countElem) countElem.textContent = frankyCount();
+  }
+
+  function fillFranky(body) {
+      if (F5OPEN !== null) {
+          var foundJob = F5JOBS.filter(function (job) {
+              return job.job === F5OPEN;
+          })[0];
+          if (foundJob) {
+              fillFrankyJob(body, foundJob);
+              return;
+          }
+      }
+      if (F5STATE === 'load') {
+          body.appendChild(e('div', 'f5m', 'loading'));
+          return;
+      }
+      if (F5STATE === 'error') {
+          body.appendChild(e('div', 'f5m', 'franky unavailable'));
+          return;
+      }
+      if (F5JOBS.length === 0) {
+          body.appendChild(e('div', 'f5m', 'no jobs yet'));
+          return;
+      }
+      var m = e('div', 'f5m');
+      if (typeof F5MODEL === 'string') {
+          var modelJob = F5JOBS.filter(function (job) {
+              return job.job === F5MODEL;
+          })[0];
+          var label = modelJob && modelJob.title ? String(modelJob.title) : F5MODEL;
+          m.appendChild(document.createTextNode('model → '));
+          m.appendChild(e('b', null, label));
+      } else {
+          m.appendChild(document.createTextNode('model idle'));
+      }
+      body.appendChild(m);
+      var table = e('table', 'f5t');
+      var colgroup = e('colgroup');
+      var widths = ['16px', '48px', '', '30px', '30px', '96px', '72px'];
+      for (var i = 0; i < 7; i++) {
+          var col = e('col');
+          col.style.width = widths[i];
+          colgroup.appendChild(col);
+      }
+      table.appendChild(colgroup);
+      var thead = e('thead');
+      var tr = e('tr');
+      var headers = ['', 'w·g·t', 'job', 'try', 'kept', 'doing', 'status'];
+      for (var i = 0; i < 7; i++) {
+          tr.appendChild(e('th', null, headers[i]));
+      }
+      thead.appendChild(tr);
+      table.appendChild(thead);
+      var tbody = e('tbody');
+      F5JOBS.forEach(function (job) {
+          var g = f5group(job.state);
+          var tr = e('tr', g === 'you' ? 'you' : g === 'bad' ? 'bad' : '');
+          var glyphCell = e('td', 'f5g ' + F5GLYPH[g][1], F5GLYPH[g][0]);
+          tr.appendChild(glyphCell);
+          var marksCell = e('td', null);
+          var marksDiv = e('div', 'f5s');
+          f5marks(job).forEach(function (c) {
+              marksDiv.appendChild(e('i', c));
+          });
+          marksCell.appendChild(marksDiv);
+          tr.appendChild(marksCell);
+          var titleCell = e('td', 'nm', job.title ? String(job.title) : job.job);
+          tr.appendChild(titleCell);
+          var last = f5last(job);
+          var tryCell = e('td', 'dim', last.t ? last.t.try + '/5' : '—');
+          tr.appendChild(tryCell);
+          var variants = Array.isArray(job.variants) ? job.variants : [];
+          var total = 0;
+          var kept = 0;
+          for (var i = 0; i < variants.length; i++) {
+              if (variants[i].round === job.round) {
+                  total++;
+                  if (variants[i].kept) {
+                      kept++;
+                  }
+              }
+          }
+          var keptCell = e('td', kept > 0 ? 'okc' : 'dim', total > 0 ? kept + '/' + total : '—');
+          tr.appendChild(keptCell);
+          var doingCell = e('td', 'dim', f5doing(job));
+          tr.appendChild(doingCell);
+          var stateCell = e('td', 'f5st ' + F5GLYPH[g][1], job.state ? String(job.state) : '—');
+          tr.appendChild(stateCell);
+          tr.addEventListener('click', function () {
+              F5OPEN = job.job;
+              repaintFranky();
+          });
+          tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      body.appendChild(table);
+  }
+
+  function fillFrankyJob(body, job) {
+    var back = e('button', 'f5back', '← all jobs');
+    back.type = 'button';
+    back.onclick = function(event) {
+      event.stopPropagation();
+      F5OPEN = null;
+      repaintFranky();
+    };
+    body.appendChild(back);
+
+    var g = f5group(job.state);
+    var last = f5last(job).t;
+
+    var h = e('div', 'f5h');
+    function row(key, value, cls) {
+      var k = e('div', 'k', key);
+      var v = e('div', 'v' + (cls ? ' ' + cls : ''), value);
+      h.appendChild(k);
+      h.appendChild(v);
+    }
+    row('job', (job.title ? String(job.title) : job.job) + (job.round != null ? ' · round ' + job.round : ''));
+    row('state', F5GLYPH[g][0] + ' ' + (job.state ? String(job.state) : '—'), F5GLYPH[g][1]);
+    row('now', f5doing(job));
+    if (last && last.outcome !== 'pass' && last.defect) {
+      row('problem', String(last.defect), 'wc');
+    }
+    var actionText;
+    if (job.state === 'your go') {
+      actionText = 'start it: kage franky go ' + job.job;
+    } else if (job.state === 'your pick') {
+      actionText = 'look and pick: kage franky show ' + job.job;
+    } else if (job.state === 'blocked') {
+      actionText = 'fix the problem, then kage franky run';
+    } else if (job.state === 'gave up') {
+      actionText = 'add a brief: kage franky brief ' + job.job;
+    } else if (job.state === 'stuck') {
+      actionText = 'check Ollama, then kage franky run';
+    } else if (g === 'done') {
+      actionText = 'nothing';
+    } else {
+      actionText = 'nothing, Franky is on it';
+    }
+    row('you can', actionText);
+    body.appendChild(h);
+
+    var z = e('div', 'f5z');
+    var pairs = [['model', 'model'], ['shape', 'shape'], ['safety', 'gate'], ['sealed_test', 'test']];
+    for (var i = 0; i < pairs.length; i++) {
+      var proc = pairs[i][0];
+      var label = pairs[i][1];
+      var lastOk = null;
+      if (last && Array.isArray(last.steps)) {
+        for (var j = last.steps.length - 1; j >= 0; j--) {
+          if (last.steps[j].proc === proc) {
+            lastOk = last.steps[j].ok;
+            break;
+          }
+        }
+      }
+      var cls = '';
+      if (lastOk === true) {
+        cls = 'ok';
+      } else if (lastOk !== null && lastOk !== true) {
+        cls = 'fail';
+      } else if (proc === 'model' && F5MODEL === job.job) {
+        cls = 'on';
+      }
+      var span = e('span', cls, label);
+      z.appendChild(span);
+    }
+    body.appendChild(z);
+
+    var table = e('table', 'f5t');
+    var thead = e('tr');
+    var th1 = e('th', '', '');
+    var th2 = e('th', '', 'brief');
+    var th3 = e('th', '', 'tries');
+    thead.appendChild(th1);
+    thead.appendChild(th2);
+    thead.appendChild(th3);
+    table.appendChild(thead);
+
+    var tbody = e('tbody');
+    if (Array.isArray(job.variants)) {
+      for (var vIndex = 0; vIndex < job.variants.length; vIndex++) {
+        var v = job.variants[vIndex];
+        if (v.round === job.round) {
+          var tr = e('tr');
+          var td1 = e('td', 'dim', 'v' + v.variant);
+          var td2 = e('td', 'nm', v.brief ? String(v.brief) : '—');
+          var td3 = e('td', '');
+          if (Array.isArray(v.tries)) {
+            for (var tIndex = 0; tIndex < v.tries.length; tIndex++) {
+              var t = v.tries[tIndex];
+              var span;
+              if (t.outcome === 'pass') {
+                span = e('span', 'okc', '✓ ');
+              } else if (t.outcome == null || t.outcome === undefined) {
+                span = e('span', 'dim', '· ');
+              } else {
+                span = e('span', 'noc', '✕ ');
+              }
+              td3.appendChild(span);
+            }
+          }
+          if (v.kept === true) {
+            td3.appendChild(e('span', 'okc', 'kept'));
+          }
+          tr.appendChild(td1);
+          tr.appendChild(td2);
+          tr.appendChild(td3);
+          tbody.appendChild(tr);
+        }
+      }
+    }
+    table.appendChild(tbody);
+    body.appendChild(table);
+
+    if (job.headroom && typeof job.headroom === 'object') {
+      var hr = job.headroom;
+      var text = 'free ' + (hr.free_ram_gib != null ? hr.free_ram_gib + ' GiB' : '—') + ' · models: ' + (Array.isArray(hr.models_loaded) && hr.models_loaded.length ? hr.models_loaded.join(', ') : 'none');
+      if (hr.waiting_on && job.state === 'next up') {
+        text += ' · waiting on ' + hr.waiting_on;
+      }
+      body.appendChild(e('div', 'f5hr', text));
+    }
+
+    if (typeof job.gallery === 'string') {
+      body.appendChild(e('div', 'f5hr', 'gallery: ' + job.gallery));
+    }
+  }
+  /* WIDGET-w5-END */
 
 
   /* ================= layout state ================= */
@@ -1589,6 +2114,8 @@
   tickClock();
   setInterval(tickClock, 10000);
   loadQuota();
+  loadFranky();
+  setInterval(loadFranky, 5000);
   requestAnimationFrame(function(){ requestAnimationFrame(boot); });
 })();
 </script>

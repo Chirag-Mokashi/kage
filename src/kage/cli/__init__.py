@@ -27,6 +27,7 @@ from kage.cli.commands import chat as _chat_cmds
 from kage.cli.commands import code as _code_cmds
 from kage.cli.commands import doctor as _doctor_cmds
 from kage.cli.commands import forget as _forget_cmds
+from kage.cli.commands import franky as _franky_cmds
 from kage.cli.commands import identity as _identity_cmds
 from kage.cli.commands import import_ as _import_cmds
 from kage.cli.commands import init as _init_cmds
@@ -76,6 +77,7 @@ app.add_typer(_allow_cmds._allow_app, name="allow")
 app.add_typer(_privacy_cmds._privacy_app, name="privacy")
 app.add_typer(_identity_cmds._identity_app, name="identity")
 app.add_typer(_websearch_cmds._websearch_app, name="websearch")
+app.add_typer(_franky_cmds._franky_app, name="franky")
 
 # ── Layout ────────────────────────────────────────────────────────────────
 # KAGE_HOME/MEMORY_DIR/INDEX_DIR/DB_PATH/CONFIG_PATH/CHROMA_DIR now live on

@@ -1114,7 +1114,7 @@ def _declared_paths(src: str) -> set[str]:
 def _route(page, src: str) -> list[str]:
     """Serve src at GATE_ORIGIN, answer declared paths with stubs, and refuse and record every other request."""
     declared = _declared_paths(src)
-    stubs = {"/kage/today": franky.STUB_TODAY, "/kage/limits": franky.STUB_LIMITS}
+    stubs = dict(franky.PARENT_STUBS)
     refused = []
 
     def handle(route, request):

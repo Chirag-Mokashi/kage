@@ -700,6 +700,11 @@ STUB_TODAY = {"events": [], "todos": [{"text": "STUB-TODO-ROW", "date": None}],
               "todos_synthetic": False, "brief": None}
 STUB_LIMITS = [{"provider": "stubprovider", "models": [{"m": "stubmodel", "configured": True,
                                                        "session": 1, "week": 1, "total": 1}]}]
+STUB_FRANKY = {"jobs": [], "needs_you": 0, "model_on": None}
+# Every endpoint a hand-built Orbit widget fetches, with the stub the sealed test and the
+# gate's render pass answer it with. One table, so adding a widget means adding one row here;
+# tests/test_franky_seal.py fails if the live orbit.html fetches a path that isn't in it.
+PARENT_STUBS = {"/kage/today": STUB_TODAY, "/kage/limits": STUB_LIMITS, "/kage/franky": STUB_FRANKY}
 
 
 def place(orbit_src: str, *, kind: str, wid: str, title: str, width: int, block: str) -> str:
@@ -885,10 +890,8 @@ async def _child(spec: dict) -> dict:
                             await release.wait()
                             return await r.fulfill(status=body["status"], content_type="application/json",
                                                    body=json.dumps(body["body"]))
-                        if path == "/kage/today":
-                            return await r.fulfill(content_type="application/json", body=json.dumps(STUB_TODAY))
-                        if path == "/kage/limits":
-                            return await r.fulfill(content_type="application/json", body=json.dumps(STUB_LIMITS))
+                        if path in PARENT_STUBS:
+                            return await r.fulfill(content_type="application/json", body=json.dumps(PARENT_STUBS[path]))
                         violations.append(f"the parent requested {path}")
                         return await r.abort()
                     await page.route("**/*", make_route(body, violations, auth, release, page))
@@ -1336,7 +1339,7 @@ def _test_hash(contract: dict) -> str:
     writes the ledger could also rewrite the hash."""
     import hashlib
     import inspect
-    src = _SHOWN + "".join(inspect.getsource(f) for f in (_child, _check_fields, _reveal, _click_everything, _exercise,
+    src = json.dumps(PARENT_STUBS, sort_keys=True) + _SHOWN + "".join(inspect.getsource(f) for f in (_child, _check_fields, _reveal, _click_everything, _exercise,
                                                   _expected_state, _with_hostile, _field_values, _js_str))
     blob = json.dumps(contract, sort_keys=True) + "\x00" + src + json.dumps(STEP_S, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()
@@ -2051,3 +2054,388 @@ def record_corrections(ledger: Ledger, job: str, *, save=None) -> list:
         done.add(key)
         ids.append(mid)
     return ids
+
+
+# ---------------------------------------------------------------- part 11: jobs, the worker and pick (S8)
+# A job is a folder, jobs/<job>/, holding contract.json, meta.json (its widget id and the live
+# orbit.html hash at creation), fixture.json and seal.json once sealed, and r<round>/ per round.
+# Every change of state is a ledger record; the folder only holds what a record points at.
+# Global owner controls (pause/resume/stop) live in owner.json, not the ledger: a ledger record
+# needs a job, and /kage/franky would list a global one as a job.
+
+JOB_ID = re.compile(r"\A[a-z0-9][a-z0-9_-]{0,63}\Z")
+QUEUED = ("queued", "next up")
+
+
+def _jobs(home=None):
+    import pathlib
+    return pathlib.Path(home or franky_home()) / "jobs"
+
+
+def job_dir(job: str, home=None):
+    if not isinstance(job, str) or not JOB_ID.fullmatch(job):
+        raise ValueError(f"not a job id: {job!r}")
+    return _jobs(home) / job
+
+
+def _read(path, default=None):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def _live():
+    from kage.widget_gate import ORBIT, REGISTRY
+    return ORBIT, REGISTRY
+
+
+def _sha(text: str) -> str:
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def check_contract(contract) -> list:
+    """What is wrong with a contract's shape, before anything reads the endpoint."""
+    bad = []
+    if not isinstance(contract, dict):
+        return ["the contract is not a JSON object"]
+    if not isinstance(contract.get("title"), str) or not 0 < len(contract["title"]) <= 24:
+        bad.append("title: 1-24 characters")
+    if not isinstance(contract.get("kind"), str) or not _KIND.fullmatch(contract["kind"]):
+        bad.append("kind: a lowercase letter, then up to 23 letters or digits")
+    if contract.get("endpoint") not in FRANKY_ENDPOINTS:
+        bad.append(f"endpoint: one of {', '.join(FRANKY_ENDPOINTS)}")
+    fields = contract.get("fields")
+    if not isinstance(fields, list) or not fields or not all(
+            isinstance(f, dict) and isinstance(f.get("path"), str) and f.get("type") in FIELD_TYPES for f in fields):
+        bad.append(f"fields: a non-empty list of {{path, type}} with type in {', '.join(FIELD_TYPES)}")
+    if not isinstance(contract.get("refresh_s", 300), int) or contract.get("refresh_s", 300) < 0:
+        bad.append("refresh_s: a whole number of seconds, 0 for once")
+    for k in ("variant_briefs", "axis_ladder"):
+        if k in contract and not (isinstance(contract[k], list) and all(isinstance(x, str) and x.strip() for x in contract[k])):
+            bad.append(f"{k}: a list of non-empty strings")
+    return bad
+
+
+def _estimate_range(n: int):
+    # ponytail: read the numbers back out of estimate()'s own sentence so the formula lives in
+    # one place. Ceiling: a change to that sentence's wording breaks this; the test pins both.
+    m = re.search(r"≈ (\d+)–(\d+) min", estimate(n))
+    return (int(m.group(1)), int(m.group(2))) if m else (None, None)
+
+
+def new_job(contract: dict, *, ledger: Ledger, home=None, shaper=shape) -> str:
+    """Create jobs/<job>/, reserve its widget id, log job_created, and run the feasibility
+    check at once. Ends `your go` or `blocked`."""
+    import datetime
+    bad = check_contract(contract)
+    if bad:
+        raise ValueError("; ".join(bad))
+    orbit_p, reg_p = _live()
+    orbit_src, reg_src = orbit_p.read_text(), reg_p.read_text()
+    root = _jobs(home)
+    root.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    job, n = f"{contract['kind']}-{stamp}", 1
+    while (root / job).exists():
+        n += 1
+        job = f"{contract['kind']}-{stamp}-{n}"
+    taken = [(_read(d / "meta.json", {}) or {}).get("wid", "") for d in root.iterdir() if d.is_dir()]
+    wid = next_widget_id(orbit_src, reg_src, " ".join(taken))
+    d = root / job
+    d.mkdir()
+    (d / "contract.json").write_text(json.dumps(contract, indent=1, ensure_ascii=False))
+    (d / "meta.json").write_text(json.dumps({"wid": wid, "orbit_sha256": _sha(orbit_src), "created": stamp}))
+    briefs = round1_briefs(contract)
+    ledger.write("job_created", job=job, title=contract["title"], endpoint=contract["endpoint"],
+                 axis_ladder=list(contract.get("axis_ladder") or AXIS_LADDER), n_briefs=len(briefs),
+                 contract_sha256=_sha(json.dumps(contract, sort_keys=True)), session=None, wid=wid)
+    ledger.write("state", job=job, to="checking")
+    ok, lines, _lat = feasible(contract, shaper)
+    lo, hi = _estimate_range(len(briefs))
+    ledger.write("feasibility", job=job, verdict="possible" if ok else "not_possible",
+                 claims=[{"claim": t, "ok": v == "PASS", "detail": ""} for v, t in lines],
+                 estimate_min=lo, estimate_max=hi, assumptions=estimate(len(briefs)))
+    ledger.write("state", job=job, to="your go" if ok else "blocked")
+    return job
+
+
+def recheck(job: str, *, ledger: Ledger, home=None, shaper=shape) -> bool:
+    """Re-run the feasibility check, from your go or blocked only (a job past go is sealed)."""
+    st = _state(ledger, job)["state"]
+    if st not in ("your go", "blocked"):
+        raise ValueError(f"{job} is past the feasibility check ({st})")
+    contract = _read(job_dir(job, home) / "contract.json")
+    ledger.write("state", job=job, to="checking")
+    ok, lines, _lat = feasible(contract, shaper)
+    lo, hi = _estimate_range(len(round1_briefs(contract)))
+    ledger.write("feasibility", job=job, verdict="possible" if ok else "not_possible",
+                 claims=[{"claim": t, "ok": v == "PASS", "detail": ""} for v, t in lines],
+                 estimate_min=lo, estimate_max=hi, assumptions=estimate(len(round1_briefs(contract))))
+    ledger.write("state", job=job, to="your go" if ok else "blocked")
+    return ok
+
+
+def _state(ledger: Ledger, job: str) -> dict:
+    return replay(ledger).get(job) or {"state": None, "round": None, "interrupted": []}
+
+
+def go(job: str, *, ledger: Ledger, batch=None, by: str = "chirag", home=None, sealer=None, fixturer=None) -> bool:
+    """Chirag's go after POSSIBLE: read the masked fixture, seal the job's test, then queue
+    round 1. A seal that fails blocks the job with the reason."""
+    d = job_dir(job, home)
+    if _state(ledger, job)["state"] != "your go":
+        raise ValueError(f"{job} is not waiting for your go")
+    if batch is not None and (not isinstance(batch, int) or batch < 1):
+        raise ValueError("batch: a whole number of variants, at least 1")
+    contract = _read(d / "contract.json")
+    ledger.write("go", job=job, by=by, batch_size=batch)
+    return seal_job(job, ledger=ledger, home=home, sealer=sealer, fixturer=fixturer, contract=contract)
+
+
+def seal_job(job: str, *, ledger: Ledger, home=None, sealer=None, fixturer=None, contract=None) -> bool:
+    """(Re-)seal a job's test against a fresh masked fixture. Queues round 1 on success."""
+    d = job_dir(job, home)
+    contract = contract or _read(d / "contract.json")
+    ledger.write("state", job=job, to="sealing")
+    try:
+        fx = (fixturer or fixture)(contract["endpoint"])
+    except Exception as exc:  # the endpoint not answering is a reason, not a crash
+        ledger.write("cant_run", job=job, proc="seal", reason=f"the fixture could not be read: {exc}",
+                     fix="check that the endpoint answers")
+        ledger.write("state", job=job, to="blocked")
+        return False
+    (d / "fixture.json").write_text(json.dumps(fx, ensure_ascii=False))
+    rec = (sealer or seal)(contract, fx, _live()[0].read_text())
+    (d / "seal.json").write_text(json.dumps(rec, ensure_ascii=False))
+    muts = rec.get("mutants") or {}
+    ledger.write("sealed", job=job, test_sha256=rec.get("sha256"),
+                 known_goods_ok=all(v == "pass" for v in (rec.get("known_goods") or {}).values()),
+                 mutants_failed=sum(v == "sealed_fail" for v in muts.values()), mutants_total=len(muts))
+    if not rec.get("sealed"):
+        ledger.write("cant_run", job=job, proc="seal", reason="; ".join(rec.get("why") or ["the seal failed"]),
+                     fix="fix the contract or the sealed test, then kage franky seal " + job)
+        ledger.write("state", job=job, to="blocked")
+        return False
+    ledger.write("state", job=job, rnd=_state(ledger, job)["round"] or 1, to="queued")
+    return True
+
+
+def add_brief(job: str, text: str, *, ledger: Ledger, home=None) -> int:
+    """One more brief for the job's next round (round 1 if no round has run yet)."""
+    job_dir(job, home)
+    text = " ".join(str(text).split())
+    if not text or len(text) > 200:
+        raise ValueError("a brief is one line of 1-200 characters")
+    st = _state(ledger, job)
+    ran = any(r["kind"] == "variant_kept" or r["kind"] == "variant_failed"
+              for r in ledger.read() if r["job"] == job and r["round"] == st["round"])
+    rnd = (st["round"] or 1) + (1 if ran else 0)
+    ledger.write("brief_added", job=job, text=text, for_round=rnd)
+    return rnd
+
+
+def refine_job(job: str, *, ledger: Ledger, axis=None, n_per_base: int = 3, home=None) -> int:
+    """Turn the current shortlist into the next round's briefs, stored for the worker."""
+    d = job_dir(job, home)
+    st = _state(ledger, job)
+    if st["state"] != "your pick":
+        raise ValueError(f"{job} has no round waiting for a pick")
+    if not isinstance(n_per_base, int) or not 1 <= n_per_base <= 12:
+        raise ValueError("n: 1-12 edits per base")
+    rnd = st["round"]
+    briefs = refine(ledger, job, rnd, _read(d / "contract.json"), axis=axis, n_per_base=n_per_base)
+    (d / f"r{rnd + 1}").mkdir(parents=True, exist_ok=True)
+    (d / f"r{rnd + 1}" / "briefs.json").write_text(json.dumps(briefs, ensure_ascii=False))
+    return rnd + 1
+
+
+def round_briefs(job: str, rnd: int, *, ledger: Ledger, home=None) -> list:
+    """Round 1: the contract's briefs (or the menu) cut to the go's batch, then every brief
+    Chirag added, which the batch never cuts. Later rounds: the refined briefs, plus additions."""
+    d = job_dir(job, home)
+    recs = [r for r in ledger.read() if r["job"] == job]
+    extra = [r["text"] for r in recs if r["kind"] == "brief_added" and r.get("for_round") == rnd]
+    if rnd == 1:
+        batch = next((r.get("batch_size") for r in reversed(recs) if r["kind"] == "go"), None)
+        briefs = round1_briefs(_read(d / "contract.json"))
+        return (briefs[:batch] if batch else briefs) + [{"brief": t} for t in extra]
+    return (_read(d / f"r{rnd}" / "briefs.json", []) or []) + [{"brief": t} for t in extra]
+
+
+def owner(action: str, *, home=None) -> None:
+    """Pause, resume or stop the worker. It checks between rounds."""
+    import pathlib
+    if action not in ("pause", "resume", "stop"):
+        raise ValueError("pause, resume or stop")
+    p = pathlib.Path(home or franky_home()) / "owner.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"action": action}))
+
+
+def owner_action(home=None) -> str:
+    import pathlib
+    return (_read(pathlib.Path(home or franky_home()) / "owner.json", {}) or {}).get("action", "resume")
+
+
+def cancel(job: str, *, ledger: Ledger, by: str = "chirag", home=None) -> None:
+    job_dir(job, home)
+    ledger.write("owner", job=job, action="cancel", by=by)
+    ledger.write("state", job=job, to="cancelled")
+
+
+def next_job(ledger: Ledger):
+    """The oldest job waiting to run, or None."""
+    for job, j in replay(ledger).items():
+        if j["state"] in QUEUED:
+            return job
+    return None
+
+
+def run_once(*, ledger: Ledger, cfg: dict, home=None, gen=None, runner=None) -> str | None:
+    """One round of the oldest queued job; returns its new state, or None with nothing to do."""
+    job = next_job(ledger)
+    if job is None:
+        return None
+    d = job_dir(job, home)
+    orbit_p, reg_p = _live()
+    env = sandbox_env(d / "sandbox")
+    if not preflight(job=job, cfg=cfg, env=env, ledger=ledger, orbit_path=orbit_p, registry_path=reg_p):
+        return "blocked"
+    contract, meta = _read(d / "contract.json"), _read(d / "meta.json")
+    rnd = _state(ledger, job)["round"] or 1
+    briefs = round_briefs(job, rnd, ledger=ledger, home=home)
+    turn = ModelTurn(ledger, cfg)
+    r = (runner or run_round)(
+        job=job, rnd=rnd, briefs=briefs, ledger=ledger, root=d, contract=contract,
+        fixture=_read(d / "fixture.json"), seal_record=_read(d / "seal.json"), orbit_src=orbit_p.read_text(),
+        registry_src=reg_p.read_text(), env=env, cfg=cfg, wid=meta["wid"],
+        gen=turn.wrap(gen or generate, job=job, rnd=rnd, variant=None), rulebook=read_rulebook(home),
+        precedents=pick_precedents(contract["fields"], precedents(home)))
+    record_corrections(ledger, job)
+    return r["state"]
+
+
+def run_worker(*, ledger: Ledger, cfg: dict, home=None, poll_s: float = 10, sleep=time.sleep, once=False, **kw):
+    """The foreground worker: recover after a restart, mark handed-over picks that went live,
+    then run queued rounds until stopped. Owner controls are read between rounds."""
+    # ponytail: stop and pause act between rounds, not between variants. Ceiling: a round of
+    # 18 variants runs to its end after a stop. Upgrade: a check inside run_round's loop.
+    recover(ledger)
+    check_live(ledger, home=home)
+    while True:
+        action = owner_action(home)
+        if action == "stop":
+            owner("resume", home=home)
+            return "stopped"
+        if action == "pause":
+            sleep(poll_s)
+            continue
+        state = run_once(ledger=ledger, cfg=cfg, home=home, **kw)
+        if once:
+            return state
+        if state is None:
+            sleep(poll_s)
+
+
+def _block_of(src: str, wid: str):
+    m = re.search(r"  /\* WIDGET-" + re.escape(wid) + r"-START \*/\n.*?  /\* WIDGET-" + re.escape(wid) + r"-END \*/\n",
+                  src, re.DOTALL)
+    return m.group(0) if m else None
+
+
+def pick(job: str, variant: int, *, ledger: Ledger, home=None, by: str = "chirag") -> dict:
+    """Hand over one kept variant without committing anything: refuse if the live orbit.html
+    or the working copy moved, re-run the safety check and the sealed test on the exact
+    bytes, then write the diff, the registry row and a test brief into jobs/<job>/pick/."""
+    import difflib
+    d = job_dir(job, home)
+    st = _state(ledger, job)
+    if st["state"] != "your pick":
+        raise ValueError(f"{job} has no round waiting for a pick")
+    meta, contract = _read(d / "meta.json"), _read(d / "contract.json")
+    orbit_p, _reg = _live()
+    live = orbit_p.read_text()
+    if _sha(live) != meta["orbit_sha256"]:
+        raise ValueError("the live orbit.html changed since the job was created; nothing is handed over")
+    kept = _kept(ledger, job, st["round"]).get(variant)
+    if not kept:
+        raise ValueError(f"{label(st['round'], variant)} was not kept")
+    wc = d / f"r{st['round']}" / f"v{variant}"
+    cand = (wc / "orbit.html").read_text()
+    if _sha(cand) != kept["sha256"]:
+        raise ValueError(f"{label(st['round'], variant)}'s working copy changed since it was kept")
+    env = sandbox_env(d / "sandbox")
+    verdict, why, _n = safety_verdict(_in_child({"mode": "safety", "path": str(wc / "orbit.html"),
+                                                 "registry": str(wc / "widget-registry.md"), "env": env}, SAFETY_HARD_S))
+    if verdict != "pass":
+        raise ValueError(f"the safety check no longer passes: {why}")
+    rec = _read(d / "seal.json", {}) or {}
+    if not check_seal(rec, contract):
+        raise ValueError("the sealed test changed since sealing; run kage franky seal " + job)
+    t = _in_child({"orbit": cand, "kind": contract["kind"], "endpoint": contract["endpoint"],
+                   "fields": contract["fields"], "fixture": _read(d / "fixture.json"), "env": env}, SEAL_HARD_S)
+    if t.get("verdict") != "pass":
+        raise ValueError("the sealed test no longer passes: " + "; ".join(t.get("failures", [])[:2]))
+    out = d / "pick"
+    out.mkdir(exist_ok=True)
+    (out / "orbit.diff").write_text("".join(difflib.unified_diff(
+        live.splitlines(True), cand.splitlines(True), "a/src/kage/static/orbit.html", "b/src/kage/static/orbit.html")))
+    (out / "registry-row.md").write_text((wc / "widget-registry.md").read_text().rstrip("\n").splitlines()[-1] + "\n")
+    (out / "test-brief.md").write_text(
+        f"tests/test_cockpit_orbit_browser.py asserts the exact DEFAULTS kinds that mount; after this pick "
+        f"they gain {contract['kind']!r} ({meta['wid']}). Change those assertions through the 7-step gate "
+        f"(local writes the test, cloud reviews), then run the full Orbit browser suite.\n")
+    save_precedent(f"{job}-r{st['round']}-v{variant}", page=(wc / "page.html").read_text(), contract=contract,
+                   verdict="picked", reason=f"picked by {by}", home=home)
+    arts = [str(out / n) for n in ("orbit.diff", "registry-row.md", "test-brief.md")]
+    ledger.write("picked", job=job, rnd=st["round"], variant=variant, sha256=kept["sha256"], artifacts=arts,
+                 block_sha256=_sha(_block_of(cand, meta["wid"]) or ""))
+    ledger.write("state", job=job, rnd=st["round"], to="handed over")
+    return {"artifacts": arts}
+
+
+def reject(job: str, variant=None, *, ledger: Ledger, home=None, reason: str = "") -> None:
+    """Turn down one kept variant (kept as a precedent that never teaches) or the whole job."""
+    d = job_dir(job, home)
+    st = _state(ledger, job)
+    if variant is None:
+        ledger.write("rejected", job=job, rnd=st["round"], variant=None)
+        ledger.write("state", job=job, rnd=st["round"], to="rejected")
+        return
+    if variant not in _kept(ledger, job, st["round"]):
+        raise ValueError(f"{label(st['round'], variant)} was not kept")
+    page = (d / f"r{st['round']}" / f"v{variant}" / "page.html").read_text()
+    save_precedent(f"{job}-r{st['round']}-v{variant}", page=page, contract=_read(d / "contract.json"),
+                   verdict="rejected", reason=reason or "rejected", home=home)
+    ledger.write("rejected", job=job, rnd=st["round"], variant=variant)
+
+
+def check_live(ledger: Ledger, home=None) -> list:
+    """Every handed-over pick whose exact block is now in the live orbit.html goes live."""
+    orbit_p, _r = _live()
+    live = orbit_p.read_text()
+    went = []
+    for job, j in replay(ledger).items():
+        if j["state"] != "handed over":
+            continue
+        rec = next((r for r in reversed(ledger.read()) if r["job"] == job and r["kind"] == "picked"), None)
+        meta = _read(job_dir(job, home) / "meta.json", {}) or {}
+        blk = _block_of(live, meta.get("wid", ""))
+        if rec and blk and _sha(blk) == rec.get("block_sha256"):
+            ledger.write("went_live", job=job, rnd=rec["round"], variant=rec["variant"], sha256=rec["sha256"])
+            ledger.write("state", job=job, rnd=rec["round"], to="live")
+            went.append(job)
+    return went
+
+
+def stats(ledger: Ledger) -> dict:
+    """Counts across every job: tries by outcome, variants kept and failed, corrections written."""
+    import collections
+    recs = ledger.read()
+    return {"jobs": len(replay(ledger)),
+            "tries": dict(collections.Counter(r.get("outcome") for r in recs if r["kind"] == "try_end")),
+            "kept": sum(r["kind"] == "variant_kept" for r in recs),
+            "failed": sum(r["kind"] == "variant_failed" for r in recs),
+            "corrections": sum(r["kind"] == "correction" for r in recs)}

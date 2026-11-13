@@ -43,8 +43,8 @@ def test_orbit_boots_under_the_real_server_without_errors(orbit_server):
         assert not errors, f"JavaScript errors: {errors}"
         assert not console_messages, f"Console messages: {console_messages}"
         assert page.evaluate("() => window.KAGE_TOKEN") == "orbittoken123"
-        assert page.evaluate("() => document.querySelectorAll('.field .w').length") == 2
-        assert page.evaluate("() => [...document.querySelectorAll('.field .w')].map(w => w.dataset.kind)") == ["todo", "quota"], "both DEFAULTS widgets mount, todo first"
+        assert page.evaluate("() => document.querySelectorAll('.field .w').length") == 3
+        assert page.evaluate("() => [...document.querySelectorAll('.field .w')].map(w => w.dataset.kind)") == ["todo", "quota", "franky"], "all three DEFAULTS widgets mount, in DEFAULTS order"
         browser.close()
 
 
@@ -237,7 +237,7 @@ def test_orbit_survives_a_corrupt_saved_layout(orbit_server):
             page.wait_for_timeout(6000)
             assert not errors, "none of those entries may reach the renderer and throw there, which is what used to happen and left the whole field blank."
             assert page.evaluate("document.querySelectorAll('#field [data-kind=\"todo\"]').length") == 1, "every stored entry was unusable, so the default layout must be mounted rather than nothing at all."
-            assert page.evaluate("window.__kage.layout().map(p => p.kind)") == ["todo", "quota"], "the unusable entries must be dropped, not carried forward in memory."
+            assert page.evaluate("window.__kage.layout().map(p => p.kind)") == ["todo", "quota", "franky"], "the unusable entries must be dropped, not carried forward in memory."
         finally:
             browser.close()
 
@@ -385,7 +385,7 @@ def test_orbit_w4_latches_onto_w1_and_pulls_back_out(orbit_server):
         page = browser.new_page(reduced_motion="reduce")
         try:
             page.goto(orbit_server); page.wait_for_timeout(6000)
-            def groups(): return {e["kind"]: e["g"] for e in page.evaluate("() => window.__kage.layout()")}
+            def groups(): return {e["kind"]: e["g"] for e in page.evaluate("() => window.__kage.layout()") if e["kind"] in {"todo", "quota"}}
             def box(kind): return page.evaluate(f"() => {{ const r = document.querySelector('.w[data-kind={kind}]'); return {{left: r.offsetLeft, top: r.offsetTop, right: r.offsetLeft + r.offsetWidth}}; }}")
             assert groups() == {"todo": None, "quota": None}, "the default layout starts with no cluster"
             _drag(page, "quota", 300, 250)
@@ -469,5 +469,177 @@ def test_orbit_clock_sits_behind_the_widgets(orbit_server):
             page.wait_for_timeout(6000)
             z = page.evaluate("() => [getComputedStyle(document.getElementById('anchor')).zIndex, getComputedStyle(document.getElementById('field')).zIndex].map(Number)")
             assert z[0] < z[1], f"the clock is the ground the widgets sit on, so it must stack below them; got clock {z[0]}, widgets {z[1]}"
+        finally:
+            browser.close()
+
+
+FRANKY_DATA = {"needs_you": 1, "model_on": "j2", "jobs": [{"job": "j1", "title": "LIMITS", "state": "your pick", "round": 1, "gallery": None, "headroom": None, "variants": [{"round": 1, "variant": 1, "brief": "a list", "kept": True, "tries": [{"try": 1, "outcome": "sealed_fail", "defect": "loading first", "steps": [{"proc": "model", "ok": True}, {"proc": "safety", "ok": True}, {"proc": "sealed_test", "ok": False}]}, {"try": 2, "outcome": "pass", "defect": None, "steps": [{"proc": "model", "ok": True}, {"proc": "safety", "ok": True}, {"proc": "sealed_test", "ok": True}]}]}, {"round": 1, "variant": 2, "brief": "a ring", "kept": False, "tries": [{"try": 1, "outcome": "shape_fail", "defect": "no script", "steps": [{"proc": "model", "ok": True}]}]}]}, {"job": "j2", "title": "<img src=x onerror=\"window.__pwned=1\">", "state": "writing", "round": 1, "gallery": None, "headroom": {"free_ram_gib": 3.5, "models_loaded": ["qwen3:14b"], "waiting_on": None}, "variants": [{"round": 1, "variant": 1, "brief": "a dial", "kept": False, "tries": [{"try": 1, "outcome": None, "defect": None, "steps": []}]}]}]}
+
+
+def test_orbit_w5_lists_jobs_from_the_ledger(orbit_server):
+    """Test job listing with FRANKY_DATA."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            handler = lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(FRANKY_DATA))
+            page.route("**/kage/franky*", handler)
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            assert page.locator(".w[data-kind=franky] .wt .n").inner_text() == "1 FOR YOU"
+            assert len(page.locator(".w[data-kind=franky] .f5t tbody tr").all()) == 2
+            row1 = page.locator(".w[data-kind=franky] .f5t tbody tr").first
+            assert [x.text_content().strip() for x in row1.locator("td").all()] == ["◐", "", "LIMITS", "1/5", "1/2", "bad page", "your pick"]
+            loc = row1.locator(".f5s i")
+            assert [x.get_attribute("class") for x in loc.all()] == ["ok", None, None]
+            row2 = page.locator(".w[data-kind=franky] .f5t tbody tr").nth(1)
+            assert row2.locator("td").nth(5).inner_text().strip() == "writing"
+            assert row2.locator("td").nth(6).text_content().strip() == "writing"
+            loc = row2.locator(".f5s i")
+            assert [x.get_attribute("class") for x in loc.all()] == ["run", None, None]
+            assert page.locator(".w[data-kind=franky] .f5m").inner_text().find("model →") != -1
+        finally:
+            browser.close()
+
+
+def test_orbit_w5_renders_ledger_text_inertly(orbit_server):
+    """Test inert rendering of ledger text."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            handler = lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(FRANKY_DATA))
+            page.route("**/kage/franky*", handler)
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            assert page.locator(".w[data-kind=franky] img").count() == 0
+            assert page.evaluate("() => window.__pwned") is None
+            assert page.locator(".w[data-kind=franky] .f5t tbody tr").nth(1).locator("td").nth(2).inner_text().strip() == "<img src=x onerror=\"window.__pwned=1\">"
+        finally:
+            browser.close()
+
+
+def test_orbit_w5_opens_a_job_page_and_goes_back(orbit_server):
+    """Test opening a job page and going back."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            handler = lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(FRANKY_DATA))
+            page.route("**/kage/franky*", handler)
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            page.locator(".w[data-kind=franky] .f5t tbody tr").first.click()
+            page.wait_for_timeout(300)
+            assert page.locator(".w[data-kind=franky] .f5back").is_visible()
+            assert page.locator(".w[data-kind=franky] .f5h").inner_text().find("look and pick: kage franky show j1") != -1
+            assert page.locator(".w[data-kind=franky] .f5h").inner_text().find("LIMITS · round 1") != -1
+            loc = page.locator(".f5z span")
+            assert [x.get_attribute("class") for x in loc.all()] == ["ok", None, None, None]
+            assert len(page.locator(".f5t tbody tr").all()) == 2
+            page.locator(".w[data-kind=franky] .f5back").click()
+            page.wait_for_timeout(300)
+            assert len(page.locator(".w[data-kind=franky] .f5t tbody tr").all()) == 2
+            assert page.locator(".w[data-kind=franky] .f5back").count() == 0
+        finally:
+            browser.close()
+
+
+def test_orbit_w5_shows_a_failed_fetch(orbit_server):
+    """Test that a failed fetch shows the correct error message and job count."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            page.route("**/kage/franky*", lambda route: route.fulfill(status=500, content_type="application/json", body='{"error": "boom"}'))
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            assert page.text_content('.w[data-kind=franky] .f5m') == "franky unavailable"
+            assert page.text_content('.w[data-kind=franky] .wt .n') == "0 JOBS"
+        finally:
+            browser.close()
+
+
+def test_orbit_w5_polls_for_new_state(orbit_server):
+    """Test that the widget polls for new state and updates the job count accordingly."""
+    state = [FRANKY_DATA]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            page.route("**/kage/franky*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(state[0])))
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            assert page.text_content('.w[data-kind=franky] .wt .n') == "1 FOR YOU"
+            state[0] = {"needs_you": 0, "model_on": None, "jobs": []}
+            page.wait_for_timeout(6000)
+            assert page.text_content('.w[data-kind=franky] .wt .n') == "0 JOBS"
+            assert page.text_content('.w[data-kind=franky] .f5m') == "no jobs yet"
+        finally:
+            browser.close()
+
+
+def test_orbit_w5_says_what_you_can_do_for_every_state(orbit_server):
+    """Test that each job's state displays the correct 'you can' text."""
+    CASES = [
+        ("your go", "start it: kage franky go j0"),
+        ("your pick", "look and pick: kage franky show j1"),
+        ("blocked", "fix the problem, then kage franky run"),
+        ("gave up", "add a brief: kage franky brief j3"),
+        ("stuck", "check Ollama, then kage franky run"),
+        ("live", "nothing"),
+        ("writing", "nothing, Franky is on it")
+    ]
+    data = {"needs_you": 0, "model_on": None, "jobs": []}
+    for i, (state, _) in enumerate(CASES):
+        data["jobs"].append({
+            "job": "j" + str(i),
+            "title": "T" + str(i),
+            "state": state,
+            "round": 1,
+            "gallery": None,
+            "headroom": None,
+            "variants": []
+        })
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            page.route("**/kage/franky*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(data)))
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            for i, (state, expected) in enumerate(CASES):
+                page.locator(".w[data-kind=franky] .f5t tbody tr").nth(i).click()
+                page.wait_for_timeout(200)
+                text = page.locator(".w[data-kind=franky] .f5h .v").last.text_content()
+                assert text == expected, f"Expected '{expected}' for state '{state}'"
+                page.locator(".w[data-kind=franky] .f5back").click()
+                page.wait_for_timeout(200)
+        finally:
+            browser.close()
+
+
+def test_orbit_w5_says_waiting_only_while_next_up(orbit_server):
+    """Test that waiting status is correctly displayed for jobs."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            hr = {"free_ram_gib": 3.5, "models_loaded": ["qwen3:14b"], "waiting_on": "you're using the model"}
+            data = {"needs_you": 1, "model_on": None, "jobs": [
+                {"job": "j0", "title": "DONE WAITING", "state": "your pick", "round": 1, "gallery": None, "headroom": hr, "variants": []},
+                {"job": "j1", "title": "STILL WAITING", "state": "next up", "round": 1, "gallery": None, "headroom": hr, "variants": []}]}
+            page.route("**/kage/franky*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(data)))
+            page.goto(orbit_server)
+            page.wait_for_timeout(6000)
+            page.locator(".w[data-kind=franky] .f5t tbody tr").nth(0).click()
+            page.wait_for_timeout(200)
+            assert "waiting on" not in page.locator(".w[data-kind=franky] .f5hr").first.text_content()
+            assert "free 3.5 GiB" in page.locator(".w[data-kind=franky] .f5hr").first.text_content()
+            page.locator(".w[data-kind=franky] .f5back").click()
+            page.wait_for_timeout(200)
+            page.locator(".w[data-kind=franky] .f5t tbody tr").nth(1).click()
+            page.wait_for_timeout(200)
+            assert "waiting on you're using the model" in page.locator(".w[data-kind=franky] .f5hr").first.text_content()
         finally:
             browser.close()

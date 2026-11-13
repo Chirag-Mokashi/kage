@@ -46,7 +46,15 @@ def test_place_slots_one_gutter_right_of_the_rightmost_default():
     out = _orbit_with(F.known_goods(FIELDS)["html list"])
     defaults = re.search(r"var DEFAULTS=\[\n(.*?)\n  \];", out, re.DOTALL).group(1)
     x = int(re.search(r'kind:"provs",\s*x:(\d+)', defaults).group(1))
-    assert x == 310 + 234 + F.GUTTER
+    assert x == 580 + 480 + F.GUTTER  # w5 (x 580, width 480) is the rightmost default since 2026-11-13
+
+
+def test_every_endpoint_the_live_orbit_fetches_has_a_stub():
+    """The sealed test refuses any parent request it has no stub for, so a hand-built widget
+    whose endpoint is missing from PARENT_STUBS makes every sealed run fail (w5, 2026-11-13)."""
+    from kage.widget_gate import _declared_paths
+    paths = _declared_paths(ORBIT_SRC)
+    assert paths and paths <= set(F.PARENT_STUBS), sorted(paths - set(F.PARENT_STUBS))
 
 
 def test_place_refuses_a_kind_or_id_already_present():

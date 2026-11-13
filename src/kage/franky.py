@@ -1457,7 +1457,7 @@ def safety_verdict(res: dict):
 def try_variant(*, job: str, rnd: int, k: int, attempt: int, contract: dict, fixture: dict,
                 seal_record: dict, orbit_src: str, registry_src: str, brief: str, wc, env: dict,
                 cfg: dict, ledger: Ledger, wid: str, previous: str | None = None,
-                defect: str | None = None, gen=None) -> dict:
+                defect: str | None = None, gen=None, rulebook: str = "", precedents=()) -> dict:
     """One try. Returns {outcome, defect, counts_try, page, ...}; never raises for anything
     the widget or the model did."""
     import hashlib
@@ -1473,7 +1473,7 @@ def try_variant(*, job: str, rnd: int, k: int, attempt: int, contract: dict, fix
             log("cant_run", proc=x.pop("proc", "try"), reason=why, fix=x.pop("fix", "see the reason"))
         return {"outcome": outcome, "defect": why, "counts_try": counts, "page": page, **x}
 
-    prompt = build_prompt(contract, brief, previous=previous, defect=defect)
+    prompt = build_prompt(contract, brief, rulebook=rulebook, precedents=precedents, previous=previous, defect=defect)
     seen = {"first": False}
 
     def status(s):
@@ -1897,3 +1897,126 @@ def recover(ledger: Ledger) -> dict:
         elif j["state"] in RERUN:
             rerun.append(job)
     return {"jobs": replay(ledger), "rerun": rerun}
+
+
+# ---------------------------------------------------------------- part 10: memory: rulebook, precedents, corrections (S5)
+# The rulebook is Chirag's: Franky reads it and never writes it. A lesson is staged, then
+# appended only by `accept_lesson`, which only the CLI calls on Chirag's say-so. Precedents
+# are plain files, never memory notes, so nothing retrieves them into an unrelated ask.
+# Corrections are memory notes in identity `franky`, written from the ledger between rounds.
+
+PRECEDENTS_PER_PROMPT = 2
+LESSON_MAX = 400
+FAILED_TRY = ("shape_fail", "safety_fail", "sealed_fail")
+
+
+def read_rulebook(home=None) -> str:
+    """The rulebook's text, or "" when there is none."""
+    import pathlib
+    p = pathlib.Path(home or franky_home()) / "rulebook.md"
+    return p.read_text() if p.exists() else ""
+
+
+def propose_lesson(text: str, *, home=None) -> str:
+    """Stage one lesson for Chirag. Returns its id; nothing reaches the rulebook yet."""
+    import datetime
+    import hashlib
+    import pathlib
+    text = " ".join(text.split())
+    if not text or len(text) > LESSON_MAX:
+        raise ValueError(f"a lesson is one line of 1-{LESSON_MAX} characters")
+    lid = datetime.datetime.now().strftime("%Y%m%dT%H%M%S") + "-" + hashlib.sha256(text.encode()).hexdigest()[:6]
+    d = pathlib.Path(home or franky_home()) / "lessons" / "pending"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{lid}.md").write_text(text + "\n")
+    return lid
+
+
+def accept_lesson(lid: str, *, home=None) -> str:
+    """Append a staged lesson to the rulebook and file it as accepted. Chirag's action only."""
+    import pathlib
+    if not re.fullmatch(r"\d{8}T\d{6}-[0-9a-f]{6}", lid):
+        raise ValueError(f"not a lesson id: {lid!r}")
+    root = pathlib.Path(home or franky_home())
+    src = root / "lessons" / "pending" / f"{lid}.md"
+    if not src.exists():
+        raise ValueError(f"no staged lesson {lid}")
+    text = src.read_text().strip()
+    with open(root / "rulebook.md", "a") as fh:
+        fh.write(f"- {text}\n")
+    (root / "lessons" / "accepted").mkdir(parents=True, exist_ok=True)
+    src.rename(root / "lessons" / "accepted" / f"{lid}.md")
+    return text
+
+
+def precedents(home=None) -> list:
+    """Every precedent file. The first read seeds the folder with w1 and w4 in page form,
+    from `franky_seeds.json` beside this module."""
+    import pathlib
+    d = pathlib.Path(home or franky_home()) / "precedents"
+    if not d.exists():
+        d.mkdir(parents=True)
+        for seed in json.loads(pathlib.Path(__file__).with_name("franky_seeds.json").read_text()):
+            (d / f"{seed['id']}.json").write_text(json.dumps(seed, indent=1, ensure_ascii=False))
+    out = []
+    for f in sorted(d.glob("*.json")):
+        try:
+            p = json.loads(f.read_text())
+        except ValueError:
+            continue
+        if isinstance(p, dict) and isinstance(p.get("page"), str) and isinstance(p.get("contract"), dict):
+            out.append(p)
+    return out
+
+
+def save_precedent(pid: str, *, page: str, contract: dict, verdict: str, reason: str, home=None) -> None:
+    """A picked or rejected variant, kept as a plain file (written by pick and reject)."""
+    import pathlib
+    if verdict not in ("picked", "rejected") or not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,63}", pid):
+        raise ValueError(f"bad precedent {pid!r} / {verdict!r}")
+    d = pathlib.Path(home or franky_home()) / "precedents"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{pid}.json").write_text(json.dumps({"id": pid, "verdict": verdict, "reason": reason,
+                                               "contract": contract, "page": page}, indent=1, ensure_ascii=False))
+
+
+def _field_kinds(fields) -> list:
+    return sorted((f.get("type"), "[]" in f.get("path", "")) for f in fields or [])
+
+
+def pick_precedents(fields: list, items: list, n: int = PRECEDENTS_PER_PROMPT) -> list:
+    """The n pages whose field types best match this contract's, deterministically: most
+    shared (type, in-a-list) pairs, then fewest extra fields, then id. Only seeds and picks
+    teach; a rejected page is kept for the record, not shown."""
+    import collections
+    want = collections.Counter(_field_kinds(fields))
+
+    def rank(p):
+        have = collections.Counter(_field_kinds(p["contract"].get("fields")))
+        shared = sum((want & have).values())
+        return (-shared, sum(have.values()) - shared, str(p.get("id")))
+    usable = [p for p in items if p.get("verdict") in ("seed", "picked")]
+    return [p["page"] for p in sorted(usable, key=rank)[:n]]
+
+
+def record_corrections(ledger: Ledger, job: str, *, save=None) -> list:
+    """One `franky-corrections` note per failed try that named a defect, in identity
+    `franky`, embedded later by `kage reindex` (embed=False keeps Ollama free mid-job). A
+    `correction` record marks each try written, so a second call writes nothing."""
+    if save is None:
+        from kage.notes import _save as save
+    recs = [r for r in ledger.read() if r["job"] == job]
+    done = {(r["round"], r["variant"], r["try"]) for r in recs if r["kind"] == "correction"}
+    briefs = {(r["round"], r["variant"]): r.get("brief") for r in recs if r["kind"] in ("variant_kept", "variant_failed")}
+    ids = []
+    for r in recs:
+        key = (r["round"], r["variant"], r["try"])
+        if r["kind"] != "try_end" or r.get("outcome") not in FAILED_TRY or not r.get("defect") or key in done:
+            continue
+        text = (f"Correction log -- Franky {job} {label(r['round'], r['variant'])} try {r['try']} ({r['ts'][:10]}): "
+                f"{r['outcome']}: {r['defect']}. Brief: {briefs.get(key[:2]) or 'unknown'}.")
+        mid = save(text, project="franky-corrections", identities=["franky"], source="franky", embed=False)
+        ledger.write("correction", job=job, rnd=r["round"], variant=r["variant"], attempt=r["try"], mem_id=mid)
+        done.add(key)
+        ids.append(mid)
+    return ids

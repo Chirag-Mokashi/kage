@@ -864,6 +864,7 @@ Every record carries `{ts, job, round, variant, try, kind, …}`, with `variant`
 | `try_end` | `outcome` (`pass`·`shape_fail`·`safety_fail`·`sealed_fail`·`error`), `defect`, `counts_try` |
 | `variant_kept` | `brief, path, sha256, width, notes` |
 | `variant_failed` | `brief, last_defect` |
+| `correction` | `mem_id`: the `franky-corrections` note written for this try (S5) |
 | `cant_run` | `proc, reason, fix` |
 | `headroom` | `free_ram_gib, models_loaded, waiting_on` |
 | `shortlisted` | `variants` |
@@ -914,6 +915,8 @@ interrupted try gets `try_end outcome=error counts_try:false`. A job found in `c
 `sealing` re-runs that step.
 
 ### S5 — memory: rulebook, precedents, corrections
+
+*Progress (2026-11-13): **landed** (cloud-authored, four `/gate-unlock`s, logged). Part 10 of `franky.py` adds `read_rulebook`; `propose_lesson` (one line, 1–400 characters, staged under `lessons/pending/`) and `accept_lesson` (id-validated, appends `- <text>` to `rulebook.md`, files the lesson as accepted, works once; only S8's CLI calls it); `precedents` (plain files; the first read seeds w1 and w4 from `src/kage/franky_seeds.json`), `save_precedent` (picked or rejected, for S8) and `pick_precedents` (two per prompt, ranked by shared (type, in-a-list) field pairs, then fewest extra fields, then id; rejected pages never teach); `try_variant(rulebook=, precedents=)`, which puts them in the prompt in the pitched order; and `record_corrections(ledger, job)`. **Changed from the pitch:** corrections are written from the ledger between rounds, one note per failed try that named a defect, marked with a `correction` ledger record so a second call writes nothing, rather than inside the try. Reason, found while wiring it: `tests/conftest.py`'s autouse fixture redirects `runtime.config` but **not** `runtime.store`, so a write inside `run_variant` would put rows from `test_franky_loop.py`'s scripted failing tries into the real `~/.kage` index. **The seeds are working pages:** w1 (week strip, local-time dates, overdue folded into today) and w4 (shared-scale 10-part bar, model rows behind a click) each pass shape, measure, the safety check and the sealed test for their own fields; w1's `/kage/today` is outside `FRANKY_ENDPOINTS`, so its check serves the same fixture under an allowed path, which the page never sees. **Ceiling found:** the sealed test's click sampling dispatches a bubbling click to each of the first 20 elements, so a toggle disclosure ends open or closed by parity; the first w4 seed failed that way, and so would w4's real dropdown or any generated toggle. The seed opens and stays open. Measured: 16 tests, 13 mutations, 13 killed (two only after cases were added). **Not here:** nothing calls `record_corrections` until `kage franky run` (S8).*
 
 - **Rulebook:** `~/.kage/franky/rulebook.md`. Franky reads it and never writes it.
   `kage franky lesson propose` stages a rule (cloud text), and `lesson accept` (Chirag)

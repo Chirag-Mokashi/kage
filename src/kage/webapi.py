@@ -1318,3 +1318,158 @@ def get_screen_view(view_id: str, identity: str) -> str:
         return json.dumps(handler(identity), indent=2, default=str)
     except Exception:
         return ""
+
+
+def get_franky(limit_jobs: int = 20, ledger_path=None) -> dict:
+    """A read-only summary of Franky's job ledger for the cockpit."""
+    from kage import franky as _franky
+    records = _franky.Ledger(ledger_path).read()
+    states = _franky.replay(_franky.Ledger(ledger_path))
+    jobs_folder = _franky.franky_home() / "jobs"
+
+    job_groups = {}
+    for rec in records:
+        job = rec.get("job")
+        if not isinstance(job, str):
+            continue
+        if job not in job_groups:
+            job_groups[job] = []
+        job_groups[job].append(rec)
+
+    job_order = []
+    for job in job_groups:
+        if job not in job_order:
+            job_order.append(job)
+    job_order = job_order[-limit_jobs:] if limit_jobs >= 1 else job_order[-1:]
+    job_order.reverse()
+
+    jobs = []
+    for job in job_order:
+        job_records = job_groups[job]
+        job_dict = {"job": job}
+        job_created = None
+        for rec in job_records:
+            kind = rec.get("kind")
+            if kind == "job_created":
+                job_created = rec
+        if job_created:
+            job_dict["title"] = job_created.get("title")
+            job_dict["endpoint"] = job_created.get("endpoint")
+        else:
+            job_dict["title"] = None
+            job_dict["endpoint"] = None
+        job_dict["state"] = states.get(job, {}).get("state")
+        max_round = None
+        for rec in job_records:
+            round_val = rec.get("round")
+            if round_val is not None and (max_round is None or round_val > max_round):
+                max_round = round_val
+        job_dict["round"] = max_round
+        job_dict["needs_you"] = False
+        if job_dict["state"] in ("your go", "your pick", "blocked", "gave up"):
+            job_dict["needs_you"] = True
+
+        feasibility = None
+        headroom = None
+        for rec in reversed(job_records):
+            kind = rec.get("kind")
+            if kind == "feasibility":
+                feasibility = {
+                    "verdict": rec.get("verdict"),
+                    "estimate_min": rec.get("estimate_min"),
+                    "estimate_max": rec.get("estimate_max"),
+                }
+                break
+        for rec in reversed(job_records):
+            kind = rec.get("kind")
+            if kind == "headroom":
+                headroom = {
+                    "free_ram_gib": rec.get("free_ram_gib"),
+                    "models_loaded": rec.get("models_loaded"),
+                    "waiting_on": rec.get("waiting_on"),
+                }
+                break
+        job_dict["feasibility"] = feasibility
+        job_dict["headroom"] = headroom
+
+        gallery = None
+        if job_dict["round"] is not None and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", job):
+            gallery_path = jobs_folder / job / f"r{job_dict['round']}" / "gallery.html"
+            if gallery_path.exists():
+                gallery = str(gallery_path)
+        job_dict["gallery"] = gallery
+
+        variants = {}
+        for rec in job_records:
+            kind = rec.get("kind")
+            round_val = rec.get("round")
+            variant = rec.get("variant")
+            try_val = rec.get("try")
+            if variant is None or try_val is None:
+                continue
+            key = (round_val, variant)
+            if key not in variants:
+                variants[key] = {"round": round_val, "variant": variant, "brief": None, "kept": False, "tries": []}
+            entry = variants[key]
+            try_entry = next((t for t in entry["tries"] if t["try"] == try_val), None)
+            if try_entry is None:
+                try_entry = {"try": try_val, "outcome": None, "defect": None, "steps": []}
+                entry["tries"].append(try_entry)
+            if kind == "proc_end":
+                try_entry["steps"].append({"proc": rec.get("proc"), "ok": rec.get("ok")})
+            elif kind == "try_end":
+                try_entry["outcome"] = rec.get("outcome")
+                try_entry["defect"] = rec.get("defect")
+        for rec in job_records:
+            kind = rec.get("kind")
+            round_val = rec.get("round")
+            variant = rec.get("variant")
+            if kind in ("variant_kept", "variant_failed") and variant is not None:
+                key = (round_val, variant)
+                if key not in variants:
+                    variants[key] = {
+                        "round": round_val,
+                        "variant": variant,
+                        "brief": None,
+                        "kept": False,
+                        "tries": [],
+                    }
+                entry = variants[key]
+                entry["brief"] = rec.get("brief")
+                if kind == "variant_kept":
+                    entry["kept"] = True
+        job_dict["variants"] = list(variants.values())
+
+        jobs.append(job_dict)
+
+    model_on = None
+    open_procs = {}
+    for rec in records:
+        kind = rec.get("kind")
+        if kind == "proc_start":
+            proc = rec.get("proc")
+            if proc == "model":
+                job = rec.get("job")
+                round_val = rec.get("round")
+                variant = rec.get("variant")
+                try_val = rec.get("try")
+                key = (job, round_val, variant, try_val)
+                open_procs[key] = True
+        elif kind == "proc_end":
+            proc = rec.get("proc")
+            if proc == "model":
+                job = rec.get("job")
+                round_val = rec.get("round")
+                variant = rec.get("variant")
+                try_val = rec.get("try")
+                key = (job, round_val, variant, try_val)
+                open_procs.pop(key, None)
+    if open_procs:
+        last_key = None
+        for key in open_procs:
+            last_key = key
+        if last_key:
+            model_on = last_key[0]
+
+    needs_you_count = sum(1 for job in jobs if job["needs_you"])
+    return {"jobs": jobs, "needs_you": needs_you_count, "model_on": model_on}

@@ -159,6 +159,11 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/kage/limits":
             self._send_json(200, webapi.get_limits())
             return
+        elif path == "/kage/franky":
+            q = self._query()
+            limit = int(q["limit"]) if q.get("limit", "").isdigit() else 20
+            self._send_json(200, webapi.get_franky(limit_jobs=limit))
+            return
         elif path == "/kage/providers":
             self._send_json(200, {"providers": webapi.get_providers(self.cfg)})
             return

@@ -1363,3 +1363,23 @@ def test_index_refuses_empty_fetch_dest(live_server):
     url = base_url + "/"
     headers = {"Sec-Fetch-Dest": ""}
     assert _status(url, headers=headers, method="GET") == 403
+
+
+def test_serve_franky_route_passes_the_limit(live_server, monkeypatch):
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_franky", lambda limit_jobs: {"jobs": [], "needs_you": 0, "model_on": None, "limit": limit_jobs})
+    req = urllib.request.Request(f"{base_url}/kage/franky?limit=5", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp["limit"] == 5
+    req = urllib.request.Request(f"{base_url}/kage/franky", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp["limit"] == 20
+    req = urllib.request.Request(f"{base_url}/kage/franky?limit=abc", headers={"Authorization": "Bearer testtoken123"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert resp["limit"] == 20
+
+def test_serve_franky_requires_auth(live_server):
+    base_url, _ = live_server
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(f"{base_url}/kage/franky", timeout=5)
+    assert exc_info.value.code == 401

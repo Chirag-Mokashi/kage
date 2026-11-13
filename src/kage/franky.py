@@ -987,7 +987,10 @@ async def _check_fields(frame, fields, data, fail, step):
     for f in fields:
         want = {_js_str(v) for v in _field_values(data, f["path"])}
         got = await frame.evaluate(js, f["path"])
-        if not all(vis for _, vis in got) or not got:
+        if got and not any(vis for _, vis in got):
+            await _reveal(frame, f["path"], step)
+            got = await frame.evaluate(js, f["path"])
+        if not any(vis for _, vis in got):
             await _click_everything(frame, step, limit=20)
             got = await frame.evaluate(js, f["path"])
         values = {v for v, _ in got}
@@ -996,6 +999,28 @@ async def _check_fields(frame, fields, data, fail, step):
             fail(f"field {f['path']}", f"{len(want - values)} fixture value(s) not in any data-value, e.g. {missing}")
         elif want and not any(vis for _, vis in got):
             fail(f"field {f['path']}", "no element carrying it is visible with a non-zero box")
+
+
+_SHOWN = ("(p) => [...document.querySelectorAll('[data-field]')].some(e => { if (e.dataset.field !== p) return false;"
+          " var b = e.getBoundingClientRect(), s = getComputedStyle(e);"
+          " return b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; })")
+
+
+async def _reveal(frame, path, step):
+    """Click the nearest ancestors of the field's first carrier, one at a time, and stop
+    as soon as any carrier shows. A per-row disclosure is checked at any data size, and a
+    toggle is clicked once rather than flipped by parity (the sweep below covers a
+    separate button)."""
+    depth = await frame.evaluate(
+        "(p) => { var t = [...document.querySelectorAll('[data-field]')].find(e => e.dataset.field === p);"
+        " window.__kageReveal = t || null; var n = 0;"
+        " for (var e = t; e && e !== document.body; e = e.parentElement) n++; return n; }", path)
+    for i in range(depth):
+        await step("click", frame.evaluate(
+            "(i) => { var e = window.__kageReveal; for (var k = 0; k < i && e; k++) e = e.parentElement;"
+            " if (e) e.dispatchEvent(new MouseEvent('click', {bubbles: true})); }", i), STEP_S["click"])
+        if await step("read field", frame.evaluate(_SHOWN, path), STEP_S["click"]):
+            return
 
 
 async def _click_everything(frame, step, limit):
@@ -1311,7 +1336,7 @@ def _test_hash(contract: dict) -> str:
     writes the ledger could also rewrite the hash."""
     import hashlib
     import inspect
-    src = "".join(inspect.getsource(f) for f in (_child, _check_fields, _click_everything, _exercise,
+    src = _SHOWN + "".join(inspect.getsource(f) for f in (_child, _check_fields, _reveal, _click_everything, _exercise,
                                                   _expected_state, _with_hostile, _field_values, _js_str))
     blob = json.dumps(contract, sort_keys=True) + "\x00" + src + json.dumps(STEP_S, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()
@@ -1394,15 +1419,21 @@ class Ledger:
         return rec
 
     def read(self) -> list:
-        """Every whole record. A torn last line (a crash mid-write) is skipped, not fatal."""
+        """Every whole record. A torn last line (a crash mid-write) is skipped, not fatal, and
+        so is any line that isn't a record with a string job and kind; round, variant and try
+        are filled in as None when a line lacks them, so every reader can index them."""
         if not self.path.exists():
             return []
         out = []
         for line in self.path.read_text().splitlines():
             try:
-                out.append(json.loads(line))
+                rec = json.loads(line)
             except ValueError:
                 continue
+            if isinstance(rec, dict) and isinstance(rec.get("job"), str) and isinstance(rec.get("kind"), str):
+                for k in ("round", "variant", "try"):
+                    rec.setdefault(k, None)
+                out.append(rec)
         return out
 
 

@@ -1241,6 +1241,16 @@ async def _measure_child(spec: dict) -> dict:
                     sizes = await page.evaluate("window.__sizes")
                     for w, hh, _t in sizes[mark:] or sizes[-1:]:
                         best_w, best_h = max(best_w, w), max(best_h, hh)
+                    if spec.get("shots_dir"):
+                        # visibility alone, so no layout change and no late size report
+                        w, hh = (sizes[mark:] or sizes[-1:] or [[width, 100, 0]])[-1][:2]
+                        shot = pathlib.Path(spec["shots_dir"]) / f"{state}.png"
+                        shot.parent.mkdir(parents=True, exist_ok=True)
+                        await page.evaluate("F.style.visibility = 'visible'")
+                        await asyncio.wait_for(page.screenshot(path=str(shot), clip={
+                            "x": 0, "y": 0, "width": max(1, min(int(w), width)),
+                            "height": max(16, min(int(hh), 900))}), STEP_S["load"])
+                        await page.evaluate("F.style.visibility = 'hidden'")
                 await browser.close()
         except TimeoutError:
             return {"ok": False, "error": "freeze: the measuring page stopped answering"}
@@ -1483,7 +1493,8 @@ def try_variant(*, job: str, rnd: int, k: int, attempt: int, contract: dict, fix
         return end("shape_fail", bad, page, counts)
 
     lit = encode_page(child_page(page, tokens_css(orbit_src)))
-    m = _in_child({"mode": "measure", "page_literal": lit, "fixture": fixture, "env": env}, MEASURE_HARD_S)
+    m = _in_child({"mode": "measure", "page_literal": lit, "fixture": fixture, "env": env,
+                   "shots_dir": str(wc / "shots")}, MEASURE_HARD_S)
     if not m.get("ok"):
         err = m.get("error", "measuring failed")
         if err.startswith("freeze"):
@@ -1527,16 +1538,17 @@ def try_variant(*, job: str, rnd: int, k: int, attempt: int, contract: dict, fix
         return end(t.get("verdict", "sealed_fail"), "; ".join(t.get("failures", [])[:3]), page, counts)
 
     sha = hashlib.sha256(placed.encode()).hexdigest()
+    (wc / "page.html").write_text(page)
     return end("pass", None, page, counts, sha256=sha, width=int(m["width"]), notes=notes,
                path=str(wc / "orbit.html"))
 
 
 def run_variant(*, job: str, rnd: int, k: int, brief: str, ledger: Ledger, max_tries: int = MAX_TRIES,
-                **kw) -> dict:
+                base: str | None = None, **kw) -> dict:
     """Up to `max_tries` counted tries, each handed the last defect and the page that had
     it. Ends kept, failed (every try spent), stuck (the model call failed twice) or
     cant_run (a harness problem; the job is blocked and no try is spent)."""
-    previous = defect = None
+    previous, defect = base, None
     counted = 0
     last: dict = {}
     # ponytail: a try that doesn't count (the model's first call failed, its retry worked)
@@ -1557,3 +1569,133 @@ def run_variant(*, job: str, rnd: int, k: int, brief: str, ledger: Ledger, max_t
             break
     ledger.write("variant_failed", job=job, rnd=rnd, variant=k, brief=brief, last_defect=last.get("defect"))
     return {**last, "outcome": "failed"}
+
+
+# ---------------------------------------------------------------- part 8: rounds, gallery, pick or give up (S4)
+# Round 1 varies by type; each refine takes the shortlist as bases and varies the next rung
+# of the axis ladder, so the last round still offers several near-identical options. The
+# sealed test is the same in every round. The gallery ranks nothing.
+
+MENU = {
+    "expected": ["a list", "a tile grid", "a gauge", "a ring", "a single big number", "a table"],
+    "less usual": ["one plain sentence", "a sparkline or timeline", "a dot matrix or heatmap", "a ticker",
+                   "a bar of segments"],
+    "eccentric": ["glyphs only", "a typographic poster", "a terminal-style printout", "a dial or clock face",
+                  "a stacked receipt", "a tiny map of the fields' relations", "a canvas animation"],
+}
+AXIS_LADDER = ("type", "arrangement or density", "minor changes: spacing, emphasis or wording")
+
+
+def label(rnd: int, k: int) -> str:
+    return f"r{rnd}·v{k}"
+
+
+def round1_briefs(contract: dict, extra=()) -> list:
+    """The contract's own briefs, else the whole menu, plus any Chirag added. Never pruned."""
+    briefs = list(contract.get("variant_briefs") or [b for tier in MENU.values() for b in tier])
+    return [{"brief": b} for b in briefs + list(extra)]
+
+
+def next_axis(contract: dict, rnd: int) -> str:
+    """The rung a refine of round `rnd` varies: round 1 was the first rung."""
+    ladder = contract.get("axis_ladder") or AXIS_LADDER
+    return ladder[min(rnd, len(ladder) - 1)]
+
+
+def run_round(*, job: str, rnd: int, briefs: list, ledger: Ledger, root, **kw) -> dict:
+    """Every variant of one round, then the gallery. Ends `your pick` (at least one kept),
+    `gave up` (none), or early: `blocked` on a harness problem, `stuck` when the model is."""
+    import pathlib
+    rdir = pathlib.Path(root) / f"r{rnd}"
+    results = []
+    for k, b in enumerate(briefs, 1):
+        r = run_variant(job=job, rnd=rnd, k=k, brief=b["brief"], ledger=ledger, base=b.get("page"),
+                        wc=rdir / f"v{k}", **kw)
+        results.append({"k": k, "brief": b["brief"], "base": b.get("base"), **r})
+        if r["outcome"] in ("cant_run", "stuck"):
+            to = "blocked" if r["outcome"] == "cant_run" else "stuck"
+            ledger.write("state", job=job, rnd=rnd, to=to)
+            return {"state": to, "results": results, "gallery": None}
+    ledger.write("state", job=job, rnd=rnd, to="gallery")
+    gallery = write_gallery(rdir, job, rnd, results)
+    to = "your pick" if any(r["outcome"] == "pass" for r in results) else "gave up"
+    ledger.write("state", job=job, rnd=rnd, to=to)
+    return {"state": to, "results": results, "gallery": str(gallery)}
+
+
+def write_gallery(rdir, job: str, rnd: int, results: list):
+    """Plain static HTML beside the round. Kept variants in run order with their brief, look
+    NOTEs and the three state screenshots; variants that spent every try at the bottom with
+    their last defect. Every string is escaped; no score, no ranking, no recommendation."""
+    import html
+    import pathlib
+    rdir = pathlib.Path(rdir)
+    e = html.escape
+
+    def shots(k):
+        cells = []
+        for st in ("data", "empty", "failed"):
+            rel = f"v{k}/shots/{st}.png"
+            img = f'<img src="{e(rel)}" alt="{e(label(rnd, k))} at {st}">' if (rdir / rel).exists() else "<i>no screenshot</i>"
+            cells.append(f"<figure>{img}<figcaption>{st}</figcaption></figure>")
+        return "".join(cells)
+
+    kept = [r for r in results if r["outcome"] == "pass"]
+    failed = [r for r in results if r["outcome"] != "pass"]
+    body = [f"<h1>{e(job)} · round {rnd}</h1>",
+            f"<p>{len(kept)} kept of {len(results)}. Pick with <code>kage franky pick {e(job)} r{rnd}·v&lt;k&gt;</code>.</p>"]
+    for r in kept:
+        base = f" · from {e(r['base'])}" if r.get("base") else ""
+        notes = "".join(f"<li>{e(n)}</li>" for n in r.get("notes") or [])
+        body.append(f'<section><h2>{e(label(rnd, r["k"]))}{base}</h2><p>{e(r["brief"])}</p>'
+                    f'<div class="shots">{shots(r["k"])}</div>{f"<ul>{notes}</ul>" if notes else ""}</section>')
+    if failed:
+        body.append("<h2>Spent every try</h2><ul>" + "".join(
+            f'<li><b>{e(label(rnd, r["k"]))}</b> {e(r["brief"])}: {e(str(r.get("defect")))}</li>' for r in failed) + "</ul>")
+    doc = ('<!doctype html><html><head><meta charset="utf-8"><title>' + e(f"{job} r{rnd}") + "</title><style>"
+           ":root{color-scheme:light dark}body{font:14px system-ui;margin:16px;background:Canvas;color:CanvasText}"
+           "section{border-top:1px solid GrayText;padding:8px 0}.shots{display:flex;flex-wrap:wrap;gap:12px}"
+           "figure{margin:0}img{max-width:100%;border:1px solid GrayText}"
+           "</style></head><body>" + "\n".join(body) + "</body></html>")
+    rdir.mkdir(parents=True, exist_ok=True)
+    out = rdir / "gallery.html"
+    out.write_text(doc)
+    return out
+
+
+def _kept(ledger: Ledger, job: str, rnd: int) -> dict:
+    return {r["variant"]: r for r in ledger.read()
+            if r["kind"] == "variant_kept" and r["job"] == job and r["round"] == rnd}
+
+
+def shortlist(ledger: Ledger, job: str, rnd: int, variants: list) -> list:
+    """Record the shortlist: any number of this round's kept variants, from one to all."""
+    kept = _kept(ledger, job, rnd)
+    bad = [v for v in variants if v not in kept]
+    if not variants or bad:
+        raise ValueError(f"not kept in {job} round {rnd}: {bad or 'nothing named'}")
+    ledger.write("shortlisted", job=job, rnd=rnd, variants=sorted(set(variants)))
+    return sorted(set(variants))
+
+
+def refine(ledger: Ledger, job: str, rnd: int, contract: dict, *, axis: str | None = None,
+           n_per_base: int = 3) -> list:
+    """The next round's briefs: n edits of each shortlisted variant along one axis, each
+    carrying its base page so the model edits it instead of starting over."""
+    import pathlib
+    picks = [r for r in ledger.read() if r["kind"] == "shortlisted" and r["job"] == job and r["round"] == rnd]
+    if not picks:
+        raise ValueError(f"nothing shortlisted in {job} round {rnd}")
+    kept = _kept(ledger, job, rnd)
+    axis = axis or next_axis(contract, rnd)
+    briefs = []
+    for v in picks[-1]["variants"]:
+        page = (pathlib.Path(kept[v]["path"]).parent / "page.html").read_text()
+        for i in range(1, n_per_base + 1):
+            briefs.append({"brief": f"Keep the form of {label(rnd, v)} ({kept[v]['brief']}), the page below. "
+                                    f"Change only its {axis}: edit {i} of {n_per_base}, each one different.",
+                           "base": label(rnd, v), "page": page})
+    ledger.write("refined", job=job, rnd=rnd, bases=[label(rnd, v) for v in picks[-1]["variants"]],
+                 next_axis=axis, n_per_base=n_per_base)
+    ledger.write("state", job=job, rnd=rnd + 1, to="queued")
+    return briefs

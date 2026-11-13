@@ -1446,6 +1446,10 @@ def safety_verdict(res: dict):
     notes = [f"{c}: {d}" for v, c, d, _g in rows if v == "NOTE"]
     if any(v == "FAIL" and c == "render: available" for v, c, _d, _g in rows):
         return "cant_run", "render: available: the browser is missing", notes
+    # a browser that won't launch fails before the widget mounts, so it's the harness's
+    # problem (the gate reports it under "render: page loads", not "render: available")
+    if any(v == "FAIL" and "BrowserType.launch" in d for v, _c, d, _g in rows):
+        return "cant_run", "the browser did not launch", notes
     fails = [f"{c}: {d}" for v, c, d, _g in rows if v == "FAIL"] + [f"{m}: did not run" for m in res["missing"]]
     return ("safety_fail", "; ".join(fails[:3]), notes) if fails else ("pass", None, notes)
 
@@ -1699,3 +1703,197 @@ def refine(ledger: Ledger, job: str, rnd: int, contract: dict, *, axis: str | No
                  next_axis=axis, n_per_base=n_per_base)
     ledger.write("state", job=job, rnd=rnd + 1, to="queued")
     return briefs
+
+
+# ---------------------------------------------------------------- part 9: sharing the model, preflight, restart (S4)
+# One Franky model call at a time, and never while someone else is using a local model.
+# "Using" is read from Ollama itself: /api/ps keeps expires_at at now + keep_alive while a
+# request runs and freezes it when the request ends (measured 2026-11-13), so the last use
+# is expires_at - keep_alive, whoever the client was. audit.jsonl can't answer this: a
+# local `kage ask` or cockpit chat writes no audit record.
+
+YIELD_S = 120
+KEEP_ALIVE_S = 300
+WAIT_POLL_S = 10
+OWN_SLACK_S = 2
+WORKING = ("checking", "sealing", "writing", "safety check", "sealed test", "reworking", "gallery")
+RERUN = ("checking", "sealing", "gallery")
+
+
+def _get_json(url: str, timeout: float = 3):
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return json.load(r)
+
+
+def last_model_use(cfg: dict, *, keep_alive: float = KEEP_ALIVE_S, fetch=_get_json) -> float | None:
+    """The epoch time any loaded model was last used, or None when nothing is loaded. A
+    client that pins a model (keep_alive=-1) reads as in use for good, so Franky waits and
+    says why rather than guessing."""
+    import datetime
+    base = cfg.get("ollama_url", "http://localhost:11434")
+    times = [datetime.datetime.fromisoformat(m["expires_at"]).timestamp() - keep_alive
+             for m in fetch(base + "/api/ps").get("models", []) if m.get("expires_at")]
+    return max(times) if times else None
+
+
+def headroom(cfg: dict, *, run=None, fetch=_get_json) -> dict:
+    """Free RAM (vm_stat's free pages) and the loaded models. It explains a wait and never
+    gates one, so every failure is a None, not an error."""
+    import subprocess
+    run = run or (lambda: subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout)
+    free = None
+    try:
+        out = run()
+        page = int(re.search(r"page size of (\d+) bytes", out).group(1))
+        free = round(int(re.search(r"Pages free:\s+(\d+)", out).group(1)) * page / 2**30, 2)
+    except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
+        pass
+    try:
+        models = [m["name"] for m in fetch(cfg.get("ollama_url", "http://localhost:11434") + "/api/ps").get("models", [])]
+    except (OSError, ValueError, KeyError):
+        models = None
+    return {"free_ram_gib": free, "models_loaded": models}
+
+
+class ModelTurn:
+    """Wraps a generator so each call takes the model lock, then waits out the yield rule,
+    logging `next up` and one `headroom` record per wait. Franky's own last call is not
+    someone else's use: its end time is remembered, and keep_alive is learned from it."""
+
+    def __init__(self, ledger: Ledger, cfg: dict, *, lock_path=None, fetch=_get_json, sleep=time.sleep,
+                 clock=time.time, poll_s: float = WAIT_POLL_S, run=None):
+        import pathlib
+        self.ledger, self.cfg, self.fetch, self.sleep, self.clock, self.poll_s, self.run = (
+            ledger, cfg, fetch, sleep, clock, poll_s, run)
+        self.lock_path = pathlib.Path(lock_path) if lock_path else franky_home() / "model.lock"
+        self.keep_alive = KEEP_ALIVE_S
+        self.own_end = None
+
+    def _others_recent(self) -> bool:
+        try:
+            last = last_model_use(self.cfg, keep_alive=self.keep_alive, fetch=self.fetch)
+        except (OSError, ValueError, KeyError):
+            return False  # Ollama unreachable: the call itself fails loudly, so don't also wait forever
+        if last is None or self.clock() - last >= YIELD_S:
+            return False
+        return not (self.own_end is not None and abs(last - self.own_end) <= OWN_SLACK_S)
+
+    def _wait(self, log, why: str, ready) -> None:
+        if ready():
+            return
+        log("state", to="next up")
+        log("headroom", waiting_on=why, **headroom(self.cfg, run=self.run, fetch=self.fetch))
+        while not ready():
+            self.sleep(self.poll_s)
+
+    def wrap(self, gen, *, job: str, rnd: int, variant: int):
+        import fcntl
+
+        def log(kind, **x):
+            return self.ledger.write(kind, job=job, rnd=rnd, variant=variant, **x)
+
+        def turn(prompt, cfg, on_status=lambda s: None):
+            self.lock_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.lock_path, "a") as fh:
+                def locked():
+                    try:
+                        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        return True
+                    except BlockingIOError:
+                        return False
+                self._wait(log, "another Franky call", locked)
+                try:
+                    self._wait(log, "you're using the model", lambda: not self._others_recent())
+                    log("state", to="writing")
+                    return gen(prompt, cfg, on_status=on_status)
+                finally:
+                    self.own_end = self.clock()
+                    self._learn_keep_alive()
+                    fcntl.flock(fh, fcntl.LOCK_UN)
+        return turn
+
+    def _learn_keep_alive(self) -> None:
+        import datetime
+        try:
+            model = self.cfg.get("ollama_model", "qwen3:14b")
+            for m in self.fetch(self.cfg.get("ollama_url", "http://localhost:11434") + "/api/ps").get("models", []):
+                if m.get("name") == model and m.get("expires_at"):
+                    ka = datetime.datetime.fromisoformat(m["expires_at"]).timestamp() - self.own_end
+                    if 0 < ka < 24 * 3600:
+                        self.keep_alive = ka
+        except (OSError, ValueError, KeyError):
+            pass
+
+
+def preflight(*, job: str, cfg: dict, env: dict, ledger: Ledger, orbit_path, registry_path,
+              fetch=_get_json) -> bool:
+    """Ollama answers, the model is present, and the live orbit.html passes the safety check
+    in a browser launched inside the sandbox env, which also proves the browser launches
+    there. A failure logs cant_run and `blocked`; Franky installs nothing and asks for no
+    permission."""
+    def log(kind, **x):
+        return ledger.write(kind, job=job, **x)
+
+    def fail(reason, fix):
+        log("proc_end", proc="preflight", ok=False, detail=reason)
+        log("cant_run", proc="preflight", reason=reason, fix=fix)
+        log("state", to="blocked")
+        return False
+
+    log("proc_start", proc="preflight", pid=None)
+    model = cfg.get("ollama_model", "qwen3:14b")
+    try:
+        names = [m["name"] for m in fetch(cfg.get("ollama_url", "http://localhost:11434") + "/api/tags").get("models", [])]
+    except (OSError, ValueError, KeyError) as exc:
+        return fail(f"Ollama did not answer: {exc}", "start Ollama")
+    if model not in names and f"{model}:latest" not in names:
+        return fail(f"model {model} is not installed", f"ollama pull {model}")
+    s = _in_child({"mode": "safety", "path": str(orbit_path), "registry": str(registry_path), "env": env},
+                  SAFETY_HARD_S)
+    verdict, why, _notes = safety_verdict(s)
+    if verdict == "cant_run":
+        return fail(why, "run `uv run playwright install chromium`")
+    if verdict != "pass":
+        return fail(f"the live orbit.html fails the safety check: {why}", "fix orbit.html before building on it")
+    log("proc_end", proc="preflight", ok=True, detail="")
+    return True
+
+
+def replay(ledger: Ledger) -> dict:
+    """Every job rebuilt from the ledger: its state and round, and every try that started
+    but never ended (a crash or a reboot mid-try)."""
+    jobs: dict = {}
+    ended = set()
+    started: dict = {}
+    for r in ledger.read():
+        j = jobs.setdefault(r["job"], {"state": None, "round": None, "interrupted": []})
+        if r["kind"] == "job_created" and j["state"] is None:
+            j["state"] = "not started"
+        if r["kind"] == "state":
+            j["state"], j["round"] = r["to"], r["round"] if r["round"] is not None else j["round"]
+        if r.get("try") is not None:
+            key = (r["job"], r["round"], r["variant"], r["try"])
+            started.setdefault(key, None)
+            if r["kind"] == "try_end":
+                ended.add(key)
+    for key in started:
+        if key not in ended:
+            jobs[key[0]]["interrupted"].append(key[1:])
+    return jobs
+
+
+def recover(ledger: Ledger) -> dict:
+    """After a restart: each interrupted try ends as an error that spends nothing, and its
+    job goes back to `next up`. A job caught in checking, sealing or the gallery is listed
+    to re-run that step. Running it twice changes nothing more."""
+    jobs = replay(ledger)
+    rerun = []
+    for job, j in jobs.items():
+        for rnd, variant, attempt in j["interrupted"]:
+            ledger.write("try_end", job=job, rnd=rnd, variant=variant, attempt=attempt, outcome="error",
+                         defect="interrupted by a restart", counts_try=False)
+        if j["interrupted"] or j["state"] == "writing":
+            ledger.write("state", job=job, rnd=j["round"], to="next up")
+        elif j["state"] in RERUN:
+            rerun.append(job)
+    return {"jobs": replay(ledger), "rerun": rerun}

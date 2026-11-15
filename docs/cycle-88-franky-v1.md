@@ -1,6 +1,15 @@
 # Cycle 88 — Franky v1, the widget-building agent
 
-*Status: PITCH, draft 10 (2026-11-09). Seven cold reviews (fresh-context subagents):
+*Status: PARTIAL — S0–S8b SHIPPED 2026-11-15 in v0.75.0, a partial-status release. **S9 has
+not run**: no end-to-end ladder, none of the nine forced failures, and no fresh-context review
+of Franky's code (the agent-code exception's required independent check). 3 of 40
+Definition-of-done boxes are ticked; the other 37 are left unticked on purpose, because the
+walk through them is S9's job, not this release's. Full suite at release: 2083 passed, 5
+xfailed, with the 3 doc-count failures closed by this release; `ruff check src/kage` clean;
+1948 tests by AST across 59 files. The first U6 spec job gave up 0/2 for a cloud design defect
+recorded under S8b. The pitch history follows.*
+
+*Pitch: draft 10 (2026-11-09). Seven cold reviews (fresh-context subagents):
 - **Review 1, on draft 2:** 3 BLOCKER · 4 HIGH · 8 MEDIUM · 7 LOW. Addressed in §2.2.
 - **Review 2, on draft 4:** 1 BLOCKER · 2 HIGH · 5 MEDIUM · 9 LOW. Addressed in §2.3. Re-run
   by execution before being accepted.
@@ -1046,6 +1055,26 @@ the axis "how the two windows are drawn". **Chirag picked U6 · countdown first*
 PM" under it, then SESSION and WEEKLY as thin continuous bars with percents. The
 recommendation was U2 (bars with a time tick); not taken. Job 1 is parked unrefined; it is
 re-run against the U6 spec once S8b lands. The PRO widget reuses the same spec.
+
+*Progress (2026-11-15): items 1–4 **landed** (cloud-authored, one `/gate-unlock` per edit,
+logged); item 5 dropped `reason` from the uni contract, and the sealed-test exemption question
+is still open. `tests/test_franky_spec.py`, 8 tests; mutations of the spec, cap and repeat
+logic, 8 of 8 killed. **The early stop worked live:** two tries per variant, not five.*
+
+*Live run on the U6 spec (`quotauni-20261114-162647`, 2026-11-14): **gave up, 0 of 2.** It
+failed because of two cloud design defects, not because of local's wiring.*
+*1. Local's page set every hook as asked (`setAttribute('data-value', String(raw))`). It
+called `kLeft`, `kPct`, `kClock` and `kDay` without defining them, because
+`franky_theme.md` says "copy the ones you use". `kLeft` threw a `ReferenceError` on the
+first field, so every hook after `active` stayed empty.*
+*2. The sealed test's defect text named the empty hooks ("fixture value(s) not in any
+data-value") but not the uncaught page error. The retry had nothing to act on and repeated
+the defect, and the early stop ended it.*
+***Not fixed in v0.75.0.** The likely fixes: the child runtime defines the theme helpers,
+so pages call them instead of copying them, and a page's uncaught errors lead the defect
+text. Both are Franky code, so each needs `/gate-unlock`s. Two earlier jobs were rejected:
+`quotauni-20261114-041930`, whose first spec had no hooks, and `-144347`, blocked when an
+account switch left neither seat active.*
 
 ### S9 — the end-to-end run
 

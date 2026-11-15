@@ -26,6 +26,63 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.75.0] — 2026-11-15
+
+**Cycle 88, S0–S8b — Franky, kage's first agent that makes things. A partial-status
+release**, like `0.72.0`: S9 has not run. That is the end-to-end ladder, the nine forced
+failures, the one fresh-context review of Franky's code and the walk through the
+definition of done. Most of that list's boxes are still unticked on purpose. Nothing here
+claims Franky is finished.
+
+**What it does.** You give it a contract: a title, an endpoint from a fixed allowlist, and
+the fields the widget must show. `kage franky new` runs a feasibility check against the live
+system and returns POSSIBLE or NOT POSSIBLE, with reasons and a time estimate. On your `go`
+it seals a test: the test must pass known-good widgets and fail every mutant. Local Qwen3
+then writes a batch of variants. Each one is a self-contained page that runs in an
+`<iframe sandbox="allow-scripts">` with a null origin. The harness, not the page, owns the
+fetch and the token. Each variant goes through the safety check and the sealed test, with up
+to five tries, each retry naming the defect. Passing variants land in a labelled gallery,
+and the job waits for your shortlist, refine or pick. `pick` re-verifies the exact bytes and
+writes a diff, a registry row and a test brief. **It never edits the live `orbit.html` and
+never commits.** Franky's own code is cloud-authored under the agent-code exception, one
+`/gate-unlock` per edit, each logged. Everything around it went through the 7-step gate:
+`/kage/franky`, the w5 status widget, the CLI and the per-seat quota endpoints.
+
+**The pitch took ten drafts and seven cold reviews.** Each review was measured in Chromium
+against the real `serve._Handler`. Three reviews in a row got around a token allowlist, so
+isolation became the sandboxed iframe (§9c). The server side landed separately. The index is
+now served only as a document or frame navigation, and every other route refuses a foreign
+`Origin` or a cross-site `Sec-Fetch-Site`. The CSP gains `frame-ancestors` for the editor's
+webview, so the cockpit still opens in the Simple Browser panel. `widget_gate.py` gains six
+reach rows, and its render pass refuses every request a widget didn't declare. **No machine
+judges how a widget looks.** The checks answer only "can the backend give this?" and "is it
+sealed, and does it show the data?".
+
+**What the live runs found.** *Run 1* could not seal on the real `/kage/limits` fixture
+(8 providers). The sealed test's click sweep reached only the first 20 elements, and the
+first hidden total sat around element 61. Every earlier fixture had 1–2 providers, so
+fixture size was an untested axis. `_reveal` now clicks a field's nearest ancestors first.
+*The first quota job* kept 6 of 10 variants, and all six were poor: raw ISO timestamps, a
+literal `true`, no bars. About 15 of its 31 tries repeated a defect already reported. That
+produced **S8b**:
+- a theme kit (`franky_theme.md`) in every prompt;
+- design-first jobs, where Chirag picks a mockup before generation and the contract carries
+  it as `spec`;
+- a cap of two refine rounds on a spec job;
+- an early stop when the same defect repeats.
+
+The early stop worked live: two tries per variant instead of five. **The first U6 spec job
+still gave up, 0 of 2, and the cause is the theme kit's design.** The kit tells the model to
+*copy* `kLeft`, `kPct`, `kClock` and `kDay`. The model called them without copying them, so
+the first field threw a `ReferenceError` and every later hook stayed empty. The sealed
+test's defect text named the empty hooks but not the thrown error, so the retry had nothing
+to act on. Both defects are recorded in the cycle doc and not fixed here.
+
+**The per-seat Claude quota endpoints are new**: `/kage/claude-quota/uni` and `/pro`. The
+seat is detected from the response itself. **Known gap:** each seat reads a fixed keychain
+slot, so after an account switch both seats read "not active". The next fix is to pick the
+slot by the seat that answers.
+
 ## [0.74.0] — 2026-11-05
 
 **Cycle 87 — w4v1, the provider quota widget, and the seam that made a second widget

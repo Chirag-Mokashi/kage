@@ -1,0 +1,101 @@
+"""S8b: a job built to an approved design (spec), the refine cap, and the early stop on a
+repeated defect. No model and no browser: the pieces are driven directly."""
+import json
+
+import pytest
+
+from kage import franky as F
+
+
+def _job(tmp_path, contract, rnd, state="your pick"):
+    led = F.Ledger(tmp_path / "ledger.jsonl")
+    d = F.job_dir("j", tmp_path)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "contract.json").write_text(json.dumps(contract))
+    led.write("job_created", job="j")
+    led.write("state", job="j", rnd=rnd, to=state)
+    return led, d
+
+
+def _kept_and_shortlisted(led, d, rnd):
+    wc = d / f"r{rnd}" / "v1"
+    wc.mkdir(parents=True)
+    (wc / "page.html").write_text("<div>kept</div>")
+    led.write("variant_kept", job="j", rnd=rnd, variant=1, brief="b", path=str(wc / "w.html"),
+              sha256="s", width=100, notes=[])
+    led.write("shortlisted", job="j", rnd=rnd, variants=[1])
+
+
+def test_a_spec_builds_that_design():
+    """Every round-1 brief starts from the spec page; spec_variants sets how many, bad values give 2."""
+    b = F.round1_briefs({"spec": "<div>SPEC</div>"})
+    assert len(b) == 2 and all(x["page"] == "<div>SPEC</div>" and x["base"] == "spec" for x in b)
+    assert b[0]["brief"] == F.SPEC_BRIEF
+    assert len(F.round1_briefs({"spec": "s", "spec_variants": 4})) == 4
+    for bad in (True, 0, 13, "3", None):
+        assert len(F.round1_briefs({"spec": "s", "spec_variants": bad})) == 2
+
+
+def test_a_blank_spec_is_no_spec():
+    """A blank or non-string spec falls back to the contract's briefs, with no base page."""
+    for spec in ("  ", 7, None):
+        b = F.round1_briefs({"spec": spec, "variant_briefs": ["one", "two", "three"]})
+        assert [x["brief"] for x in b] == ["one", "two", "three"] and all("page" not in x for x in b)
+
+
+def test_a_spec_job_stops_refining_after_two_rounds(tmp_path):
+    """Round 3 of a spec job can't be refined; round 3 of an ordinary job can."""
+    led, d = _job(tmp_path, {"spec": "<div>S</div>"}, rnd=3)
+    _kept_and_shortlisted(led, d, 3)
+    with pytest.raises(ValueError, match="at most 2 refine rounds"):
+        F.refine_job("j", ledger=led, home=tmp_path)
+
+    plain = tmp_path / "plain"
+    led2, d2 = _job(plain, {}, rnd=3)
+    _kept_and_shortlisted(led2, d2, 3)
+    assert F.refine_job("j", ledger=led2, home=plain) == 4
+
+
+def test_a_spec_job_refines_within_the_cap(tmp_path):
+    """Round 2 of a spec job still refines, into round 3."""
+    led, d = _job(tmp_path, {"spec": "<div>S</div>"}, rnd=2)
+    _kept_and_shortlisted(led, d, 2)
+    assert F.refine_job("j", ledger=led, home=tmp_path) == 3
+
+
+def test_an_added_brief_in_a_spec_job_starts_from_the_spec(tmp_path):
+    """A brief Chirag adds carries the spec page; in an ordinary job it carries none."""
+    led, _ = _job(tmp_path, {"spec": "<div>S</div>"}, rnd=1, state="queued")
+    led.write("brief_added", job="j", for_round=1, text="ADDED")
+    added = [b for b in F.round_briefs("j", 1, ledger=led, home=tmp_path) if b["brief"] == "ADDED"]
+    assert added == [{"brief": "ADDED", "base": "spec", "page": "<div>S</div>"}]
+
+    plain = tmp_path / "plain"
+    led2, _ = _job(plain, {"variant_briefs": ["one"]}, rnd=1, state="queued")
+    led2.write("brief_added", job="j", for_round=1, text="ADDED")
+    assert F.round_briefs("j", 1, ledger=led2, home=plain)[-1] == {"brief": "ADDED"}
+
+
+def _scripted(defects):
+    calls = []
+
+    def fake(**kw):
+        calls.append(kw)
+        return {"outcome": "sealed_fail", "counts_try": True, "defect": defects[len(calls) - 1],
+                "page": "p", "path": "x", "sha256": "s", "width": 1, "notes": []}
+    return fake, calls
+
+
+@pytest.mark.parametrize("defects,tries,repeated", [
+    (["same"] * 5, 2, True),
+    (["a", "b", "b", "c", "d"], 3, True),
+    (["a", "b", "c", "d", "e"], 5, False),
+])
+def test_a_repeated_defect_stops_the_variant(tmp_path, monkeypatch, defects, tries, repeated):
+    """The same defect twice in a row ends the variant and says so; distinct defects spend every try."""
+    fake, calls = _scripted(defects)
+    monkeypatch.setattr(F, "try_variant", fake)
+    led = F.Ledger(tmp_path / "l.jsonl")
+    r = F.run_variant(job="j", rnd=1, k=1, brief="b", ledger=led)
+    assert r["outcome"] == "failed" and len(calls) == tries
+    assert [x["repeated"] for x in led.read() if x["kind"] == "variant_failed"] == [repeated]

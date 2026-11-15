@@ -1383,3 +1383,52 @@ def test_serve_franky_requires_auth(live_server):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(f"{base_url}/kage/franky", timeout=5)
     assert exc_info.value.code == 401
+
+
+def test_claude_seat_route_passes_the_seat(live_server, monkeypatch):
+    """Proves that the route correctly passes the seat parameter to the webapi function."""
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_claude_seat_quota", lambda seat: {"seat": seat, "active": True, "error": None})
+    url_uni = f"{base_url}/kage/claude-quota/uni"
+    req_uni = urllib.request.Request(url_uni, headers={"Authorization": "Bearer testtoken123"})
+    resp_uni = urllib.request.urlopen(req_uni, timeout=5)
+    assert resp_uni.getcode() == 200
+    assert json.load(resp_uni)["seat"] == "uni"
+    url_pro = f"{base_url}/kage/claude-quota/pro"
+    req_pro = urllib.request.Request(url_pro, headers={"Authorization": "Bearer testtoken123"})
+    resp_pro = urllib.request.urlopen(req_pro, timeout=5)
+    assert resp_pro.getcode() == 200
+    assert json.load(resp_pro)["seat"] == "pro"
+
+def test_claude_seat_route_inactive_is_200_error_is_502(live_server, monkeypatch):
+    """Proves that inactive seat returns 200, and error returns 502."""
+    base_url, _ = live_server
+    monkeypatch.setattr(webapi, "get_claude_seat_quota", lambda seat: {"seat": seat, "active": False, "reason": "signed out", "error": None})
+    url_pro = f"{base_url}/kage/claude-quota/pro"
+    req_pro = urllib.request.Request(url_pro, headers={"Authorization": "Bearer testtoken123"})
+    resp_pro = urllib.request.urlopen(req_pro, timeout=5)
+    assert resp_pro.getcode() == 200
+    monkeypatch.setattr(webapi, "get_claude_seat_quota", lambda seat: {"seat": seat, "active": False, "error": "HTTP 500"})
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req_pro, timeout=5)
+    assert exc_info.value.code == 502
+
+def test_claude_seat_route_refuses_other_seats_and_needs_auth(live_server, monkeypatch):
+    """Proves that the route refuses other seats and requires authentication."""
+    base_url, _ = live_server
+    calls = []
+    def mock_get_claude_seat_quota(seat):
+        calls.append(seat)
+        return {"seat": seat, "error": None}
+    monkeypatch.setattr(webapi, "get_claude_seat_quota", mock_get_claude_seat_quota)
+    url_team = f"{base_url}/kage/claude-quota/team"
+    req_team = urllib.request.Request(url_team, headers={"Authorization": "Bearer testtoken123"})
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req_team, timeout=5)
+    assert exc_info.value.code == 404
+    url_uni = f"{base_url}/kage/claude-quota/uni"
+    req_uni = urllib.request.Request(url_uni)
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req_uni, timeout=5)
+    assert exc_info.value.code == 401
+    assert calls == []

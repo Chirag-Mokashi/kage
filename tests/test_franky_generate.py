@@ -34,7 +34,7 @@ def test_prompt_order_and_no_endpoint():
     c = {"title": "T", "kind": "t", "endpoint": "/kage/limits", "fields": [{"path": "a", "type": "string"}]}
     p = F.build_prompt(c, "BRIEF-X", rulebook="RULE-X", precedents=["PREC-X"], previous="PREV-X", defect="DEF-X")
     assert "/kage/limits" not in p
-    order = [p.index(s) for s in ("You write one small widget", "RULE-X", "PREC-X", '"title"', "BRIEF-X", "PREV-X", "DEF-X")]
+    order = [p.index(s) for s in ("You write one small widget", "Theme kit.", "RULE-X", "PREC-X", '"title"', "BRIEF-X", "PREV-X", "DEF-X")]
     assert order == sorted(order)
 
 

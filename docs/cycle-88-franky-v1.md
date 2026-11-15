@@ -456,6 +456,12 @@ templates. The server guards are built: 11 mutants, all killed. **S1a done 2026-
   (keychain + network), `/kage/today` (calendar arm), `/kage/doctor` (runs checks), and
   anything under `/kage/monitor` or `/kage/audit`. Widening the list is an autonomy rung.
   Starting with only the three S9 endpoints is open (§10).
+  **Rung taken 2026-11-13, Chirag's call:** `/kage/claude-quota/uni` and `/kage/claude-quota/pro`
+  join the list for two per-seat quota widgets. They do reach the keychain and Anthropic, but
+  each returns only percents, reset times and a reason (never the token), caches 180s (30s when
+  inactive), and Franky reads them only at feasibility, fixture and seal, never during a try.
+  A fresh-context security review of `get_claude_seat_quota` found no token path, no cache
+  crossover and no new route exposure. `/kage/claude-quota` and `/kage/gemini-quota` stay out.
 - **The feasibility check** (`franky.feasible(job)`, state `checking`):
 
   | Claim | Check | NOT POSSIBLE when |
@@ -998,6 +1004,48 @@ The finalized v1 form (§13g; mockups `franky-status-r0v2.html`, `-info.html`, `
    bytes**;
 4. writes three artifacts: the diff to `orbit.html`, the registry row, and a **test brief**
    for `tests/test_cockpit_orbit_browser.py:46-47`, which goes through the 7-step gate.
+
+### S8b — theme kit and design-first jobs (added 2026-11-14, Chirag's call)
+
+**Why, measured on the first live job (`quotauni-20261113-200757`):** round 1 kept 6 of 10,
+and the kept ones were poor: raw ISO timestamps and a literal `true` on screen, plain text
+tables, no bars. Franky's rulebook was empty, its only style input was two precedents (w1,
+w4), and refine rounds have **no cap**: a job ends only on a pick or a give-up, so
+screenshot-and-retry has no end. Of 31 tries, about 15 repeated a defect already reported.
+Chirag: *"setup a theme so even local does valuable first version"* and *"figma or some other
+such view will confirm how the widget is supposed to look — this makes HITL but pre planned."*
+
+**What changes:**
+1. **Design first (HITL moved up front, not removed).** Before `kage franky new`, the widget
+   gets a design page under `docs/mockups/`: labelled alternates on one axis, each in all
+   three states (data, empty, failed), drawn from the job's own fixture and built only from
+   the theme kit, under Orbit's CSP. Chirag picks one; that page is the job's **spec**.
+   The visual judgment stays his (memory `feedback_visual_is_human_gate_is_feasibility`);
+   it happens before generation instead of after.
+2. **Theme kit.** One file Franky puts in every prompt: Orbit's tokens, widget material, and
+   ready pieces a 14B model composes rather than invents (shared-scale bar, segmented lane,
+   big number, active mark, reset countdown, empty and error lines), plus rules: never print
+   raw booleans or ISO timestamps; always format percents and times. Derived from the
+   picked spec, not designed in the abstract.
+3. **Build to the spec, with an end.** The contract carries the spec page as round 1's base
+   page; the job is "wire this design to the endpoint". Done = sealed test passes **and**
+   Chirag confirms one screenshot matches the spec. **At most 2 refine rounds**, then the
+   job stops as `gave up` with what still fails.
+4. **Stop a variant early on a repeated defect:** a try that fails with the same defect as
+   the try before it ends the variant instead of spending all 5.
+5. **Contract fix:** a nullable field that is null in the data state (`reason` on an active
+   seat) must not force the widget to show `"null"`. Dropped from the uni contract; whether
+   the sealed test should exempt null data-state values is decided in this slice.
+
+**Authorship:** items 2–4 are Franky's own code (AGENT-CODE EXCEPTION): cloud-authored, one
+`/gate-unlock` per edit, tests, one fresh-context review. The design page is a mockup.
+
+**First worked example:** `docs/mockups/claude-uni-widget-forms.html`, six forms U1–U6 on
+the axis "how the two windows are drawn". **Chirag picked U6 · countdown first**
+(2026-11-14): time until the session resets as the headline, "until session resets · 9:40
+PM" under it, then SESSION and WEEKLY as thin continuous bars with percents. The
+recommendation was U2 (bars with a time tick); not taken. Job 1 is parked unrefined; it is
+re-run against the U6 spec once S8b lands. The PRO widget reuses the same spec.
 
 ### S9 — the end-to-end run
 

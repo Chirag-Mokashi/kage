@@ -206,6 +206,14 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/kage/claude-quota":
             self._send_json(200, webapi.get_claude_quota())
             return
+        elif path == "/kage/claude-quota/uni" or path == "/kage/claude-quota/pro":
+            seat = path.rsplit("/", 1)[-1]
+            result = webapi.get_claude_seat_quota(seat)
+            if result.get("error"):
+                self._send_json(502, result)
+            else:
+                self._send_json(200, result)
+            return
         elif path == "/kage/gemini-quota":
             self._send_json(200, webapi.get_gemini_quota())
             return

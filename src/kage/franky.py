@@ -27,6 +27,8 @@ FRANKY_ENDPOINTS = (
     "/kage/warm",
     "/kage/moving-line",
     "/kage/cloud-sparkline",
+    "/kage/claude-quota/uni",
+    "/kage/claude-quota/pro",
 )
 
 FIELD_TYPES = ("string", "number", "bool", "null", "list", "dict")
@@ -530,7 +532,8 @@ def build_prompt(contract: dict, brief: str, *, rulebook: str = "", precedents=(
     """The whole prompt, in the pitch's order. The endpoint is left out on purpose: the
     model needs the data's shape, not where it lives."""
     public = {k: contract[k] for k in ("title", "kind", "fields", "states") if k in contract}
-    parts = [ROLE_CARD]
+    import pathlib
+    parts = [ROLE_CARD, pathlib.Path(__file__).with_name("franky_theme.md").read_text()]
     if rulebook.strip():
         parts.append("Rules learned from earlier widgets:\n" + rulebook.strip())
     for i, page in enumerate(precedents, 1):
@@ -1602,10 +1605,15 @@ def run_variant(*, job: str, rnd: int, k: int, brief: str, ledger: Ledger, max_t
         if last["outcome"] in ("cant_run", "stuck"):
             return last
         counted += bool(last["counts_try"])
+        # ponytail: a repeat is an exact text match on the defect. Ceiling: a defect whose text
+        # varies (a JS error with a moving line number) never counts as repeated, so it still
+        # spends every try. Upgrade path: compare the defect with digits stripped.
+        repeated = bool(last["counts_try"]) and defect is not None and last["defect"] == defect
         previous, defect = last["page"] or previous, last["defect"]
-        if counted >= max_tries:
+        if counted >= max_tries or repeated:
             break
-    ledger.write("variant_failed", job=job, rnd=rnd, variant=k, brief=brief, last_defect=last.get("defect"))
+    ledger.write("variant_failed", job=job, rnd=rnd, variant=k, brief=brief, last_defect=last.get("defect"),
+                 repeated=repeated)
     return {**last, "outcome": "failed"}
 
 
@@ -1628,8 +1636,22 @@ def label(rnd: int, k: int) -> str:
     return f"r{rnd}·v{k}"
 
 
+SPEC_BRIEF = ("The page below is the approved design: Chirag chose it before any code was written. "
+              "Build it exactly, with the same layout, pieces, classes and words. Your only job is to wire it "
+              "to kage.onData, show exactly one of its states at a time, and fill it from the data with the "
+              "theme kit's helpers. Do not redesign it.")
+
+
 def round1_briefs(contract: dict, extra=()) -> list:
-    """The contract's own briefs, else the whole menu, plus any Chirag added. Never pruned."""
+    """The contract's own briefs, else the whole menu, plus any Chirag added. Never pruned.
+    A contract with a `spec` (the design Chirag approved) builds that design instead: every
+    round-1 brief starts from the spec page, `spec_variants` copies of it (default 2)."""
+    spec = contract.get("spec")
+    if isinstance(spec, str) and spec.strip():
+        n = contract.get("spec_variants")
+        n = n if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 12 else 2
+        return ([{"brief": SPEC_BRIEF, "base": "spec", "page": spec} for _ in range(n)]
+                + [{"brief": b, "base": "spec", "page": spec} for b in extra])
     briefs = list(contract.get("variant_briefs") or [b for tier in MENU.values() for b in tier])
     return [{"brief": b} for b in briefs + list(extra)]
 
@@ -2245,23 +2267,39 @@ def refine_job(job: str, *, ledger: Ledger, axis=None, n_per_base: int = 3, home
     if not isinstance(n_per_base, int) or not 1 <= n_per_base <= 12:
         raise ValueError("n: 1-12 edits per base")
     rnd = st["round"]
-    briefs = refine(ledger, job, rnd, _read(d / "contract.json"), axis=axis, n_per_base=n_per_base)
+    contract = _read(d / "contract.json")
+    if _spec(contract) is not None and rnd >= 1 + SPEC_MAX_REFINES:
+        raise ValueError(f"spec job: at most {SPEC_MAX_REFINES} refine rounds; pick or reject")
+    briefs = refine(ledger, job, rnd, contract, axis=axis, n_per_base=n_per_base)
     (d / f"r{rnd + 1}").mkdir(parents=True, exist_ok=True)
     (d / f"r{rnd + 1}" / "briefs.json").write_text(json.dumps(briefs, ensure_ascii=False))
     return rnd + 1
 
 
+SPEC_MAX_REFINES = 2
+
+
+def _spec(contract: dict):
+    """The approved design page, or None when the job has none."""
+    s = contract.get("spec")
+    return s if isinstance(s, str) and s.strip() else None
+
+
 def round_briefs(job: str, rnd: int, *, ledger: Ledger, home=None) -> list:
     """Round 1: the contract's briefs (or the menu) cut to the go's batch, then every brief
-    Chirag added, which the batch never cuts. Later rounds: the refined briefs, plus additions."""
+    Chirag added, which the batch never cuts. Later rounds: the refined briefs, plus additions.
+    In a spec job every added brief also starts from the spec page."""
     d = job_dir(job, home)
     recs = [r for r in ledger.read() if r["job"] == job]
     extra = [r["text"] for r in recs if r["kind"] == "brief_added" and r.get("for_round") == rnd]
+    contract = _read(d / "contract.json", {})
+    spec = _spec(contract)
+    added = [{"brief": t, "base": "spec", "page": spec} if spec else {"brief": t} for t in extra]
     if rnd == 1:
         batch = next((r.get("batch_size") for r in reversed(recs) if r["kind"] == "go"), None)
-        briefs = round1_briefs(_read(d / "contract.json"))
-        return (briefs[:batch] if batch else briefs) + [{"brief": t} for t in extra]
-    return (_read(d / f"r{rnd}" / "briefs.json", []) or []) + [{"brief": t} for t in extra]
+        briefs = round1_briefs(contract)
+        return (briefs[:batch] if batch else briefs) + added
+    return (_read(d / f"r{rnd}" / "briefs.json", []) or []) + added
 
 
 def owner(action: str, *, home=None) -> None:

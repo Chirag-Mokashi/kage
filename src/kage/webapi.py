@@ -299,6 +299,59 @@ def get_claude_quota() -> dict:
     return _cached("claude", _fetch)
 
 
+_CLAUDE_SEAT_DIRS = {"uni": None, "pro": str(Path.home() / ".claude-pro")}
+
+
+def get_claude_seat_quota(seat: str) -> dict:
+    """One Claude seat's session and weekly usage, or why it is not active. Never raises except on an unknown seat."""
+    if seat not in _CLAUDE_SEAT_DIRS:
+        raise ValueError(f"unknown seat: {seat!r}")
+    def _fetch():
+        result = {"seat": seat, "available": False, "active": False, "session": None, "weekly": None, "reason": None, "error": None}
+        token = _claude_oauth_token_for(_CLAUDE_SEAT_DIRS[seat])
+        if token is None:
+            result["reason"] = "no token for this seat on this Mac"
+            return result
+        try:
+            response = _http._get("https://api.anthropic.com/api/oauth/usage", headers={"Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20", "User-Agent": _CLAUDE_UA}, timeout=10)
+            data = json.loads(response)
+        except HTTPError as exc:
+            if exc.code == 401:
+                result["reason"] = "signed out here: active when this account is in use"
+                _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "inactive", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+                return result
+            else:
+                result["error"] = f"HTTP {exc.code}"
+                _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "error", "reason": f"HTTP {exc.code}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+                return result
+        except URLError as exc:
+            result["error"] = f"network: {exc.reason!s}"
+            _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "error", "reason": f"network: {exc.reason!s}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return result
+        except Exception as exc:
+            result["error"] = _redact(str(exc), token)
+            _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "error", "reason": _redact(str(exc), token), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return result
+        q = _normalize_quota(data)
+        if q["seat"] != seat:
+            result["reason"] = f"this slot answered as the {q['seat']} seat"
+            _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "seat_mismatch", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return result
+        if q["session"] is None and q["weekly"] is None:
+            result["error"] = "no usage windows in the response"
+            _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "error", "reason": "no usage windows in the response", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            return result
+        result["available"] = True
+        result["active"] = True
+        result["session"] = q["session"]
+        result["weekly"] = q["weekly"]
+        result["reason"] = None
+        result["error"] = None
+        _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "ok", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        return result
+    return _cached(f"claude-seat-{seat}", _fetch)
+
+
 def _gemini_oauth_token() -> tuple[str | None, str | None]:
     """Return (token, reason). Exactly one is non-None. Never raises.
 

@@ -1,0 +1,61 @@
+<style>
+.k-big{font-family:var(--sans);font-weight:200;font-size:34px;letter-spacing:-1.5px;line-height:.9;color:rgba(246,248,252,.94);font-variant-numeric:tabular-nums}
+.k-t{font-family:var(--mono);font-size:9px;letter-spacing:.3px;color:rgba(228,234,245,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-val{font-family:var(--mono);font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.k-note{font-family:var(--mono);font-size:8px;letter-spacing:.4px;color:var(--faint);white-space:nowrap}
+.k-msg{font-family:var(--mono);font-size:9.5px;line-height:1.6;color:var(--ink-2)}
+.k-msg.err{color:var(--no)}
+.k-bar{position:relative;height:6px;border-radius:3px;background:rgba(220,228,240,.07)}
+.k-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent);opacity:.85}
+.k-rows{display:grid;grid-template-columns:1fr 54px 30px;column-gap:7px;row-gap:5px;align-items:center}
+.warning .k-bar>i,.critical .k-bar>i{opacity:1}
+.k-bar.warning>i{background:var(--warn)} .k-val.warning{color:var(--warn)}
+.k-bar.critical>i{background:var(--no)} .k-val.critical{color:var(--no)}
+#ql2{width:204px}
+#ql2 > .s{display:none}
+#ql2[data-state="data"] > .s-data,
+#ql2[data-state="empty"] > .s-empty,
+#ql2[data-state="failed"] > .s-failed,
+#ql2[data-state="loading"] > .s-loading{display:block}
+</style>
+<!-- L2 · countdown first, Claude's labels. Picked by Chirag 2026-11-16. Markup, classes and words are the spec.
+     ONE root (#ql2). Set its data-state on every kage.onData call; the CSS above shows exactly one block.
+     Every element with data-field holds the formatted text, and its data-value attribute (setAttribute) holds the RAW value as String(raw).
+     Header light: kage.status(data.active ? "on" : "off") in "data", kage.status("off") in "empty", kage.status("err") in "failed",
+     nothing in "loading". Do not call kage.count.
+
+     Fixed parts:
+       session.resets_at -> the .k-big countdown: text kLeft(data.session.resets_at)
+       the .clock after "until session resets ·" -> kClock(data.session.resets_at), plain text, no hook
+       weekly.resets_at  -> the last .k-note: text "weekly limits reset " + kDay(data.weekly.resets_at)
+
+     Rows: .k-rows holds THREE cells per entry of data.limits, in order, and nothing else. Clear it and rebuild it on every call.
+       cell 1  <span class="k-t" data-field="limits.[].label" data-value=String(item.label)>
+                 text: "Current session" when item.group === "session", otherwise "Week · " + item.label
+       cell 2  <div class="k-bar SEV"><i style="width:P%"></i></div>     P = item.percent clamped to 0..100
+       cell 3  <span class="k-val SEV" data-field="limits.[].percent" data-value=String(item.percent)> text: kPct(item.percent)
+       SEV is "warning" or "critical" when item.severity is one of those, otherwise nothing.
+     Build every cell with document.createElement and textContent. The three rows below are an example of the result. -->
+<div id="ql2" data-state="loading">
+  <div class="s s-data">
+    <div class="k-big" data-field="session.resets_at" data-value="">1h 8m</div>
+    <div class="k-note" style="margin:5px 0 10px">until session resets · <span class="clock">4:00 AM</span></div>
+    <div class="k-rows">
+      <span class="k-t" data-field="limits.[].label" data-value="null">Current session</span><div class="k-bar warning"><i style="width:88%"></i></div><span class="k-val warning" data-field="limits.[].percent" data-value="88">88%</span>
+      <span class="k-t" data-field="limits.[].label" data-value="all models">Week · all models</span><div class="k-bar"><i style="width:45%"></i></div><span class="k-val" data-field="limits.[].percent" data-value="45">45%</span>
+      <span class="k-t" data-field="limits.[].label" data-value="Fable">Week · Fable</span><div class="k-bar"><i style="width:0%"></i></div><span class="k-val" data-field="limits.[].percent" data-value="0">0%</span>
+    </div>
+    <div class="k-note" style="margin-top:7px" data-field="weekly.resets_at" data-value="">weekly limits reset Fri 3 AM</div>
+  </div>
+  <div class="s s-empty">
+    <div class="k-msg">Not active on this Mac.</div>
+    <div class="k-note">shows usage when this account is in use</div>
+  </div>
+  <div class="s s-failed">
+    <div class="k-msg err">Can't read usage right now.</div>
+    <div class="k-note">retrying every 60s</div>
+  </div>
+  <div class="s s-loading">
+    <div class="k-msg">Reading usage…</div>
+  </div>
+</div>

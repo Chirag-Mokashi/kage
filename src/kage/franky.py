@@ -428,9 +428,23 @@ def tokens_css(orbit_src: str) -> str:
     return re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.DOTALL).strip()
 
 
+def _theme_helpers() -> str:
+    """The theme kit's JavaScript helpers, read from franky_theme.md so the file stays the
+    one copy. Every frame defines them: a page that calls kLeft without copying it would
+    otherwise throw, and every value after the throw stays empty (the U6 run, 2026-11-14)."""
+    import pathlib
+    text = pathlib.Path(__file__).with_name("franky_theme.md").read_text()
+    m = re.search(r"^Pieces \(JavaScript helpers[^\n]*\n(.*?)\n\n", text, re.DOTALL | re.MULTILINE)
+    if not m:
+        raise ValueError("franky_theme.md has no JavaScript helpers block")
+    return m.group(1)
+
+
 def child_page(model_page: str, tokens: str) -> str:
-    """The document the sandboxed frame loads: the child runtime, then the model's page."""
-    return _CHILD_HEAD.replace("@@TOKENS@@", tokens) + model_page + _CHILD_TAIL
+    """The document the sandboxed frame loads: the child runtime and the theme helpers, then
+    the model's page. A page that defines a helper itself overrides the runtime's copy."""
+    return (_CHILD_HEAD.replace("@@TOKENS@@", tokens) + "<script>\n" + _theme_helpers()
+            + "\n</script>\n" + model_page + _CHILD_TAIL)
 
 
 def encode_page(doc: str) -> str:

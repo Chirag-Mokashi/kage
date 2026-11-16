@@ -299,55 +299,80 @@ def get_claude_quota() -> dict:
     return _cached("claude", _fetch)
 
 
-_CLAUDE_SEAT_DIRS = {"uni": None, "pro": str(Path.home() / ".claude-pro")}
+# ponytail: two known slots, the default one and ~/.claude-pro; ceiling is a third config dir, which is never read; upgrade path is to list the keychain items named "Claude Code-credentials*"
+_CLAUDE_SLOT_DIRS = (None, str(Path.home() / ".claude-pro"))
 
 
-def get_claude_seat_quota(seat: str) -> dict:
-    """One Claude seat's session and weekly usage, or why it is not active. Never raises except on an unknown seat."""
-    if seat not in _CLAUDE_SEAT_DIRS:
-        raise ValueError(f"unknown seat: {seat!r}")
-    def _fetch():
-        result = {"seat": seat, "available": False, "active": False, "session": None, "weekly": None, "reason": None, "error": None}
-        token = _claude_oauth_token_for(_CLAUDE_SEAT_DIRS[seat])
+def _claude_slot_quota(config_dir: str | None) -> dict:
+    """What one keychain slot's login reports: which seat it is and its usage windows. Cached per slot, so both seats share one request. Never raises."""
+    def _fetch() -> dict:
+        out = {"available": False, "seat": None, "session": None, "weekly": None, "signed_out": False, "error": None}
+        token = _claude_oauth_token_for(config_dir)
         if token is None:
-            result["reason"] = "no token for this seat on this Mac"
-            return result
+            return out
         try:
             response = _http._get("https://api.anthropic.com/api/oauth/usage", headers={"Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20", "User-Agent": _CLAUDE_UA}, timeout=10)
             data = json.loads(response)
         except HTTPError as exc:
             if exc.code == 401:
-                result["reason"] = "signed out here: active when this account is in use"
-                _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "inactive", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
-                return result
+                out["signed_out"] = True
             else:
-                result["error"] = f"HTTP {exc.code}"
-                _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "error", "reason": f"HTTP {exc.code}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
-                return result
+                out["error"] = f"HTTP {exc.code}"
+            return out
         except URLError as exc:
-            result["error"] = f"network: {exc.reason!s}"
-            _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "error", "reason": f"network: {exc.reason!s}", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
-            return result
+            out["error"] = f"network: {exc.reason!s}"
+            return out
         except Exception as exc:
-            result["error"] = _redact(str(exc), token)
-            _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "error", "reason": _redact(str(exc), token), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
-            return result
+            out["error"] = _redact(str(exc), token)
+            return out
         q = _normalize_quota(data)
-        if q["seat"] != seat:
-            result["reason"] = f"this slot answered as the {q['seat']} seat"
-            _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "seat_mismatch", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        out["available"] = True
+        out["seat"] = q["seat"]
+        out["session"] = q["session"]
+        out["weekly"] = q["weekly"]
+        return out
+    return _cached(f"claude-slot-{_claude_slot(config_dir)}", _fetch)
+
+
+def get_claude_seat_quota(seat: str) -> dict:
+    """One Claude seat's session and weekly usage, or why it is not active. Never raises except on an unknown seat."""
+    if seat not in ("uni", "pro"):
+        raise ValueError(f"unknown seat: {seat!r}")
+    def _fetch() -> dict:
+        result = {"seat": seat, "available": False, "active": False, "session": None, "weekly": None, "reason": None, "error": None}
+        def audit(outcome, reason=None):
+            record = {"type": "quota_check", "provider": "claude", "seat": seat, "outcome": outcome, "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+            if reason is not None:
+                record["reason"] = reason
+            _write_audit(record)
+        slots = [_claude_slot_quota(d) for d in _CLAUDE_SLOT_DIRS]
+        for s in slots:
+            if s["available"] and s["seat"] == seat:
+                if s["session"] is None and s["weekly"] is None:
+                    result["error"] = "no usage windows in the response"
+                    audit("error", result["error"])
+                    return result
+                result["available"] = True
+                result["active"] = True
+                result["session"] = s["session"]
+                result["weekly"] = s["weekly"]
+                audit("ok")
+                return result
+        errors = [s["error"] for s in slots if s["error"]]
+        if errors:
+            result["error"] = errors[0]
+            audit("error", errors[0])
             return result
-        if q["session"] is None and q["weekly"] is None:
-            result["error"] = "no usage windows in the response"
-            _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "error", "reason": "no usage windows in the response", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        answered = sorted({s["seat"] for s in slots if s["available"]})
+        if answered:
+            result["reason"] = f"not in use here: this Mac is signed in as the {', '.join(answered)} seat"
+            audit("seat_mismatch")
             return result
-        result["available"] = True
-        result["active"] = True
-        result["session"] = q["session"]
-        result["weekly"] = q["weekly"]
-        result["reason"] = None
-        result["error"] = None
-        _write_audit({"type": "quota_check", "provider": "claude", "seat": seat, "outcome": "ok", "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        if any(s["signed_out"] for s in slots):
+            result["reason"] = "signed out here: active when this account is in use"
+            audit("inactive")
+            return result
+        result["reason"] = "no token for this seat on this Mac"
         return result
     return _cached(f"claude-seat-{seat}", _fetch)
 

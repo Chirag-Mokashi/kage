@@ -111,3 +111,68 @@ def test_a_response_that_names_no_seat_shows_nothing(monkeypatch):
         assert result["active"] is False
         assert result["session"] is None
         assert result["weekly"] is None
+
+
+def _two_slots(monkeypatch, default, second):
+    """Give each slot its own token and answer; returns (calls, audit_logs)."""
+    tokens = {webapi._CLAUDE_SLOT_DIRS[0]: "tok-default-0001", webapi._CLAUDE_SLOT_DIRS[1]: "tok-second-0002"}
+    answers = {"tok-default-0001": default, "tok-second-0002": second}
+    def _claude_oauth_token_for(config_dir):
+        token = tokens[config_dir]
+        return token if answers[token] is not None else None
+    monkeypatch.setattr(webapi, "_claude_oauth_token_for", _claude_oauth_token_for)
+    calls = []
+    def _get(url, headers=None, timeout=None):
+        token = headers["Authorization"][7:]
+        calls.append(token)
+        result = answers[token]
+        if isinstance(result, Exception):
+            raise result
+        return result
+    monkeypatch.setattr(webapi._http, "_get", _get)
+    audit_logs = []
+    def _write_audit(record):
+        audit_logs.append(record)
+    monkeypatch.setattr(webapi, "_write_audit", _write_audit)
+    return calls, audit_logs
+
+def test_pro_in_the_default_slot_is_found_and_uni_is_not_in_use(monkeypatch):
+    """pro is found in default slot, uni is not in use and mismatched."""
+    calls, audit_logs = _two_slots(monkeypatch, _body("weekly_all"), HTTPError("u", 401, "Unauthorized", http.client.HTTPMessage(), None))
+    pro = webapi.get_claude_seat_quota("pro")
+    assert pro["active"] is True
+    assert pro["session"]["percent"] == 29.0
+    assert pro["weekly"]["percent"] == 3.0
+    uni = webapi.get_claude_seat_quota("uni")
+    assert uni["active"] is False
+    assert uni["error"] is None
+    assert uni["session"] is None
+    assert "pro" in uni["reason"]
+    assert audit_logs[-1]["outcome"] == "seat_mismatch"
+
+def test_uni_in_the_second_slot_is_found(monkeypatch):
+    """uni is found in second slot, pro is found in default slot."""
+    calls, audit_logs = _two_slots(monkeypatch, _body("weekly_all"), _body("weekly_scoped"))
+    uni = webapi.get_claude_seat_quota("uni")
+    assert uni["active"] is True
+    pro = webapi.get_claude_seat_quota("pro")
+    assert pro["active"] is True
+
+def test_an_error_in_one_slot_beats_a_mismatch(monkeypatch):
+    """error in second slot beats a mismatch."""
+    calls, audit_logs = _two_slots(monkeypatch, _body("weekly_all"), HTTPError("u", 500, "Internal Server Error", http.client.HTTPMessage(), None))
+    uni = webapi.get_claude_seat_quota("uni")
+    assert uni["active"] is False
+    assert uni["error"] == "HTTP 500"
+    assert uni["reason"] is None
+    assert audit_logs[-1]["outcome"] == "error"
+    assert audit_logs[-1]["reason"] == "HTTP 500"
+
+def test_each_slot_is_requested_once_for_both_seats(monkeypatch):
+    """each slot is requested once for both seats."""
+    calls, audit_logs = _two_slots(monkeypatch, _body("weekly_all"), _body("weekly_scoped"))
+    webapi.get_claude_seat_quota("uni")
+    webapi.get_claude_seat_quota("pro")
+    webapi.get_claude_seat_quota("uni")
+    webapi.get_claude_seat_quota("pro")
+    assert sorted(calls) == ["tok-default-0001", "tok-second-0002"]

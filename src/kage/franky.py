@@ -344,6 +344,22 @@ RUNTIME_REGION = """  /* FRANKY-RUNTIME-START */
       var t = String(e.data.text).slice(0, 24);
       if (rec.countEl) rec.countEl.textContent = t;
       if (FRANKY.last[rec.kind]) FRANKY.last[rec.kind].count = t;
+    } else if (e.data.type === "status") {
+      var LED = {
+        on: "background:var(--ok);box-shadow:0 0 0 2px color-mix(in srgb,var(--ok) 14%,transparent),0 0 6px var(--ok)",
+        off: "background:none;box-shadow:inset 0 0 0 1.2px var(--muted)",
+        err: "background:var(--no);box-shadow:0 0 0 2px color-mix(in srgb,var(--no) 14%,transparent),0 0 6px var(--no)"
+      };
+      var w = rec.frame.closest(".w"), head = w && w.querySelector(".wt");
+      if (!head) return;
+      var led = head.querySelector(".led");
+      var st = typeof e.data.state === "string" && Object.prototype.hasOwnProperty.call(LED, e.data.state)
+        ? e.data.state : null;
+      if (!st) { if (led) led.remove(); return; }
+      if (!led) { led = document.createElement("span"); led.className = "led"; head.appendChild(led); }
+      led.style.cssText = "width:7px;height:7px;border-radius:50%;flex:none;margin-right:10px;"
+        + (head.querySelector(".n") ? "" : "margin-left:auto;") + LED[st];
+      led.dataset.state = st;
     }
   });
   /* FRANKY-RUNTIME-END */
@@ -396,7 +412,8 @@ html,body{margin:0;background:transparent}
   var fns = [], last = null;
   window.kage = {
     onData: function (fn) { fns.push(fn); if (last) fn(last.state, last.data); },
-    count: function (text) { parent.postMessage({type: "count", text: String(text)}, "*"); }
+    count: function (text) { parent.postMessage({type: "count", text: String(text)}, "*"); },
+    status: function (state) { parent.postMessage({type: "status", state: String(state)}, "*"); }
   };
   window.addEventListener("message", function (e) {
     if (e.source !== parent || !e.data || e.data.type !== "data") return;

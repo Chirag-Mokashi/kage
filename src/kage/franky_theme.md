@@ -5,6 +5,7 @@ Rules:
 - The raw value belongs only in the data-value attribute. What the person reads is the formatted text.
 - Labels are short, uppercase, mono. Numbers use tabular figures.
 - Empty and failed states are one plain sentence plus one quiet line saying why or what happens next. Never leave a state blank.
+- A status light belongs in the card's header, not the page: call kage.status("on"), kage.status("off") or kage.status("err"). Any other value removes the light.
 
 Pieces (CSS, use as is or adapt):
 .k-big{font-family:var(--sans);font-weight:200;font-size:34px;letter-spacing:-1.5px;line-height:.9;color:rgba(246,248,252,.94);font-variant-numeric:tabular-nums}

@@ -200,3 +200,55 @@ def test_box_refuses_any_extra_sandbox_flag():
         'f.setAttribute("sandbox", "allow-scripts");', 'f.setAttribute("sandbox", "allow-scripts allow-forms");', 1)
     r = _run(orbit)
     assert r["verdict"] == "sealed_fail" and any(f.startswith("the box: sandbox is") for f in r["failures"]), r
+
+
+def test_kage_status_sets_the_header_light_from_three_states_only():
+    """A frame's kage.status draws a dot in its own card's header for on/off/err and removes
+    it for anything else; the value only picks a fixed style and never reaches the page."""
+    import asyncio
+
+    from playwright.async_api import async_playwright
+    orbit = _orbit_with("<div>status probe</div>")
+    hostile = '<img src=x onerror="window.__pwned=1">'
+
+    async def go():
+        async with async_playwright() as p:
+            b = await p.chromium.launch()
+            pg = await b.new_page(viewport={"width": 1440, "height": 900})
+
+            async def route(r):
+                path = "/" + r.request.url.split("/", 3)[3].split("?")[0]
+                if path == "/":
+                    return await r.fulfill(status=200, content_type="text/html", body=orbit)
+                if path in F.PARENT_STUBS:
+                    return await r.fulfill(status=200, content_type="application/json",
+                                           body=json.dumps(F.PARENT_STUBS[path]))
+                return await r.abort()
+            await pg.route("**/*", route)
+            await pg.goto("http://orbit.invalid/")
+            await pg.wait_for_selector('.w[data-kind="provs"] iframe')
+            fr = None
+            for _ in range(40):
+                for f in pg.frames:
+                    if f != pg.main_frame and "status probe" in await f.content():
+                        fr = f
+                if fr:
+                    break
+                await pg.wait_for_timeout(100)
+            assert fr, "the probe frame never loaded"
+            head = '.w[data-kind="provs"] .wt'
+            seen = {}
+            for v in ("on", "off", "err", "bogus", hostile, "__proto__", "toString", "on"):
+                await fr.evaluate("v => kage.status(v)", v)
+                await pg.wait_for_timeout(150)
+                seen[v] = await pg.evaluate(f"""() => {{ var l = document.querySelector('{head} .led');
+                    return l ? [l.dataset.state, l.childNodes.length, getComputedStyle(l).borderRadius] : null; }}""")
+            others = await pg.evaluate("document.querySelectorAll('.led').length")
+            pwned = await pg.evaluate("!!window.__pwned || document.body.innerHTML.includes('onerror')")
+            await b.close()
+            return seen, others, pwned
+    seen, others, pwned = asyncio.run(go())
+    assert seen["off"] == ["off", 0, "50%"] and seen["err"] == ["err", 0, "50%"] and seen["on"] == ["on", 0, "50%"]
+    for v in ("bogus", hostile, "__proto__", "toString"):
+        assert seen[v] is None, v
+    assert others == 1 and not pwned

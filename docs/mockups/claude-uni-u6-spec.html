@@ -8,7 +8,7 @@
 .k-row{display:grid;grid-template-columns:52px 1fr 30px;column-gap:8px;align-items:center;margin-bottom:4px}
 .k-bar{position:relative;height:6px;border-radius:3px;background:rgba(220,228,240,.07)}
 .k-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent);opacity:.85}
-.k-mark{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--ok)}
+.k-note.one{white-space:nowrap}
 #u6{width:204px}
 #u6 > .s{display:none}
 #u6[data-state="data"] > .s-data,
@@ -20,16 +20,18 @@
      ONE root (#u6). Set its data-state on every kage.onData call; the CSS above shows exactly one block.
      Every element with data-field below is already placed: keep it where it is, set its text with the
      formatted value and its data-value attribute (setAttribute) to the RAW value as String(raw):
-       active             -> data-value String(data.active)          text: "active"
        session.resets_at  -> data-value String(data.session.resets_at)  text: kLeft(...)  (the big countdown)
        session.percent    -> data-value String(data.session.percent)    text: kPct(...);  bar width = percent%
        weekly.percent     -> data-value String(data.weekly.percent)     text: kPct(...);  bar width = percent%
        weekly.resets_at   -> data-value String(data.weekly.resets_at)   text: "resets " + kDay(...)
-     The clock after "until session resets ·" is kClock(data.session.resets_at), plain text, no hook. -->
+     The clock after "until session resets ·" is kClock(data.session.resets_at), plain text, no hook.
+     The LED is the header's status light, not part of this page: call kage.status(data.active ? "on" : "off")
+     in the "data" state, kage.status("off") in "empty", kage.status("err") in "failed", nothing in "loading".
+     Do not call kage.count. -->
 <div id="u6" data-state="loading">
   <div class="s s-data">
     <div class="k-big" data-field="session.resets_at" data-value="">3h 12m</div>
-    <div class="k-note"><span class="k-mark"></span><span data-field="active" data-value="">active</span><span>· until session resets · <span class="clock">9:40 PM</span></span></div>
+    <div class="k-note one"><span>until session resets · <span class="clock">9:40 PM</span></span></div>
     <div class="k-row"><span class="k-lab">SESSION</span><div class="k-bar"><i class="sbar" style="width:33%"></i></div><span class="k-val" data-field="session.percent" data-value="">33%</span></div>
     <div class="k-row"><span class="k-lab">WEEKLY</span><div class="k-bar"><i class="wbar" style="width:0%"></i></div><span class="k-val" data-field="weekly.percent" data-value="">0%</span></div>
     <div class="k-note" data-field="weekly.resets_at" data-value="">weekly resets Wed 2 PM</div>

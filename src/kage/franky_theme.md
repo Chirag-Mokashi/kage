@@ -22,7 +22,7 @@ Pieces (CSS, use as is or adapt):
 .k-mark{width:7px;height:7px;border-radius:50%;display:inline-block}
 .k-mark.on{background:var(--ok)} .k-mark.off{border:1.2px solid var(--muted)} .k-mark.err{background:var(--no)}
 
-Pieces (JavaScript helpers, copy the ones you use):
+Pieces (JavaScript helpers, already defined in the page: call them, do not copy them):
 function kPct(n){ return (n == null || !isFinite(n)) ? "--" : Math.round(n) + "%"; }
 function kLeft(iso){ var ms = Date.parse(iso) - Date.now(); if (!isFinite(ms)) return "--"; if (ms <= 0) return "now";
   var m = Math.round(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);

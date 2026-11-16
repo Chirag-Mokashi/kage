@@ -8,8 +8,11 @@ university seat's comfortable headroom under `PRO`. It labels by folder name,
 so it cannot detect a swap and reads as healthy while pointing at the wrong
 seat. The authoritative fingerprint is the usage response's own limit kinds:
 
-    weekly_scoped  ->  university seat
-    weekly_all     ->  Pro seat
+    weekly_all present          ->  Pro seat
+    weekly_scoped, no weekly_all ->  university seat
+
+(Pro also carries a weekly_scoped, model-scoped limit, so the first weekly
+kind seen is not the seat; measured 2026-11-16.)
 
 Run this BEFORE and AFTER any seat change, and compare. Verifying a switch by
 folder name is how this project has been fooled five times.

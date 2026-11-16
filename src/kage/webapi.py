@@ -6,6 +6,7 @@ import datetime as _dt
 import hashlib
 import itertools
 import json
+import math
 import os
 import re
 import shutil
@@ -148,15 +149,70 @@ def _is_safe_url(url: str) -> bool:
 
 
 def _seat(raw: dict) -> str:
-    """Return the account type based on the weekly kind in the limits."""
+    """Which seat a usage response belongs to: "pro" when any limit is weekly_all, else "uni" when any is weekly_scoped, else "unknown". Order does not matter: the Pro seat also carries a weekly_scoped limit (a model-scoped allowance), so the first weekly kind seen is not the seat."""
     if not isinstance(raw, dict):
         return "unknown"
-    for entry in raw.get("limits", []) if isinstance(raw.get("limits", []), list) else []:
-        if isinstance(entry, dict) and entry.get("kind") == "weekly_scoped":
-            return "uni"
-        if isinstance(entry, dict) and entry.get("kind") == "weekly_all":
-            return "pro"
+    limits = raw.get("limits")
+    if not isinstance(limits, list):
+        return "unknown"
+    kinds = set()
+    for entry in limits:
+        if isinstance(entry, dict):
+            kinds.add(entry.get("kind"))
+    if "weekly_all" in kinds:
+        return "pro"
+    if "weekly_scoped" in kinds:
+        return "uni"
     return "unknown"
+
+
+def _labelled_limits(raw: dict) -> list:
+    """Every usage limit, titled the way Claude Code's own /usage titles it ("Current session", "Current week (all models)", "Current week (<model>)"). Never raises."""
+    if not isinstance(raw, dict):
+        return []
+    limits = raw.get("limits")
+    if not isinstance(limits, list):
+        return []
+    out = []
+    for entry in limits:
+        if not isinstance(entry, dict):
+            continue
+        kind = entry.get("kind")
+        if kind == "session":
+            group = "session"
+            label = None
+            title = "Current session"
+        elif kind == "weekly_all":
+            group = "weekly"
+            label = "all models"
+            title = "Current week (all models)"
+        elif kind == "weekly_scoped":
+            group = "weekly"
+            scope = entry.get("scope")
+            model = scope.get("model") if isinstance(scope, dict) else None
+            name = model.get("display_name") if isinstance(model, dict) else None
+            if isinstance(name, str):
+                label = name.strip()[:40]
+            else:
+                label = "scoped"
+            if not label:
+                label = "scoped"
+            title = f"Current week ({label})"
+        else:
+            continue
+        try:
+            percent = float(entry.get("percent"))
+        except (ValueError, TypeError, OverflowError):
+            continue
+        if not math.isfinite(percent):
+            continue
+        resets_at = entry.get("resets_at") if isinstance(entry.get("resets_at"), str) else None
+        severity = entry.get("severity")
+        if severity not in ("normal", "warning", "critical"):
+            severity = "normal"
+        binding = entry.get("is_active") is True
+        out.append({"title": title, "group": group, "label": label, "percent": percent, "resets_at": resets_at, "severity": severity, "binding": binding})
+    return out
 
 
 def _normalize_quota(raw: dict) -> dict:
@@ -192,7 +248,7 @@ def _normalize_quota(raw: dict) -> dict:
                         pass
                 resets_at = entry.get("resets_at")
                 kind = entry.get("kind")
-                if percent is not None and weekly is None:
+                if percent is not None and (weekly is None or (kind == "weekly_all" and weekly.get("kind") != "weekly_all")):
                     weekly = {"percent": percent, "resets_at": resets_at, "kind": kind}
                     weekly_origin = "limits"
     five_hour = raw.get("five_hour")
@@ -306,7 +362,7 @@ _CLAUDE_SLOT_DIRS = (None, str(Path.home() / ".claude-pro"))
 def _claude_slot_quota(config_dir: str | None) -> dict:
     """What one keychain slot's login reports: which seat it is and its usage windows. Cached per slot, so both seats share one request. Never raises."""
     def _fetch() -> dict:
-        out = {"available": False, "seat": None, "session": None, "weekly": None, "signed_out": False, "error": None}
+        out = {"available": False, "seat": None, "session": None, "weekly": None, "signed_out": False, "error": None, "limits": []}
         token = _claude_oauth_token_for(config_dir)
         if token is None:
             return out
@@ -330,6 +386,7 @@ def _claude_slot_quota(config_dir: str | None) -> dict:
         out["seat"] = q["seat"]
         out["session"] = q["session"]
         out["weekly"] = q["weekly"]
+        out["limits"] = _labelled_limits(data)
         return out
     return _cached(f"claude-slot-{_claude_slot(config_dir)}", _fetch)
 
@@ -339,7 +396,7 @@ def get_claude_seat_quota(seat: str) -> dict:
     if seat not in ("uni", "pro"):
         raise ValueError(f"unknown seat: {seat!r}")
     def _fetch() -> dict:
-        result = {"seat": seat, "available": False, "active": False, "session": None, "weekly": None, "reason": None, "error": None}
+        result = {"seat": seat, "available": False, "active": False, "session": None, "weekly": None, "reason": None, "error": None, "limits": []}
         def audit(outcome, reason=None):
             record = {"type": "quota_check", "provider": "claude", "seat": seat, "outcome": outcome, "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")}
             if reason is not None:
@@ -356,6 +413,7 @@ def get_claude_seat_quota(seat: str) -> dict:
                 result["active"] = True
                 result["session"] = s["session"]
                 result["weekly"] = s["weekly"]
+                result["limits"] = s["limits"]
                 audit("ok")
                 return result
         errors = [s["error"] for s in slots if s["error"]]

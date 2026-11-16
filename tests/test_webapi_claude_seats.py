@@ -176,3 +176,54 @@ def test_each_slot_is_requested_once_for_both_seats(monkeypatch):
     webapi.get_claude_seat_quota("uni")
     webapi.get_claude_seat_quota("pro")
     assert sorted(calls) == ["tok-default-0001", "tok-second-0002"]
+
+
+PRO_LIMITS = [
+    {"kind": "session", "group": "session", "percent": 88, "severity": "warning", "resets_at": "2026-11-16T08:59:59+00:00", "scope": None, "is_active": True},
+    {"kind": "weekly_all", "group": "weekly", "percent": 45, "severity": "normal", "resets_at": "2026-11-21T07:59:59+00:00", "scope": None, "is_active": False},
+    {"kind": "weekly_scoped", "group": "weekly", "percent": 0, "severity": "normal", "resets_at": "2026-11-21T08:00:00+00:00", "scope": {"model": {"id": None, "display_name": "Fable"}, "surface": None}, "is_active": False},
+]
+
+def test_seat_is_pro_whatever_the_order_of_weekly_kinds():
+    assert webapi._seat({"limits": PRO_LIMITS}) == "pro"
+    assert webapi._seat({"limits": list(reversed(PRO_LIMITS))}) == "pro"
+    assert webapi._seat({"limits": [PRO_LIMITS[0], PRO_LIMITS[2]]}) == "uni"
+    assert webapi._seat({"limits": [PRO_LIMITS[0]]}) == "unknown"
+    assert webapi._seat({"limits": "not a list"}) == "unknown"
+
+def test_limits_are_titled_like_claude_code():
+    r = webapi._labelled_limits({"limits": PRO_LIMITS})
+    assert [x["title"] for x in r] == ["Current session", "Current week (all models)", "Current week (Fable)"]
+    assert [x["label"] for x in r] == [None, "all models", "Fable"]
+    assert [x["group"] for x in r] == ["session", "weekly", "weekly"]
+    assert [x["percent"] for x in r] == [88.0, 45.0, 0.0]
+    assert [x["severity"] for x in r] == ["warning", "normal", "normal"]
+    assert [x["binding"] for x in r] == [True, False, False]
+    assert r[0]["resets_at"] == "2026-11-16T08:59:59+00:00"
+
+def test_hostile_limit_entries_are_cleaned_or_dropped():
+    limits = [
+        "not a dict",
+        {"kind": "monthly", "percent": 5},
+        {"kind": "session", "percent": "abc"},
+        {"kind": "session", "percent": "inf"},
+        {"kind": "weekly_scoped", "percent": 1, "scope": {"model": {"display_name": "   "}}},
+        {"kind": "weekly_scoped", "percent": 2, "scope": {"model": {"display_name": 7}}},
+        {"kind": "weekly_scoped", "percent": 3, "scope": {"model": {"display_name": "x" * 100}}},
+        {"kind": "weekly_all", "percent": 4, "severity": "<b>", "is_active": "yes", "resets_at": 12},
+    ]
+    r = webapi._labelled_limits({"limits": limits})
+    assert [x["percent"] for x in r] == [1.0, 2.0, 3.0, 4.0]
+    assert r[0]["title"] == "Current week (scoped)" and r[1]["title"] == "Current week (scoped)"
+    assert r[2]["label"] == "x" * 40
+    assert r[3]["severity"] == "normal" and r[3]["binding"] is False and r[3]["resets_at"] is None
+    assert webapi._labelled_limits("nope") == [] and webapi._labelled_limits({"limits": None}) == []
+
+def test_an_active_seat_carries_its_labelled_limits(monkeypatch):
+    body = json.dumps({"limits": PRO_LIMITS})
+    _two_slots(monkeypatch, body, None)
+    pro = webapi.get_claude_seat_quota("pro")
+    uni = webapi.get_claude_seat_quota("uni")
+    assert pro["active"] is True and [x["title"] for x in pro["limits"]] == ["Current session", "Current week (all models)", "Current week (Fable)"]
+    assert pro["weekly"]["kind"] == "weekly_all" and pro["weekly"]["percent"] == 45.0
+    assert uni["active"] is False and uni["limits"] == []

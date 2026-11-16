@@ -120,6 +120,19 @@ def test_known_goods_pass(name):
     assert r["verdict"] == "pass", r["failures"]
 
 
+def test_a_page_that_calls_the_theme_helpers_without_copying_them_passes(monkeypatch):
+    """The frame defines the theme kit's helpers (U6, 2026-11-14: the model called kLeft
+    without copying it and every value went empty). Without them the same page fails."""
+    good = F.known_goods(FIELDS)["html list"]
+    anchor = "r.dataset.state = state;"
+    assert good.count(anchor) == 1
+    page = good.replace(anchor, anchor + " r.title = kLeft('2030-01-01T00:00:00Z') + kPct(5)"
+                        " + kClock('x') + kDay('x'); kBar(5);")
+    assert _run(_orbit_with(page))["verdict"] == "pass"
+    monkeypatch.setattr(F, "_theme_helpers", lambda: "")
+    assert _run(_orbit_with(page))["verdict"] == "sealed_fail"
+
+
 @pytest.mark.parametrize("name,assertion", [
     ("never reports loading", "loading first:"),
     ("a field hidden", "field [].provider:"),

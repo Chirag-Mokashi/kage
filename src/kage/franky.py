@@ -1590,7 +1590,11 @@ def try_variant(*, job: str, rnd: int, k: int, attempt: int, contract: dict, fix
         return end("cant_run", "; ".join(t.get("failures", [])[:1]), page, False, proc="sealed_test",
                    fix="check the browser")
     if t.get("verdict") != "pass":
-        return end(t.get("verdict", "sealed_fail"), "; ".join(t.get("failures", [])[:3]), page, counts)
+        # a page error explains the empty fields after it, so it leads the defect; it came
+        # last and was cut off by the [:3] (U6, 2026-11-14: a ReferenceError the retry never saw)
+        # dict.fromkeys: Chromium reports one uncaught error as both a pageerror and a console error
+        fs = sorted(dict.fromkeys(t.get("failures", [])), key=lambda f: not f.startswith("no errors:"))
+        return end(t.get("verdict", "sealed_fail"), "; ".join(fs[:3]), page, counts)
 
     sha = hashlib.sha256(placed.encode()).hexdigest()
     (wc / "page.html").write_text(page)

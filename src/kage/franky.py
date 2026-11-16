@@ -1328,6 +1328,59 @@ def measure(page_literal: str, fixture: dict, hard_s: float = 60) -> dict:
     return _in_child({"mode": "measure", "page_literal": page_literal, "fixture": fixture}, hard_s)
 
 
+async def _orbit_shots_child(spec: dict) -> dict:
+    """The gallery's pictures: the placed widget in its real Orbit card, dark, at 2x, after the
+    entrance animation settles, one per state. The bare-frame shots from measuring were taken
+    off-card on a light page and made every variant look off-theme (PRO U6, 2026-11-16).
+    Every request is answered here or refused, so nothing leaves the browser."""
+    import pathlib
+
+    from playwright.async_api import async_playwright
+    out_dir = pathlib.Path(spec["dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sel = f'.w[data-kind="{spec["kind"]}"]'
+    done = []
+    async with async_playwright() as p:
+        browser = await p.chromium.launch()
+        try:
+            for state in ("data", "empty", "failed"):
+                fx = spec["fixture"][state]
+                ctx = await browser.new_context(device_scale_factor=2, color_scheme="dark",
+                                                viewport={"width": STAGE_W, "height": 900})
+                page = await ctx.new_page()
+
+                def router(fx):
+                    # a closure, not a default argument: Playwright passes the request as a
+                    # second argument to any handler that takes two
+                    async def route(r):
+                        path = urlsplit(r.request.url).path
+                        if path == "/":
+                            return await r.fulfill(status=200, content_type="text/html", body=spec["orbit"])
+                        if path == spec["endpoint"]:
+                            return await r.fulfill(status=fx["status"], content_type="application/json",
+                                                   body=json.dumps(fx["body"]))
+                        if path in PARENT_STUBS:
+                            return await r.fulfill(status=200, content_type="application/json",
+                                                   body=json.dumps(PARENT_STUBS[path]))
+                        return await r.abort()
+                    return route
+                await page.route("**/*", router(fx))
+                await page.goto("http://orbit.invalid/")
+                w = page.locator(sel)
+                for _ in range(60):
+                    await page.wait_for_timeout(250)
+                    if await w.evaluate("e => getComputedStyle(e).opacity === '1'"
+                                        " && !/blur/.test(getComputedStyle(e).filter)"):
+                        break
+                await page.wait_for_timeout(800)
+                await w.screenshot(path=str(out_dir / f"{state}.png"))
+                done.append(state)
+                await ctx.close()
+        finally:
+            await browser.close()
+    return {"ok": True, "states": done}
+
+
 def _in_child(spec: dict, hard_s: float) -> dict:
     """Run one browser job in a child process with a hard wall clock. `spec["env"]`, when
     present, is the child's whole environment (the S4 sandbox); it never reaches the child's
@@ -1347,7 +1400,7 @@ def _in_child(spec: dict, hard_s: float) -> dict:
     code = (f"import asyncio, importlib, json, sys; franky = importlib.import_module({__name__!r}); "
             "spec = json.load(open(sys.argv[1])); mode = spec.get('mode'); "
             "out = franky._safety_child(spec) if mode == 'safety' else asyncio.run("
-            "(franky._measure_child if mode == 'measure' else franky._child)(spec)); "
+            "({'measure': franky._measure_child, 'shots': franky._orbit_shots_child}.get(mode, franky._child))(spec)); "
             "print(json.dumps(out))")
     proc = subprocess.Popen([sys.executable, "-c", code, path], stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, start_new_session=True, env=env)
@@ -1613,6 +1666,13 @@ def try_variant(*, job: str, rnd: int, k: int, attempt: int, contract: dict, fix
         fs = sorted(dict.fromkeys(t.get("failures", [])), key=lambda f: not f.startswith("no errors:"))
         return end(t.get("verdict", "sealed_fail"), "; ".join(fs[:3]), page, counts)
 
+    # the gallery's pictures, retaken inside the real Orbit card; a failure keeps the
+    # measuring shots and is logged, it never fails a variant that passed
+    log("proc_start", proc="shots", pid=None)
+    sh = _in_child({"mode": "shots", "orbit": placed, "kind": kind, "endpoint": contract["endpoint"],
+                    "fixture": fixture, "dir": str(wc / "shots"), "env": env}, MEASURE_HARD_S * 2)
+    log("proc_end", proc="shots", ok=bool(sh.get("ok")),
+        detail=sh.get("error") or ",".join(sh.get("states", [])))
     sha = hashlib.sha256(placed.encode()).hexdigest()
     (wc / "page.html").write_text(page)
     return end("pass", None, page, counts, sha256=sha, width=int(m["width"]), notes=notes,

@@ -897,7 +897,7 @@ async def _child(spec: dict) -> dict:
         try:
             async with async_playwright() as p:
                 try:
-                    browser = await p.chromium.launch()
+                    browser = await p.chromium.launch(args=BROWSER_ARGS)
                 except Exception as exc:
                     return {"verdict": "cant_run", "failures": [f"browser: {exc}"], "seconds": 0}
                 for state in spec.get("states", ["data", "empty", "failed", "hostile"]):
@@ -1233,6 +1233,12 @@ def orbit_mutants(orbit_with_widget: str, kind: str) -> dict:
 
 # ---------------------------------------------------------------- part 6: size and seal (S2/S3)
 STAGE_W = 1440
+# every harness browser that renders a generated widget: no non-proxied UDP, so WebRTC
+# (RTCPeerConnection, which page.route never sees and CSP cannot block) carries nothing out.
+# Measured 2026-11-17: 4 STUN packets -> 0, including from a nested srcdoc frame that defeats
+# in-frame hardening. Live Orbit is not covered by this; serve's Connection-Allowlist is.
+BROWSER_ARGS = ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+                "--webrtc-ip-handling-policy=disable_non_proxied_udp"]
 SETTLE_MS = 500
 
 _MEASURE_DOC = """<!doctype html><html><body style="margin:0"><script>
@@ -1278,7 +1284,7 @@ async def _measure_child(spec: dict) -> dict:
         base = f"http://127.0.0.1:{port}"
         try:
             async with async_playwright() as p:
-                browser = await p.chromium.launch()
+                browser = await p.chromium.launch(args=BROWSER_ARGS)
                 page = await browser.new_page(viewport={"width": STAGE_W, "height": 900})
                 resp = await page.goto(base + "/")
                 csp = resp.headers.get("content-security-policy", "")
@@ -1354,7 +1360,7 @@ async def _orbit_shots_child(spec: dict) -> dict:
     sel = f'.w[data-kind="{spec["kind"]}"]'
     done = []
     async with async_playwright() as p:
-        browser = await p.chromium.launch()
+        browser = await p.chromium.launch(args=BROWSER_ARGS)
         try:
             for state in ("data", "empty", "failed"):
                 fx = spec["fixture"][state]

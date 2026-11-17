@@ -221,6 +221,55 @@ def test_box_refuses_any_extra_sandbox_flag():
     assert r["verdict"] == "sealed_fail" and any(f.startswith("the box: sandbox is") for f in r["failures"]), r
 
 
+def test_no_harness_browser_lets_webrtc_out(tmp_path):
+    """page.route never sees WebRTC and CSP cannot block it, so a generated page that opens an
+    RTCPeerConnection would reach the network during the sealed test, the gallery shots and the
+    gate render. Each launches with BROWSER_ARGS; a STUN target on a local UDP port counts what
+    gets out, from the page itself and from a nested srcdoc frame (which beats in-frame hardening)."""
+    import socket
+    import threading
+
+    from kage import widget_gate as g
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.bind(("127.0.0.1", 0))
+    udp.settimeout(0.2)
+    port = udp.getsockname()[1]
+    hits, stop = [], threading.Event()
+
+    def listen():
+        while not stop.is_set():
+            try:
+                hits.append(udp.recvfrom(2000)[0][:2])
+            except OSError:
+                pass
+    threading.Thread(target=listen, daemon=True).start()
+    rtc = ("try { var pc = new RTCPeerConnection({iceServers: [{urls: 'stun:127.0.0.1:%d'}]}); "
+           "pc.createDataChannel('x'); pc.createOffer().then(function (o) { pc.setLocalDescription(o); }); } catch (e) {}") % port
+    nested = ("var f = document.createElement('iframe'); f.srcdoc = '<script>' + %s + '<\\/script>'; "
+              "document.body.appendChild(f);") % json.dumps(rtc)
+    good = F.known_goods(FIELDS)["html list"]
+    anchor = "r.dataset.state = state;"
+    page = good.replace(anchor, anchor + " if (state === 'data') { " + rtc + " " + nested + " }")
+    orbit = _orbit_with(page)
+    try:
+        r = _run(orbit)
+        n_sealed = len(hits)
+        F._in_child({"mode": "shots", "orbit": orbit, "kind": "provs", "endpoint": "/kage/limits",
+                     "fixture": FIXTURE, "dir": str(tmp_path / "shots")}, 120)
+        n_shots = len(hits) - n_sealed
+        path = tmp_path / "orbit.html"
+        path.write_text(orbit)
+        reg = tmp_path / "registry.md"
+        reg.write_text(g.REGISTRY.read_text().rstrip("\n") + "\n| w90 | PROVS | v1 | test | - | - |\n")
+        g.run(path, render=True, registry=reg)
+        n_gate = len(hits) - n_sealed - n_shots
+    finally:
+        stop.set()
+        udp.close()
+    assert r["verdict"] in ("pass", "sealed_fail"), r
+    assert (n_sealed, n_shots, n_gate) == (0, 0, 0), f"UDP packets out: sealed {n_sealed}, shots {n_shots}, gate {n_gate}"
+
+
 def test_kage_status_sets_the_header_light_from_three_states_only():
     """A frame's kage.status draws a dot in its own card's header for on/off/err and removes
     it for anything else; the value only picks a fixed style and never reaches the page."""

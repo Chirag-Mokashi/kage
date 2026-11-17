@@ -1143,7 +1143,7 @@ def render_checks(path: pathlib.Path, r: Result) -> None:
     errors = []
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
+            browser = pw.chromium.launch(args=franky.BROWSER_ARGS)
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"console.error: {m.text}") if m.type == "error" else None)

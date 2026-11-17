@@ -523,6 +523,13 @@ def shape_check(page: str):
         return "the page has no <script>"
     if "kage.onData" not in page:
         return "the page never calls kage.onData"
+    # the role card, the theme kit and the L2 spec all said never; the model wrote
+    # rows.innerHTML = '' in 4 of 4 L2 variants anyway (2026-11-16), so this is a check, not an ask
+    sink = re.search(r"\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b", page)
+    if sink:
+        return (f"the page uses {sink.group(1)} (line {page.count(chr(10), 0, sink.start()) + 1}); "
+                "build elements with document.createElement, set text with textContent, "
+                "and clear a container with el.textContent = ''")
     return None
 
 

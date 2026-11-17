@@ -103,6 +103,21 @@ def test_known_goods_and_mutants_are_well_formed():
     assert len(set(pm.values())) == 11 and goods["html list"] not in pm.values()
 
 
+@pytest.mark.parametrize("sink", ["rows.innerHTML = ''", "el.outerHTML = s", "el.insertAdjacentHTML('beforeend', s)",
+                                  "document.write(s)"])
+def test_a_markup_sink_fails_the_shape_check_with_its_line(sink):
+    """Asking the model never to use a markup sink did not work (4 of 4 L2 variants cleared rows with
+    innerHTML), so the shape check refuses one, names it and its line, and says what to do instead."""
+    good = F.known_goods(FIELDS)["html list"]
+    anchor = "r.dataset.state = state;"
+    assert good.count(anchor) == 1
+    bad = good.replace(anchor, anchor + "\n" + sink + ";")
+    d = F.shape_check(bad)
+    name = sink.split("(")[0].split(".")[-1].split(" ")[0] if "document" not in sink else "document.write"
+    line = bad[:bad.index(sink)].count("\n") + 1
+    assert d and d.startswith(f"the page uses {name} (line {line})") and "textContent = ''" in d, d
+    assert F.shape_check(good.replace(anchor, anchor + " r.textContent = '';")) is None
+
 def test_seal_hash_changes_with_the_contract():
     """check_seal accepts the sealed contract and rejects any change to it."""
     rec = {"sealed": True, "sha256": F._test_hash(CONTRACT)}

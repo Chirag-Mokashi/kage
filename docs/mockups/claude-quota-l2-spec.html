@@ -35,7 +35,10 @@
        cell 2  <div class="k-bar SEV"><i style="width:P%"></i></div>     P = item.percent clamped to 0..100
        cell 3  <span class="k-val SEV" data-field="limits.[].percent" data-value=String(item.percent)> text: kPct(item.percent)
        SEV is "warning" or "critical" when item.severity is one of those, otherwise nothing.
-     Build every cell with document.createElement and textContent. The three rows below are an example of the result. -->
+     Build every cell with document.createElement and textContent. Clear .k-rows with rows.textContent = '' — never use
+     innerHTML, outerHTML or insertAdjacentHTML anywhere. Never clear, replace or rebuild anything except .k-rows: the countdown,
+     the note, the footer and the four state blocks stay as placed and only get their text and data-value set.
+     The three rows below are an example of the result. -->
 <div id="ql2" data-state="loading">
   <div class="s s-data">
     <div class="k-big" data-field="session.resets_at" data-value="">1h 8m</div>

@@ -129,6 +129,25 @@ def test_seal_hash_changes_with_the_contract():
     assert not F.check_seal({**rec, "sealed": False}, CONTRACT)
 
 
+@pytest.mark.parametrize("name,change", [
+    ("PARENT_STUBS", lambda v: {**v, "/kage/extra": {}}),
+    ("HOSTILE", lambda v: v + "x"),
+    ("_CHILD_HEAD", lambda v: v.replace("e.source !== parent", "false")),
+    ("_CHILD_TAIL", lambda v: v + " "),
+    ("RUNTIME_REGION", lambda v: v + " "),
+    ("WRAPPER", lambda v: v.replace('"allow-scripts"', '"allow-scripts allow-same-origin"')),
+    ("BROWSER_ARGS", lambda v: []),
+    ("STEP_S", lambda v: {**v, "load": 1}),
+    ("_theme_helpers", lambda v: lambda: v() + "function kExtra(){}"),
+])
+def test_the_seal_hash_moves_when_anything_that_decides_the_verdict_changes(monkeypatch, name, change):
+    """A seal stays valid only while the test it sealed is the same test: the S9 review changed
+    HOSTILE, the child runtime, the theme helpers, RUNTIME_REGION and WRAPPER and the hash held."""
+    before = F._test_hash(CONTRACT)
+    monkeypatch.setattr(F, name, change(getattr(F, name)))
+    assert F._test_hash(CONTRACT) != before, name
+
+
 # ---------------------------------------------------------------- browser
 
 @pytest.mark.parametrize("name", list(F.known_goods(FIELDS)))
@@ -219,6 +238,26 @@ def test_box_refuses_any_extra_sandbox_flag():
     orbit = orbit[:i] + orbit[i:].replace('f.setAttribute("sandbox", "allow-scripts");', 'f.setAttribute("sandbox", "allow-scripts allow-forms");', 1)
     r = _run(orbit)
     assert r["verdict"] == "sealed_fail" and any(f.startswith("the box: sandbox is") for f in r["failures"]), r
+
+
+@pytest.mark.parametrize("snippet,named", [
+    ("var pc = new RTCPeerConnection({});", "RTCPeerConnection"),
+    ("var c = new webkitRTCPeerConnection({});", "RTCPeerConnection"),
+    ("var d = new RTCDataChannel();", "RTCDataChannel"),
+    ("var f = document.createElement('iframe');", "createElement('iframe'"),
+    ("r.innerText = '<iframe src=x>';", "<iframe"),
+    ("var f = {}; f.srcdoc = 'x';", "srcdoc"),
+])
+def test_a_network_route_fails_the_shape_check_with_its_line(snippet, named):
+    """WebRTC and nested frames are refused before any browser runs, naming what and where;
+    every page Franky has kept so far passes the same check (measured: 20 of 20)."""
+    good = F.known_goods(FIELDS)["html list"]
+    anchor = "r.dataset.state = state;"
+    bad = good.replace(anchor, anchor + "\n" + snippet)
+    d = F.shape_check(bad)
+    line = bad[:bad.index(snippet)].count("\n") + 1
+    assert d and d.startswith(f"the page uses {named}") and f"(line {line})" in d, d
+    assert all(F.shape_check(p) is None for p in F.known_goods(FIELDS).values())
 
 
 def test_no_harness_browser_lets_webrtc_out(tmp_path):

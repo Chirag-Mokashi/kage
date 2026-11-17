@@ -530,6 +530,15 @@ def shape_check(page: str):
         return (f"the page uses {sink.group(1)} (line {page.count(chr(10), 0, sink.start()) + 1}); "
                 "build elements with document.createElement, set text with textContent, "
                 "and clear a container with el.textContent = ''")
+    # WebRTC carries data out where page.route never sees it, and live Orbit in a pre-152
+    # Chromium has no header to stop it; a nested frame is how in-frame blocks are beaten
+    # (S9 review, 2026-11-17). ponytail: a name match, so an obfuscated name gets past; the
+    # harness BROWSER_ARGS and serve's Connection-Allowlist are the layers that do not read code
+    net = re.search(r"RTC(?:Peer|Data|Session|Ice|Rtp)\w*|<\s*(?:iframe|frame|object|embed)\b"
+                    r"|createElement\(\s*['\"](?:iframe|frame|object|embed)['\"]|\bsrcdoc\b", page, re.IGNORECASE)
+    if net:
+        return (f"the page uses {net.group(0)} (line {page.count(chr(10), 0, net.start()) + 1}); "
+                "a widget draws only from kage.onData: no WebRTC, no nested frames")
     return None
 
 
@@ -1445,8 +1454,14 @@ def _test_hash(contract: dict) -> str:
     writes the ledger could also rewrite the hash."""
     import hashlib
     import inspect
-    src = json.dumps(PARENT_STUBS, sort_keys=True) + _SHOWN + "".join(inspect.getsource(f) for f in (_child, _check_fields, _reveal, _click_everything, _exercise,
-                                                  _expected_state, _with_hostile, _field_values, _js_str))
+    # everything that can turn the verdict, not only the functions: the S9 review changed
+    # HOSTILE, the child runtime, the theme helpers, RUNTIME_REGION and WRAPPER and the hash
+    # never moved (2026-11-17)
+    src = (json.dumps(PARENT_STUBS, sort_keys=True) + _SHOWN + HOSTILE + _CHILD_HEAD + _CHILD_TAIL
+           + _theme_helpers() + RUNTIME_REGION + WRAPPER + json.dumps(BROWSER_ARGS)
+           + "".join(inspect.getsource(f) for f in (_child, _check_fields, _reveal, _click_everything, _exercise,
+                                                     _expected_state, _with_hostile, _field_values, _js_str,
+                                                     child_page, wrapper, place, shape_check)))
     blob = json.dumps(contract, sort_keys=True) + "\x00" + src + json.dumps(STEP_S, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()
 

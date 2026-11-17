@@ -1546,8 +1546,17 @@ def sandbox_env(root) -> dict:
     and the real Playwright cache so a browser can launch at all."""
     import os
     import pathlib
+    import sys
     root = pathlib.Path(root)
-    browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or str(pathlib.Path.home() / "Library" / "Caches" / "ms-playwright")
+    # Playwright's own default cache per platform; the macOS-only path made every sandboxed
+    # browser job fail on Linux CI with "run playwright install" (first CI run, 2026-11-17)
+    if sys.platform == "darwin":
+        cache = pathlib.Path.home() / "Library" / "Caches"
+    elif sys.platform == "win32":
+        cache = pathlib.Path(os.environ.get("LOCALAPPDATA") or pathlib.Path.home() / "AppData" / "Local")
+    else:
+        cache = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache")
+    browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or str(cache / "ms-playwright")
     kh = root / ".kage"
     kh.mkdir(parents=True, exist_ok=True)
     (kh / "config.json").write_text(json.dumps({"cockpit_layout": "orbit"}))

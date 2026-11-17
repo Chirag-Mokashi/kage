@@ -227,3 +227,14 @@ def test_an_active_seat_carries_its_labelled_limits(monkeypatch):
     assert pro["active"] is True and [x["title"] for x in pro["limits"]] == ["Current session", "Current week (all models)", "Current week (Fable)"]
     assert pro["weekly"]["kind"] == "weekly_all" and pro["weekly"]["percent"] == 45.0
     assert uni["active"] is False and uni["limits"] == []
+
+
+def test_a_surface_scoped_limit_is_titled_by_its_surface():
+    """The university seat's weekly limit is scoped to a surface (Cowork), not a model, and Claude Code titles it by that name; a model name still wins, and a blank or missing one falls back to scoped."""
+    def title(scope):
+        return webapi._labelled_limits({"limits": [{"kind": "weekly_scoped", "percent": 1, "scope": scope}]})[0]["title"]
+    assert title({"model": None, "surface": {"display_name": "Cowork"}}) == "Current week (Cowork)"
+    assert title({"model": {"display_name": "Fable"}, "surface": {"display_name": "Cowork"}}) == "Current week (Fable)"
+    assert title({"model": {"display_name": "  "}, "surface": {"display_name": "Cowork"}}) == "Current week (Cowork)"
+    assert title({"model": None, "surface": {"display_name": 7}}) == "Current week (scoped)"
+    assert title({"model": None, "surface": None}) == "Current week (scoped)"

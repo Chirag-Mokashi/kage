@@ -190,7 +190,8 @@ def _labelled_limits(raw: dict) -> list:
             group = "weekly"
             scope = entry.get("scope")
             model = scope.get("model") if isinstance(scope, dict) else None
-            name = model.get("display_name") if isinstance(model, dict) else None
+            surface = scope.get("surface") if isinstance(scope, dict) else None
+            name = model.get("display_name") if isinstance(model, dict) and isinstance(model.get("display_name"), str) and model.get("display_name").strip() else surface.get("display_name") if isinstance(surface, dict) and isinstance(surface.get("display_name"), str) and surface.get("display_name").strip() else None
             if isinstance(name, str):
                 label = name.strip()[:40]
             else:

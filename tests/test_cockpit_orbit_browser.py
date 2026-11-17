@@ -7,12 +7,14 @@ from http.server import ThreadingHTTPServer
 import pytest
 from playwright.sync_api import sync_playwright
 
-from kage import serve
+from kage import franky, serve, webapi
 
 
 @pytest.fixture
-def orbit_server():
+def orbit_server(monkeypatch):
     """Serves the real orbit page over a real socket, using a threading server to avoid stalls."""
+    monkeypatch.setattr(webapi, "get_franky", lambda limit_jobs=None: franky.PARENT_STUBS["/kage/franky"])
+    monkeypatch.setattr(webapi, "get_claude_seat_quota", lambda seat: franky.PARENT_STUBS[f"/kage/claude-quota/{seat}"])
     serve._Handler.cfg = {"cockpit_layout": "orbit"}
     serve._Handler.token = "orbittoken123"
     serve._Handler.destination = "ollama"
@@ -43,8 +45,8 @@ def test_orbit_boots_under_the_real_server_without_errors(orbit_server):
         assert not errors, f"JavaScript errors: {errors}"
         assert not console_messages, f"Console messages: {console_messages}"
         assert page.evaluate("() => window.KAGE_TOKEN") == "orbittoken123"
-        assert page.evaluate("() => document.querySelectorAll('.field .w').length") == 3
-        assert page.evaluate("() => [...document.querySelectorAll('.field .w')].map(w => w.dataset.kind)") == ["todo", "quota", "franky"], "all three DEFAULTS widgets mount, in DEFAULTS order"
+        assert page.evaluate("() => document.querySelectorAll('.field .w').length") == 4
+        assert page.evaluate("() => [...document.querySelectorAll('.field .w')].map(w => w.dataset.kind)") == ["todo", "quota", "franky", "quotapro"], "all four DEFAULTS widgets mount, in DEFAULTS order"
         browser.close()
 
 
@@ -237,7 +239,7 @@ def test_orbit_survives_a_corrupt_saved_layout(orbit_server):
             page.wait_for_timeout(6000)
             assert not errors, "none of those entries may reach the renderer and throw there, which is what used to happen and left the whole field blank."
             assert page.evaluate("document.querySelectorAll('#field [data-kind=\"todo\"]').length") == 1, "every stored entry was unusable, so the default layout must be mounted rather than nothing at all."
-            assert page.evaluate("window.__kage.layout().map(p => p.kind)") == ["todo", "quota", "franky"], "the unusable entries must be dropped, not carried forward in memory."
+            assert page.evaluate("window.__kage.layout().map(p => p.kind)") == ["todo", "quota", "franky", "quotapro"], "the unusable entries must be dropped, not carried forward in memory."
         finally:
             browser.close()
 

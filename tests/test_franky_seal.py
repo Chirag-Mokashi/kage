@@ -46,7 +46,10 @@ def test_place_slots_one_gutter_right_of_the_rightmost_default():
     out = _orbit_with(F.known_goods(FIELDS)["html list"])
     defaults = re.search(r"var DEFAULTS=\[\n(.*?)\n  \];", out, re.DOTALL).group(1)
     x = int(re.search(r'kind:"provs",\s*x:(\d+)', defaults).group(1))
-    assert x == 580 + 480 + F.GUTTER  # w5 (x 580, width 480) is the rightmost default since 2026-11-13
+    widths = {k: int(w) for k, w in re.findall(r'(\w+):\{ id:"w\d+", v:\d+, title:"[^"]*", width:(\d+)', ORBIT_SRC)}
+    live = re.search(r"var DEFAULTS=\[\n(.*?)\n  \];", ORBIT_SRC, re.DOTALL).group(1)
+    right = max(int(x0) + widths[k] for k, x0 in re.findall(r'kind:"(\w+)",\s*x:(\d+)', live))
+    assert x == right + F.GUTTER
 
 
 def test_every_endpoint_the_live_orbit_fetches_has_a_stub():
@@ -211,8 +214,9 @@ def test_seal_end_to_end():
 
 def test_box_refuses_any_extra_sandbox_flag():
     """allow-forms keeps the origin opaque, so only the exact-attribute check catches it."""
-    orbit = _orbit_with(F.known_goods(FIELDS)["html list"]).replace(
-        'f.setAttribute("sandbox", "allow-scripts");', 'f.setAttribute("sandbox", "allow-scripts allow-forms");', 1)
+    orbit = _orbit_with(F.known_goods(FIELDS)["html list"])
+    i = orbit.index("/* WIDGET-w90-START */")
+    orbit = orbit[:i] + orbit[i:].replace('f.setAttribute("sandbox", "allow-scripts");', 'f.setAttribute("sandbox", "allow-scripts allow-forms");', 1)
     r = _run(orbit)
     assert r["verdict"] == "sealed_fail" and any(f.startswith("the box: sandbox is") for f in r["failures"]), r
 
@@ -258,7 +262,7 @@ def test_kage_status_sets_the_header_light_from_three_states_only():
                 await pg.wait_for_timeout(150)
                 seen[v] = await pg.evaluate(f"""() => {{ var l = document.querySelector('{head} .led');
                     return l ? [l.dataset.state, l.childNodes.length, getComputedStyle(l).borderRadius] : null; }}""")
-            others = await pg.evaluate("document.querySelectorAll('.led').length")
+            others = await pg.evaluate("document.querySelectorAll('.w[data-kind=\"provs\"] .led').length")
             pwned = await pg.evaluate("!!window.__pwned || document.body.innerHTML.includes('onerror')")
             await b.close()
             return seen, others, pwned

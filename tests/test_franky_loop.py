@@ -138,7 +138,7 @@ def test_a_variant_is_kept_after_one_hand_back(tmp_path):
     assert [e["outcome"] for e in ends] == ["sealed_fail", "pass"]
     kept = [x for x in led.read() if x["kind"] == "variant_kept"]
     assert kept and kept[0]["sha256"] == r["sha256"] and (tmp_path / "wc" / "orbit.html").exists()
-    assert "| w6 | PROVS | v1 |" in (tmp_path / "wc" / "widget-registry.md").read_text()
+    assert __import__("re").search(r"\| w\d+ \| PROVS \| v1 \|", (tmp_path / "wc" / "widget-registry.md").read_text())
 
 
 def test_the_sandbox_env_replaces_the_callers(tmp_path):

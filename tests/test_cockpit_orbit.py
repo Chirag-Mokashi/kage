@@ -33,7 +33,8 @@ def test_orbit_catalogue_entries_are_data_not_code():
     content = ORBIT.read_text()
     assert "build:build" not in content, "bare function reference makes a catalogue entry code rather than data, so it cannot be validated without executing it."
     assert "count:todo" not in content, "bare function reference makes a catalogue entry code rather than data, so it cannot be validated without executing it."
-    assert re.search(r"\b(?:build|count):\s*[A-Za-z_$]", content) is None, "every catalogue entry's build and count must be a quoted name; a bare identifier makes the entry code, not data."
+    cat = content[content.index("  var CAT={"):content.index("  var FN={")]
+    assert re.search(r"\b(?:build|count):\s*[A-Za-z_$]", cat) is None, "every catalogue entry's build and count must be a quoted name; a bare identifier makes the entry code, not data."
     assert 'build:"buildTodo"' in content, "the quoted form is what the lookup object resolves at mount time."
 
 

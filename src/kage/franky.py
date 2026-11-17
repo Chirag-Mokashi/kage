@@ -1813,14 +1813,20 @@ def write_gallery(rdir, job: str, rnd: int, results: list):
         cells = []
         for st in ("data", "empty", "failed"):
             rel = f"v{k}/shots/{st}.png"
-            img = f'<img src="{e(rel)}" alt="{e(label(rnd, k))} at {st}">' if (rdir / rel).exists() else "<i>no screenshot</i>"
+            # the Orbit shots are taken at 2x; srcset 2x shows them at the widget's real size.
+            # ponytail: if retaking them failed, the 1x measuring shots remain and show at half
+            # size; the shots proc_end in the ledger says when that happened
+            img = (f'<img src="{e(rel)}" srcset="{e(rel)} 2x" alt="{e(label(rnd, k))} at {st}">'
+                   if (rdir / rel).exists() else "<i>no screenshot</i>")
             cells.append(f"<figure>{img}<figcaption>{st}</figcaption></figure>")
         return "".join(cells)
 
     kept = [r for r in results if r["outcome"] == "pass"]
     failed = [r for r in results if r["outcome"] != "pass"]
     body = [f"<h1>{e(job)} · round {rnd}</h1>",
-            f"<p>{len(kept)} kept of {len(results)}. Pick with <code>kage franky pick {e(job)} r{rnd}·v&lt;k&gt;</code>.</p>"]
+            (f"<p>{len(kept)} kept of {len(results)}. Shown at actual size. Pick with "
+             f"<code>kage franky pick {e(job)} &lt;n&gt;</code>, where n is the number after the v "
+             f"in a variant's name.</p>")]
     for r in kept:
         base = f" · from {e(r['base'])}" if r.get("base") else ""
         notes = "".join(f"<li>{e(n)}</li>" for n in r.get("notes") or [])

@@ -141,6 +141,27 @@ def test_a_variant_is_kept_after_one_hand_back(tmp_path):
     assert __import__("re").search(r"\| w\d+ \| PROVS \| v1 \|", (tmp_path / "wc" / "widget-registry.md").read_text())
 
 
+@pytest.mark.parametrize("platform,env,want", [
+    ("darwin", {}, "{home}/Library/Caches/ms-playwright"),
+    ("linux", {}, "{home}/.cache/ms-playwright"),
+    ("linux", {"XDG_CACHE_HOME": "/x/cache"}, "/x/cache/ms-playwright"),
+    ("win32", {"LOCALAPPDATA": "/w/local"}, "/w/local/ms-playwright"),
+    ("linux", {"PLAYWRIGHT_BROWSERS_PATH": "/explicit"}, "/explicit"),
+])
+def test_the_sandbox_finds_the_browser_cache_on_each_platform(tmp_path, monkeypatch, platform, env, want):
+    """The macOS-only default made every sandboxed browser job fail on Linux CI; each platform
+    gets Playwright's own default, and an explicit PLAYWRIGHT_BROWSERS_PATH still wins."""
+    import pathlib
+    import sys
+    for k in ("PLAYWRIGHT_BROWSERS_PATH", "XDG_CACHE_HOME", "LOCALAPPDATA"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(sys, "platform", platform)
+    got = F.sandbox_env(tmp_path / "box")["PLAYWRIGHT_BROWSERS_PATH"]
+    assert pathlib.Path(got) == pathlib.Path(want.format(home=pathlib.Path.home()))
+
+
 def test_the_sandbox_env_replaces_the_callers(tmp_path):
     """A sandbox env without a browser cache cannot launch a browser, so the env really is the child's whole env.
     That is a harness problem: cant_run, no try spent."""

@@ -1432,3 +1432,15 @@ def test_claude_seat_route_refuses_other_seats_and_needs_auth(live_server, monke
         urllib.request.urlopen(req_uni, timeout=5)
     assert exc_info.value.code == 401
     assert calls == []
+
+
+def test_serve_index_sends_connection_allowlist_on_both_layouts(live_server, monkeypatch, tmp_path):
+    """GET / sends Connection-Allowlist: (response-origin) for both cockpit layouts; it blocks WebRTC, which CSP cannot, and a malformed value would block every connection the page makes."""
+    (tmp_path / "cockpit.html").write_text("RAILS __KAGE_TOKEN__")
+    (tmp_path / "orbit.html").write_text("ORBIT __KAGE_TOKEN__")
+    monkeypatch.setattr(serve, "_STATIC_DIR", tmp_path)
+    base_url, _ = live_server
+    for layout in ("rails", "orbit"):
+        monkeypatch.setattr(serve._Handler, "cfg", {"cockpit_layout": layout})
+        response = urllib.request.urlopen(urllib.request.Request(f"{base_url}/"), timeout=5)
+        assert response.headers.get("Connection-Allowlist") == "(response-origin)", layout

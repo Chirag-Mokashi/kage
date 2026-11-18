@@ -424,9 +424,15 @@ def get_claude_seat_quota(seat: str) -> dict:
             return result
         answered = sorted({s["seat"] for s in slots if s["available"]})
         if answered:
-            result["reason"] = f"not in use here: this Mac is signed in as the {', '.join(answered)} seat"
-            audit("seat_mismatch")
-            return result
+            known = [a for a in answered if a != "unknown"]
+            if known:
+                result["reason"] = f"not in use here: this Mac is signed in as the {', '.join(known)} seat"
+                audit("seat_mismatch")
+                return result
+            else:
+                result["reason"] = "signed in here, but the usage response does not say which seat it is"
+                audit("seat_unknown")
+                return result
         if any(s["signed_out"] for s in slots):
             result["reason"] = "signed out here: active when this account is in use"
             audit("inactive")

@@ -348,6 +348,20 @@ templates. The server guards are built: 11 mutants, all killed. **S1a done 2026-
 
 *S1b render half done 2026-11-12: the render pass no longer loads `file://`. `_route` serves the file at `http://gate.invalid/`, answers only the parent frame's requests on this origin to a **declared** path (one the hand-written code spells out in a `fetch("…")` literal, read from `franky_view`, so a fetch inside a sealed page literal declares nothing) with `STUB_TODAY`/`STUB_LIMITS`, and refuses and records everything else, including every request from a widget frame on any path. No scheme is exempt, so the `file:` load-artifact filter is deleted. Measured first: headless Chromium makes no favicon request, a srcdoc frame's fetch is attributed to the child frame, and both hand-written widgets now render their stub data (38 and 26 body elements) instead of a failed fetch. `render: no off-origin requests` keeps its name; its rule is now "every request was a declared path from the page itself". Three Franky render mutants (a frame fetching a declared path, a computed parent path, a declared path on a computed foreign origin) each FAIL that row with the exact refused URL; `--selfcheck --render` 44 mutants, 0 survived; `tests/test_widget_gate.py` 49 collected. Routing-code mutation: 4 run, 4 killed, after two survivors exposed weak inputs (the frame mutant fetched an undeclared path, so frame refusal on a declared path was untested; no mutant asked for a declared path on another origin). Ceiling: "declared" means "named literally in this file's own code", so a hand-written widget that fetches a new endpoint by literal is accepted by this row; restricting hand-written endpoints is the static rows' and the human reviewer's job.*
 
+*Correction, 2026-11-17 (S9 fresh-context review, finding 1): "refuses and records everything
+else" holds for **HTTP only**. `page.route` never sees WebRTC, Chrome does not implement CSP's
+`webrtc` directive, and a page that opens an `RTCPeerConnection` sent STUN/UDP during the sealed
+run, the gallery shots and this render pass while passing every check (reproduced; 4 packets,
+including from a nested `srcdoc` frame, which also defeats in-frame hardening). Now covered by
+three layers: every harness browser launches with `BROWSER_ARGS`
+(`--force-webrtc-ip-handling-policy=disable_non_proxied_udp`; 57c09ba, measured 0 packets);
+`kage serve` sends `Connection-Allowlist: (response-origin)` on the cockpit and Orbit (29d87a3,
+measured in Chrome 157: 0 packets, nested `srcdoc` included); and the shape check refuses
+WebRTC names and nested frames (e21e68a; a name match, so an obfuscated name gets past it).
+**Known residual gap:** the cockpit lives in Antigravity's editor panel, Chromium 142, which
+ignores Connection-Allowlist until it reaches 152, so live Orbit there has no browser-level
+WebRTC block; Chirag's pick of every widget is the remaining check.*
+
 - **Move** `scripts/probes/widget_gate.py` to `src/kage/widget_gate.py`. It keeps its module
   name; in Franky's ledger and UI its run is called the **safety check**. The script becomes a
   shim, so `--selfcheck`, Cycle 87's workflow and every existing caller keep working.

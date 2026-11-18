@@ -238,3 +238,14 @@ def test_a_surface_scoped_limit_is_titled_by_its_surface():
     assert title({"model": {"display_name": "  "}, "surface": {"display_name": "Cowork"}}) == "Current week (Cowork)"
     assert title({"model": None, "surface": {"display_name": 7}}) == "Current week (scoped)"
     assert title({"model": None, "surface": None}) == "Current week (scoped)"
+
+
+def test_a_response_that_names_no_seat_says_so(monkeypatch):
+    """A usage response in the older flat shape carries no limits, so it cannot say which seat it is: say that, rather than 'signed in as the unknown seat'."""
+    flat = json.dumps({"five_hour": {"utilization": 40, "resets_at": "2026-11-14T02:40:00+00:00"}, "seven_day": {"utilization": 5, "resets_at": "2026-11-19T19:00:00+00:00"}})
+    calls, audit_logs = _two_slots(monkeypatch, flat, None)
+    r = webapi.get_claude_seat_quota("uni")
+    assert r["active"] is False and r["error"] is None
+    assert r["reason"] == "signed in here, but the usage response does not say which seat it is"
+    assert "unknown" not in r["reason"]
+    assert audit_logs[-1]["outcome"] == "seat_unknown"

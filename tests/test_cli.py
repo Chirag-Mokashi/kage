@@ -5872,7 +5872,7 @@ def test_websearch_install_creates_plist_and_bootstraps(monkeypatch, tmp_path):
     sp_calls = []
     monkeypatch.setattr(_sp, "run", lambda cmd, **kw: sp_calls.append(cmd))
     websearch_install()
-    plist_path = tmp_path / ".config" / "kage" / "dev.kage.websearch.plist"
+    plist_path = tmp_path / "Library" / "LaunchAgents" / "dev.kage.websearch.plist"
     assert plist_path.exists()
     bootstrap_calls = [c for c in sp_calls if "bootstrap" in c and "bootout" not in c]
     assert len(bootstrap_calls) == 1
@@ -5912,7 +5912,7 @@ def test_websearch_install_ensure_json_format_failure_is_clean_exit(monkeypatch,
 def test_websearch_uninstall_removes_plist(monkeypatch, tmp_path):
     import subprocess as _sp
     from kage.cli import websearch_uninstall
-    plist_path = tmp_path / ".config" / "kage" / "dev.kage.websearch.plist"
+    plist_path = tmp_path / "Library" / "LaunchAgents" / "dev.kage.websearch.plist"
     plist_path.parent.mkdir(parents=True)
     plist_path.write_text("placeholder")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)

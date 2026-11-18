@@ -114,7 +114,7 @@ def monitor_install() -> None:
     log_dir.mkdir(parents=True, exist_ok=True)
     uid = f"gui/{_os.getuid()}"
     for label, gen_fn in _mon.MONITOR_JOBS.items():
-        plist_path = Path.home() / ".config" / "kage" / f"{label}.plist"
+        plist_path = _mon._plist_path(label, Path.home())
         plist_path.parent.mkdir(parents=True, exist_ok=True)
         plist_path.write_text(gen_fn(uv_path, project_root, home))
         _sp.run(["launchctl", "bootout", uid, str(plist_path)], check=False)
@@ -134,7 +134,7 @@ def monitor_uninstall() -> None:
     from kage import monitor as _mon
     uid = f"gui/{_os.getuid()}"
     for label in _mon.MONITOR_LABELS:
-        plist_path = Path.home() / ".config" / "kage" / f"{label}.plist"
+        plist_path = _mon._plist_path(label, Path.home())
         _sp.run(["launchctl", "bootout", uid, str(plist_path)], check=False)
         plist_path.unlink(missing_ok=True)
     typer.echo("Monitor uninstalled.")

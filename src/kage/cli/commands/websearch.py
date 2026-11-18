@@ -39,7 +39,7 @@ def websearch_install() -> None:
     log_dir = Path.home() / ".kage" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     uid = f"gui/{_os.getuid()}"
-    plist_path = Path.home() / ".config" / "kage" / "dev.kage.websearch.plist"
+    plist_path = Path.home() / "Library" / "LaunchAgents" / "dev.kage.websearch.plist"
     plist_path.parent.mkdir(parents=True, exist_ok=True)
     plist_path.write_text(_ws.generate_websearch_plist(simplexng_path, home))
     _sp.run(["launchctl", "bootout", uid, str(plist_path)], check=False)
@@ -53,7 +53,7 @@ def websearch_uninstall() -> None:
     import os as _os
     import subprocess as _sp
     uid = f"gui/{_os.getuid()}"
-    plist_path = Path.home() / ".config" / "kage" / "dev.kage.websearch.plist"
+    plist_path = Path.home() / "Library" / "LaunchAgents" / "dev.kage.websearch.plist"
     _sp.run(["launchctl", "bootout", uid, str(plist_path)], check=False)
     plist_path.unlink(missing_ok=True)
     typer.echo("Websearch uninstalled.")

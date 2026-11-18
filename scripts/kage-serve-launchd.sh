@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SERVE_LABEL="dev.kage.serve"
-PLIST_PATH="$HOME/.config/kage/${SERVE_LABEL}.plist"
+PLIST_PATH="$HOME/Library/LaunchAgents/${SERVE_LABEL}.plist"
 STATE_DIR="$HOME/.kage/state/serve"
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 

@@ -867,7 +867,7 @@ MONITOR_LABELS = tuple(MONITOR_JOBS)
 
 
 def _plist_path(label, home):
-    return home / ".config" / "kage" / f"{label}.plist"
+    return home / "Library" / "LaunchAgents" / f"{label}.plist"
 
 
 def _domain():

@@ -18,7 +18,7 @@ class FakeRunner:
 
 def _install(home):
     """Create the three plist files under a tmp home so is_installed() is True."""
-    d = home / ".config" / "kage"
+    d = home / "Library" / "LaunchAgents"
     d.mkdir(parents=True, exist_ok=True)
     for label in m.MONITOR_LABELS:
         (d / f"{label}.plist").write_text("<plist/>")
@@ -65,13 +65,13 @@ def test_pause_resume_never_delete_plists(tmp_path):
     m.pause(tmp_path, FakeRunner())
     m.resume(tmp_path, FakeRunner())
     for label in m.MONITOR_LABELS:
-        assert (tmp_path / ".config" / "kage" / f"{label}.plist").exists()
+        assert (tmp_path / "Library" / "LaunchAgents" / f"{label}.plist").exists()
 
 def test_is_installed(tmp_path):
     assert m.is_installed(tmp_path) is False
     _install(tmp_path)
     assert m.is_installed(tmp_path) is True
-    (tmp_path / ".config" / "kage" / "dev.kage.monitor.ax.plist").unlink()
+    (tmp_path / "Library" / "LaunchAgents" / "dev.kage.monitor.ax.plist").unlink()
     assert m.is_installed(tmp_path) is False
 
 def test_is_running_maps_returncode(tmp_path):

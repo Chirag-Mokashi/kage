@@ -27,13 +27,34 @@ def _kept_and_shortlisted(led, d, rnd):
 
 
 def test_a_spec_builds_that_design():
-    """Every round-1 brief starts from the spec page; spec_variants sets how many, bad values give 2."""
+    """Every round-1 brief starts from the spec page; one copy by default (the build follows the
+    approved design, so copies give no choice); spec_variants sets how many, bad values give 1."""
     b = F.round1_briefs({"spec": "<div>SPEC</div>"})
-    assert len(b) == 2 and all(x["page"] == "<div>SPEC</div>" and x["base"] == "spec" for x in b)
+    assert len(b) == 1 and b[0]["page"] == "<div>SPEC</div>" and b[0]["base"] == "spec"
     assert b[0]["brief"] == F.SPEC_BRIEF
     assert len(F.round1_briefs({"spec": "s", "spec_variants": 4})) == 4
     for bad in (True, 0, 13, "3", None):
-        assert len(F.round1_briefs({"spec": "s", "spec_variants": bad})) == 2
+        assert len(F.round1_briefs({"spec": "s", "spec_variants": bad})) == 1
+
+
+@pytest.mark.parametrize("outcomes,briefs,want_runs,want_state", [
+    (["pass"], [{"brief": "b", "base": "spec", "page": "p"}], 1, "your pick"),
+    (["failed", "pass"], [{"brief": "b", "base": "spec", "page": "p"}], 2, "your pick"),
+    (["failed", "failed", "pass"], [{"brief": "b", "base": "spec", "page": "p"}], 2, "gave up"),
+    (["failed", "failed", "pass"], [{"brief": "a"}, {"brief": "b"}], 2, "gave up"),
+])
+def test_a_spec_job_that_gives_up_gets_one_fresh_attempt(tmp_path, monkeypatch, outcomes, briefs, want_runs, want_state):
+    """One copy of the approved design, and one fresh attempt only if it gives up: never a third,
+    and a job without a spec runs exactly its own briefs."""
+    calls = []
+
+    def fake(**kw):
+        calls.append(kw["k"])
+        return {"outcome": outcomes[len(calls) - 1], "defect": "d", "path": "x", "sha256": "s", "width": 1, "notes": []}
+    monkeypatch.setattr(F, "run_variant", fake)
+    monkeypatch.setattr(F, "write_gallery", lambda *a, **k: tmp_path / "g.html")
+    r = F.run_round(job="j", rnd=1, briefs=briefs, ledger=F.Ledger(tmp_path / "l.jsonl"), root=tmp_path)
+    assert (len(calls), r["state"]) == (want_runs, want_state)
 
 
 def test_a_blank_spec_is_no_spec():

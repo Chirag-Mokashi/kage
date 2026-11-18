@@ -43,13 +43,22 @@ def test_place_adds_catalogue_fn_default_and_block():
 
 def test_place_slots_one_gutter_right_of_the_rightmost_default():
     """The new default sits GUTTER px right of the rightmost default widget's right edge."""
-    out = _orbit_with(F.known_goods(FIELDS)["html list"])
-    defaults = re.search(r"var DEFAULTS=\[\n(.*?)\n  \];", out, re.DOTALL).group(1)
-    x = int(re.search(r'kind:"provs",\s*x:(\d+)', defaults).group(1))
-    widths = {k: int(w) for k, w in re.findall(r'(\w+):\{ id:"w\d+", v:\d+, title:"[^"]*", width:(\d+)', ORBIT_SRC)}
-    live = re.search(r"var DEFAULTS=\[\n(.*?)\n  \];", ORBIT_SRC, re.DOTALL).group(1)
-    right = max(int(x0) + widths[k] for k, x0 in re.findall(r'kind:"(\w+)",\s*x:(\d+)', live))
-    assert x == right + F.GUTTER
+    def slot(src, width):
+        lit = F.encode_page(F.child_page(F.known_goods(FIELDS)["html list"], F.tokens_css(src)))
+        blk = F.wrapper(kind="provs", wid="w90", endpoint="/kage/limits", refresh_s=0, height=120,
+                        contract=CONTRACT, page_literal=lit)
+        out = F.place(src, kind="provs", wid="w90", title="PROVS", width=width, block=blk)
+        d = re.search(r"var DEFAULTS=\[\n(.*?)\n  \];", out, re.DOTALL).group(1)
+        m = re.search(r'kind:"provs",\s*x:(\d+), y:(\d+)', d)
+        return int(m.group(1)), int(m.group(2))
+    # with w15 the rightmost default (x 1072, 234 wide, stored body 111), one gutter right would
+    # run off the 1440 stage, so the new widget stacks under w15: below its card (111 + 50)
+    assert 'kind:"quotapro",  x:1072, y:60' in ORBIT_SRC and 'FRANKY.heights["quotapro"] || 111)' in ORBIT_SRC
+    assert slot(ORBIT_SRC, 300) == (1072, 60 + 111 + 50 + F.GUTTER)
+    # without w15, franky (x 580, 480 wide) is rightmost and a 234-wide widget still fits to its right
+    no_w15 = ORBIT_SRC.replace(',\n    {kind:"quotapro",  x:1072, y:60, g:null}', "")
+    assert no_w15 != ORBIT_SRC
+    assert slot(no_w15, 234) == (580 + 480 + F.GUTTER, 60)
 
 
 def test_every_endpoint_the_live_orbit_fetches_has_a_stub():

@@ -12,6 +12,170 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Idea 2026-11-17 — Slack as kage's announce surface, and the bigger question of kage running Slack (not planned, needs brainstorming)
+
+*Not a cycle; nothing designed. Slack.app installed and Anthropic's Claude agent added to a
+solo workspace ("Kage") the same day. **Amended 2026-11-18** with three inbound options and a
+probe, a narrowed finding, and the always-on cost that moved the recommendation from a
+persistent socket to a poll — the two blocking problems below are unchanged by all of it.*
+
+**What prompted it.** The workspace is **just Chirag**. With no teammates there is no thread
+to summarise and no decision to recover, so the Claude agent's usual case is empty, and for
+"Claude on my phone" the Claude mobile app is the better client on the same Pro seat. The
+direction worth something is the opposite one: a place **kage** posts to, reaching the phone
+with no client to build — a channel per agent or per side project, so Franky and the others
+report progress and he catches up by scrolling.
+
+**Measured 2026-11-17 — do not re-derive:**
+- No Slack MCP server configured (18 connectors, none Slack), no `slack` CLI, no Slack token
+  in the environment. Any write path is new work. **Amended 2026-11-18:** nothing exists today
+  still holds, but *how* kage would ever reach Slack is no longer an open question — see the
+  three inbound options below.
+- Synthetic keystrokes into Slack are **silently dropped**: `osascript ... keystroke` exited 0
+  against the confirmed-frontmost `Claude (DM) - Kage - Slack` window and the composer stayed
+  on its placeholder. A no-op that reports success.
+- A bot-posted message is a different input class from a human DM and apps commonly ignore it,
+  so driving the Claude agent from a script risks a **false negative**, not a test.
+  **Narrowed 2026-11-18 — as first written this over-generalised.** It applies only to
+  *driving the Claude agent*. It does not apply to kage having its own Slack app: a message
+  or command Chirag types himself is human-initiated, so asking kage for Franky's status in a
+  channel never meets the problem.
+- `~/.kage/franky/ledger.jsonl` already is the event stream, and it splits cleanly: of 2,735
+  events ~2,500 are machine chatter (`safety_check` 1771, `proc_end` 246, `proc_start` 187,
+  `sealed_assert` 178, `state` 127) and ~100 are human-meaningful (`correction` 42,
+  `variant_kept` 17, `job_created` 11, `feasibility` 11, `go` 9, `sealed` 9, `variant_failed`
+  9, `rejected` 5, `picked` 2, `went_live` 1). Franky's whole history is ~70 postable messages.
+
+**Measured 2026-11-18 — three ways in, C recommended, B rejected:**
+
+- **A — a Slack app in Socket Mode.** Slack's own transport for apps that cannot
+  accept inbound HTTP: the app opens an **outbound** WebSocket to Slack and receives events
+  over it. No public URL, no tunnel, no inbound port, and nothing about `serve.py`'s localhost
+  binding or its Host/Origin guards changes. Probed three ways rather than read off the docs,
+  so a 404 could not be mistaken for a verdict:
+
+  ```
+  api.test                        {"ok":true,"args":{}}               <- reachable at all
+  apps.connections.open           {"ok":false,"error":"not_authed"}   <- method exists
+  apps.connections.nonsense_xyz   HTML 404 glitch page                <- absent looks different
+  ```
+
+  A structured `not_authed` where a nonexistent method returns HTML is the positive control:
+  the endpoint is real, reachable from this machine, waiting only on an app token.
+
+- **C — poll on a launchd interval. Added 2026-11-18, and it displaces A as the
+  recommendation.** The announce direction never needed a connection at all (an incoming
+  webhook is a one-shot POST), so the persistent socket only ever bought the *inbound* half.
+  Polling `conversations.history` from a cadence job buys the same half with no daemon to
+  supervise and no reconnect logic. The deciding argument is this machine, not resource cost:
+  **a WebSocket breaks on every sleep and every network change**, and both are routine here —
+  away mode runs lid-closed, Travel Mode switches to the Pixel hotspot by design. A poll
+  misses a tick and catches up; a socket has to detect and recover. It also reuses a pattern
+  already in the repo (Monitor's `StartInterval` jobs) rather than adding a new always-on
+  process class.
+  **What C costs:** slash commands become impossible. Slack delivers `/kage ...` as a
+  synchronous HTTP POST expecting a reply inside 3 seconds, to a public URL or over the Socket
+  Mode socket — there is no polling path to it. The trigger becomes a plain message
+  (`kage: franky status`), so no autocomplete, no ephemeral replies, and latency equal to the
+  poll interval.
+  **Rate limits, verified 2026-11-18 against Slack's own changelog** (`docs.slack.dev/
+  changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps/`) — the restriction is
+  real and **does not apply to kage**:
+  - It is real and the numbers are as feared: *"The new rate limits will be updated to allow
+    1 request per minute and will return a maximum of 15 objects per request."* It hits
+    **both** `conversations.history` **and** `conversations.replies`, *"effective immediately
+    for applications created on or after May 29, 2025."*
+  - But the scope is distribution, not recency: it applies *"only to applications that are
+    commercially distributed outside of the Marketplace"*, and *"Internal customer-built
+    applications are not impacted by these changes."* Internal apps keep *"50+ requests per
+    minute"* with *"maximum and default values for the limit parameter are 1,000 objects."*
+    A 5-minute poll of up to 1,000 messages is nowhere near that. **C has ample headroom.**
+  - **The one inference, stated as one:** the page never defines *"internal customer-built"*,
+    and never uses "single-workspace", "private" or "never distributed". That kage's app is
+    internal rather than commercially distributed is the ordinary reading and near-certainly
+    right, but it is read off an undefined term, not quoted. Confirm on the app-creation
+    screen, which asks about distribution.
+  - **Contingency worth knowing:** Slack's own suggested alternative for apps hitting these
+    limits is *"the Events API or the forthcoming Real-time Search API"* — the push direction,
+    i.e. A. So C does not degrade gracefully if the exemption ever stops applying: at 1 req/min
+    and 15 objects it is unusable, and the fallback is the persistent socket.
+  - Discarded: a blog claimed a 2026-03-03 enforcement date for *existing* non-Marketplace
+    apps. Not on Slack's page, rank 5 against rank 2, and moot for an internal app.
+
+- **B — a claude.ai connector. Rejected.** A connector is reached by Anthropic's servers, so it
+  needs a public inbound URL. kage listens on `127.0.0.1` behind a Host allowlist
+  (`src/kage/serve.py`), and `mcp_server.py` is **stdio only**, with no HTTP listener at all —
+  so B is not a config change, it is putting kage on the internet. That inverts the project's
+  premise and buys nothing A does not already give.
+
+Worth recording about the repo rather than about Slack: a Slack-side agent reads `origin/main`,
+which on 2026-11-18 sat at **2026-11-05** against a local HEAD of 2026-11-17 — 28 unpushed
+commits and 58 uncommitted files behind. Any such agent answers from a fortnight-stale tree and
+gives no sign that it is doing so.
+
+**Design shape, if built.** One-way out: an incoming webhook per channel — no OAuth, no MCP,
+no bot-input problem. **Pointer, not payload**: post `job q3 sealed · 4 variants kept · open
+cockpit`, never contract text, generated code or note content. That is
+`project_kage_presence_and_pointer_not_payload` applied, and it keeps egress minimal and the
+channel skimmable. Thin slice: Franky only, one channel, the ~8 human event kinds, through
+`two_pass_gate`; extend to Scout and the privacy queue only if the channel still reads well
+after a week of real runs.
+
+**Amended 2026-11-18 — pull, not only push.** The webhook shape above carries a tension the
+first draft did not record: pointer-only posts keep egress minimal but leave the channel
+unqueryable, while pre-posting enough payload to be useful is continuous, speculative egress of
+things nobody asked to read. Any inbound path (A or C) dissolves it — the channel keeps the
+thin pointers, and anything more is fetched only when Chirag asks. Egress becomes **discrete,
+per-request and attributable** instead of a standing stream. The premise throughout is reuse:
+Slack is already on the phone and already has threads, search and notifications, so this is
+leverage on something that exists rather than one more surface to build in the cockpit and
+then maintain.
+
+**Blocking problems, both unresolved:**
+1. **A new egress site.** Everything posted leaves the machine to Salesforce. It must go
+   through `two_pass_gate`, and adding an egress site triggers the INVARIANT ENUMERATION RULE
+   — re-enumerate all of them, as Cycle 27 did for the original eleven. That enumeration is
+   most of the work, which is why this is a cycle and not an afternoon.
+   **Still unresolved 2026-11-18.** A and C change the transport, not the fact — posting to
+   Slack is egress whether a socket, a webhook or a poll's reply carries it. The pull shape above genuinely *narrows*
+   it (less flows, each flow tied to a request Chirag made, each one a discrete auditable
+   event) but a narrowed egress site is not a closed one, and the enumeration is still owed.
+2. **Slack has no identity wall.** kage's memory is project x identity partitioned; one
+   workspace is flat. With a second project posting there the partition survives only as
+   channel-naming discipline that nothing enforces — the exact unenforced-invariant shape that
+   broke Cycles 80, 59.3 and 85. Either channels mirror identity x project with a check, or
+   Slack is declared `personal`-only and nothing else ever posts.
+   **Still unresolved 2026-11-18.** No option touches this; a workspace is exactly as flat
+   over a WebSocket as over a webhook or a poll.
+
+**A cost Socket Mode adds, and the reason C now leads (2026-11-18):** A holds a **persistent
+outbound WebSocket to Slack, always on** — outbound and TLS, so no new exposure, but a standing
+third-party connection for a local-first project and another always-on daemon beside
+`dev.kage.serve`, the three Monitor jobs and the away watchdog. Absent from the entry as first
+written. **C removes it entirely**, at the price of slash commands. Neither option touches
+blockers 1 or 2.
+
+**The bigger question Chirag raised 2026-11-17, deliberately left open:** let kage *handle*
+Slack — Monitor and the other agents maintaining conversations, Librarian managing which
+identity a conversation belongs to, so the agents do real work instead of idling. Honest notes
+rather than a plan:
+- It needs **read and write** Slack access as the user, not a webhook: a Slack app with user
+  scopes, or an MCP server. Much larger than the announce surface above.
+- **It collides head-on with "All write actions require explicit user confirmation."** An agent
+  maintaining conversations is autonomous messaging; gating every outbound message on Chirag
+  defeats "kage handles my Slack". This is the **second** idea blocked by that same guardrail
+  — the Curious lens is the first — and the resolution shape proposed there is the one to try
+  here: *a membrane, not a wall*, where agents **draft** and promotion to sent needs Chirag.
+- Librarian is today the sole memory writer and resolves the write identity of a **note**; it
+  has never resolved the identity of a **conversation**, and those are not the same object.
+  `project_arm_identity_pipeline_decision` is still open — write paths already ship with no
+  identity gate, and this would be a large new one.
+- Monitor digests macOS activity; "maintaining a conversation" is not something it does in any
+  form today.
+- Sequencing: Cycle 88 S9 has not run, Cycle 86 has not started, B1a is still deferred.
+
+---
+
 ## Test junk in the real audit ledger renders as a provider in w4 (found 2026-11-04)
 
 The Orbit quota widget (w4) shows a provider `totally` with model `unconfigured-provider-xyz`,

@@ -80,10 +80,146 @@ Agreed direction anyway: build the producer with `flagged AND recent` as v1. It 
 today by design** — the predicate is one line, a classifier can replace it later without
 touching the pipeline, and flagging one email becomes a five-second end-to-end acceptance test.
 
-## README's per-file test tree has drifted on 5 files nobody noticed (found 2026-10-18)
+## ~~README's per-file test tree has drifted on 5 files nobody noticed (found 2026-10-18)~~ — FIXED 2026-11-17 (Cycle 89 slice C)
+
+- [x] **Fixed 2026-11-17**, see `docs/cycle-89-timeout-synthetic-and-test-tree.md` §4. Six
+  files corrected to live collected counts (`test_claude_pool_seat.py` 43→58, `test_seams.py`
+  22→25, `test_screen.py` 18→21, `test_scout.py` 99→101, `test_monitor.py` 72→73,
+  `test_librarian.py` 69→70). `test_webapi.py` had already been fixed by someone else since
+  this was written; two of the six were new. `scripts/probes/probe_readme_test_tree.py` added
+  and wired into the release ritual; it reports 59/59 matching, sums **2139 = 2139** (as of
+  2026-11-17; an earlier version of this line said 2110 = 2110, from a stale snapshot).
+
+  **Corrected 2026-11-17 by cold review.** The same edit that fixed those six files was
+  written from a snapshot of commit `57c09ba`, two commits behind HEAD, and *reverted* three
+  counts that were already correct: `test_serve.py` 118→117, `test_franky_seal.py` 55→40,
+  `test_webapi_claude_seats.py` 18→17. CI (`tests/test_docs_current.py`) was red on the stated
+  total as well — 1971 claimed, 1972 real — because the total was derived by arithmetic instead
+  of recomputed. Both restored against a live untruncated collection. The root cause was the
+  release-ritual skill itself: step 3d prescribed `pytest --collect-only` for a line the CI gate
+  enforces as a static AST count, two metrics differing by 163. The ritual now calls the gate's
+  own `_test_totals()`, so the two cannot drift apart.
+
+**Three corrections to what this entry said**, kept because each one is a trap:
+
+1. **The proposed fix was wrong.** This entry said to extend `tests/test_docs_current.py` to
+   assert each tree line "against its own AST count". Measured: **15 of 59 files have
+   `ast != collected`** (`test_franky_seal.py` is 23 vs 55), so that check reports 15 false
+   failures. README deliberately uses **two metrics** — the *total* is AST (what
+   `test_docs_current.py` enforces, deliberately, to avoid running pytest inside pytest), the
+   *per-file tree* is pytest **collected** counts. Both the original entry and the first pass
+   at fixing it conflated them.
+2. **It cannot be a pytest assertion**, for the reason above — hence a probe run from the
+   release ritual instead. That is why it was never enforced in the first place.
+3. **Two of the six were metric-mixing, not staleness** — `test_claude_pool_seat.py` (43) and
+   `test_screen.py` (18) had each recorded that file's *AST* number into a collected-count
+   tree. README now carries an explicit note naming which metric belongs where.
+
+**Instrument failure worth not repeating:** the first pass derived these numbers from a cached
+`pytest --collect-only` dump taken under `timeout 300` with stderr suppressed. It was
+**truncated**, and one number derived from it (`test_franky_loop.py`) was wrong — README's
+original 27 was correct and briefly got "fixed" to 22. The new probe caught it on its first
+run. This is the project's own "counts never from truncated output" rule, broken while writing
+a fix for drifted counts.
+
+### Original entry, for the record
 
 *Found during Cycle 85's release ritual. **Pre-existing** — all five were already wrong at the
 commit Cycle 85 branched from, and Cycle 85 touched none of these files.*
+
+---
+
+## Cycle 89's three cold reviews — found, recorded, NOT fixed (2026-11-17)
+
+*Three independent read-only subagent reviews ran over Cycle 89 (slice A, slice B, and the
+cycle's own factual claims). The blockers they found were fixed before the commit; everything
+below is real and deliberately left open. Each carries its reproduction so it survives past
+the transcript.*
+
+**A1 — HIGH. `RemoteDisconnected` bypasses the Cycle 53 provider fallback chain entirely.**
+`src/kage/cloud.py:159`, `src/kage/answer.py:101` and `src/kage/embed.py:29` all catch
+`(URLError, KeyError, IndexError, TimeoutError)`. `http.client.RemoteDisconnected` is an
+`OSError` **and** an `HTTPException` but is none of those four, so a provider that hangs up
+mid-request raises straight out of `dispatch_fn` instead of being converted to `CloudError` —
+and `ask.py`'s fallback loop plus Scout's Cycle 53 provider chain never see it. That is the
+exact failure Cycle 53 exists to prevent, on the shape (keep-alive / proxy hangup) most likely
+to hit a remote provider. `answer.py` raises raw instead of `OllamaUnavailable` on the cockpit
+path; `embed.py` runs on every `remember`/`reindex`. **Why it was missed:** the cycle's §2.2
+enumeration was run against a two-shape model, then §2.3 discovered the third shape and the
+grep was never re-run — the INVARIANT ENUMERATION RULE, broken inside a cycle that cites it.
+
+**A2 — HIGH. A connection dropped *while sending* prints "unreachable".**
+`src/kage/cli/commands/ask.py:335-337`. The `.reason` unwrap is applied to the **timeout**
+branch only, but `urllib`'s `do_open` wraps *every* `OSError` raised inside `h.request(...)`
+into `URLError(err)`. So a server that accepts and then dies during prompt-body upload arrives
+as `URLError(BrokenPipeError)` — not a `ConnectionError`, not an `HTTPException` — and falls to
+`else`. Reproduced with a server that accepts then sends RST (`SO_LINGER 0`). Scenario: a
+16k-`num_ctx` prompt uploads while Ollama restarts, and the user is told "Is Ollama running?"
+while it is running and had already accepted. Fix is one symmetric clause testing
+`isinstance(e.reason, ConnectionError)`.
+
+**A3 — MEDIUM. A live Ollama answering HTTP 404 prints "Is Ollama running?"**
+`ask.py:338`. `urllib.error.HTTPError` ⊂ `URLError` ⊂ `OSError`, and is neither `HTTPException`
+nor `ConnectionError`, so it lands in `else`. Reproduced against the running daemon with
+`model='definitely-not-pulled:99b'`. `model` comes from `cfg.get("model", ...)`, so a stale
+config key gives this permanently-false message forever while the real body (`model 'x' not
+found, try pulling it first`) is discarded. Pre-existing, not a regression. A `code`-aware
+branch is ~2 lines.
+
+**A4 — MEDIUM. Two terms of the new handler have zero test coverage.**
+`RemoteDisconnected` is simultaneously an `OSError`, a `ConnectionError` **and** an
+`HTTPException`, so the one test covering it passes if you delete `http.client.HTTPException`
+from the except tuple *or* `ConnectionError` from the elif — neither term is pinned.
+`grep -rn "IncompleteRead\|BadStatusLine" tests/ src/` returns **zero hits**, yet both are
+live-reachable through the real `_post_json` (truncated `Content-Length` → `IncompleteRead`;
+garbage status line → `BadStatusLine`; both `OSError=False`). One test raising
+`IncompleteRead(b"")` closes it.
+
+**A5 — LOW-MEDIUM. Two `ValueError` paths still escape `_post_json`.** A 200 response with a
+non-JSON body raises `json.JSONDecodeError` (reachable if `ollama_url` points at something that
+is not Ollama, e.g. port 11435 or an intercepting proxy); an `ollama_url` of `""` or
+`"http://[bad"` raises `ValueError: unknown url type`. The realistic typo —
+`"localhost:11434"` with no scheme — *is* covered, yielding `URLError`.
+
+**B1 — MEDIUM. The `pre_90d` `<synthetic>` guard has zero test coverage and carries 61% of the
+effect.** `src/kage/claude_usage.py:236-237`. Delete those two lines and **all 40 tests in
+`tests/test_claude_usage.py` stay green**; delete the *other* guard (`:252-253`) and exactly 3
+fail. All three new tests place their record 1-2 hours in the past, so every one travels the
+`records` loop. On the real cursor the split is `pre_90d` **296** / `records` **188**, so the
+untested guard removes the larger share. Failure mode: a future session sees two near-identical
+guards two lines apart, deletes the one that looks redundant, sees 40 green, and ships —
+reopening this bug with the suite clean. **Fix is one test**: a `<synthetic>` record at
+`now - timedelta(days=100)` alongside a real model of the same age; one `get_claude_usage()`
+call suffices because `_scan_file` performs the rollover before returning.
+
+**B2 — LOW. A third model-id grouping site exists and is unguarded (currently unreachable).**
+`claude_usage.py:446` unions `by_model` keys with `correction_counts` keys, and the latter come
+from note frontmatter (`cloud_model:`), never filtered — only the `by_model` half is protected
+at `:417`. Unreachable today: the real corpus has four distinct values, none synthetic, and
+both writers (`notes.py:59`, `scripts/probes/backfill_correction_models.py:36`) filter. Any
+future writer stamping `cloud_model` from a raw transcript read produces a phantom
+`<synthetic>` row in the correction-rate table. Related: that probe hardcodes the literal
+instead of importing `_SYNTHETIC`, so the invariant lives in two places.
+
+**P1 — MEDIUM. Both new probes can print a pass on a broken state.**
+`scripts/probes/probe_ollama_timeout_shapes.py:54-62` — `_classify` returns a verdict for *any*
+exception and never asks whether `(OSError, HTTPException)` would catch it first, so it reports
+`unreachable` for a `JSONDecodeError` that tracebacks in production. Its stated job is evidence
+for *reachability*, which is the one thing it cannot currently fail on. One line fixes it:
+`if not isinstance(exc, (OSError, http.client.HTTPException)): return "UNCAUGHT"`.
+`scripts/probes/probe_readme_test_tree.py` — `collected_counts()` never checks
+`proc.returncode`, so a *partial* collection (one file with an import error) yields a non-empty
+dict, skips the empty-guard, and is reported as README **drift** with the advice "update
+README's tree to the collected counts" — which, if followed, writes the broken partial numbers
+in. And `subprocess.TimeoutExpired` is not a `SystemExit`, so it escapes the `except SystemExit`
+at `:85` and exits **1** (the drift code) although the docstring promises exit 2 for "the probe
+itself could not run" — i.e. a truncated collection, the precise failure this cycle confessed
+to, is reported as drift. Minor: `(ROOT/"tests").glob` is non-recursive, so a nested
+`tests/sub/test_x.py` would be invisible to every check (no such file today).
+
+**D1 — LOW. Neither new probe is registered in `scripts/probes/README.md`'s index.** The cycle
+doc claimed the tree probe is "invoked by the release ritual"; that became true only on
+2026-11-17 when step 9 was fixed. The index row is still missing for both.
 
 `tests/test_docs_current.py` enforces the **total** and that every test file is *named* in the
 tree, but not the per-file counts, so those rot silently:
@@ -1465,7 +1601,49 @@ Samsung A17 as the outside observer that notices and pokes.
   Touch ID and the password already cover that — but the machine *should* still know he is
   present. So presence is an awareness signal feeding kage's own state, not an auth factor.
 
-## Found 2026-09-09 — `get_claude_usage()`'s `by_model` includes `<synthetic>` as a fake model
+## ~~Found 2026-09-09 — `get_claude_usage()`'s `by_model` includes `<synthetic>` as a fake model~~ — FIXED 2026-11-17 (Cycle 89 slice B)
+
+- [x] **Fixed 2026-11-17 at source**, see `docs/cycle-89-timeout-synthetic-and-test-tree.md` §3.
+  D1 was locked to **source** rather than the consumer boundary: `get_claude_usage()` now skips
+  synthetic records in both accumulation loops, so every consumer inherits the fix instead of
+  re-deriving it (two already had). The literal now appears **once** in the file, as a
+  `_SYNTHETIC` module constant, with four uses — the two new guards plus the two pre-existing
+  filters in `get_active_model` and `get_correction_rates`, rewritten to use it. The
+  `get_correction_rates` filter is kept as defence in depth rather than deleted.
+
+**Measured before and after, live:** `by_model` 11 → **10** entries; `<synthetic>` gone (it was
+at **483** requests, up from the 351 this entry recorded in September — it was still
+accumulating); `families.other` → **803**, leaving only the real `claude-fable-5`; `sonnet` and `haiku`
+unchanged. **The removed count is a dated snapshot, not an identity** — 483 on 2026-11-16,
+484 when a cold review re-measured on 2026-11-17, because the transcript corpus is live and
+one more limit notice landed in between. An earlier version of this line asserted
+`1286 − 483` as closed arithmetic and was wrong by one inside a day.
+
+**Two things this entry did not anticipate.** First, `windows` and `by_model` accumulate in the
+*same* loop body, so a guard at the top of the loop necessarily excludes synthetic from the
+token/request totals and from `last_message_at` as well. That is the correct direction and is
+now asserted: a synthetic record carries **all-zero tokens** (verified against a real
+transcript record), so **token totals are unchanged** while **request counts drop** — a harness
+artifact was being counted as a real request. Second, filtering here rather than at the
+*consumer* boundary keeps `sum(by_model.requests)` consistent with `windows.total.requests`;
+a filter in `get_claude_usage_summary()` would have left those two permanently inconsistent.
+**Corrected 2026-11-17 by cold review:** this sentence previously claimed the two sums "now
+equal, which it did not before." That second clause was false — the reviewer ran a
+both-guards-reverted copy against the real cursor and measured them equal in *both* states
+(269625=269625 unfiltered, 269141=269141 filtered). Both accumulators increment in the same
+loop body from the same record, so the equality is a tautology the filter cannot break. It
+was a reasoning error written down as a measured fact.
+
+**The line reference in the original text is stale:** `get_claude_usage_summary()` is at
+`webapi.py:597`, not `webapi.py:291`.
+
+3 new tests, all mutation-checked (each fails against the reverted filter).
+`test_get_claude_usage_family_grouping` was amended rather than deleted — its only specimen for
+the `other` family was `<synthetic>` itself, now `claude-fable-5`, a real `other`-family model.
+That test passes both before and after the fix, which is correct: it pins family grouping, not
+the filter.
+
+### Original entry, for the record
 
 - [ ] **`get_claude_usage()` never filters harness-injected `<synthetic>` records out of its
   `by_model` aggregation, unlike `get_active_model()` (Cycle 67), which does.** Confirmed

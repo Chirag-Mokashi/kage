@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as _dt
+import http.client
 import urllib.error
 
 import typer
@@ -327,8 +328,16 @@ def ask(
                 cfg.get("reserved_output", budget.DEFAULT_RESERVED_OUTPUT),
             )
             out = _http._post_json(url, {"model": model, "prompt": prompt, "stream": False, "think": think, "options": {"num_ctx": cfg.get("ollama_num_ctx", 16384), "num_predict": _num_predict}}, timeout=300)
-        except urllib.error.URLError:
-            typer.echo("Can't reach the local model. Is Ollama running? (`ollama serve`) — or use --cloud.", err=True)
+        except (OSError, http.client.HTTPException) as e:
+            timeout_msg = "The local model timed out. The server was reachable but did not answer in time. The model may still be loading. Try again or use --cloud."
+            dropped_msg = "The connection to the local model was dropped mid-request. The server went away after accepting. Try again."
+            unreachable_msg = "Can't reach the local model. Is Ollama running? (`ollama serve`) — or use --cloud."
+            if isinstance(e, TimeoutError) or (isinstance(e, urllib.error.URLError) and isinstance(e.reason, TimeoutError)):
+                typer.echo(timeout_msg, err=True)
+            elif isinstance(e, (http.client.HTTPException, ConnectionError)):
+                typer.echo(dropped_msg, err=True)
+            else:
+                typer.echo(unreachable_msg, err=True)
             raise typer.Exit(code=1)
         _num_ctx = cfg.get("ollama_num_ctx", 16384)
         _peval = out.get("prompt_eval_count")

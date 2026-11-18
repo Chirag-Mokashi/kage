@@ -51,14 +51,18 @@ def test_place_slots_one_gutter_right_of_the_rightmost_default():
         d = re.search(r"var DEFAULTS=\[\n(.*?)\n  \];", out, re.DOTALL).group(1)
         m = re.search(r'kind:"provs",\s*x:(\d+), y:(\d+)', d)
         return int(m.group(1)), int(m.group(2))
-    # with w15 the rightmost default (x 1072, 234 wide, stored body 111), one gutter right would
-    # run off the 1440 stage, so the new widget stacks under w15: below its card (111 + 50)
-    assert 'kind:"quotapro",  x:1072, y:60' in ORBIT_SRC and 'FRANKY.heights["quotapro"] || 111)' in ORBIT_SRC
-    assert slot(ORBIT_SRC, 300) == (1072, 60 + 111 + 50 + F.GUTTER)
-    # without w15, franky (x 580, 480 wide) is rightmost and a 234-wide widget still fits to its right
-    no_w15 = ORBIT_SRC.replace(',\n    {kind:"quotapro",  x:1072, y:60, g:null}', "")
-    assert no_w15 != ORBIT_SRC
-    assert slot(no_w15, 234) == (580 + 480 + F.GUTTER, 60)
+    # the rightmost column holds w15 (y 60, stored body 111) and w17 stacked under it (y 233, body 96);
+    # one gutter right would run off the 1440 stage, so the new widget stacks under the LOWEST card
+    # of that column, w17 -- under w15 it would land on w17
+    w15 = ',\n    {kind:"quotapro",  x:1072, y:60, g:null}'
+    w17 = ',\n    {kind:"quotauni",  x:1072, y:233, g:null}'
+    assert w15 in ORBIT_SRC and w17 in ORBIT_SRC
+    assert 'FRANKY.heights["quotapro"] || 111)' in ORBIT_SRC and 'FRANKY.heights["quotauni"] || 96)' in ORBIT_SRC
+    assert slot(ORBIT_SRC, 300) == (1072, 233 + 96 + 50 + F.GUTTER)
+    # a column of one: under w15, below its card (111 + 50)
+    assert slot(ORBIT_SRC.replace(w17, ""), 300) == (1072, 60 + 111 + 50 + F.GUTTER)
+    # with neither, franky (x 580, 480 wide) is rightmost and a 234-wide widget still fits to its right
+    assert slot(ORBIT_SRC.replace(w17, "").replace(w15, ""), 234) == (580 + 480 + F.GUTTER, 60)
 
 
 def test_every_endpoint_the_live_orbit_fetches_has_a_stub():

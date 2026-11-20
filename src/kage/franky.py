@@ -1821,7 +1821,17 @@ def run_round(*, job: str, rnd: int, briefs: list, ledger: Ledger, root, **kw) -
     import pathlib
     rdir = pathlib.Path(root) / f"r{rnd}"
     results = []
+    # a round resumed after `stuck` keeps what it already finished: regenerating a kept variant
+    # would overwrite the working copy its recorded hash names, so pick would refuse it
+    done = {r["variant"]: r for r in ledger.read() if r["job"] == job and r["round"] == rnd
+            and r["kind"] in ("variant_kept", "variant_failed")}
     for k, b in enumerate(briefs, 1):
+        prior = done.get(k)
+        if prior and prior["brief"] == b["brief"]:
+            r = ({"outcome": "pass", **{f: prior[f] for f in ("path", "sha256", "width", "notes")}}
+                 if prior["kind"] == "variant_kept" else {"outcome": "failed", "defect": prior.get("last_defect")})
+            results.append({"k": k, "brief": b["brief"], "base": b.get("base"), **r})
+            continue
         r = run_variant(job=job, rnd=rnd, k=k, brief=b["brief"], ledger=ledger, base=b.get("page"),
                         wc=rdir / f"v{k}", **kw)
         results.append({"k": k, "brief": b["brief"], "base": b.get("base"), **r})

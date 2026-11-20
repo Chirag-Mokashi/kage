@@ -256,14 +256,24 @@ def franky_pause() -> None:
 
 
 @_franky_app.command("resume")
-def franky_resume() -> None:
-    """Resume Franky."""
+def franky_resume(job: str = typer.Argument(None, help="a stuck job to put back in the queue")) -> None:
+    """Resume Franky, or put one stuck job back in the queue; its round keeps what it finished."""
     from kage import franky as F
-    try:
+    if job is None:
         F.owner("resume")
         typer.echo("franky: resume requested; the worker reads it between rounds")
-    except ValueError as exc:
-        _fail(exc)
+        return
+    led = F.Ledger()
+    j = F.replay(led).get(job)
+    if j is None:
+        _fail(ValueError(f"no such job: {job}"))
+    elif j["state"] != "stuck":
+        # blocked is refused too: a failed seal or preflight has nothing to resume until it is fixed
+        _fail(ValueError(f"{job} is {j['state']}, not stuck; only a stuck job can be resumed"))
+    else:
+        led.write("owner", job=job, action="resume", by="chirag")
+        led.write("state", job=job, rnd=j["round"], to="next up")
+        typer.echo(f"{job}: next up, round {j['round']}; finished variants are kept")
 
 
 @_franky_app.command("stop")

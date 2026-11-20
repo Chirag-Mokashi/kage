@@ -57,6 +57,40 @@ def test_a_spec_job_that_gives_up_gets_one_fresh_attempt(tmp_path, monkeypatch, 
     assert (len(calls), r["state"]) == (want_runs, want_state)
 
 
+def test_a_resumed_round_keeps_what_it_finished(tmp_path, monkeypatch):
+    """A stuck round resumed: v1 kept and v2 failed are carried into the gallery, only v3 calls
+    the model, and a brief that changed since is run again. The CLI resumes only a stuck job."""
+    from typer.testing import CliRunner
+
+    from kage.cli.commands.franky import _franky_app
+    monkeypatch.setenv("KAGE_HOME", str(tmp_path))
+    led = F.Ledger()
+    led.write("job_created", job="j")
+    led.write("variant_kept", job="j", rnd=1, variant=1, brief="a", path="p1", sha256="s1", width=1, notes=[])
+    led.write("variant_failed", job="j", rnd=1, variant=2, brief="b", last_defect="bad", repeated=False)
+    led.write("variant_failed", job="j", rnd=1, variant=3, brief="old", last_defect="x", repeated=False)
+    led.write("state", job="j", rnd=1, to="stuck")
+    calls = []
+
+    def fake(**kw):
+        calls.append(kw["k"])
+        return {"outcome": "pass", "path": "p3", "sha256": "s3", "width": 1, "notes": []}
+    monkeypatch.setattr(F, "run_variant", fake)
+    seen = {}
+    monkeypatch.setattr(F, "write_gallery", lambda rdir, job, rnd, results: seen.update(r=results) or tmp_path)
+
+    run = CliRunner().invoke
+    assert run(_franky_app, ["resume", "j"]).exit_code == 0
+    assert F.replay(led)["j"]["state"] == "next up"
+    assert run(_franky_app, ["resume", "j"]).exit_code == 1          # next up is not stuck
+    r = F.run_round(job="j", rnd=1, briefs=[{"brief": "a"}, {"brief": "b"}, {"brief": "c"}], ledger=led, root=tmp_path)
+    assert calls == [3] and r["state"] == "your pick"
+    assert [(x["k"], x["outcome"], x.get("sha256"), x.get("defect")) for x in seen["r"]] == [
+        (1, "pass", "s1", None), (2, "failed", None, "bad"), (3, "pass", "s3", None)]
+    led.write("state", job="j", rnd=1, to="blocked")
+    assert run(_franky_app, ["resume", "j"]).exit_code == 1
+
+
 def test_a_blank_spec_is_no_spec():
     """A blank or non-string spec falls back to the contract's briefs, with no base page."""
     for spec in ("  ", 7, None):

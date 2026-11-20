@@ -721,7 +721,42 @@ rather than live. **Check that before sizing a fix.**
 Corrected 2026-09-28.
 
 
-## Found 2026-09-27 — W1 (todo list) is design-complete and has nowhere to live
+## ~~Found 2026-09-27 — W1 (todo list) is design-complete and has nowhere to live~~ — RETIRED 2026-11-20 (verification sweep)
+
+*W1 shipped into Orbit in Cycle 80 and is still there: `grep -c "WIDGET-w1-START"
+src/kage/static/orbit.html` returns 1, and w1 has a catalogue entry resolved through `FN`.
+The "nowhere to live" premise is gone. **Note the todo widget's separate, still-open problem**
+— it has no data pipeline — which is its own entry (found 2026-10-18), not this one.*
+
+A full design pass produced a finished, verified widget spec —
+[docs/cycle-79-w1v1-todo-list.md](cycle-79-w1v1-todo-list.md), first row in the new
+[docs/widget-registry.md](widget-registry.md) — and in closing it out, two gaps this repo
+already knew about (below) turned from abstract to blocking. Recorded here rather than
+re-opened as a new thread, since both are already tracked:
+
+- **Where does it mount?** The "Idea 2026-09-22 — the cockpit as an ever-changing widget
+  hub" entry immediately below this one is still exactly where it was left: *"nothing
+  decided, nothing sized."* W1 is the first widget with a real, finished design that idea
+  would need to actually host. This entry does not resolve Dockview vs. Gridstack vs. a
+  hand-rolled grid — it just means that question is no longer hypothetical. The smaller,
+  faster path stays available regardless: a plain rail slot at the measured 204px/27.43px
+  left-rail budget the pitch already computed, no hub required.
+- **Does it need a drawer?** Chirag asked for one directly — *"we need a drawer as well,
+  where we can pull up things from"* — while flagging both this and the cockpit-doc gap as
+  known, deliberately deferred work, not a request to build either right now. Two are
+  already shipped and working: the Scout digest drawer (Cycle 45.3) and the Queue drawer
+  (see this file's sizing-measurement section below, "drawer body, topbar `qbadge`, and
+  the `wq-*` summary"). If W1's compact rail view ever needs a full/expanded view, reusing
+  that pattern is almost certainly the smaller lift over inventing a new mechanism — but
+  whether W1 needs one at all is genuinely open; the mockup's tap-a-day reveal may already
+  be enough.
+
+Not touched by this entry: the fourth "Other" zone for undated items was discussed as
+design intent but never actually built or rendered anywhere in the W1 mockup (pitch §5.3),
+and the ack action's persisted "last acknowledged day" state (pitch §5.4) — both logged in
+the pitch itself, not duplicated here.
+
+---
 
 A full design pass produced a finished, verified widget spec —
 [docs/cycle-79-w1v1-todo-list.md](cycle-79-w1v1-todo-list.md), first row in the new
@@ -1644,6 +1679,33 @@ firewall is off; `en0` holds 3 public `2601:` IPv6 addresses.*
 
 ## Found 2026-09-14 — one test still reads the real `~/.kage/indexes/kage.db`
 
+> **DUPLICATE — re-verified 2026-11-20 (verification sweep).** Same root cause as
+> **"Tests isolate `runtime.config` but not `runtime.store`" (found 2026-11-13)** above, which
+> has the worse symptom (a stray *write*, not just a read) and should be the one acted on.
+> Root cause confirmed **still unfixed**: `tests/conftest.py`'s autouse `_isolate_kage_home`
+> sets `runtime.config` (line 30) and never `runtime.store`; only a separate, non-autouse
+> fixture sets both. `test_serve_status_includes_uptime_seconds` still exists
+> (`tests/test_serve.py:123`). Keep this entry only for its per-test evidence; close both at
+> once by extending the autouse fixture (fix option (b) below).
+
+*Confirmed 2026-09-14 by a full-suite probe (a pytest plugin wrapping `Store.connect` and
+recording which test opened a connection to the real database path).*
+
+- [ ] **`tests/test_serve.py::test_serve_status_includes_uptime_seconds` opens the real
+  database.** It drives a live server's `/kage/status`, whose `webapi.get_status()` runs
+  `SELECT COUNT(*) FROM session_turns` through `runtime.store`. **Read-only** -- no writes --
+  so this is a hermeticity bug, not a data-risk bug.
+- **Why it can happen at all:** `tests/conftest.py`'s autouse `_isolate_kage_home` redirects
+  `runtime.config` but not `runtime.store`, which `runtime.reset()` builds at import time from
+  the real environment. Found during Cycle 67.1 F4, where all 8 `get_correction_rates` tests
+  were confirmed to be querying the real database -- those 8 are now isolated by a real-schema
+  `correction_notes` fixture. After that fix, this is the **only** test in the suite (1557
+  passed) that still reaches the real database.
+- **Fix options:** (a) give this one test an isolated store, the narrow fix; or (b) extend the
+  autouse fixture to also point `runtime.store` at a fresh `init_schema()` database, the way
+  Cycle 67.1 F3 did for `claude_usage._claude_dir` -- closes the trap for future tests too, but
+  measure the per-test schema-init cost across ~1560 tests before choosing it.
+
 *Confirmed 2026-09-14 by a full-suite probe (a pytest plugin wrapping `Store.connect` and
 recording which test opened a connection to the real database path).*
 
@@ -1973,7 +2035,35 @@ the filter.
   widen that test's scope to all six sites at the same time.** Guard re-run 2026-09-05: 9 passed,
   5 xfailed, no xpassed — still green, so nothing else in the map has drifted.
 
-## Found 2026-09-05 — latent ThreadPoolExecutor context-manager bug in Cycle 65's proven timeout construction
+## ~~Found 2026-09-05 — latent ThreadPoolExecutor context-manager bug in Cycle 65's proven timeout construction~~ — RETIRED 2026-11-20 (verification sweep)
+
+*Re-verified 2026-11-20. The entry's own verdict was "not a live bug ... recorded so a future
+reuse of this pattern doesn't inherit it silently," and the caution has held: the **only**
+`with ThreadPoolExecutor` in `src/kage/` is `retrieval.py:166`, which calls `.result()` with
+**no timeout**, so the defect (a timeout that does not bound the caller) cannot apply there.
+Both places that genuinely bound a deadline use the correct form — 2 `shutdown(wait=False)`
+sites. `scripts/probes/cycle65/c1_path_check.py` still exists and still contains the pattern,
+but it is a retired one-shot probe. Struck rather than deleted so the lesson survives.*
+
+- [ ] **`scripts/probes/cycle65/c1_path_check.py`'s `run_arm()` uses
+  `with ThreadPoolExecutor(...) as ex:`
+  around `.result(timeout=...)`, catching `FutTimeout` and returning INSIDE the `with`
+  block.** Live-tested during Cycle 66 (2026-09-05): `Executor.__exit__` calls
+  `shutdown(wait=True)` unconditionally, which blocks until the abandoned worker thread
+  actually finishes — so the `with`-wrapped form does not actually bound the caller's wait
+  to the stated timeout when the underlying call genuinely hangs; it only *looks* bounded
+  because every real call in that corpus completed well under its deadline (0 of 96 calls in
+  `c1_path_check.py` ever hit the timeout branch). Cycle 66's own slice 2 pitch cited this as
+  "exactly that construction, proven" — it wasn't proven against a real timeout, only against
+  fast calls. Not a live bug (the probe scripts are done, one-shot, retired) — recorded so a
+  future reuse of this pattern doesn't inherit it silently. **Checked 2026-09-05 (round-3
+  cold review): `phase_c_harvest.py` and `d4_eval.py` do NOT contain this pattern** — grepped
+  both directly, zero hits for `ThreadPoolExecutor` in either file. The "if copied" hedge is
+  resolved: it wasn't. Correct form: no `with`, explicit
+  `executor.shutdown(wait=False)` before raising/returning on timeout,
+  `executor.shutdown(wait=True)` on the success path. See
+  `docs/cycle-66-ceilings-and-identity-scope.md` §Slice 2 for the corrected version, applied
+  to `engine.run_agent`.
 
 - [ ] **`scripts/probes/cycle65/c1_path_check.py`'s `run_arm()` uses
   `with ThreadPoolExecutor(...) as ex:`

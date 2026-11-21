@@ -12,7 +12,38 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
-## Idea 2026-11-20 — a new research agent, agent-to-agent feedback, and a gold-example corpus (not planned, needs brainstorming; parked by Chirag to clear backlog first)
+## Verification sweep 2026-11-20 — 11 pre-November entries re-run against live code
+
+*Chirag asked for the cheapest clearing pass first: re-run each entry's own reproduction
+rather than trust its age, per this file's header rule. **Result: 2 retired, 1 deduplicated,
+8 confirmed still live with fresh evidence.** The headline is the uncomfortable one — this
+backlog is NOT stale. September entries reproduce today, some down to exact call-site counts.
+Entries below carry no "re-verified" stamp individually; this block is the stamp, so nobody
+re-derives these in a month.*
+
+| entry | verdict 2026-11-20 | evidence |
+|---|---|---|
+| W1 "nowhere to live" (09-27) | **RETIRED** | `WIDGET-w1-START` present in `orbit.html`; shipped Cycle 80 |
+| ThreadPoolExecutor caution (09-05) | **RETIRED** | only `with` form is `retrieval.py:166`, has no timeout so defect cannot apply; both real deadline sites use `shutdown(wait=False)` |
+| one test reads real `kage.db` (09-14) | **DUPLICATE** | same root cause as the 2026-11-13 `runtime.store` entry, which has the worse symptom |
+| `config.data` non-dict (10-18) | still live | reproduced in a temp home: `"[]"` returns a `list`, `.get()` raises `AttributeError` |
+| `_call_arm` `mask_map` (09-05) | still live, exact | 6 call sites, exactly 1 (`engine.py:57`) passes it; same five files omit |
+| `get_correction_rates` cursor (09-14) | correctly deferred | 0 callers in `src/` — premise holds |
+| `arm_reaches_network` fail-OPEN (09-28) | still live | executed: `arm_reaches_network('totally-unknown-arm','personal')` -> `False`, i.e. an arm absent from config reads as **local**. `_EGRESSING_TRANSPORTS = ('sse','browser','http')`, and the default for an unknown arm is `stdio` |
+| no notification pipeline (10-17) | still live | 0 matches for any notification mechanism in `src/` or `scripts/` |
+| gate not applied to observations (09-07) | still live | `two_pass_gate`/`_disclosure_gate` count in `observe.py` **0**, `monitor.py` **0** |
+| todo widget has no pipeline (10-18) | still live, **worse** | no writer in `src/`; the rendered brief is 66 days stale — see that entry |
+| `privacy review` `[v]ault` keystroke (10-17) | still live | `typer.prompt("[v]ault / [a]llow / [s]kip", default="s")` then immediate `add_pattern()`; **0** confirmation prompts in `privacy.py`. `[a]llow` is equally unconfirmed |
+
+**Two instrument failures worth recording, both caught before they became verdicts.** A bare
+grep for a db path matched five innocent test files; a grep for `gate` in `monitor.py` matched
+a *comment about the dev-workflow gate*, not the privacy gate. A third badly-scoped grep pulled
+a 2.6 MB model vocab file out of `scripts/experiments/`. **Treat any sweep verdict without a
+quoted reproduction as unverified** — see [[feedback_validate_the_instrument_before_diagnosing]].
+
+**Not swept:** ~14 pre-November entries are parked ideas, brainstorm pointers and explicit
+deferrals. A verification sweep structurally cannot retire those — they have no reproduction
+to re-run, only a decision to make., agent-to-agent feedback, and a gold-example corpus (not planned, needs brainstorming; parked by Chirag to clear backlog first)
 
 *Chirag's framing: kage present everywhere, monitoring, holding local context, taking targeted
 screenshots, managing the Mac — the MEDIATOR level. Three sessions of brainstorming converged
@@ -286,6 +317,65 @@ widget is the wrong trade. Open, in order:
       from the known-provider list — only if the record keeps recurring.
 
 ## The todo widget has no data pipeline and never had one (found 2026-10-18)
+
+> **Re-verified 2026-11-20 (verification sweep) — still live, and worse than written.**
+> There is **no writer** of `state/morning/*.md` anywhere in `src/kage/`: the only references
+> are the reader at `webapi.py:1224` and a false positive at `warm_producers.py:222`, which is
+> a `_day_part()` time-of-day label, not a producer. The disk confirms it — the file w1 has
+> been rendering, `~/.kage/state/morning/personal.md`, was last modified **2026-09-15 04:11
+> and is 66 days stale**. So the shipped widget is not merely unfed; it has been displaying
+> hand-made static content from September for over two months, with nothing anywhere able to
+> refresh it. Anyone reading w1 in the cockpit today is reading September.
+
+*Not a regression — a gap nobody had named. Blocks the stated goal of "the todo widget shows
+real data from Canvas, mail and calendar, split by identity."*
+
+Orbit's W1 widget and the rails cockpit's morning brief both read
+`~/.kage/state/morning/<identity>.md`. **Nothing writes it:**
+
+```
+git log -S "state/morning" -- src/     ->  empty, no commit has ever added a producer
+~/.kage/state/morning/personal.md      ->  hand-written, 5 todos, last touched 2026-09-15
+```
+
+Cycle 79/80 built the display. Cycle 85 built the PII rail. The part in the middle — the thing
+that turns a real source into todos — does not exist. Also, `~/.kage/config.json` has **no
+`arms` key at all** and `identities.json` **does not exist**, so there is currently no
+configured source to read and no axis to split on.
+
+### Source survey, measured 2026-10-18 — do not re-derive
+
+| source | state |
+|---|---|
+| **Calendar** | `~/Library/Calendars/`: **0 bundles, 0 accounts, 0 `.ics`**. `calendar_write.py` is write-only by design (Cycle 26 requested create-only access). No read command in config. **An empty source** — deferred. |
+| **Mail** | **59,643 messages, 6 accounts (5 real + 1 dead), 50 mailboxes.** Read path proven; see below. Chosen as the first source. |
+| **Canvas** | REST token not obtained. The token is a credential and belongs in the vault via `kage sensitive add`, entered locally. |
+
+### Mail read path — proven, and better than the documented one
+
+`~/Library/Mail/V10/MailData/Envelope Index` is plain SQLite and is **directly readable**: no
+Mail.app, no AppleScript, no OAuth, no TCC automation prompt. Verified with Mail.app **not
+running** — 59,641 messages, 59,544 with real subject text. A todo row (subject, date,
+mailbox) needs **no message body**, so the 59,643 `.emlx` files stay closed.
+
+**Schema trap:** `messages.subject` and `messages.mailbox` are **INTEGER foreign keys**, not
+text. Reading `messages.subject` directly yields row ids like `40318`, and a test asserting
+"a subject is present" passes on that junk. Join `subjects.ROWID` / `mailboxes.ROWID`.
+
+**Freshness:** the on-disk store only advances while Mail.app runs — 12 days stale at
+measurement. A consumer must surface its own staleness rather than imply live data.
+
+### No metadata signal currently identifies a todo
+
+| signal | count | note |
+|---|---|---|
+| `flagged` | 15 | newest is **2026-01-18**; rest run back to 2019 — flags are not used as a todo mechanism |
+| unread, 14d | 102 (93 minus list mail) | promotional/social noise dominates |
+| `is_urgent` | 4 of 59,642 | effectively unused |
+
+Agreed direction anyway: build the producer with `flagged AND recent` as v1. It yields **0 rows
+today by design** — the predicate is one line, a classifier can replace it later without
+touching the pipeline, and flagging one email becomes a five-second end-to-end acceptance test.
 
 *Not a regression — a gap nobody had named. Blocks the stated goal of "the todo widget shows
 real data from Canvas, mail and calendar, split by identity."*

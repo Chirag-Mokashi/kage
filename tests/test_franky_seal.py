@@ -372,3 +372,90 @@ def test_kage_status_sets_the_header_light_from_three_states_only():
     for v in ("bogus", hostile, "__proto__", "toString"):
         assert seen[v] is None, v
     assert others == 1 and not pwned
+
+
+def test_a_number_must_be_readable_not_only_in_a_data_value():
+    """The first claude-usage card passed with 261% for a count and 243 for 243461: the
+    data-values were right, the visible text was not. Formatted forms still pass."""
+    card = ["CLAUDE USAGE\nYES 261% 243\n1423% 7587% 923\nWED 9 PM 757 MESSAGES"]
+    assert "with a %" in F._shown_number(261, "windows.five_hour.requests", card)
+    assert "not readable" in F._shown_number(243461, "windows.five_hour.output", card)
+    assert "not readable" in F._shown_number(9237282, "windows.week.output", card)   # not "757 M"
+    assert F._shown_number(757, "transcript_count", card) is None
+    for shown in ("243,461 tokens", "243461", "243K", "243.5k out", "0.24M"):
+        assert F._shown_number(243461, "x.output", [shown]) is None, shown
+    assert F._shown_number(86.8, "ram_percent", ["RAM 87%"]) is None
+    assert "not readable" in F._shown_number(7587, "x", ["8K"])
+
+
+NUM_FIELDS = [{"path": "[].provider", "type": "string", "may_be_empty": True}, {"path": "[].n", "type": "number"}]
+
+
+@pytest.mark.parametrize("show,failure", [
+    ("String(v)", None),
+    ("String(v) + (typeof v === 'number' ? '%' : '')", "field [].n: 261 is shown with a %"),
+    ("(typeof v === 'number' ? String(v).slice(0, 3) : String(v))", "field [].n: the value 243461 is not readable"),
+])
+def test_the_sealed_run_reads_the_numbers_the_card_shows(show, failure):
+    """A real sealed run: the same page with each number shown whole, with a %, or cut short."""
+    page = F.known_goods(NUM_FIELDS)["html list"].replace("e.textContent = String(v);", f"e.textContent = {show};")
+    contract = {**CONTRACT, "fields": NUM_FIELDS}
+    lit = F.encode_page(F.child_page(page, F.tokens_css(ORBIT_SRC)))
+    blk = F.wrapper(kind="provs", wid="w90", endpoint="/kage/limits", refresh_s=0, height=120,
+                    contract=contract, page_literal=lit)
+    orbit = F.place(ORBIT_SRC, kind="provs", wid="w90", title="PROVS", width=300, block=blk)
+    # w4 shares /kage/limits and lists only providers with models, so each row carries one
+    fx = {**FIXTURE, "data": {"status": 200, "body": [{"provider": "alpha", "n": 261, "models": [{"m": "a1"}]},
+                                                      {"provider": "beta", "n": 243461, "models": [{"m": "b1"}]}]}}
+    r = _run(orbit, fields=NUM_FIELDS, fixture=fx)
+    if failure is None:
+        assert r["verdict"] == "pass", r
+    else:
+        assert r["verdict"] == "sealed_fail" and any(f.startswith(failure) for f in r["failures"]), r
+
+
+def test_a_number_may_be_signed_or_a_duration_and_the_boundaries_hold():
+    """The cold review's cases: uptime as 3h 12m, a negative value, a hyphen that is not a
+    sign, and the boundaries two surviving mutants crossed (all vs any, < 1 vs <= 1)."""
+    S = F._shown_number
+    for shown in ("UPTIME 3h 12m", "3h 12m 0s", "3:12:00", "192 min", "11520s"):
+        assert S(11520, "uptime_seconds", [shown]) is None, shown
+    assert S(90061, "uptime_seconds", ["1d 1h 1m 1s"]) is None and S(300, "uptime_seconds", ["5:00"]) is None
+    assert "not readable" in S(11520, "uptime_seconds", ["UPTIME --"])
+    assert "not readable" in S(11520, "uptime_seconds", ["2h 12m"])
+    assert "not readable" in S(11520, "count", ["3h 12m"])
+    assert S(-5, "x.delta", ["-5"]) is None and S(-5, "x.delta", [chr(0x2212) + "5"]) is None
+    assert "not readable" in S(5, "x", ["-5"]) and "not readable" in S(-11, "x", ["2026-11-20"])
+    assert S(261, "w.requests", ["261%  (261 total)"]) is None
+    assert "not readable" in S(10, "x", ["11"])
+    assert S(1000, "x", ["1" + chr(0x202F) + "000"]) is None
+
+
+def _num_orbit(page):
+    contract = {**CONTRACT, "fields": NUM_FIELDS}
+    blk = F.wrapper(kind="provs", wid="w90", endpoint="/kage/limits", refresh_s=0, height=120, contract=contract,
+                    page_literal=F.encode_page(F.child_page(page, F.tokens_css(ORBIT_SRC))))
+    return F.place(ORBIT_SRC, kind="provs", wid="w90", title="PROVS", width=300, block=blk)
+
+
+NUM_FX = {**FIXTURE, "data": {"status": 200, "body": [{"provider": "alpha", "n": 261, "models": [{"m": "a1"}]},
+                                                      {"provider": "beta", "n": 243461, "models": [{"m": "b1"}]}]}}
+
+
+def test_a_count_up_is_judged_on_the_number_it_settles_on():
+    """Each number counts up from 0 over about 1.2s; the card ends right, so it passes."""
+    count = ("if (typeof v === 'number') { e.textContent = '0'; (function (el, t) { var k = 0;"
+             " var id = setInterval(function () { k += 1; el.textContent = String(Math.round(t * k / 6));"
+             " if (k >= 6) clearInterval(id); }, 200); })(e, v); } else { e.textContent = String(v); }")
+    page = F.known_goods(NUM_FIELDS)["html list"].replace("e.textContent = String(v);", count)
+    r = _run(_num_orbit(page), fields=NUM_FIELDS, fixture=NUM_FX)
+    assert r["verdict"] == "pass", r
+
+
+def test_the_seal_carries_a_number_mutant_only_for_a_number_contract():
+    """A contract with a number field gets a mutant that drops the number from the text, and the
+    sealed run fails it on this assertion; a contract without one does not get it."""
+    assert "a number not shown as text" not in F.page_mutants(FIELDS)
+    r = _run(_num_orbit(F.page_mutants(NUM_FIELDS)["a number not shown as text"]), fields=NUM_FIELDS, fixture=NUM_FX)
+    assert r["verdict"] == "sealed_fail" and any(f.startswith("field [].n: the value 261 is not readable")
+                                                 for f in r["failures"]), r

@@ -1071,6 +1071,62 @@ async def _check_fields(frame, fields, data, fail, step):
             fail(f"field {f['path']}", f"{len(want - values)} fixture value(s) not in any data-value, e.g. {missing}")
         elif want and not any(vis for _, vis in got):
             fail(f"field {f['path']}", "no element carrying it is visible with a non-zero box")
+        elif f.get("type") == "number":
+            # a data-value can be right while the card shows 243 for 243461 or 261% for a
+            # count (the first claude-usage ladder job, 2026-11-20); check what is read
+            nums = [v for v in _field_values(data, f["path"]) if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            prev, bad = None, None
+            # re-read for up to ~2s while the text still changes: a count-up animation is
+            # judged on the number it settles on, not the one it passes through
+            for _ in range(10):
+                texts = await frame.evaluate(
+                    "(p) => [...document.querySelectorAll('[data-field]')].filter(e => e.dataset.field === p)"
+                    ".map(e => e.textContent).concat([document.body.innerText])", f["path"])
+                bad = next((b for b in (_shown_number(v, f["path"], texts) for v in nums) if b), None)
+                if bad is None or texts == prev:
+                    break
+                prev = texts
+                await frame.wait_for_timeout(200)
+            if bad:
+                fail(f"field {f['path']}", bad)
+
+
+def _shown_number(n, path: str, texts: list):
+    """None when the number n can be read in the widget's visible text, else the defect.
+    Accepted: the exact value with its sign (commas allowed), a rounding to a whole number,
+    K/M/B within 5%, and for a seconds field a duration (3h 12m, 5 min, 3:12:00) within its
+    smallest unit. A `%` after it is a defect unless the field is a percent.
+    ponytail: matched anywhere in the visible text, so a small value (0, 8) can match an
+    unrelated number, and text hidden by CSS inside a carrier still counts. Ceiling: small
+    counts are checked loosely. Upgrade path: match inside the field's own visible carriers."""
+    pct_ok = "percent" in path.rsplit(".", 1)[-1].lower()
+    text = " ".join(t or "" for t in texts).replace(",", "").replace(" ", "")
+    text = text.replace(chr(0x2212), "-")
+    hits = []
+    # a sign counts only where it can't be a hyphen: "2026-11-20" holds 11, not -11
+    for m in re.finditer(r"(?:(?<![0-9A-Za-z])(-))?(\d+(?:\.\d+)?)(?:\s*([KMBkmb])(?![A-Za-z]))?(\s*%)?", text):
+        v = float(m.group(2)) * {"k": 1e3, "m": 1e6, "b": 1e9}.get((m.group(3) or "").lower(), 1)
+        v = -v if m.group(1) else v
+        near = abs(v - n) <= 0.05 * abs(n) if m.group(3) else abs(v - n) < 1
+        if v == n or near:
+            hits.append(bool(m.group(4)))
+    if "second" in path.rsplit(".", 1)[-1].lower():
+        unit = {"d": 86400, "h": 3600, "m": 60, "min": 60, "s": 1, "sec": 1}
+        for run in re.finditer(r"(?:\d+\s*(?:min|sec|d|h|m|s)(?![A-Za-z])\s*)+", text):
+            parts = re.findall(r"(\d+)\s*(min|sec|d|h|m|s)", run.group(0))
+            if abs(sum(int(q) * unit[u] for q, u in parts) - n) < min(unit[u] for _, u in parts):
+                hits.append(False)
+        for c in re.finditer(r"(\d+):(\d{2})(?::(\d{2}))?", text):
+            a, b, s = int(c.group(1)), int(c.group(2)), c.group(3)
+            forms = [(a * 3600 + b * 60 + int(s), 1)] if s else [(a * 3600 + b * 60, 60), (a * 60 + b, 1)]
+            if any(abs(t - n) < u for t, u in forms):
+                hits.append(False)
+    shown = str(int(n)) if float(n).is_integer() else str(n)
+    if not hits:
+        return f"the value {shown} is not readable in the widget's visible text"
+    if all(hits) and not pct_ok:
+        return f"{shown} is shown with a % but it is a count, not a percent"
+    return None
 
 
 _SHOWN = ("(p) => [...document.querySelectorAll('[data-field]')].some(e => { if (e.dataset.field !== p) return false;"
@@ -1232,6 +1288,11 @@ def page_mutants(fields: list) -> dict:
     m["a click-triggered request"] = _rep(base, "kage.onData(",
                                           "document.addEventListener('click', function () { fetch('/kage/x'); });\nkage.onData(")
     m["a console error"] = _rep(base, "kage.onData(", "console.error('mutant');\nkage.onData(")
+    if any(f.get("type") == "number" for f in fields):
+        # the data-value stays right while the text loses the number; only a contract with a
+        # number field can fail it, so only that contract gets it
+        m["a number not shown as text"] = _rep(base, "e.textContent = String(v);",
+                                               "e.textContent = (typeof v === 'number' ? '#' : String(v));")
     return m
 
 
@@ -1473,7 +1534,7 @@ def _test_hash(contract: dict) -> str:
     src = (json.dumps(PARENT_STUBS, sort_keys=True) + _SHOWN + HOSTILE + _CHILD_HEAD + _CHILD_TAIL
            + _theme_helpers() + RUNTIME_REGION + WRAPPER + json.dumps(BROWSER_ARGS)
            + "".join(inspect.getsource(f) for f in (_child, _check_fields, _reveal, _click_everything, _exercise,
-                                                     _expected_state, _with_hostile, _field_values, _js_str,
+                                                     _expected_state, _with_hostile, _field_values, _js_str, _shown_number,
                                                      child_page, wrapper, place, shape_check)))
     blob = json.dumps(contract, sort_keys=True) + "\x00" + src + json.dumps(STEP_S, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()

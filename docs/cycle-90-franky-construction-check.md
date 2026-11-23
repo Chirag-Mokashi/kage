@@ -290,6 +290,14 @@ among the 12 marked yet, so it is unscored.
   - (c) No layer 2 yet.
 
   **Recommended:** (c) first, then (a).
+  **Seat (Chirag, 2026-11-23): every Franky call to Claude goes to the uni seat.** Both seats
+  are signed in at once (measured with `claude auth status`: `~/.claude-uni` and
+  `~/.claude-university` are Northeastern, `~/.claude` and `~/.claude-pro` are Pro). So (a)
+  runs as `CLAUDE_CONFIG_DIR=~/.claude-uni claude -p ...`, never on the default folder, which
+  holds whichever account was signed into it last. Check the account with `claude auth status`
+  before each batch, not by folder name: folder names have been wrong four times before.
+  Until layer 2 exists, Franky's pipeline makes no Claude calls at all (every model call is
+  local Qwen through Ollama).
 - **D3 — what leaves the Mac.** Layer-2 screenshots show the fixture, which is real
   endpoint data.
   - (a) Send it as is.
@@ -408,6 +416,16 @@ taste; a decided variant could be rejected alone; a missing graded fixture was s
 refetched). Two left and recorded: a crash between the `picked` row and "handed over" re-runs
 the hand-over and writes the precedent twice (same bytes); a pre-S1b job resumed mid round 1
 gets its menu briefs in the new dealt order (no such job exists today).
+
+The `may_be_empty` defect from Cycle 88's S9 list, fixed 2026-11-23 after the first UI-first
+status run lost v2 to it: the data test required a visible `data-value="null"` for a field the
+contract allows to be empty, while the theme kit forbids showing a raw null. A `may_be_empty`
+field whose fixture value is null or empty is now skipped by the value check. Found on the way
+and left: a data fixture whose `may_be_empty` fields are all empty is shown as empty by the
+widget runtime (`FRANKY.allEmpty`), while the sealed test's `_expected_state` expects data, so
+such a job cannot seal. The mutants also target only a contract's first field, so a contract
+whose first field is null in the fixture fails to seal loudly (a surviving mutant), never
+silently.
 
 Known and left: the feasibility estimate at `new` still counts every round-1 brief (18 for
 the menu), not the default batch of 4, so it overstates the time.

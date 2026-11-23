@@ -1057,7 +1057,13 @@ async def _check_fields(frame, fields, data, fail, step):
           ".map(e => { var b = e.getBoundingClientRect(); var s = getComputedStyle(e);"
           " return [e.dataset.value, b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && s.display !== 'none']; })")
     for f in fields:
-        want = {_js_str(v) for v in _field_values(data, f["path"])}
+        raw = _field_values(data, f["path"])
+        # a field that may be empty and is empty here has nothing to show, so a widget may hide
+        # it (status-20261123 r1 v2 spent every try on project = null; the theme kit forbids
+        # showing a raw null, while this check demanded a visible data-value="null")
+        if f.get("may_be_empty") and all(v is None or v == "" or v == [] for v in raw):
+            continue
+        want = {_js_str(v) for v in raw}
         got = await frame.evaluate(js, f["path"])
         if got and not any(vis for _, vis in got):
             await _reveal(frame, f["path"], step)

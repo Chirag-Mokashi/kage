@@ -459,3 +459,28 @@ def test_the_seal_carries_a_number_mutant_only_for_a_number_contract():
     r = _run(_num_orbit(F.page_mutants(NUM_FIELDS)["a number not shown as text"]), fields=NUM_FIELDS, fixture=NUM_FX)
     assert r["verdict"] == "sealed_fail" and any(f.startswith("field [].n: the value 261 is not readable")
                                                  for f in r["failures"]), r
+
+
+@pytest.mark.parametrize("may_be_empty", [True, False])
+def test_a_null_field_that_may_be_empty_can_be_hidden(may_be_empty):
+    """A real sealed run of a page that hides null values, against a fixture whose [].tag is
+    null everywhere. Only a field marked may_be_empty may be hidden; a field that is merely
+    nullable must still be shown (status-20261123 r1 v2 failed every try on project = null)."""
+    # provider may be empty too but is not, so the response stays "data" (a data fixture whose
+    # may_be_empty fields are ALL empty is shown as empty by the runtime; a separate question)
+    fields = [{"path": "[].provider", "type": "string", "may_be_empty": True},
+              {"path": "[].tag", "type": "string", "nullable": True, "may_be_empty": may_be_empty}]
+    page = F.known_goods(fields)["html list"].replace(
+        "vals(data, f.path).forEach(function (v) {",
+        "vals(data, f.path).filter(function (v) { return v != null; }).forEach(function (v) {")
+    blk = F.wrapper(kind="provs", wid="w90", endpoint="/kage/limits", refresh_s=0, height=120,
+                    contract={**CONTRACT, "fields": fields},
+                    page_literal=F.encode_page(F.child_page(page, F.tokens_css(ORBIT_SRC))))
+    orbit = F.place(ORBIT_SRC, kind="provs", wid="w90", title="PROVS", width=300, block=blk)
+    fx = {**FIXTURE, "data": {"status": 200, "body": [{"provider": "alpha", "tag": None, "models": [{"m": "a1"}]},
+                                                      {"provider": "beta", "tag": None, "models": [{"m": "b1"}]}]}}
+    r = _run(orbit, fields=fields, fixture=fx)
+    if may_be_empty:
+        assert r["verdict"] == "pass", r
+    else:
+        assert r["verdict"] == "sealed_fail" and any(f.startswith("field [].tag:") for f in r["failures"]), r

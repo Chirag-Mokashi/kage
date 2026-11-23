@@ -1764,7 +1764,10 @@ def try_variant(*, job: str, rnd: int, k: int, attempt: int, contract: dict, fix
     if verdict != "pass":
         return end("safety_fail", why, page, counts)
 
-    if not check_seal(seal_record, contract):
+    # UI phase (Cycle 90 S1b): nothing is sealed until Chirag picks; the test still runs, unsealed.
+    # Decided by the ledger, never by whether seal.json read: a sealed job whose seal.json is gone
+    # or corrupt must stop here, not run unsealed (cold review, 2026-11-23)
+    if not _ui_phase(ledger, job) and not check_seal(seal_record or {}, contract):
         return end("cant_run", "the sealed test changed after it was sealed", page, False,
                    proc="sealed_test", fix="re-seal the job")
     log("proc_start", proc="sealed_test", pid=None)
@@ -1866,7 +1869,10 @@ def round1_briefs(contract: dict, extra=()) -> list:
         n = n if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 12 else 1
         return ([{"brief": SPEC_BRIEF, "base": "spec", "page": spec} for _ in range(n)]
                 + [{"brief": b, "base": "spec", "page": spec} for b in extra])
-    briefs = list(contract.get("variant_briefs") or [b for tier in MENU.values() for b in tier])
+    import itertools
+    # dealt one tier at a time, so the default batch of 4 already differs in taste (Cycle 90 S1b)
+    dealt = [b for row in itertools.zip_longest(*MENU.values()) for b in row if b]
+    briefs = list(contract.get("variant_briefs") or dealt)
     return [{"brief": b} for b in briefs + list(extra)]
 
 
@@ -1891,11 +1897,11 @@ def run_round(*, job: str, rnd: int, briefs: list, ledger: Ledger, root, **kw) -
         if prior and prior["brief"] == b["brief"]:
             r = ({"outcome": "pass", **{f: prior[f] for f in ("path", "sha256", "width", "notes")}}
                  if prior["kind"] == "variant_kept" else {"outcome": "failed", "defect": prior.get("last_defect")})
-            results.append({"k": k, "brief": b["brief"], "base": b.get("base"), **r})
+            results.append({"k": k, "brief": b["brief"], "base": b.get("base"), "role": b.get("role"), **r})
             continue
         r = run_variant(job=job, rnd=rnd, k=k, brief=b["brief"], ledger=ledger, base=b.get("page"),
                         wc=rdir / f"v{k}", **kw)
-        results.append({"k": k, "brief": b["brief"], "base": b.get("base"), **r})
+        results.append({"k": k, "brief": b["brief"], "base": b.get("base"), "role": b.get("role"), **r})
         if r["outcome"] in ("cant_run", "stuck"):
             to = "blocked" if r["outcome"] == "cant_run" else "stuck"
             ledger.write("state", job=job, rnd=rnd, to=to)
@@ -1941,8 +1947,10 @@ def write_gallery(rdir, job: str, rnd: int, results: list):
             (f"<p>{len(kept)} kept of {len(results)}. Shown at actual size. Pick with "
              f"<code>kage franky pick {e(job)} &lt;n&gt;</code>, where n is the number after the v "
              f"in a variant's name.</p>")]
+    # the latest version (Chirag's note applied) leads; the taste alternates follow (Cycle 90 S1b)
+    kept.sort(key=lambda r: r.get("role") != "latest")
     for r in kept:
-        base = f" · from {e(r['base'])}" if r.get("base") else ""
+        base = (" · latest" if r.get("role") == "latest" else "") + (f" · from {e(r['base'])}" if r.get("base") else "")
         notes = "".join(f"<li>{e(n)}</li>" for n in r.get("notes") or [])
         body.append(f'<section><h2>{e(label(rnd, r["k"]))}{base}</h2><p>{e(r["brief"])}</p>'
                     f'<div class="shots">{shots(r["k"])}</div>{f"<ul>{notes}</ul>" if notes else ""}</section>')
@@ -1975,19 +1983,28 @@ def shortlist(ledger: Ledger, job: str, rnd: int, variants: list) -> list:
     return sorted(set(variants))
 
 
+UI_AXIS = "taste or style: palette, type, shapes and mood, with every field still shown"
+
+
 def refine(ledger: Ledger, job: str, rnd: int, contract: dict, *, axis: str | None = None,
-           n_per_base: int = 3) -> list:
+           n_per_base: int = 3, note: str | None = None, ui: bool = False) -> list:
     """The next round's briefs: n edits of each shortlisted variant along one axis, each
-    carrying its base page so the model edits it instead of starting over."""
+    carrying its base page so the model edits it instead of starting over. In the UI phase
+    (Cycle 90 S1b) the axis is taste, and Chirag's note, when given, adds one brief per base
+    that applies only that change: the round's `latest` version."""
     import pathlib
     picks = [r for r in ledger.read() if r["kind"] == "shortlisted" and r["job"] == job and r["round"] == rnd]
     if not picks:
         raise ValueError(f"nothing shortlisted in {job} round {rnd}")
     kept = _kept(ledger, job, rnd)
-    axis = axis or next_axis(contract, rnd)
+    axis = axis or (UI_AXIS if ui else next_axis(contract, rnd))
     briefs = []
     for v in picks[-1]["variants"]:
         page = (pathlib.Path(kept[v]["path"]).parent / "page.html").read_text()
+        if note:
+            briefs.append({"brief": f"Keep {label(rnd, v)} ({kept[v]['brief']}), the page below, exactly as it is, "
+                                    f"except for this one change Chirag asked for: {note}",
+                           "base": label(rnd, v), "page": page, "role": "latest"})
         for i in range(1, n_per_base + 1):
             briefs.append({"brief": f"Keep the form of {label(rnd, v)} ({kept[v]['brief']}), the page below. "
                                     f"Change only its {axis}: edit {i} of {n_per_base}, each one different.",
@@ -2186,6 +2203,9 @@ def recover(ledger: Ledger) -> dict:
             ledger.write("try_end", job=job, rnd=rnd, variant=variant, attempt=attempt, outcome="error",
                          defect="interrupted by a restart", counts_try=False)
         if j["interrupted"] or j["state"] == "writing":
+            ledger.write("state", job=job, rnd=j["round"], to="next up")
+        elif j["state"] == "sealing" and _pending_decision(ledger, job) is not None:
+            # the worker was sealing after Chirag's pick (Cycle 90 S1b): it runs again by itself
             ledger.write("state", job=job, rnd=j["round"], to="next up")
         elif j["state"] in RERUN:
             rerun.append(job)
@@ -2440,32 +2460,83 @@ def _state(ledger: Ledger, job: str) -> dict:
     return replay(ledger).get(job) or {"state": None, "round": None, "interrupted": []}
 
 
-def go(job: str, *, ledger: Ledger, batch=None, by: str = "chirag", home=None, sealer=None, fixturer=None) -> bool:
-    """Chirag's go after POSSIBLE: read the masked fixture, seal the job's test, then queue
-    round 1. A seal that fails blocks the job with the reason."""
-    d = job_dir(job, home)
-    if _state(ledger, job)["state"] != "your go":
-        raise ValueError(f"{job} is not waiting for your go")
-    if batch is not None and (not isinstance(batch, int) or batch < 1):
-        raise ValueError("batch: a whole number of variants, at least 1")
-    contract = _read(d / "contract.json")
-    ledger.write("go", job=job, by=by, batch_size=batch)
-    return seal_job(job, ledger=ledger, home=home, sealer=sealer, fixturer=fixturer, contract=contract)
+UI_BATCH = 4
 
 
-def seal_job(job: str, *, ledger: Ledger, home=None, sealer=None, fixturer=None, contract=None) -> bool:
-    """(Re-)seal a job's test against a fresh masked fixture. Queues round 1 on success."""
-    d = job_dir(job, home)
-    contract = contract or _read(d / "contract.json")
-    ledger.write("state", job=job, to="sealing")
+def _ui_phase(ledger: Ledger, job: str) -> bool:
+    """True until the job has been sealed. Since Cycle 90 S1b a job draws its UI first and is
+    sealed only after Chirag's pick; a job sealed at go (before S1b) is never in it."""
+    return not any(r["kind"] == "sealed" and r["job"] == job for r in ledger.read())
+
+
+def _pending_decision(ledger: Ledger, job: str):
+    """Chirag's last UI-phase pick that is not yet handed over, rejected, cancelled or failed
+    (a hand-over that can never pass gives the pick back to him: `decision_failed`), or None."""
+    dec = None
+    for r in ledger.read():
+        if r["job"] != job:
+            continue
+        if r["kind"] == "decided":
+            dec = r
+        elif r["kind"] == "decision_failed" or (
+                r["kind"] == "state" and r.get("to") in ("handed over", "rejected", "cancelled")):
+            dec = None
+    return dec
+
+
+def _write_fixture(job: str, contract: dict, *, ledger: Ledger, home=None, fixturer=None) -> dict | None:
+    """Read the endpoint's masked fixture into jobs/<job>/fixture.json. An endpoint that does
+    not answer blocks the job with the reason and returns None."""
     try:
         fx = (fixturer or fixture)(contract["endpoint"])
     except Exception as exc:  # the endpoint not answering is a reason, not a crash
         ledger.write("cant_run", job=job, proc="seal", reason=f"the fixture could not be read: {exc}",
                      fix="check that the endpoint answers")
         ledger.write("state", job=job, to="blocked")
+        return None
+    (job_dir(job, home) / "fixture.json").write_text(json.dumps(fx, ensure_ascii=False))
+    return fx
+
+
+def go(job: str, *, ledger: Ledger, batch=None, by: str = "chirag", home=None, fixturer=None) -> bool:
+    """Chirag's go after POSSIBLE: read the masked fixture and queue round 1. Nothing is sealed:
+    the UI is decided first and the seal waits for Chirag's pick (Cycle 90 S1b). Round 1 is
+    menu's UI_BATCH variants unless a batch is given; a contract's own briefs or a spec job's
+    copies all run, as before."""
+    d = job_dir(job, home)
+    if _state(ledger, job)["state"] != "your go":
+        raise ValueError(f"{job} is not waiting for your go")
+    if batch is not None and (not isinstance(batch, int) or batch < 1):
+        raise ValueError("batch: a whole number of variants, at least 1")
+    contract = _read(d / "contract.json")
+    menu = not contract.get("variant_briefs") and _spec(contract) is None
+    ledger.write("go", job=job, by=by, batch_size=batch or (UI_BATCH if menu else None))
+    if _write_fixture(job, contract, ledger=ledger, home=home, fixturer=fixturer) is None:
         return False
-    (d / "fixture.json").write_text(json.dumps(fx, ensure_ascii=False))
+    ledger.write("state", job=job, rnd=1, to="queued")
+    return True
+
+
+def seal_job(job: str, *, ledger: Ledger, home=None, sealer=None, fixturer=None, contract=None,
+             enqueue: bool = True, refetch: bool = True) -> bool:
+    """(Re-)seal a job's test. Queues the job's round on success unless `enqueue` is false (the
+    worker sealing after a UI-phase pick). With `refetch` false it seals against the fixture
+    already on disk, the one the UI was drawn on, and blocks if that is gone: sealing against
+    data Chirag never graded would be silent."""
+    d = job_dir(job, home)
+    contract = contract or _read(d / "contract.json")
+    ledger.write("state", job=job, to="sealing")
+    if refetch:
+        fx = _write_fixture(job, contract, ledger=ledger, home=home, fixturer=fixturer)
+    else:
+        fx = _read(d / "fixture.json")
+        if not isinstance(fx, dict) or not fx:
+            ledger.write("cant_run", job=job, proc="seal", reason="the fixture the UI was drawn on is missing or unreadable",
+                         fix="reject this job and start it again with kage franky new")
+            ledger.write("state", job=job, to="blocked")
+            return False
+    if fx is None:
+        return False
     rec = (sealer or seal)(contract, fx, _live()[0].read_text())
     (d / "seal.json").write_text(json.dumps(rec, ensure_ascii=False))
     muts = rec.get("mutants") or {}
@@ -2477,7 +2548,8 @@ def seal_job(job: str, *, ledger: Ledger, home=None, sealer=None, fixturer=None,
                      fix="fix the contract or the sealed test, then kage franky seal " + job)
         ledger.write("state", job=job, to="blocked")
         return False
-    ledger.write("state", job=job, rnd=_state(ledger, job)["round"] or 1, to="queued")
+    if enqueue:
+        ledger.write("state", job=job, rnd=_state(ledger, job)["round"] or 1, to="queued")
     return True
 
 
@@ -2495,19 +2567,27 @@ def add_brief(job: str, text: str, *, ledger: Ledger, home=None) -> int:
     return rnd
 
 
-def refine_job(job: str, *, ledger: Ledger, axis=None, n_per_base: int = 3, home=None) -> int:
-    """Turn the current shortlist into the next round's briefs, stored for the worker."""
+def refine_job(job: str, *, ledger: Ledger, axis=None, n_per_base: int = 3, note=None, home=None) -> int:
+    """Turn the current shortlist into the next round's briefs, stored for the worker. In the
+    UI phase that is a few taste alternates per base, plus the `latest` version with Chirag's
+    note applied when he gives one (Cycle 90 S1b)."""
     d = job_dir(job, home)
     st = _state(ledger, job)
     if st["state"] != "your pick":
         raise ValueError(f"{job} has no round waiting for a pick")
     if not isinstance(n_per_base, int) or not 1 <= n_per_base <= 12:
         raise ValueError("n: 1-12 edits per base")
+    if note is not None:
+        note = " ".join(str(note).split())
+        if not note or len(note) > 300:
+            raise ValueError("a note is one line of 1-300 characters")
     rnd = st["round"]
     contract = _read(d / "contract.json")
     if _spec(contract) is not None and rnd >= 1 + SPEC_MAX_REFINES:
         raise ValueError(f"spec job: at most {SPEC_MAX_REFINES} refine rounds; pick or reject")
-    briefs = refine(ledger, job, rnd, contract, axis=axis, n_per_base=n_per_base)
+    # a spec job builds an approved design, so its refines stay on the ladder, not on taste
+    briefs = refine(ledger, job, rnd, contract, axis=axis, n_per_base=n_per_base, note=note,
+                    ui=_ui_phase(ledger, job) and _spec(contract) is None)
     (d / f"r{rnd + 1}").mkdir(parents=True, exist_ok=True)
     (d / f"r{rnd + 1}" / "briefs.json").write_text(json.dumps(briefs, ensure_ascii=False))
     return rnd + 1
@@ -2568,11 +2648,14 @@ def next_job(ledger: Ledger):
     return None
 
 
-def run_once(*, ledger: Ledger, cfg: dict, home=None, gen=None, runner=None) -> str | None:
-    """One round of the oldest queued job; returns its new state, or None with nothing to do."""
+def run_once(*, ledger: Ledger, cfg: dict, home=None, gen=None, runner=None, sealer=None) -> str | None:
+    """One round of the oldest queued job; returns its new state, or None with nothing to do.
+    A job Chirag picked in the UI phase gets its backend instead: seal, then hand over."""
     job = next_job(ledger)
     if job is None:
         return None
+    if _pending_decision(ledger, job) is not None:
+        return hand_over_decided(job, ledger=ledger, home=home, sealer=sealer)
     d = job_dir(job, home)
     orbit_p, reg_p = _live()
     env = sandbox_env(d / "sandbox")
@@ -2621,14 +2704,48 @@ def _block_of(src: str, wid: str):
 
 
 def pick(job: str, variant: int, *, ledger: Ledger, home=None, by: str = "chirag") -> dict:
+    """Chirag's pick of one kept variant. In the UI phase (Cycle 90 S1b) it is the decision:
+    recorded, and the backend queued for the worker (seal, sealed test, diff), so it returns
+    no artifacts. A job sealed at go hands over at once, as before."""
+    job_dir(job, home)
+    st = _state(ledger, job)
+    if st["state"] != "your pick":
+        raise ValueError(f"{job} has no round waiting for a pick")
+    if not _ui_phase(ledger, job):
+        return _hand_over(job, st["round"], variant, ledger=ledger, home=home, by=by)
+    if variant not in _kept(ledger, job, st["round"]):
+        raise ValueError(f"{label(st['round'], variant)} was not kept")
+    ledger.write("decided", job=job, rnd=st["round"], variant=variant, by=by)
+    ledger.write("state", job=job, rnd=st["round"], to="queued")
+    return {"artifacts": [], "queued": True}
+
+
+def hand_over_decided(job: str, *, ledger: Ledger, home=None, sealer=None) -> str:
+    """The worker's half of a UI-phase pick: seal against the fixture the UI was drawn on, then
+    hand over exactly as a pick did before S1b. Any failure blocks the job with its reason."""
+    dec = _pending_decision(ledger, job)
+    if not seal_job(job, ledger=ledger, home=home, sealer=sealer, enqueue=False, refetch=False):
+        return "blocked"
+    try:
+        _hand_over(job, dec["round"], dec["variant"], ledger=ledger, home=home, by=dec.get("by") or "chirag")
+    except ValueError as exc:
+        # re-sealing can't cure these (the live orbit.html moved, the working copy changed), so
+        # the pick goes back to Chirag instead of looping through kage franky seal (cold review)
+        ledger.write("decision_failed", job=job, rnd=dec["round"], variant=dec["variant"], reason=str(exc))
+        ledger.write("cant_run", job=job, proc="hand_over", reason=str(exc),
+                     fix="pick another variant, or reject the job")
+        ledger.write("state", job=job, rnd=dec["round"], to="your pick")
+        return "your pick"
+    return "handed over"
+
+
+def _hand_over(job: str, rnd: int, variant: int, *, ledger: Ledger, home=None, by: str = "chirag") -> dict:
     """Hand over one kept variant without committing anything: refuse if the live orbit.html
     or the working copy moved, re-run the safety check and the sealed test on the exact
     bytes, then write the diff, the registry row and a test brief into jobs/<job>/pick/."""
     import difflib
     d = job_dir(job, home)
-    st = _state(ledger, job)
-    if st["state"] != "your pick":
-        raise ValueError(f"{job} has no round waiting for a pick")
+    st = {"round": rnd}
     meta, contract = _read(d / "meta.json"), _read(d / "contract.json")
     orbit_p, _reg = _live()
     live = orbit_p.read_text()
@@ -2681,6 +2798,10 @@ def reject(job: str, variant=None, *, ledger: Ledger, home=None, reason: str = "
         return
     if variant not in _kept(ledger, job, st["round"]):
         raise ValueError(f"{label(st['round'], variant)} was not kept")
+    dec = _pending_decision(ledger, job)
+    if dec and dec["variant"] == variant:
+        # it would still be handed over; reject the whole job to stop that (cold review)
+        raise ValueError(f"{label(st['round'], variant)} is your decided pick; reject the job to stop it")
     page = (d / f"r{st['round']}" / f"v{variant}" / "page.html").read_text()
     save_precedent(f"{job}-r{st['round']}-v{variant}", page=page, contract=_read(d / "contract.json"),
                    verdict="rejected", reason=reason or "rejected", home=home)

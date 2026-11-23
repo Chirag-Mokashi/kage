@@ -67,7 +67,7 @@ def franky_go(job: str, batch: int = typer.Option(None, "--batch", help="how man
     led = F.Ledger()
     try:
         ok = F.go(job, ledger=led, batch=batch)
-        typer.echo(f"{job}: sealed, queued" if ok else f"{job}: the seal failed, see kage franky status")
+        typer.echo(f"{job}: queued; nothing is sealed until your pick" if ok else f"{job}: the fixture could not be read, see kage franky status")
     except ValueError as exc:
         _fail(exc)
 
@@ -78,6 +78,8 @@ def franky_seal(job: str) -> None:
     from kage import franky as F
     led = F.Ledger()
     try:
+        if F._ui_phase(led, job) and F._pending_decision(led, job) is None:
+            raise ValueError(f"{job} is still in the UI phase: nothing is sealed until your pick. If go failed, run kage franky feasible {job}, then kage franky go {job}")
         ok = F.seal_job(job, ledger=led)
         typer.echo(f"{job}: sealed, queued" if ok else f"{job}: the seal failed")
     except ValueError as exc:
@@ -167,12 +169,12 @@ def franky_shortlist(job: str, variants: list[int]) -> None:
 
 
 @_franky_app.command("refine")
-def franky_refine(job: str, axis: str = typer.Option(None, "--axis"), n: int = typer.Option(3, "--n", help="edits per base")) -> None:
+def franky_refine(job: str, axis: str = typer.Option(None, "--axis"), n: int = typer.Option(3, "--n", help="edits per base"), note: str = typer.Option(None, "--note", help="one change to apply to the shortlisted version")) -> None:
     """Refine a job with optional axis and number of edits per base."""
     from kage import franky as F
     led = F.Ledger()
     try:
-        rnd = F.refine_job(job, ledger=led, axis=axis, n_per_base=n)
+        rnd = F.refine_job(job, ledger=led, axis=axis, n_per_base=n, note=note)
         if F.replay(led)[job]["state"] != "queued":
             led.write("state", job=job, rnd=rnd, to="queued")
         typer.echo(f"{job}: round {rnd} queued")
@@ -187,9 +189,12 @@ def franky_pick(job: str, variant: int) -> None:
     led = F.Ledger()
     try:
         out = F.pick(job, variant, ledger=led)
-        typer.echo(f"{job}: handed over v{variant}, nothing committed")
-        for path in out["artifacts"]:
-            typer.echo(f"  {path}")
+        if out.get("queued"):
+            typer.echo(f"{job}: v{variant} decided; the worker seals it, then hands it over")
+        else:
+            typer.echo(f"{job}: handed over v{variant}, nothing committed")
+            for path in out["artifacts"]:
+                typer.echo(f"  {path}")
     except ValueError as exc:
         _fail(exc)
 

@@ -42,7 +42,9 @@ def _sealed(contract, fx, orbit_src):
 def _new_and_go(tmp_path, live, batch=None):
     led = F.Ledger(tmp_path / "l.jsonl")
     job = F.new_job(dict(CONTRACT), ledger=led, home=tmp_path, shaper=_ok_shaper)
-    F.go(job, ledger=led, batch=batch, home=tmp_path, sealer=_sealed, fixturer=lambda ep: FIXTURE)
+    F.go(job, ledger=led, batch=batch, home=tmp_path, fixturer=lambda ep: FIXTURE)
+    # sealed straight after go, as every job was before Cycle 90 S1b: these tests keep that flow
+    F.seal_job(job, ledger=led, home=tmp_path, sealer=_sealed, fixturer=lambda ep: FIXTURE)
     return led, job
 
 
@@ -81,7 +83,7 @@ def test_recheck_turns_a_blocked_job_around_and_refuses_after_go(tmp_path, live)
     job = F.new_job(dict(CONTRACT), ledger=led, home=tmp_path, shaper=lambda ep: (_ for _ in ()).throw(OSError("down")))
     assert F.replay(led)[job]["state"] == "blocked"
     assert F.recheck(job, ledger=led, home=tmp_path, shaper=_ok_shaper) is True and F.replay(led)[job]["state"] == "your go"
-    F.go(job, ledger=led, home=tmp_path, sealer=_sealed, fixturer=lambda ep: FIXTURE)
+    F.go(job, ledger=led, home=tmp_path, fixturer=lambda ep: FIXTURE)
     with pytest.raises(ValueError):
         F.recheck(job, ledger=led, home=tmp_path, shaper=_ok_shaper)
 
@@ -100,7 +102,7 @@ def test_go_seals_then_queues_round_one(tmp_path, live):
     assert F.replay(led)[job] == {**F.replay(led)[job], "state": "queued", "round": 1}
     assert json.loads((d / "fixture.json").read_text()) == FIXTURE and json.loads((d / "seal.json").read_text())["sealed"]
     with pytest.raises(ValueError):
-        F.go(job, ledger=led, home=tmp_path, sealer=_sealed, fixturer=lambda ep: FIXTURE)  # only from your go
+        F.go(job, ledger=led, home=tmp_path, fixturer=lambda ep: FIXTURE)  # only from your go
 
 
 @pytest.mark.parametrize("sealer,fixturer,why", [
@@ -110,7 +112,7 @@ def test_go_seals_then_queues_round_one(tmp_path, live):
 def test_a_failed_seal_blocks_with_its_reason(tmp_path, live, sealer, fixturer, why):
     led = F.Ledger(tmp_path / "l.jsonl")
     job = F.new_job(dict(CONTRACT), ledger=led, home=tmp_path, shaper=_ok_shaper)
-    assert F.go(job, ledger=led, home=tmp_path, sealer=sealer, fixturer=fixturer) is False
+    assert F.seal_job(job, ledger=led, home=tmp_path, sealer=sealer, fixturer=fixturer) is False
     assert F.replay(led)[job]["state"] == "blocked"
     assert why in [r for r in led.read() if r["kind"] == "cant_run"][-1]["reason"]
 
@@ -120,7 +122,7 @@ def test_go_takes_only_a_positive_batch(tmp_path, live):
     job = F.new_job(dict(CONTRACT), ledger=led, home=tmp_path, shaper=_ok_shaper)
     for bad in (0, -1, "3"):
         with pytest.raises(ValueError):
-            F.go(job, ledger=led, batch=bad, home=tmp_path, sealer=_sealed, fixturer=lambda ep: FIXTURE)
+            F.go(job, ledger=led, batch=bad, home=tmp_path, fixturer=lambda ep: FIXTURE)
 
 
 # ---------------------------------------------------------------- briefs and rounds

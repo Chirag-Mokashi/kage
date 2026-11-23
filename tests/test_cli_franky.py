@@ -49,7 +49,7 @@ def test_go_passes_the_batch(tmp_path, monkeypatch):
     result = runner.invoke(app, ["franky", "go", "j1", "--batch", "3"])
     assert result.exit_code == 0
     assert seen == [("j1", 3)]
-    assert "j1: sealed, queued" in result.stdout
+    assert "j1: queued; nothing is sealed until your pick" in result.stdout
 
 
 def test_status_prints_one_line_per_job(tmp_path, monkeypatch):
@@ -111,3 +111,38 @@ def test_show_refuses_a_missing_gallery(tmp_path, monkeypatch):
     result = runner.invoke(app, ["franky", "show", "j1"])
     assert result.exit_code == 1
     assert "no gallery at" in result.output
+
+
+def test_pick_in_the_ui_phase_says_the_worker_finishes_it(tmp_path, monkeypatch):
+    """Test pick in the UI phase says the worker finishes it."""
+    monkeypatch.setattr(F, "franky_home", lambda: tmp_path)
+    monkeypatch.setattr(F, "pick", lambda job, variant, ledger: {"artifacts": [], "queued": True})
+    result = runner.invoke(app, ["franky", "pick", "j1", "2"])
+    assert result.exit_code == 0
+    assert "j1: v2 decided; the worker seals it, then hands it over" in result.stdout
+    assert "handed over v2" not in result.stdout
+
+
+def test_refine_passes_the_note(tmp_path, monkeypatch):
+    """Test refine passes the note."""
+    monkeypatch.setattr(F, "franky_home", lambda: tmp_path)
+    seen = []
+    monkeypatch.setattr(F, "refine_job", lambda job, ledger, axis, n_per_base, note: (seen.append((job, n_per_base, note)) or 2))
+    monkeypatch.setattr(F, "replay", lambda ledger: {"j1": {"state": "queued"}})
+    result = runner.invoke(app, ["franky", "refine", "j1", "--note", "bigger numbers"])
+    assert result.exit_code == 0
+    assert seen == [("j1", 3, "bigger numbers")]
+    assert "j1: round 2 queued" in result.stdout
+
+
+def test_seal_refuses_a_job_still_in_the_ui_phase(tmp_path, monkeypatch):
+    """Test seal refuses a job still in the UI phase."""
+    monkeypatch.setattr(F, "franky_home", lambda: tmp_path)
+    calls = []
+    monkeypatch.setattr(F, "_ui_phase", lambda ledger, job: True)
+    monkeypatch.setattr(F, "_pending_decision", lambda ledger, job: None)
+    monkeypatch.setattr(F, "seal_job", lambda job, ledger: (calls.append(job) or True))
+    result = runner.invoke(app, ["franky", "seal", "j1"])
+    assert result.exit_code == 1
+    assert "j1 is still in the UI phase" in result.output
+    assert calls == []

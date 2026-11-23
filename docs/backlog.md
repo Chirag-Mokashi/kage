@@ -12,6 +12,90 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Mutation testing of `gate.py` and `guard.py`: 17 survivors, and a set whose members are individually unpinned (found 2026-11-23)
+
+Measured, not estimated. 50 hand-written mutants (30 `gate.py`, 20 `guard.py`), each applied,
+tested, then restored via `git show HEAD:`, run in a dedicated worktree on `uni/exec` so the
+main checkout was never touched. Test set: the nine files that touch either module —
+`test_gate test_guard test_engine test_stream test_cli test_observe test_scout test_screen
+test_ask_pipeline_drift` = **882 passed + 5 xfailed in ~36s** on a clean tree. **17 of 50
+mutants survive that entire set.** This is the campaign `.claude/skills/test-strategy` names
+as "the largest real gap today" (its Ceiling, item c).
+
+**Instrument notes, because a mutation result is only as good as its test command.** A first
+pass used only `test_gate.py` + `test_guard.py` (61 tests, 0.06s) and then a six-file set that
+omitted `test_cli.py` — which produced one false survivor, `add_allow`'s `_UN_ALLOWLISTABLE`
+guard, genuinely killed by `tests/test_cli.py::test_allow_add_rejects_unallowlistable`
+(line 7125). A narrow set inflates survivors, which is the safe direction, but it must be
+corrected before the list is acted on. Two traps cost real time and will recur:
+`tests/test_privacy.py` **does not exist** and pytest exits **4** on a missing path, refusing
+to run even the valid files; and **zsh does not word-split an unquoted parameter expansion**,
+so `FILES="a.py b.py"; pytest $FILES` passes one nonexistent path and silently collects
+nothing *while looking like a clean run*. Pass literal arguments.
+
+### The root cause worth fixing once instead of fifteen times
+
+`_UN_ALLOWLISTABLE` has **15 members** (re-counted 2026-11-23) and the tests pin only a
+subset, so **any single member can be deleted with nothing failing** — `CVV` and
+`SECRET_TOKEN_IN_CONTEXT` both verified removable. That is the **INVARIANT ENUMERATION RULE
+applied to set membership** rather than to call sites: the same shape as the four recurring
+instances CLAUDE.md already records, on a new axis. One parametrized test over the set itself
+closes all 15 at once and is the cheapest high-value item on this page. `_NEVER_QUEUED` wants
+the same treatment.
+
+### Survivors — a secret reaching disk or cloud
+
+- **`gate.py:240`** — remove `if ph in pre_keys: continue` and vault placeholders fall into the
+  queue loop; that loop's own `continue` covers only `_UN_ALLOWLISTABLE`/`_NEVER_QUEUED`
+  prefixes, so a `REDACTED_*` placeholder reaches `privacy_queue.jsonl` **with its cleartext
+  value**. No test asserts that a vault secret never reaches the queue after `two_pass_gate`.
+  *Independently reproduced in a second session against the full 882.*
+- **`gate.py:284`** — drop `re.escape(entry["value"])` in `vault_queue_entry` and a value
+  containing `(` or `+` yields a pattern that never matches (or raises in `substitute`), so the
+  secret silently stops being masked. No test vaults a value with regex metacharacters.
+- **`gate.py:218`** — drop `existing_mapping=mapping` on the person pass and earlier
+  EMAIL/PHONE placeholders leave the mapping, so the cloud response restores wrongly and emits
+  raw `[EMAIL_1]` tokens. Reproducing it needs `gate_name_detection` on plus a found name, and
+  calls the real `fm` (~97s).
+- **`gate.py:26` / `gate.py:24`** — `CVV` and `SECRET_TOKEN_IN_CONTEXT` removable from
+  `_UN_ALLOWLISTABLE`; each then becomes allowlistable *and* queueable. See the root cause above.
+
+### Survivors — injection detection
+
+- **`guard.py:68`** — NFKC changed to NFC in `neutralize`, so a fullwidth/compatibility-form
+  phrase evades both `_INJECTION_PATTERNS` and the sentinel-breakout strip. No test uses a
+  non-ASCII form of an injection phrase.
+- **`guard.py:128`** — `sanitize_fact`'s `_INJECTION_PATTERNS` scan is deletable outright;
+  warm-context facts containing "ignore previous instructions" stop being flagged, and the
+  caller keeps them. The existing `sanitize_fact` tests cover only the control-char, bidi and
+  tag paths.
+- **`guard.py:78-81`** — `neutralize` keeps *stripping* bidi/control payloads but stops
+  **reporting** them: silent sanitization with no audit finding. Those findings are asserted
+  only through `sanitize_fact`, never through `neutralize`.
+- **`guard.py:52` / `guard.py:50`** — the C1 upper bound (U+009F) and the tag-range lower bound
+  (U+E0000) are each unpinned; shrinking either range by one codepoint is invisible.
+
+### Survivors — correctness and availability
+
+- **`gate.py:52`** — `json.JSONDecodeError` removable from `load_allowlist`'s except, so a
+  corrupt `allowlist.json` raises on **every gated dispatch** instead of degrading to an empty
+  list. No test writes a corrupt file and calls the gate.
+- **`guard.py:157`** — the `_SCOUT_TRIAGE_CONTENT_CAP` slice is removable, sending unbounded
+  fetched content to the local triage model (that mutant's run took 59s, against ~36s clean).
+- **`gate.py:144` / `gate.py:262`** — queue normalization and `queued.add(norm)` both
+  removable; two values differing only in case or spacing get queued twice.
+- **`gate.py:236`** — `>=` to `>` in the stage-rank update, so a later error of *equal* rank no
+  longer overwrites and provenance reports the first error rather than the latest.
+- **`gate.py:248`** — `del mapping[ph]` removable after an allowlisted value is un-redacted, so
+  `masked_count` and the cockpit receipt overstate what was actually masked.
+- **`guard.py:34`** — `you are now\b` loses its `\b`. Only a precision regression ("you are
+  nowhere" flags), but there is no negative test at all.
+
+**Nothing in `src/` was changed.** Every mutant was restored and `git status --short` confirmed
+clean after each one and at the end. 2026-11-23.
+
+---
+
 ## Verification sweep 2026-11-20 — 11 pre-November entries re-run against live code
 
 *Chirag asked for the cheapest clearing pass first: re-run each entry's own reproduction
@@ -296,7 +380,10 @@ rather than a plan:
   identity gate, and this would be a large new one.
 - Monitor digests macOS activity; "maintaining a conversation" is not something it does in any
   form today.
-- Sequencing: Cycle 88 S9 has not run, Cycle 86 has not started, B1a is still deferred.
+- Sequencing: Cycle 88 S9 has **partly** run (corrected 2026-11-23 — the fresh-context
+  review ran and produced the WebRTC egress findings, and the ladder started and stopped
+  `stuck` at variant 6 of 14; the ladder's full run and the nine forced failures as a
+  recorded set are still open), Cycle 86 has not started, B1a is still deferred.
 
 ---
 

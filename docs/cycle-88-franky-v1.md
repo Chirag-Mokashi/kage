@@ -1,10 +1,16 @@
 # Cycle 88 — Franky v1, the widget-building agent
 
 *Status: PARTIAL — S0–S8b SHIPPED 2026-11-15 in v0.75.0, a partial-status release. **S9 has
-not run**: no end-to-end ladder, none of the nine forced failures, and no fresh-context review
-of Franky's code (the agent-code exception's required independent check). 3 of 40
-Definition-of-done boxes are ticked; the other 37 are left unticked on purpose, because the
-walk through them is S9's job, not this release's. Full suite at release: 2083 passed, 5
+partly run** (status corrected 2026-11-23; this line read "S9 has not run" until then, while
+§351 and §754 of this same doc already cited S9 findings): the fresh-context review of
+Franky's code — the agent-code exception's required independent check — **has run**, and
+reproduced the WebRTC egress HIGH that became `57c09ba` / `29d87a3` / `e21e68a`; the
+end-to-end **ladder has started**, its first job stopping `stuck` at variant 6 of 14, which
+exposed the resume gap closed by `42513e1`. Still open: the ladder's full run and the nine
+forced failures as a recorded set (at least 8 and 9 are referenced in work already landed,
+but the count actually completed is not established here). 3 of 40 Definition-of-done boxes
+are ticked; the other 37 are left unticked on purpose, because the walk through them is S9's
+job, not this release's. Full suite at release: 2083 passed, 5
 xfailed, with the 3 doc-count failures closed by this release; `ruff check src/kage` clean;
 1948 tests by AST across 59 files. The first U6 spec job gave up 0/2 for a cloud design defect
 recorded under S8b. The pitch history follows.*

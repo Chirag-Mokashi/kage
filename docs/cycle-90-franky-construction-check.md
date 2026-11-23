@@ -1,9 +1,11 @@
 # Cycle 90 — Franky's construction check: a variant reaches Chirag fully built
 
-*Status: **PITCH, draft 3, 2026-11-23, one cold review; S0 partly run** (12 of 39 marked,
-results in §4). Draft 3 adds the S0 scores, a prototype bug the marks exposed (SVG text
+*Status: **PARTIAL: S1b SHIPPED 2026-11-23 in v0.76.0**, the UI-first lifecycle (§5b, §6), with
+one fresh-context cold review of its agent code (7 defects, all fixed with tests). The rest is
+still a **pitch, draft 3, one cold review; S0 partly run** (12 of 39 marked, results in §4);
+S1–S5 are not built. Draft 3 adds the S0 scores, a prototype bug the marks exposed (SVG text
 contrast), K9 (values without labels), and Chirag's UI-first flow (§5b: no backend work
-until the UI is decided). No production code written.*
+until the UI is decided). Until S1b, no production code was written.*
 
 *Draft 2 note:* Draft 1 was
 reviewed in a fresh context the same day, against the code and with its own Playwright
@@ -398,6 +400,14 @@ sealed at `go` before S1b keep the old flow unchanged, and so do their tests.
                                        in its helper; new tests/test_franky_uifirst.py
   CLI   go / refine --note / pick      7-step gate: Qwen writes, cloud reviews
 ```
+
+Cold review of the S1b code (2026-11-23, fresh context): 7 defects, all fixed with a test each
+(a sealed job with a missing `seal.json` ran unsealed; a blocked `go` could only exit by sealing;
+an incurable hand-over failure looped; every contract was cut to 4 briefs; spec jobs refined on
+taste; a decided variant could be rejected alone; a missing graded fixture was silently
+refetched). Two left and recorded: a crash between the `picked` row and "handed over" re-runs
+the hand-over and writes the precedent twice (same bytes); a pre-S1b job resumed mid round 1
+gets its menu briefs in the new dealt order (no such job exists today).
 
 Known and left: the feasibility estimate at `new` still counts every round-1 brief (18 for
 the menu), not the default batch of 4, so it overstates the time.

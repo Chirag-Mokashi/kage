@@ -26,6 +26,49 @@ loop-guard experiment (Phase E1) is parked as future Layer 6 work. See
 `docs/cycle-65-local-model-finetuning-evaluation.md`, the same treatment
 Cycle 47/63 got).
 
+## [0.76.0] — 2026-11-23
+
+**Cycle 89, Cycle 90 S1b and Cycle 88's S9 follow-ons. A partial-status release**, like
+`0.75.0`. Cycle 89 is complete. Cycle 88's S9 is still unfinished, and Cycle 90 has shipped only
+S1b, its UI-first slice. Commit order puts all three under one tag.
+
+**Cycle 90 S1b: the UI is decided before anything is sealed.** Chirag's order: *"backend is not
+initiated until ui is decided."* `kage franky go` now reads the masked fixture and queues round 1
+without sealing. When the briefs come from the menu, round 1 is four of them, dealt one tier at a
+time so they differ in taste. A contract's own briefs and a spec job's copies all still run. Each
+try still runs the data test, unsealed; only the ~10-minute seal moves. `kage franky refine
+--note` adds one "latest" brief that applies only Chirag's change, shown first in the gallery,
+beside taste alternates. In the UI phase `pick` records the decision and queues the job. The
+worker then seals against the fixture Chirag graded, re-runs the sealed test on the exact bytes
+and writes the diff, as `pick` did before. Jobs sealed at `go` before this keep the old flow. One
+fresh-context cold review found seven defects in the agent code, all fixed with a test each. The
+worst let a sealed job whose `seal.json` was gone run unsealed, because the guard read the file
+instead of the ledger. The rest of Cycle 90, the construction check itself (S0 partly scored,
+S1–S5), is still a pitch.
+
+**Cycle 89: three things kage showed confidently wrong.** A local timeout in `kage ask` now says
+it timed out instead of printing a traceback. `<synthetic>` stops counting as a Claude model in
+usage. `scripts/probes/probe_readme_test_tree.py` checks README's per-file test counts against
+live collection. Three cold reviews ran; ten findings are open in `docs/backlog.md`.
+
+**Cycle 88 follow-ons, from S9's live runs.** w15 and w17, the Claude Pro and University quota
+widgets, stack in Orbit; w15 is the first widget Franky built and Chirag picked. In Franky:
+- the theme helpers are defined in every sandboxed frame;
+- a page error leads the defect text;
+- gallery shots are taken inside the real Orbit card, at actual size;
+- the shape check refuses markup sinks, WebRTC and nested frames, and the seal hash covers the
+  whole verdict;
+- a new widget stacks instead of running off the stage;
+- a stuck round resumes where it stopped (`kage franky resume`);
+- the sealed test reads the numbers a widget shows, not only its data-values.
+
+`kage serve` sends a `Connection-Allowlist` that blocks WebRTC out of the cockpit and Orbit, and
+no harness browser lets a generated widget's WebRTC out. Each Claude seat reads whichever keychain
+slot answers as it, and Claude limits carry Claude's own titles. Always-on launchd jobs install to
+`~/Library/LaunchAgents`, so they survive a reboot.
+
+1998 tests across 60 test files, by AST count.
+
 ## [0.75.0] — 2026-11-15
 
 **Cycle 88, S0–S8b — Franky, kage's first agent that makes things. A partial-status

@@ -1,7 +1,7 @@
 # Cycle 89 — a timeout traceback, a fake model, and a drifted test tree
 
-*Status: **BUILT 2026-11-17**, all three slices, not yet released (no version bump, no tag —
-the release ritual has not run). Three small backlog items clubbed because they share one shape:
+*Status: **SHIPPED 2026-11-23 in v0.76.0**, all three slices (built 2026-11-17; released when
+Chirag asked, with Cycle 90 S1b). Three small backlog items clubbed because they share one shape:
 **kage shows something confidently wrong, or lets a number rot silently.** Three independent
 cold reviews ran after the build; see §9. They found CI red on a total this doc had derived by
 arithmetic, found slice C had reverted three correct README counts and four committed CLAUDE.md
@@ -420,7 +420,7 @@ dropped without touching an earlier one.
       (local: 2 defects + a worse fragment-level correction; cloud: type-list framing missed 3
       shapes, and the spec induced local's defect), slice B `20261117T170129-91ea44` (local: zero
       errors; cloud: missed the shared loop body, nearly derived a test total by arithmetic)
-- [ ] Release ritual **not** run unless Chirag asks
+- [x] Release ritual run 2026-11-23 at Chirag's request: v0.76.0
 
 ---
 

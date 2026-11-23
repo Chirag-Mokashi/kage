@@ -145,13 +145,23 @@ grep -n "tests total across" README.md         # d) the totals line
   with the rows above it
 - **c) Prose paragraph** — the SHIPPED paragraphs run newest-first immediately after the
   table's closing fence; add this cycle's at the top of that run
-- **d) Totals line** — `(<X> tests total across <Y> test files)`, both computed:
+- **d) Totals line** — `(<X> tests total across <Y> test files)`. **This is a static AST
+  count of `def test_*`, NOT pytest's collected count**, and the two genuinely differ —
+  2139 collected against 1973 AST as of 2026-11-17, because `@pytest.mark.parametrize`
+  expands one `def` into many collected items. Compute it by calling the *same* function
+  CI enforces, so the ritual and the gate cannot drift apart:
   ```bash
-  uv run pytest -q --collect-only 2>&1 | tail -2      # X
-  find tests -maxdepth 1 -name "test_*.py" | wc -l    # Y
+  uv run python -c "
+  import sys; sys.path.insert(0, 'tests')
+  from test_docs_current import _test_totals
+  x, y = _test_totals(); print(f'{x} tests total across {y} test files')"
   ```
-- **e) Per-file tree** — only the files this cycle touched, plus any *new* test file,
-  which must be inserted in the tree in descending-count order:
+  Do **not** use `pytest --collect-only` here. It answers a different question, and
+  `tests/test_docs_current.py` will fail the build on its number.
+- **e) Per-file tree** — the tree is the **other** metric: each row carries pytest's
+  **collected** count for that file, which is why 3d's number will not equal the tree's
+  column sum. Do not "fix" one against the other. Only the files this cycle touched, plus
+  any *new* test file, which must be inserted in the tree in descending-count order:
   ```bash
   uv run pytest --collect-only -q 2>/dev/null | grep "::" | sed 's/::.*//' \
     | sed 's|tests/||' | sort | uniq -c | sort -rn
@@ -283,8 +293,14 @@ grep -n "tests total across" README.md
 grep -n "tests across.*test files" CLAUDE.md
 ```
 
-Both must match the live `pytest --collect-only` count. If they disagree with each
-other, one was typed from memory.
+Both must match step 3d's **AST** count — not `pytest --collect-only`, which is the
+per-file tree's metric and is a much larger number. If they disagree with each other,
+one was typed from memory. The cheapest confirmation is the gate itself:
+
+```bash
+uv run pytest -q tests/test_docs_current.py
+uv run python scripts/probes/probe_readme_test_tree.py   # the per-file tree, exit 0 = clean
+```
 
 ---
 

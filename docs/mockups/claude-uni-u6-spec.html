@@ -1,0 +1,50 @@
+<style>
+.k-big{font-family:var(--sans);font-weight:200;font-size:34px;letter-spacing:-1.5px;line-height:.9;color:rgba(246,248,252,.94);font-variant-numeric:tabular-nums}
+.k-lab{font-family:var(--mono);font-size:9px;letter-spacing:.6px;text-transform:uppercase;color:rgba(228,234,245,.7)}
+.k-val{font-family:var(--mono);font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
+.k-note{font-family:var(--mono);font-size:8px;letter-spacing:.4px;color:var(--faint);margin:5px 0 10px;display:flex;align-items:center;gap:6px}
+.k-msg{font-family:var(--mono);font-size:9.5px;line-height:1.6;color:var(--ink-2)}
+.k-msg.err{color:var(--no)}
+.k-row{display:grid;grid-template-columns:52px 1fr 30px;column-gap:8px;align-items:center;margin-bottom:4px}
+.k-bar{position:relative;height:6px;border-radius:3px;background:rgba(220,228,240,.07)}
+.k-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent);opacity:.85}
+.k-note.one{white-space:nowrap}
+#u6{width:204px}
+#u6 > .s{display:none}
+#u6[data-state="data"] > .s-data,
+#u6[data-state="empty"] > .s-empty,
+#u6[data-state="failed"] > .s-failed,
+#u6[data-state="loading"] > .s-loading{display:block}
+</style>
+<!-- U6 · countdown first. Approved by Chirag 2026-11-14. Markup, classes and words are the spec.
+     ONE root (#u6). Set its data-state on every kage.onData call; the CSS above shows exactly one block.
+     Every element with data-field below is already placed: keep it where it is, set its text with the
+     formatted value and its data-value attribute (setAttribute) to the RAW value as String(raw):
+       session.resets_at  -> data-value String(data.session.resets_at)  text: kLeft(...)  (the big countdown)
+       session.percent    -> data-value String(data.session.percent)    text: kPct(...);  bar width = percent%
+       weekly.percent     -> data-value String(data.weekly.percent)     text: kPct(...);  bar width = percent%
+       weekly.resets_at   -> data-value String(data.weekly.resets_at)   text: "resets " + kDay(...)
+     The clock after "until session resets ·" is kClock(data.session.resets_at), plain text, no hook.
+     The LED is the header's status light, not part of this page: call kage.status(data.active ? "on" : "off")
+     in the "data" state, kage.status("off") in "empty", kage.status("err") in "failed", nothing in "loading".
+     Do not call kage.count. -->
+<div id="u6" data-state="loading">
+  <div class="s s-data">
+    <div class="k-big" data-field="session.resets_at" data-value="">3h 12m</div>
+    <div class="k-note one"><span>until session resets · <span class="clock">9:40 PM</span></span></div>
+    <div class="k-row"><span class="k-lab">SESSION</span><div class="k-bar"><i class="sbar" style="width:33%"></i></div><span class="k-val" data-field="session.percent" data-value="">33%</span></div>
+    <div class="k-row"><span class="k-lab">WEEKLY</span><div class="k-bar"><i class="wbar" style="width:0%"></i></div><span class="k-val" data-field="weekly.percent" data-value="">0%</span></div>
+    <div class="k-note" data-field="weekly.resets_at" data-value="">weekly resets Wed 2 PM</div>
+  </div>
+  <div class="s s-empty">
+    <div class="k-msg">Not active on this Mac.</div>
+    <div class="k-note">shows usage when this account is in use</div>
+  </div>
+  <div class="s s-failed">
+    <div class="k-msg err">Can't read usage right now.</div>
+    <div class="k-note">retrying every 60s</div>
+  </div>
+  <div class="s s-loading">
+    <div class="k-msg">Reading usage…</div>
+  </div>
+</div>

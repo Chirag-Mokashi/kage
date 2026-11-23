@@ -12,6 +12,294 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## Verification sweep 2026-11-20 — 11 pre-November entries re-run against live code
+
+*Chirag asked for the cheapest clearing pass first: re-run each entry's own reproduction
+rather than trust its age, per this file's header rule. **Result: 2 retired, 1 deduplicated,
+8 confirmed still live with fresh evidence.** The headline is the uncomfortable one — this
+backlog is NOT stale. September entries reproduce today, some down to exact call-site counts.
+Entries below carry no "re-verified" stamp individually; this block is the stamp, so nobody
+re-derives these in a month.*
+
+| entry | verdict 2026-11-20 | evidence |
+|---|---|---|
+| W1 "nowhere to live" (09-27) | **RETIRED** | `WIDGET-w1-START` present in `orbit.html`; shipped Cycle 80 |
+| ThreadPoolExecutor caution (09-05) | **RETIRED** | only `with` form is `retrieval.py:166`, has no timeout so defect cannot apply; both real deadline sites use `shutdown(wait=False)` |
+| one test reads real `kage.db` (09-14) | **DUPLICATE** | same root cause as the 2026-11-13 `runtime.store` entry, which has the worse symptom |
+| `config.data` non-dict (10-18) | still live | reproduced in a temp home: `"[]"` returns a `list`, `.get()` raises `AttributeError` |
+| `_call_arm` `mask_map` (09-05) | still live, exact | 6 call sites, exactly 1 (`engine.py:57`) passes it; same five files omit |
+| `get_correction_rates` cursor (09-14) | correctly deferred | 0 callers in `src/` — premise holds |
+| `arm_reaches_network` fail-OPEN (09-28) | still live | executed: `arm_reaches_network('totally-unknown-arm','personal')` -> `False`, i.e. an arm absent from config reads as **local**. `_EGRESSING_TRANSPORTS = ('sse','browser','http')`, and the default for an unknown arm is `stdio` |
+| no notification pipeline (10-17) | still live | 0 matches for any notification mechanism in `src/` or `scripts/` |
+| gate not applied to observations (09-07) | still live | `two_pass_gate`/`_disclosure_gate` count in `observe.py` **0**, `monitor.py` **0** |
+| todo widget has no pipeline (10-18) | still live, **worse** | no writer in `src/`; the rendered brief is 66 days stale — see that entry |
+| `privacy review` `[v]ault` keystroke (10-17) | still live | `typer.prompt("[v]ault / [a]llow / [s]kip", default="s")` then immediate `add_pattern()`; **0** confirmation prompts in `privacy.py`. `[a]llow` is equally unconfirmed |
+
+**Two instrument failures worth recording, both caught before they became verdicts.** A bare
+grep for a db path matched five innocent test files; a grep for `gate` in `monitor.py` matched
+a *comment about the dev-workflow gate*, not the privacy gate. A third badly-scoped grep pulled
+a 2.6 MB model vocab file out of `scripts/experiments/`. **Treat any sweep verdict without a
+quoted reproduction as unverified** — see [[feedback_validate_the_instrument_before_diagnosing]].
+
+**Not swept:** ~14 pre-November entries are parked ideas, brainstorm pointers and explicit
+deferrals. A verification sweep structurally cannot retire those — they have no reproduction
+to re-run, only a decision to make., agent-to-agent feedback, and a gold-example corpus (not planned, needs brainstorming; parked by Chirag to clear backlog first)
+
+*Chirag's framing: kage present everywhere, monitoring, holding local context, taking targeted
+screenshots, managing the Mac — the MEDIATOR level. Three sessions of brainstorming converged
+on the items below. **Parked deliberately**: clearing this backlog is the pressing matter.
+The measurements are the reason this entry exists — they cost real time and will not survive
+a compaction.*
+
+### Measured 2026-11-20 — do not re-derive
+
+```
+scout.py reads of approval/rejection/outcome/feedback      0    deposits, never learns
+agents importing each other (scout/librarian/monitor/franky) 0  no coupling; handoffs via files/DB
+librarian.py feedback refs (EPM Cycle 24 + CTM Cycle 25)   7    the ONE agent that learns
+observation records in ~/.kage/monitor/                    386  across 6 days
+consumers of the observation stream                        1    monitor.py (07:00 digest only)
+reads of observations in engine/answer/warm/retrieval       0    nothing at answer time
+observation record keys                            findings, ts   NOT app/window/url
+scripts/probes/ · scripts/experiments/ · live_checks/  151 · 55 · MISSING
+docs/backlog.md open items                                 143
+privacy queue pending (oldest 2026-08-22, ~90 days)         8
+occurrences of "queue" in orbit.html (the active layout)    0   HITL has no surface in daily use
+kage-corrections notes                                     245  unpaired: no reference answer
+shortcuts defined on this Mac                                0   /usr/bin/shortcuts run EXISTS
+serve_token pinned in config / API reachable          yes / 4-of-4 endpoints HTTP 200
+```
+
+### The findings those numbers support
+
+1. **Scout's loop is open.** Its cards go into `approval_queue`, get decided, and Scout has
+   never read a verdict. Librarian already learns from its own rejections and approvals
+   (Cycles 24/25) — the mechanism shipped and was never generalised. Closing Scout's loop
+   needs no new infrastructure: the decisions are already in the table.
+2. **kage already senses more than it uses.** The AX daemon has logged since Cycle 16 and
+   nothing in the answer path reads it, so kage cannot say what you were doing an hour ago.
+   The bottleneck is attention, not perception — adding sensors first would be the wrong move.
+   Note the record shape is `{findings, ts}`, **not** app/window/url, so a baseline for any
+   prediction-error ("curiosity") detector would need the schema widened first.
+3. **The HITL surface is missing in daily use**, not ignored. `cockpit_layout` is `orbit` and
+   Orbit has zero queue mentions, which is why an item sat 90 days. Three of the 8 pending
+   privacy items were generated by `kage learn` on 2026-11-19 — the producers work fine.
+4. **Franky's loop is general.** `contract -> feasibility -> sealed test -> N local attempts
+   -> gallery -> human pick -> diff, never commits` has nothing widget-specific in it. A
+   backlog defect with a reproduction is an *easier* contract than a widget, because the seal
+   writes itself (failing test passes, suite still green). 172 lines of this file carry a
+   reproduction or a `file:line`.
+
+### Decisions taken in the brainstorm
+
+- **D1 LOCKED (Chirag, 2026-11-20): build a NEW research agent; do NOT repurpose Scout.**
+  Repurposing in place would silently kill the Tier 1/Tier 2 news digest. Keeps both
+  capabilities rather than trading one for the other.
+- **D2 Chirag's direction: escalate to Claude first to produce a perfected version, so local
+  learns from set examples.** This answers Cycle 65's own open question directly — that cycle
+  got +28.4pp in-distribution and **flat on A5**, concluding the tune *"learned the task
+  generator's distribution, not the underlying habits"*, and that **the open question is the
+  training-data source, not the mechanism** (toolchain proven end to end). Note this
+  *strengthens* the 7-step gate's learning-signal rationale rather than weakening it: today's
+  245 correction notes are **unpaired** (no reference answer), whereas a gold version makes
+  local's attempt at the same task yield a diff and a score. Precedent already locked: the
+  AGENT-CODE EXCEPTION makes agent code cloud-authored with the check moved to execution.
+
+### Open — belongs to Chirag, nothing locked
+
+- What is the new research agent's scope? Candidate: gather and validate what's needed to
+  build or verify a thing, feeding `scripts/live_checks/` (missing; the test-strategy skill
+  calls a golden set *"the single biggest missing piece of kage's test surface"*).
+- Gold-corpus scope: code and tests only, or pitches/reviews/cycle docs too?
+- What certifies a gold example as trainable — the sealed test, or Chirag's explicit nod?
+  (Same authority question as always; see [[feedback_authority_needs_a_replacing_check]].)
+- Cost ceiling on "escalate everything" — unbounded by construction without one.
+- Does the inbox interrupt, or is it glanced at? Decides Orbit widget vs menu bar vs
+  notification. Unanswered across three sessions.
+- "Skill list" in Chirag's four-list sketch (backlog / skills / agents / findings): kage's own
+  capability registry, or the `.claude/skills/` files? The first is missing; the second exists
+  and is merely invisible.
+
+### Risk worth stating now
+
+A gold corpus drawn only from this repo teaches local **kage**, not general competence. That
+is correct for the purpose, but the eval must then be kage tasks, not a generic held-out set —
+which is exactly the mistake Cycle 65 made the first time.
+
+### jugaad routes found but not taken (cheap, measured available)
+
+- **Shortcuts as a fifth arm transport.** `/usr/bin/shortcuts run` exists; every app shipping
+  Shortcuts actions (Notes, Reminders, Messages, Music, Files, Safari) becomes reachable with
+  **no OAuth and no osascript fragility**, and could retire some brittle osascript arms.
+- **Siri -> kage for free.** One Shortcut with a Run Shell Script action is voice-addressable
+  immediately ("Hey Siri, Kage Status"). No voice stack, no wake word, no TTS build.
+- **macOS 27 Shortcuts triggers**: screenshot-taken and notification-received are new in 27;
+  a Wi-Fi-change trigger would replace Travel Mode's 30s polling watchdog with an event.
+
+## Idea 2026-11-17 — Slack as kage's announce surface, and the bigger question of kage running Slack (not planned, needs brainstorming)
+
+*Not a cycle; nothing designed. Slack.app installed and Anthropic's Claude agent added to a
+solo workspace ("Kage") the same day. **Amended 2026-11-18** with three inbound options and a
+probe, a narrowed finding, and the always-on cost that moved the recommendation from a
+persistent socket to a poll — the two blocking problems below are unchanged by all of it.*
+
+**What prompted it.** The workspace is **just Chirag**. With no teammates there is no thread
+to summarise and no decision to recover, so the Claude agent's usual case is empty, and for
+"Claude on my phone" the Claude mobile app is the better client on the same Pro seat. The
+direction worth something is the opposite one: a place **kage** posts to, reaching the phone
+with no client to build — a channel per agent or per side project, so Franky and the others
+report progress and he catches up by scrolling.
+
+**Measured 2026-11-17 — do not re-derive:**
+- No Slack MCP server configured (18 connectors, none Slack), no `slack` CLI, no Slack token
+  in the environment. Any write path is new work. **Amended 2026-11-18:** nothing exists today
+  still holds, but *how* kage would ever reach Slack is no longer an open question — see the
+  three inbound options below.
+- Synthetic keystrokes into Slack are **silently dropped**: `osascript ... keystroke` exited 0
+  against the confirmed-frontmost `Claude (DM) - Kage - Slack` window and the composer stayed
+  on its placeholder. A no-op that reports success.
+- A bot-posted message is a different input class from a human DM and apps commonly ignore it,
+  so driving the Claude agent from a script risks a **false negative**, not a test.
+  **Narrowed 2026-11-18 — as first written this over-generalised.** It applies only to
+  *driving the Claude agent*. It does not apply to kage having its own Slack app: a message
+  or command Chirag types himself is human-initiated, so asking kage for Franky's status in a
+  channel never meets the problem.
+- `~/.kage/franky/ledger.jsonl` already is the event stream, and it splits cleanly: of 2,735
+  events ~2,500 are machine chatter (`safety_check` 1771, `proc_end` 246, `proc_start` 187,
+  `sealed_assert` 178, `state` 127) and ~100 are human-meaningful (`correction` 42,
+  `variant_kept` 17, `job_created` 11, `feasibility` 11, `go` 9, `sealed` 9, `variant_failed`
+  9, `rejected` 5, `picked` 2, `went_live` 1). Franky's whole history is ~70 postable messages.
+
+**Measured 2026-11-18 — three ways in, C recommended, B rejected:**
+
+- **A — a Slack app in Socket Mode.** Slack's own transport for apps that cannot
+  accept inbound HTTP: the app opens an **outbound** WebSocket to Slack and receives events
+  over it. No public URL, no tunnel, no inbound port, and nothing about `serve.py`'s localhost
+  binding or its Host/Origin guards changes. Probed three ways rather than read off the docs,
+  so a 404 could not be mistaken for a verdict:
+
+  ```
+  api.test                        {"ok":true,"args":{}}               <- reachable at all
+  apps.connections.open           {"ok":false,"error":"not_authed"}   <- method exists
+  apps.connections.nonsense_xyz   HTML 404 glitch page                <- absent looks different
+  ```
+
+  A structured `not_authed` where a nonexistent method returns HTML is the positive control:
+  the endpoint is real, reachable from this machine, waiting only on an app token.
+
+- **C — poll on a launchd interval. Added 2026-11-18, and it displaces A as the
+  recommendation.** The announce direction never needed a connection at all (an incoming
+  webhook is a one-shot POST), so the persistent socket only ever bought the *inbound* half.
+  Polling `conversations.history` from a cadence job buys the same half with no daemon to
+  supervise and no reconnect logic. The deciding argument is this machine, not resource cost:
+  **a WebSocket breaks on every sleep and every network change**, and both are routine here —
+  away mode runs lid-closed, Travel Mode switches to the Pixel hotspot by design. A poll
+  misses a tick and catches up; a socket has to detect and recover. It also reuses a pattern
+  already in the repo (Monitor's `StartInterval` jobs) rather than adding a new always-on
+  process class.
+  **What C costs:** slash commands become impossible. Slack delivers `/kage ...` as a
+  synchronous HTTP POST expecting a reply inside 3 seconds, to a public URL or over the Socket
+  Mode socket — there is no polling path to it. The trigger becomes a plain message
+  (`kage: franky status`), so no autocomplete, no ephemeral replies, and latency equal to the
+  poll interval.
+  **Rate limits, verified 2026-11-18 against Slack's own changelog** (`docs.slack.dev/
+  changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps/`) — the restriction is
+  real and **does not apply to kage**:
+  - It is real and the numbers are as feared: *"The new rate limits will be updated to allow
+    1 request per minute and will return a maximum of 15 objects per request."* It hits
+    **both** `conversations.history` **and** `conversations.replies`, *"effective immediately
+    for applications created on or after May 29, 2025."*
+  - But the scope is distribution, not recency: it applies *"only to applications that are
+    commercially distributed outside of the Marketplace"*, and *"Internal customer-built
+    applications are not impacted by these changes."* Internal apps keep *"50+ requests per
+    minute"* with *"maximum and default values for the limit parameter are 1,000 objects."*
+    A 5-minute poll of up to 1,000 messages is nowhere near that. **C has ample headroom.**
+  - **The one inference, stated as one:** the page never defines *"internal customer-built"*,
+    and never uses "single-workspace", "private" or "never distributed". That kage's app is
+    internal rather than commercially distributed is the ordinary reading and near-certainly
+    right, but it is read off an undefined term, not quoted. Confirm on the app-creation
+    screen, which asks about distribution.
+  - **Contingency worth knowing:** Slack's own suggested alternative for apps hitting these
+    limits is *"the Events API or the forthcoming Real-time Search API"* — the push direction,
+    i.e. A. So C does not degrade gracefully if the exemption ever stops applying: at 1 req/min
+    and 15 objects it is unusable, and the fallback is the persistent socket.
+  - Discarded: a blog claimed a 2026-03-03 enforcement date for *existing* non-Marketplace
+    apps. Not on Slack's page, rank 5 against rank 2, and moot for an internal app.
+
+- **B — a claude.ai connector. Rejected.** A connector is reached by Anthropic's servers, so it
+  needs a public inbound URL. kage listens on `127.0.0.1` behind a Host allowlist
+  (`src/kage/serve.py`), and `mcp_server.py` is **stdio only**, with no HTTP listener at all —
+  so B is not a config change, it is putting kage on the internet. That inverts the project's
+  premise and buys nothing A does not already give.
+
+Worth recording about the repo rather than about Slack: a Slack-side agent reads `origin/main`,
+which on 2026-11-18 sat at **2026-11-05** against a local HEAD of 2026-11-17 — 28 unpushed
+commits and 58 uncommitted files behind. Any such agent answers from a fortnight-stale tree and
+gives no sign that it is doing so.
+
+**Design shape, if built.** One-way out: an incoming webhook per channel — no OAuth, no MCP,
+no bot-input problem. **Pointer, not payload**: post `job q3 sealed · 4 variants kept · open
+cockpit`, never contract text, generated code or note content. That is
+`project_kage_presence_and_pointer_not_payload` applied, and it keeps egress minimal and the
+channel skimmable. Thin slice: Franky only, one channel, the ~8 human event kinds, through
+`two_pass_gate`; extend to Scout and the privacy queue only if the channel still reads well
+after a week of real runs.
+
+**Amended 2026-11-18 — pull, not only push.** The webhook shape above carries a tension the
+first draft did not record: pointer-only posts keep egress minimal but leave the channel
+unqueryable, while pre-posting enough payload to be useful is continuous, speculative egress of
+things nobody asked to read. Any inbound path (A or C) dissolves it — the channel keeps the
+thin pointers, and anything more is fetched only when Chirag asks. Egress becomes **discrete,
+per-request and attributable** instead of a standing stream. The premise throughout is reuse:
+Slack is already on the phone and already has threads, search and notifications, so this is
+leverage on something that exists rather than one more surface to build in the cockpit and
+then maintain.
+
+**Blocking problems, both unresolved:**
+1. **A new egress site.** Everything posted leaves the machine to Salesforce. It must go
+   through `two_pass_gate`, and adding an egress site triggers the INVARIANT ENUMERATION RULE
+   — re-enumerate all of them, as Cycle 27 did for the original eleven. That enumeration is
+   most of the work, which is why this is a cycle and not an afternoon.
+   **Still unresolved 2026-11-18.** A and C change the transport, not the fact — posting to
+   Slack is egress whether a socket, a webhook or a poll's reply carries it. The pull shape above genuinely *narrows*
+   it (less flows, each flow tied to a request Chirag made, each one a discrete auditable
+   event) but a narrowed egress site is not a closed one, and the enumeration is still owed.
+2. **Slack has no identity wall.** kage's memory is project x identity partitioned; one
+   workspace is flat. With a second project posting there the partition survives only as
+   channel-naming discipline that nothing enforces — the exact unenforced-invariant shape that
+   broke Cycles 80, 59.3 and 85. Either channels mirror identity x project with a check, or
+   Slack is declared `personal`-only and nothing else ever posts.
+   **Still unresolved 2026-11-18.** No option touches this; a workspace is exactly as flat
+   over a WebSocket as over a webhook or a poll.
+
+**A cost Socket Mode adds, and the reason C now leads (2026-11-18):** A holds a **persistent
+outbound WebSocket to Slack, always on** — outbound and TLS, so no new exposure, but a standing
+third-party connection for a local-first project and another always-on daemon beside
+`dev.kage.serve`, the three Monitor jobs and the away watchdog. Absent from the entry as first
+written. **C removes it entirely**, at the price of slash commands. Neither option touches
+blockers 1 or 2.
+
+**The bigger question Chirag raised 2026-11-17, deliberately left open:** let kage *handle*
+Slack — Monitor and the other agents maintaining conversations, Librarian managing which
+identity a conversation belongs to, so the agents do real work instead of idling. Honest notes
+rather than a plan:
+- It needs **read and write** Slack access as the user, not a webhook: a Slack app with user
+  scopes, or an MCP server. Much larger than the announce surface above.
+- **It collides head-on with "All write actions require explicit user confirmation."** An agent
+  maintaining conversations is autonomous messaging; gating every outbound message on Chirag
+  defeats "kage handles my Slack". This is the **second** idea blocked by that same guardrail
+  — the Curious lens is the first — and the resolution shape proposed there is the one to try
+  here: *a membrane, not a wall*, where agents **draft** and promotion to sent needs Chirag.
+- Librarian is today the sole memory writer and resolves the write identity of a **note**; it
+  has never resolved the identity of a **conversation**, and those are not the same object.
+  `project_arm_identity_pipeline_decision` is still open — write paths already ship with no
+  identity gate, and this would be a large new one.
+- Monitor digests macOS activity; "maintaining a conversation" is not something it does in any
+  form today.
+- Sequencing: Cycle 88 S9 has not run, Cycle 86 has not started, B1a is still deferred.
+
+---
+
 ## Test junk in the real audit ledger renders as a provider in w4 (found 2026-11-04)
 
 The Orbit quota widget (w4) shows a provider `totally` with model `unconfigured-provider-xyz`,
@@ -29,6 +317,15 @@ widget is the wrong trade. Open, in order:
       from the known-provider list — only if the record keeps recurring.
 
 ## The todo widget has no data pipeline and never had one (found 2026-10-18)
+
+> **Re-verified 2026-11-20 (verification sweep) — still live, and worse than written.**
+> There is **no writer** of `state/morning/*.md` anywhere in `src/kage/`: the only references
+> are the reader at `webapi.py:1224` and a false positive at `warm_producers.py:222`, which is
+> a `_day_part()` time-of-day label, not a producer. The disk confirms it — the file w1 has
+> been rendering, `~/.kage/state/morning/personal.md`, was last modified **2026-09-15 04:11
+> and is 66 days stale**. So the shipped widget is not merely unfed; it has been displaying
+> hand-made static content from September for over two months, with nothing anywhere able to
+> refresh it. Anyone reading w1 in the cockpit today is reading September.
 
 *Not a regression — a gap nobody had named. Blocks the stated goal of "the todo widget shows
 real data from Canvas, mail and calendar, split by identity."*
@@ -80,10 +377,196 @@ Agreed direction anyway: build the producer with `flagged AND recent` as v1. It 
 today by design** — the predicate is one line, a classifier can replace it later without
 touching the pipeline, and flagging one email becomes a five-second end-to-end acceptance test.
 
-## README's per-file test tree has drifted on 5 files nobody noticed (found 2026-10-18)
+*Not a regression — a gap nobody had named. Blocks the stated goal of "the todo widget shows
+real data from Canvas, mail and calendar, split by identity."*
+
+Orbit's W1 widget and the rails cockpit's morning brief both read
+`~/.kage/state/morning/<identity>.md`. **Nothing writes it:**
+
+```
+git log -S "state/morning" -- src/     ->  empty, no commit has ever added a producer
+~/.kage/state/morning/personal.md      ->  hand-written, 5 todos, last touched 2026-09-15
+```
+
+Cycle 79/80 built the display. Cycle 85 built the PII rail. The part in the middle — the thing
+that turns a real source into todos — does not exist. Also, `~/.kage/config.json` has **no
+`arms` key at all** and `identities.json` **does not exist**, so there is currently no
+configured source to read and no axis to split on.
+
+### Source survey, measured 2026-10-18 — do not re-derive
+
+| source | state |
+|---|---|
+| **Calendar** | `~/Library/Calendars/`: **0 bundles, 0 accounts, 0 `.ics`**. `calendar_write.py` is write-only by design (Cycle 26 requested create-only access). No read command in config. **An empty source** — deferred. |
+| **Mail** | **59,643 messages, 6 accounts (5 real + 1 dead), 50 mailboxes.** Read path proven; see below. Chosen as the first source. |
+| **Canvas** | REST token not obtained. The token is a credential and belongs in the vault via `kage sensitive add`, entered locally. |
+
+### Mail read path — proven, and better than the documented one
+
+`~/Library/Mail/V10/MailData/Envelope Index` is plain SQLite and is **directly readable**: no
+Mail.app, no AppleScript, no OAuth, no TCC automation prompt. Verified with Mail.app **not
+running** — 59,641 messages, 59,544 with real subject text. A todo row (subject, date,
+mailbox) needs **no message body**, so the 59,643 `.emlx` files stay closed.
+
+**Schema trap:** `messages.subject` and `messages.mailbox` are **INTEGER foreign keys**, not
+text. Reading `messages.subject` directly yields row ids like `40318`, and a test asserting
+"a subject is present" passes on that junk. Join `subjects.ROWID` / `mailboxes.ROWID`.
+
+**Freshness:** the on-disk store only advances while Mail.app runs — 12 days stale at
+measurement. A consumer must surface its own staleness rather than imply live data.
+
+### No metadata signal currently identifies a todo
+
+| signal | count | note |
+|---|---|---|
+| `flagged` | 15 | newest is **2026-01-18**; rest run back to 2019 — flags are not used as a todo mechanism |
+| unread, 14d | 102 (93 minus list mail) | promotional/social noise dominates |
+| `is_urgent` | 4 of 59,642 | effectively unused |
+
+Agreed direction anyway: build the producer with `flagged AND recent` as v1. It yields **0 rows
+today by design** — the predicate is one line, a classifier can replace it later without
+touching the pipeline, and flagging one email becomes a five-second end-to-end acceptance test.
+
+## ~~README's per-file test tree has drifted on 5 files nobody noticed (found 2026-10-18)~~ — FIXED 2026-11-17 (Cycle 89 slice C)
+
+- [x] **Fixed 2026-11-17**, see `docs/cycle-89-timeout-synthetic-and-test-tree.md` §4. Six
+  files corrected to live collected counts (`test_claude_pool_seat.py` 43→58, `test_seams.py`
+  22→25, `test_screen.py` 18→21, `test_scout.py` 99→101, `test_monitor.py` 72→73,
+  `test_librarian.py` 69→70). `test_webapi.py` had already been fixed by someone else since
+  this was written; two of the six were new. `scripts/probes/probe_readme_test_tree.py` added
+  and wired into the release ritual; it reports 59/59 matching, sums **2139 = 2139** (as of
+  2026-11-17; an earlier version of this line said 2110 = 2110, from a stale snapshot).
+
+  **Corrected 2026-11-17 by cold review.** The same edit that fixed those six files was
+  written from a snapshot of commit `57c09ba`, two commits behind HEAD, and *reverted* three
+  counts that were already correct: `test_serve.py` 118→117, `test_franky_seal.py` 55→40,
+  `test_webapi_claude_seats.py` 18→17. CI (`tests/test_docs_current.py`) was red on the stated
+  total as well — 1971 claimed, 1972 real — because the total was derived by arithmetic instead
+  of recomputed. Both restored against a live untruncated collection. The root cause was the
+  release-ritual skill itself: step 3d prescribed `pytest --collect-only` for a line the CI gate
+  enforces as a static AST count, two metrics differing by 163. The ritual now calls the gate's
+  own `_test_totals()`, so the two cannot drift apart.
+
+**Three corrections to what this entry said**, kept because each one is a trap:
+
+1. **The proposed fix was wrong.** This entry said to extend `tests/test_docs_current.py` to
+   assert each tree line "against its own AST count". Measured: **15 of 59 files have
+   `ast != collected`** (`test_franky_seal.py` is 23 vs 55), so that check reports 15 false
+   failures. README deliberately uses **two metrics** — the *total* is AST (what
+   `test_docs_current.py` enforces, deliberately, to avoid running pytest inside pytest), the
+   *per-file tree* is pytest **collected** counts. Both the original entry and the first pass
+   at fixing it conflated them.
+2. **It cannot be a pytest assertion**, for the reason above — hence a probe run from the
+   release ritual instead. That is why it was never enforced in the first place.
+3. **Two of the six were metric-mixing, not staleness** — `test_claude_pool_seat.py` (43) and
+   `test_screen.py` (18) had each recorded that file's *AST* number into a collected-count
+   tree. README now carries an explicit note naming which metric belongs where.
+
+**Instrument failure worth not repeating:** the first pass derived these numbers from a cached
+`pytest --collect-only` dump taken under `timeout 300` with stderr suppressed. It was
+**truncated**, and one number derived from it (`test_franky_loop.py`) was wrong — README's
+original 27 was correct and briefly got "fixed" to 22. The new probe caught it on its first
+run. This is the project's own "counts never from truncated output" rule, broken while writing
+a fix for drifted counts.
+
+### Original entry, for the record
 
 *Found during Cycle 85's release ritual. **Pre-existing** — all five were already wrong at the
 commit Cycle 85 branched from, and Cycle 85 touched none of these files.*
+
+---
+
+## Cycle 89's three cold reviews — found, recorded, NOT fixed (2026-11-17)
+
+*Three independent read-only subagent reviews ran over Cycle 89 (slice A, slice B, and the
+cycle's own factual claims). The blockers they found were fixed before the commit; everything
+below is real and deliberately left open. Each carries its reproduction so it survives past
+the transcript.*
+
+**A1 — HIGH. `RemoteDisconnected` bypasses the Cycle 53 provider fallback chain entirely.**
+`src/kage/cloud.py:159`, `src/kage/answer.py:101` and `src/kage/embed.py:29` all catch
+`(URLError, KeyError, IndexError, TimeoutError)`. `http.client.RemoteDisconnected` is an
+`OSError` **and** an `HTTPException` but is none of those four, so a provider that hangs up
+mid-request raises straight out of `dispatch_fn` instead of being converted to `CloudError` —
+and `ask.py`'s fallback loop plus Scout's Cycle 53 provider chain never see it. That is the
+exact failure Cycle 53 exists to prevent, on the shape (keep-alive / proxy hangup) most likely
+to hit a remote provider. `answer.py` raises raw instead of `OllamaUnavailable` on the cockpit
+path; `embed.py` runs on every `remember`/`reindex`. **Why it was missed:** the cycle's §2.2
+enumeration was run against a two-shape model, then §2.3 discovered the third shape and the
+grep was never re-run — the INVARIANT ENUMERATION RULE, broken inside a cycle that cites it.
+
+**A2 — HIGH. A connection dropped *while sending* prints "unreachable".**
+`src/kage/cli/commands/ask.py:335-337`. The `.reason` unwrap is applied to the **timeout**
+branch only, but `urllib`'s `do_open` wraps *every* `OSError` raised inside `h.request(...)`
+into `URLError(err)`. So a server that accepts and then dies during prompt-body upload arrives
+as `URLError(BrokenPipeError)` — not a `ConnectionError`, not an `HTTPException` — and falls to
+`else`. Reproduced with a server that accepts then sends RST (`SO_LINGER 0`). Scenario: a
+16k-`num_ctx` prompt uploads while Ollama restarts, and the user is told "Is Ollama running?"
+while it is running and had already accepted. Fix is one symmetric clause testing
+`isinstance(e.reason, ConnectionError)`.
+
+**A3 — MEDIUM. A live Ollama answering HTTP 404 prints "Is Ollama running?"**
+`ask.py:338`. `urllib.error.HTTPError` ⊂ `URLError` ⊂ `OSError`, and is neither `HTTPException`
+nor `ConnectionError`, so it lands in `else`. Reproduced against the running daemon with
+`model='definitely-not-pulled:99b'`. `model` comes from `cfg.get("model", ...)`, so a stale
+config key gives this permanently-false message forever while the real body (`model 'x' not
+found, try pulling it first`) is discarded. Pre-existing, not a regression. A `code`-aware
+branch is ~2 lines.
+
+**A4 — MEDIUM. Two terms of the new handler have zero test coverage.**
+`RemoteDisconnected` is simultaneously an `OSError`, a `ConnectionError` **and** an
+`HTTPException`, so the one test covering it passes if you delete `http.client.HTTPException`
+from the except tuple *or* `ConnectionError` from the elif — neither term is pinned.
+`grep -rn "IncompleteRead\|BadStatusLine" tests/ src/` returns **zero hits**, yet both are
+live-reachable through the real `_post_json` (truncated `Content-Length` → `IncompleteRead`;
+garbage status line → `BadStatusLine`; both `OSError=False`). One test raising
+`IncompleteRead(b"")` closes it.
+
+**A5 — LOW-MEDIUM. Two `ValueError` paths still escape `_post_json`.** A 200 response with a
+non-JSON body raises `json.JSONDecodeError` (reachable if `ollama_url` points at something that
+is not Ollama, e.g. port 11435 or an intercepting proxy); an `ollama_url` of `""` or
+`"http://[bad"` raises `ValueError: unknown url type`. The realistic typo —
+`"localhost:11434"` with no scheme — *is* covered, yielding `URLError`.
+
+**B1 — MEDIUM. The `pre_90d` `<synthetic>` guard has zero test coverage and carries 61% of the
+effect.** `src/kage/claude_usage.py:236-237`. Delete those two lines and **all 40 tests in
+`tests/test_claude_usage.py` stay green**; delete the *other* guard (`:252-253`) and exactly 3
+fail. All three new tests place their record 1-2 hours in the past, so every one travels the
+`records` loop. On the real cursor the split is `pre_90d` **296** / `records` **188**, so the
+untested guard removes the larger share. Failure mode: a future session sees two near-identical
+guards two lines apart, deletes the one that looks redundant, sees 40 green, and ships —
+reopening this bug with the suite clean. **Fix is one test**: a `<synthetic>` record at
+`now - timedelta(days=100)` alongside a real model of the same age; one `get_claude_usage()`
+call suffices because `_scan_file` performs the rollover before returning.
+
+**B2 — LOW. A third model-id grouping site exists and is unguarded (currently unreachable).**
+`claude_usage.py:446` unions `by_model` keys with `correction_counts` keys, and the latter come
+from note frontmatter (`cloud_model:`), never filtered — only the `by_model` half is protected
+at `:417`. Unreachable today: the real corpus has four distinct values, none synthetic, and
+both writers (`notes.py:59`, `scripts/probes/backfill_correction_models.py:36`) filter. Any
+future writer stamping `cloud_model` from a raw transcript read produces a phantom
+`<synthetic>` row in the correction-rate table. Related: that probe hardcodes the literal
+instead of importing `_SYNTHETIC`, so the invariant lives in two places.
+
+**P1 — MEDIUM. Both new probes can print a pass on a broken state.**
+`scripts/probes/probe_ollama_timeout_shapes.py:54-62` — `_classify` returns a verdict for *any*
+exception and never asks whether `(OSError, HTTPException)` would catch it first, so it reports
+`unreachable` for a `JSONDecodeError` that tracebacks in production. Its stated job is evidence
+for *reachability*, which is the one thing it cannot currently fail on. One line fixes it:
+`if not isinstance(exc, (OSError, http.client.HTTPException)): return "UNCAUGHT"`.
+`scripts/probes/probe_readme_test_tree.py` — `collected_counts()` never checks
+`proc.returncode`, so a *partial* collection (one file with an import error) yields a non-empty
+dict, skips the empty-guard, and is reported as README **drift** with the advice "update
+README's tree to the collected counts" — which, if followed, writes the broken partial numbers
+in. And `subprocess.TimeoutExpired` is not a `SystemExit`, so it escapes the `except SystemExit`
+at `:85` and exits **1** (the drift code) although the docstring promises exit 2 for "the probe
+itself could not run" — i.e. a truncated collection, the precise failure this cycle confessed
+to, is reported as drift. Minor: `(ROOT/"tests").glob` is non-recursive, so a nested
+`tests/sub/test_x.py` would be invisible to every check (no such file today).
+
+**D1 — LOW. Neither new probe is registered in `scripts/probes/README.md`'s index.** The cycle
+doc claimed the tree probe is "invoked by the release ritual"; that became true only on
+2026-11-17 when step 9 was fixed. The index row is still missing for both.
 
 `tests/test_docs_current.py` enforces the **total** and that every test file is *named* in the
 tree, but not the per-file counts, so those rot silently:
@@ -328,7 +811,42 @@ rather than live. **Check that before sizing a fix.**
 Corrected 2026-09-28.
 
 
-## Found 2026-09-27 — W1 (todo list) is design-complete and has nowhere to live
+## ~~Found 2026-09-27 — W1 (todo list) is design-complete and has nowhere to live~~ — RETIRED 2026-11-20 (verification sweep)
+
+*W1 shipped into Orbit in Cycle 80 and is still there: `grep -c "WIDGET-w1-START"
+src/kage/static/orbit.html` returns 1, and w1 has a catalogue entry resolved through `FN`.
+The "nowhere to live" premise is gone. **Note the todo widget's separate, still-open problem**
+— it has no data pipeline — which is its own entry (found 2026-10-18), not this one.*
+
+A full design pass produced a finished, verified widget spec —
+[docs/cycle-79-w1v1-todo-list.md](cycle-79-w1v1-todo-list.md), first row in the new
+[docs/widget-registry.md](widget-registry.md) — and in closing it out, two gaps this repo
+already knew about (below) turned from abstract to blocking. Recorded here rather than
+re-opened as a new thread, since both are already tracked:
+
+- **Where does it mount?** The "Idea 2026-09-22 — the cockpit as an ever-changing widget
+  hub" entry immediately below this one is still exactly where it was left: *"nothing
+  decided, nothing sized."* W1 is the first widget with a real, finished design that idea
+  would need to actually host. This entry does not resolve Dockview vs. Gridstack vs. a
+  hand-rolled grid — it just means that question is no longer hypothetical. The smaller,
+  faster path stays available regardless: a plain rail slot at the measured 204px/27.43px
+  left-rail budget the pitch already computed, no hub required.
+- **Does it need a drawer?** Chirag asked for one directly — *"we need a drawer as well,
+  where we can pull up things from"* — while flagging both this and the cockpit-doc gap as
+  known, deliberately deferred work, not a request to build either right now. Two are
+  already shipped and working: the Scout digest drawer (Cycle 45.3) and the Queue drawer
+  (see this file's sizing-measurement section below, "drawer body, topbar `qbadge`, and
+  the `wq-*` summary"). If W1's compact rail view ever needs a full/expanded view, reusing
+  that pattern is almost certainly the smaller lift over inventing a new mechanism — but
+  whether W1 needs one at all is genuinely open; the mockup's tap-a-day reveal may already
+  be enough.
+
+Not touched by this entry: the fourth "Other" zone for undated items was discussed as
+design intent but never actually built or rendered anywhere in the W1 mockup (pitch §5.3),
+and the ack action's persisted "last acknowledged day" state (pitch §5.4) — both logged in
+the pitch itself, not duplicated here.
+
+---
 
 A full design pass produced a finished, verified widget spec —
 [docs/cycle-79-w1v1-todo-list.md](cycle-79-w1v1-todo-list.md), first row in the new
@@ -1251,6 +1769,33 @@ firewall is off; `en0` holds 3 public `2601:` IPv6 addresses.*
 
 ## Found 2026-09-14 — one test still reads the real `~/.kage/indexes/kage.db`
 
+> **DUPLICATE — re-verified 2026-11-20 (verification sweep).** Same root cause as
+> **"Tests isolate `runtime.config` but not `runtime.store`" (found 2026-11-13)** above, which
+> has the worse symptom (a stray *write*, not just a read) and should be the one acted on.
+> Root cause confirmed **still unfixed**: `tests/conftest.py`'s autouse `_isolate_kage_home`
+> sets `runtime.config` (line 30) and never `runtime.store`; only a separate, non-autouse
+> fixture sets both. `test_serve_status_includes_uptime_seconds` still exists
+> (`tests/test_serve.py:123`). Keep this entry only for its per-test evidence; close both at
+> once by extending the autouse fixture (fix option (b) below).
+
+*Confirmed 2026-09-14 by a full-suite probe (a pytest plugin wrapping `Store.connect` and
+recording which test opened a connection to the real database path).*
+
+- [ ] **`tests/test_serve.py::test_serve_status_includes_uptime_seconds` opens the real
+  database.** It drives a live server's `/kage/status`, whose `webapi.get_status()` runs
+  `SELECT COUNT(*) FROM session_turns` through `runtime.store`. **Read-only** -- no writes --
+  so this is a hermeticity bug, not a data-risk bug.
+- **Why it can happen at all:** `tests/conftest.py`'s autouse `_isolate_kage_home` redirects
+  `runtime.config` but not `runtime.store`, which `runtime.reset()` builds at import time from
+  the real environment. Found during Cycle 67.1 F4, where all 8 `get_correction_rates` tests
+  were confirmed to be querying the real database -- those 8 are now isolated by a real-schema
+  `correction_notes` fixture. After that fix, this is the **only** test in the suite (1557
+  passed) that still reaches the real database.
+- **Fix options:** (a) give this one test an isolated store, the narrow fix; or (b) extend the
+  autouse fixture to also point `runtime.store` at a fresh `init_schema()` database, the way
+  Cycle 67.1 F3 did for `claude_usage._claude_dir` -- closes the trap for future tests too, but
+  measure the per-test schema-init cost across ~1560 tests before choosing it.
+
 *Confirmed 2026-09-14 by a full-suite probe (a pytest plugin wrapping `Store.connect` and
 recording which test opened a connection to the real database path).*
 
@@ -1465,7 +2010,49 @@ Samsung A17 as the outside observer that notices and pokes.
   Touch ID and the password already cover that — but the machine *should* still know he is
   present. So presence is an awareness signal feeding kage's own state, not an auth factor.
 
-## Found 2026-09-09 — `get_claude_usage()`'s `by_model` includes `<synthetic>` as a fake model
+## ~~Found 2026-09-09 — `get_claude_usage()`'s `by_model` includes `<synthetic>` as a fake model~~ — FIXED 2026-11-17 (Cycle 89 slice B)
+
+- [x] **Fixed 2026-11-17 at source**, see `docs/cycle-89-timeout-synthetic-and-test-tree.md` §3.
+  D1 was locked to **source** rather than the consumer boundary: `get_claude_usage()` now skips
+  synthetic records in both accumulation loops, so every consumer inherits the fix instead of
+  re-deriving it (two already had). The literal now appears **once** in the file, as a
+  `_SYNTHETIC` module constant, with four uses — the two new guards plus the two pre-existing
+  filters in `get_active_model` and `get_correction_rates`, rewritten to use it. The
+  `get_correction_rates` filter is kept as defence in depth rather than deleted.
+
+**Measured before and after, live:** `by_model` 11 → **10** entries; `<synthetic>` gone (it was
+at **483** requests, up from the 351 this entry recorded in September — it was still
+accumulating); `families.other` → **803**, leaving only the real `claude-fable-5`; `sonnet` and `haiku`
+unchanged. **The removed count is a dated snapshot, not an identity** — 483 on 2026-11-16,
+484 when a cold review re-measured on 2026-11-17, because the transcript corpus is live and
+one more limit notice landed in between. An earlier version of this line asserted
+`1286 − 483` as closed arithmetic and was wrong by one inside a day.
+
+**Two things this entry did not anticipate.** First, `windows` and `by_model` accumulate in the
+*same* loop body, so a guard at the top of the loop necessarily excludes synthetic from the
+token/request totals and from `last_message_at` as well. That is the correct direction and is
+now asserted: a synthetic record carries **all-zero tokens** (verified against a real
+transcript record), so **token totals are unchanged** while **request counts drop** — a harness
+artifact was being counted as a real request. Second, filtering here rather than at the
+*consumer* boundary keeps `sum(by_model.requests)` consistent with `windows.total.requests`;
+a filter in `get_claude_usage_summary()` would have left those two permanently inconsistent.
+**Corrected 2026-11-17 by cold review:** this sentence previously claimed the two sums "now
+equal, which it did not before." That second clause was false — the reviewer ran a
+both-guards-reverted copy against the real cursor and measured them equal in *both* states
+(269625=269625 unfiltered, 269141=269141 filtered). Both accumulators increment in the same
+loop body from the same record, so the equality is a tautology the filter cannot break. It
+was a reasoning error written down as a measured fact.
+
+**The line reference in the original text is stale:** `get_claude_usage_summary()` is at
+`webapi.py:597`, not `webapi.py:291`.
+
+3 new tests, all mutation-checked (each fails against the reverted filter).
+`test_get_claude_usage_family_grouping` was amended rather than deleted — its only specimen for
+the `other` family was `<synthetic>` itself, now `claude-fable-5`, a real `other`-family model.
+That test passes both before and after the fix, which is correct: it pins family grouping, not
+the filter.
+
+### Original entry, for the record
 
 - [ ] **`get_claude_usage()` never filters harness-injected `<synthetic>` records out of its
   `by_model` aggregation, unlike `get_active_model()` (Cycle 67), which does.** Confirmed
@@ -1538,7 +2125,35 @@ Samsung A17 as the outside observer that notices and pokes.
   widen that test's scope to all six sites at the same time.** Guard re-run 2026-09-05: 9 passed,
   5 xfailed, no xpassed — still green, so nothing else in the map has drifted.
 
-## Found 2026-09-05 — latent ThreadPoolExecutor context-manager bug in Cycle 65's proven timeout construction
+## ~~Found 2026-09-05 — latent ThreadPoolExecutor context-manager bug in Cycle 65's proven timeout construction~~ — RETIRED 2026-11-20 (verification sweep)
+
+*Re-verified 2026-11-20. The entry's own verdict was "not a live bug ... recorded so a future
+reuse of this pattern doesn't inherit it silently," and the caution has held: the **only**
+`with ThreadPoolExecutor` in `src/kage/` is `retrieval.py:166`, which calls `.result()` with
+**no timeout**, so the defect (a timeout that does not bound the caller) cannot apply there.
+Both places that genuinely bound a deadline use the correct form — 2 `shutdown(wait=False)`
+sites. `scripts/probes/cycle65/c1_path_check.py` still exists and still contains the pattern,
+but it is a retired one-shot probe. Struck rather than deleted so the lesson survives.*
+
+- [ ] **`scripts/probes/cycle65/c1_path_check.py`'s `run_arm()` uses
+  `with ThreadPoolExecutor(...) as ex:`
+  around `.result(timeout=...)`, catching `FutTimeout` and returning INSIDE the `with`
+  block.** Live-tested during Cycle 66 (2026-09-05): `Executor.__exit__` calls
+  `shutdown(wait=True)` unconditionally, which blocks until the abandoned worker thread
+  actually finishes — so the `with`-wrapped form does not actually bound the caller's wait
+  to the stated timeout when the underlying call genuinely hangs; it only *looks* bounded
+  because every real call in that corpus completed well under its deadline (0 of 96 calls in
+  `c1_path_check.py` ever hit the timeout branch). Cycle 66's own slice 2 pitch cited this as
+  "exactly that construction, proven" — it wasn't proven against a real timeout, only against
+  fast calls. Not a live bug (the probe scripts are done, one-shot, retired) — recorded so a
+  future reuse of this pattern doesn't inherit it silently. **Checked 2026-09-05 (round-3
+  cold review): `phase_c_harvest.py` and `d4_eval.py` do NOT contain this pattern** — grepped
+  both directly, zero hits for `ThreadPoolExecutor` in either file. The "if copied" hedge is
+  resolved: it wasn't. Correct form: no `with`, explicit
+  `executor.shutdown(wait=False)` before raising/returning on timeout,
+  `executor.shutdown(wait=True)` on the success path. See
+  `docs/cycle-66-ceilings-and-identity-scope.md` §Slice 2 for the corrected version, applied
+  to `engine.run_agent`.
 
 - [ ] **`scripts/probes/cycle65/c1_path_check.py`'s `run_arm()` uses
   `with ThreadPoolExecutor(...) as ex:`

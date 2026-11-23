@@ -1,0 +1,53 @@
+[
+ {
+  "id": "w1",
+  "verdict": "seed",
+  "reason": "w1v1 (Cycle 80) rewritten in page form: a seven-day strip over the list; dates parsed in local time, overdue folded into today so nothing falls off; text only through textContent.",
+  "contract": {
+   "title": "TODO",
+   "kind": "todo",
+   "endpoint": "/kage/today",
+   "fields": [
+    {
+     "path": "todos.[].text",
+     "type": "string",
+     "may_be_empty": true
+    },
+    {
+     "path": "todos.[].date",
+     "type": "string",
+     "nullable": true,
+     "may_be_empty": true
+    }
+   ]
+  },
+  "page": "<style>\n.t{font:11px var(--sans);color:var(--ink);min-width:220px}\n.t .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px}\n.t .d{text-align:center;font:9px var(--mono);color:var(--muted)}\n.t .d b{display:block;margin:2px auto 0;width:14px;height:14px;border-radius:50%;border:2px solid var(--edge)}\n.t .d.has b{border-color:var(--accent)} .t .d.today{color:var(--ink)}\n.t .it{display:flex;gap:6px;padding:2px 0} .t .when{font:10px var(--mono);color:var(--muted);min-width:42px}\n.t .over .when{color:var(--warn)} .t .msg{color:var(--muted)}\n</style>\n<div class=\"t\" id=\"t\" data-state=\"loading\"><span class=\"msg\">loading</span></div>\n<script>\n(function () {\n  var root = document.getElementById('t');\n  var DAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];\n  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }\n  function noon(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); }\n  function ymd(s) {  // local time, never Date(string): that parses as UTC and lands a day early west of Greenwich\n    var m = typeof s === 'string' && /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(s);\n    return m ? new Date(+m[1], +m[2] - 1, +m[3], 12) : null;\n  }\n  function slot(d, today) {  // 0..6 in this week; overdue folds into today so nothing falls off\n    if (!d) return null;\n    var k = Math.round((d - today) / 864e5);\n    return k < 0 ? 0 : k > 6 ? null : k;\n  }\n  kage.onData(function (state, data) {\n    root.setAttribute('data-state', state); root.textContent = '';\n    if (state !== 'data') { root.appendChild(el('span', 'msg', state === 'failed' ? 'todos unavailable' : state === 'empty' ? 'nothing to do' : 'loading')); kage.count('0 OPEN'); return; }\n    var todos = data && Array.isArray(data.todos) ? data.todos : [], today = noon(new Date()), counts = [0, 0, 0, 0, 0, 0, 0];\n    todos.forEach(function (t) { var s = slot(ymd(t && t.date), today); if (s != null) counts[s]++; });\n    var wk = el('div', 'wk');\n    counts.forEach(function (n, i) {\n      var d = new Date(today.getTime() + i * 864e5), c = el('div', 'd' + (n ? ' has' : '') + (i === 0 ? ' today' : ''), DAY[d.getDay()]);\n      c.appendChild(el('b')); wk.appendChild(c);\n    });\n    root.appendChild(wk);\n    todos.forEach(function (t) {\n      if (!t || typeof t !== 'object') return;\n      var d = ymd(t.date), over = d && d < today, it = el('div', 'it' + (over ? ' over' : ''));\n      var when = el('span', 'when', d ? (over ? 'late' : DAY[d.getDay()]) : '—');\n      when.setAttribute('data-field', 'todos.[].date'); when.setAttribute('data-value', String(t.date));\n      var text = el('span', '', String(t.text));\n      text.setAttribute('data-field', 'todos.[].text'); text.setAttribute('data-value', String(t.text));\n      it.appendChild(when); it.appendChild(text); root.appendChild(it);\n    });\n    kage.count(todos.length + ' OPEN');\n  });\n})();\n</script>\n"
+ },
+ {
+  "id": "w4",
+  "verdict": "seed",
+  "reason": "w4v1 (Cycle 87) rewritten in page form: one row per provider with a 10-part bar on one shared scale; a click opens its models and they stay open, because a toggle flips back under repeated clicks.",
+  "contract": {
+   "title": "QUOTA",
+   "kind": "quota",
+   "endpoint": "/kage/limits",
+   "fields": [
+    {
+     "path": "[].provider",
+     "type": "string"
+    },
+    {
+     "path": "[].models.[].m",
+     "type": "string",
+     "may_be_empty": true
+    },
+    {
+     "path": "[].models.[].total",
+     "type": "number",
+     "may_be_empty": true
+    }
+   ]
+  },
+  "page": "<style>\n.q{font:11px var(--mono);color:var(--ink);min-width:200px}\n.q .row{display:grid;grid-template-columns:10px 8px 1fr 62px 28px;gap:6px;align-items:center;padding:2px 0;cursor:pointer}\n.q .caret{color:var(--muted)} .q .mk{width:6px;height:6px;border-radius:50%;background:var(--faint)}\n.q .mk.use{background:var(--ok)} .q .mk.gone{background:var(--no)}\n.q .lane{display:grid;grid-template-columns:repeat(10,1fr);gap:1px} .q .lane i{height:6px;background:var(--edge)}\n.q .lane i.on{background:var(--accent)} .q .n{text-align:right;color:var(--ink-2)}\n.q .sub{padding-left:24px;color:var(--ink-2)} .q .sub[hidden]{display:none}\n.q .msg{color:var(--muted)}\n</style>\n<div class=\"q\" id=\"q\" data-state=\"loading\"><span class=\"msg\">loading</span></div>\n<script>\n(function () {\n  var root = document.getElementById('q'), open = {};\n  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }\n  function num(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }\n  function lane(count, max) {\n    var l = el('span', 'lane'), on = count > 0 ? Math.max(1, Math.round(count / max * 10)) : 0;\n    for (var i = 0; i < 10; i++) l.appendChild(el('i', i < on ? 'on' : ''));\n    return l;\n  }\n  function row(cls, name, count, max, mark) {\n    var r = el('div', 'row ' + cls);\n    r.appendChild(el('span', 'caret', cls === 'p' ? '▸' : ''));\n    r.appendChild(el('span', 'mk ' + mark));\n    r.appendChild(name);\n    r.appendChild(lane(count, max));\n    r.appendChild(el('span', 'n', String(count)));\n    return r;\n  }\n  kage.onData(function (state, data) {\n    root.setAttribute('data-state', state); root.textContent = '';\n    if (state !== 'data') { root.appendChild(el('span', 'msg', state === 'failed' ? 'limits unavailable' : state === 'empty' ? 'no providers' : 'loading')); kage.count('— CALLS'); return; }\n    var rows = Array.isArray(data) ? data : [], max = 1, all = 0;\n    rows.forEach(function (p) { (p && Array.isArray(p.models) ? p.models : []).forEach(function (m) { max = Math.max(max, num(m && m.total)); }); });\n    rows.forEach(function (p) {\n      if (!p || typeof p !== 'object') return;\n      var models = Array.isArray(p.models) ? p.models : [], sum = 0, conf = false;\n      models.forEach(function (m) { sum += num(m && m.total); conf = conf || (m && m.configured === true); });\n      all += sum;\n      var name = el('span', '', String(p.provider));\n      name.setAttribute('data-field', '[].provider'); name.setAttribute('data-value', String(p.provider));\n      var head = row('p', name, sum, max, !conf ? 'gone' : sum > 0 ? 'use' : 'idle');\n      var sub = el('div', 'sub'); sub.hidden = !open[p.provider];\n      models.forEach(function (m) {\n        if (!m || typeof m !== 'object') return;\n        var mn = el('span', '', String(m.m));\n        mn.setAttribute('data-field', '[].models.[].m'); mn.setAttribute('data-value', String(m.m));\n        var r = row('m', mn, num(m.total), max, m.configured === true ? 'use' : 'gone');\n        var t = r.querySelector('.n'); t.setAttribute('data-field', '[].models.[].total'); t.setAttribute('data-value', String(m.total));\n        sub.appendChild(r);\n      });\n      head.addEventListener('click', function () { open[p.provider] = true; sub.hidden = false; head.firstChild.textContent = '▾'; });  // opens and stays open: a toggle flips back under repeated clicks\n      root.appendChild(head); root.appendChild(sub);\n    });\n    kage.count(all + ' CALLS');\n  });\n})();\n</script>\n"
+ }
+]

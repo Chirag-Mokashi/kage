@@ -783,7 +783,7 @@ def test_monitor_install_creates_both_plists(monkeypatch, tmp_path):
 
     # both plist files must exist
     for label in ["dev.kage.monitor.ax", "dev.kage.monitor.observe", "dev.kage.monitor.digest"]:
-        plist_path = tmp_path / ".config" / "kage" / f"{label}.plist"
+        plist_path = tmp_path / "Library" / "LaunchAgents" / f"{label}.plist"
         assert plist_path.exists(), f"{label}.plist not created"
 
     # bootout + bootstrap called for each of the three plists
@@ -1016,14 +1016,14 @@ def test_monitor_install_writes_ax_plist(tmp_path, monkeypatch):
     from kage.cli import app
     result = CliRunner().invoke(app, ["monitor", "install"])
     assert result.exit_code == 0
-    assert (tmp_path / ".config" / "kage" / "dev.kage.monitor.ax.plist").exists()
+    assert (tmp_path / "Library" / "LaunchAgents" / "dev.kage.monitor.ax.plist").exists()
 
 
 def test_monitor_uninstall_removes_ax_plist(tmp_path, monkeypatch):
     import subprocess as _sp
     monkeypatch.setattr(_sp, "run", lambda *a, **kw: None)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    plist = tmp_path / ".config" / "kage" / "dev.kage.monitor.ax.plist"
+    plist = tmp_path / "Library" / "LaunchAgents" / "dev.kage.monitor.ax.plist"
     plist.parent.mkdir(parents=True, exist_ok=True)
     plist.write_text("")
     from typer.testing import CliRunner

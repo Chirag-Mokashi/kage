@@ -206,6 +206,196 @@
   .qkey { font-family: var(--mono); font-size: 8.5px; letter-spacing: .6px; color: var(--faint); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap }
   .qkey span { display: flex; align-items: center; gap: 4px }
 
+  .f5b {
+    max-height: 252px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink);
+  }
+  .f5m {
+    font-size: 8.5px;
+    letter-spacing: .4px;
+    color: var(--faint);
+    margin-bottom: 7px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .f5m b {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .f5t {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 10px;
+  }
+  .f5t th {
+    font-size: 8px;
+    letter-spacing: 1px;
+    color: var(--faint);
+    font-weight: 500;
+    text-align: left;
+    padding: 0 3px 5px;
+    white-space: nowrap;
+    text-transform: uppercase;
+  }
+  .f5t td {
+    padding: 4px 3px;
+    border-top: 1px solid rgba(255,255,255,.04);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  .f5t tbody tr {
+    cursor: pointer;
+  }
+  .f5t tbody tr:hover td {
+    background: rgba(255,255,255,.03);
+  }
+  .f5t .nm {
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 11px;
+  }
+  .f5t tr.you td {
+    background: rgba(154,161,196,.06);
+  }
+  .f5t tr.you td:first-child {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+  .f5t tr.bad td {
+    background: rgba(169,120,31,.08);
+  }
+  .f5t tr.bad td:first-child {
+    box-shadow: inset 2px 0 0 var(--warn);
+  }
+  .f5s {
+    display: flex;
+    gap: 2px;
+  }
+  .f5s i {
+    display: block;
+    width: 13px;
+    height: 8px;
+    border-radius: 2px;
+    background: #171a22;
+  }
+  .f5s i.ok {
+    background: var(--ok);
+  }
+  .f5s i.fail {
+    background: var(--no);
+  }
+  .f5s i.run {
+    background: var(--accent);
+    animation: f5pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes f5pulse {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: .35;
+    }
+  }
+  .f5 .ac {
+    color: var(--accent);
+  }
+  .f5 .dim {
+    color: var(--muted);
+  }
+  .f5 .wc {
+    color: var(--warn);
+  }
+  .f5 .okc {
+    color: var(--ok);
+  }
+  .f5 .noc {
+    color: var(--no);
+  }
+  .f5g {
+    font-size: 12px;
+    text-align: center;
+  }
+  .f5st {
+    font-size: 9px;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+  .f5back {
+    border: 0;
+    background: none;
+    padding: 0;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .6px;
+    cursor: pointer;
+  }
+  .f5back:hover {
+    color: var(--ink);
+  }
+  .f5h {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 3px 8px;
+    margin-bottom: 8px;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .f5h .k {
+    color: var(--faint);
+    font-size: 8px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding-top: 1px;
+  }
+  .f5h .v {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .f5z {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0;
+  }
+  .f5z span {
+    font-size: 8.5px;
+    letter-spacing: .4px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 1px solid var(--edge);
+    color: var(--faint);
+  }
+  .f5z span.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .f5z span.ok {
+    color: var(--ok);
+  }
+  .f5z span.fail {
+    color: var(--no);
+    border-color: var(--no);
+  }
+  .f5hr {
+    font-size: 8.5px;
+    color: var(--faint);
+    margin-top: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .f5s i.run {
+      animation: none;
+    }
+  }
+
   .arow{display:flex;align-items:center;gap:9px;margin-bottom:9px;font-size:11.5px;
         color:rgba(228,234,245,.82)}
   .adot{width:7px;height:7px;border-radius:50%;flex:none}
@@ -451,17 +641,115 @@
   function monthLabel(a){var m=[];a.forEach(function(d){if(m.indexOf(d.mon)===-1)m.push(d.mon);});return m.join(" – ");}
 
   /* ================= catalogue ================= */
+  /* FRANKY-RUNTIME-START */
+  var FRANKY = {
+    safe: new URLSearchParams(location.search).has("safe"),
+    frames: [], started: {}, timers: {}, last: {}, heights: {}, loaders: {}
+  };
+  FRANKY.recFor = function (src) {
+    for (var i = 0; i < FRANKY.frames.length; i++) {
+      if (FRANKY.frames[i].frame.contentWindow === src) return FRANKY.frames[i];
+    }
+    return null;
+  };
+  FRANKY.prune = function () {
+    FRANKY.frames = FRANKY.frames.filter(function (r) { return document.contains(r.frame); });
+  };
+  FRANKY.stop = function (kind) {
+    FRANKY.prune();
+    if (FRANKY.frames.some(function (r) { return r.kind === kind; })) return;
+    clearInterval(FRANKY.timers[kind]);
+    delete FRANKY.timers[kind];
+    delete FRANKY.started[kind];
+  };
+  FRANKY.send = function (rec, msg) {
+    if (rec.frame.contentWindow) rec.frame.contentWindow.postMessage(msg, "*");
+  };
+  FRANKY.sendState = function (rec) {
+    var L = FRANKY.last[rec.kind];
+    FRANKY.send(rec, L ? {type: "data", state: L.state, data: L.data}
+                       : {type: "data", state: "loading", data: null});
+  };
+  FRANKY.broadcast = function (kind) {
+    FRANKY.prune();
+    FRANKY.frames.forEach(function (r) { if (r.kind === kind) FRANKY.sendState(r); });
+  };
+  FRANKY.vals = function (d, path) {
+    var cur = [d];
+    for (var i = 0; i < path.length; i++) {
+      var next = [];
+      for (var j = 0; j < cur.length; j++) {
+        var v = cur[j];
+        if (v == null) continue;
+        if (path[i] === "[]") { if (Array.isArray(v)) next = next.concat(v); }
+        else if (typeof v === "object" && Object.prototype.hasOwnProperty.call(v, path[i])) next.push(v[path[i]]);
+      }
+      cur = next;
+    }
+    return cur;
+  };
+  FRANKY.allEmpty = function (d, paths) {
+    return paths.every(function (p) {
+      return FRANKY.vals(d, p).every(function (v) {
+        return v == null || v === "" || (Array.isArray(v) && v.length === 0);
+      });
+    });
+  };
+  window.addEventListener("message", function (e) {
+    var rec = FRANKY.recFor(e.source);
+    if (!rec || !e.data || typeof e.data !== "object") return;
+    if (e.data.type === "size") {
+      var h = Number(e.data.h);
+      if (!isFinite(h)) return;
+      h = Math.max(16, Math.min(Math.round(h), stage.clientHeight || 900));
+      rec.frame.style.height = h + "px";
+      FRANKY.heights[rec.kind] = h;
+    } else if (e.data.type === "count") {
+      var t = String(e.data.text).slice(0, 24);
+      if (rec.countEl) rec.countEl.textContent = t;
+      if (FRANKY.last[rec.kind]) FRANKY.last[rec.kind].count = t;
+    } else if (e.data.type === "status") {
+      var LED = {
+        on: "background:var(--ok);box-shadow:0 0 0 2px color-mix(in srgb,var(--ok) 14%,transparent),0 0 6px var(--ok)",
+        off: "background:none;box-shadow:inset 0 0 0 1.2px var(--muted)",
+        err: "background:var(--no);box-shadow:0 0 0 2px color-mix(in srgb,var(--no) 14%,transparent),0 0 6px var(--no)"
+      };
+      var w = rec.frame.closest(".w"), head = w && w.querySelector(".wt");
+      if (!head) return;
+      var led = head.querySelector(".led");
+      var st = typeof e.data.state === "string" && Object.prototype.hasOwnProperty.call(LED, e.data.state)
+        ? e.data.state : null;
+      if (!st) { if (led) led.remove(); return; }
+      if (!led) { led = document.createElement("span"); led.className = "led"; head.appendChild(led); }
+      led.style.cssText = "width:7px;height:7px;border-radius:50%;flex:none;margin-right:10px;"
+        + (head.querySelector(".n") ? "" : "margin-left:auto;") + LED[st];
+      led.dataset.state = st;
+    }
+  });
+  /* FRANKY-RUNTIME-END */
   var CAT={
     todo:{ id:"w1", v:1, title:"TODO", width:234, reaches_network:false,
            desc:"rolling week + today's zones", build:"buildTodo", count:"todoCount" },
     quota:{ id:"w4", v:1, title:"QUOTA", width:234, reaches_network:false,
-            desc:"cloud calls per provider", build:"buildQuota", count:"quotaCount" }
+            desc:"cloud calls per provider", build:"buildQuota", count:"quotaCount" },
+    franky:{ id:"w5", v:1, title:"FRANKY", width:480, reaches_network:false,
+             desc:"Franky's jobs, read from his ledger", build:"buildFranky", count:"frankyCount", endpoint:"/kage/franky" },
+    quotapro:{ id:"w15", v:1, title:"CLAUDE PRO", width:234, reaches_network:false,
+            desc:"generated by Franky", build:"buildQuotapro", count:"quotaproCount" },
+    quotauni:{ id:"w17", v:1, title:"CLAUDE UNI", width:234, reaches_network:false,
+            desc:"generated by Franky", build:"buildQuotauni", count:"quotauniCount" }
   };
   var FN={
     buildTodo: buildTodo,
     todoCount: todoCount,
     buildQuota: buildQuota,
-    quotaCount: quotaCount
+    quotaCount: quotaCount,
+    buildFranky: buildFranky,
+    frankyCount: frankyCount,
+    buildQuotapro: buildQuotapro,
+    quotaproCount: quotaproCount,
+    buildQuotauni: buildQuotauni,
+    quotauniCount: quotauniCount
   };
   for (var _k in CAT) {
     if (Object.prototype.hasOwnProperty.call(CAT, _k)) {
@@ -480,7 +768,10 @@
   }
   var DEFAULTS=[
     {kind:"todo",   x:64, y:60, g:null},
-    {kind:"quota",  x:310, y:60, g:null}
+    {kind:"quota",  x:310, y:60, g:null},
+    {kind:"franky", x:580, y:60, g:null},
+    {kind:"quotapro",  x:1072, y:60, g:null},
+    {kind:"quotauni",  x:1072, y:233, g:null}
   ];
 
   /* WIDGET-w1-START */
@@ -878,6 +1169,410 @@
   }
   /* WIDGET-w4-END */
 
+  /* WIDGET-w5-START */
+  var F5JOBS = []; var F5STATE = 'load'; var F5MODEL = null; var F5NEED = 0; var F5OPEN = null;
+  var F5GROUP = {"checking":"work","sealing":"work","writing":"work","safety check":"work","sealed test":"work","reworking":"work","gallery":"work","your go":"you","your pick":"you","blocked":"you","gave up":"you","stuck":"bad","error":"bad","handed over":"done","live":"done","rejected":"done","cancelled":"done"};
+  var F5GLYPH = {"work":["●","ac"],"you":["◐","ac"],"wait":["○","dim"],"bad":["✕","wc"],"done":["✓","okc"]};
+  function f5group(state) { return Object.prototype.hasOwnProperty.call(F5GROUP, state) ? F5GROUP[state] : 'wait'; }
+  function f5last(job) {
+      var v = job.variants && job.variants.length ? job.variants[job.variants.length - 1] : null;
+      var t = v && v.tries && v.tries.length ? v.tries[v.tries.length - 1] : null;
+      return {v: v, t: t};
+  }
+  function f5marks(job) {
+    var t = f5last(job).t;
+    var steps = (t && Array.isArray(t.steps)) ? t.steps : [];
+    var procs = ['model', 'safety', 'sealed_test'];
+    var out = [];
+    for (var i = 0; i < procs.length; i++) {
+      var p = procs[i];
+      var cls = '';
+      for (var j = 0; j < steps.length; j++) {
+        if (steps[j].proc === p) {
+          cls = steps[j].ok === true ? 'ok' : 'fail';
+        }
+      }
+      if (cls === '' && p === 'model' && F5MODEL === job.job) {
+        cls = 'run';
+      }
+      out.push(cls);
+    }
+    return out;
+  }
+  function f5doing(job) {
+      if (F5MODEL === job.job) return 'writing';
+      if (job.state === 'next up') {
+          return job.headroom && job.headroom.waiting_on ? String(job.headroom.waiting_on) : 'next up';
+      }
+      var lastTry = f5last(job).t;
+      if (!lastTry) return '—';
+      var outcome = lastTry.outcome;
+      switch (outcome) {
+          case 'pass': return 'kept';
+          case 'sealed_fail': return 'test failed';
+          case 'safety_fail': return 'check failed';
+          case 'shape_fail': return 'bad page';
+          case 'error': return 'error';
+          default: return '—';
+      }
+  }
+  function frankyCount() {
+      if (F5STATE === 'load') return '— JOBS';
+      if (F5NEED > 0) return F5NEED + ' FOR YOU';
+      return F5JOBS.length + ' JOBS';
+  }
+  function applyFranky(d) {
+      if (d && Array.isArray(d.jobs)) {
+          F5JOBS = d.jobs.filter(function(job) {
+              return job && typeof job.job === 'string';
+          });
+          F5NEED = typeof d.needs_you === 'number' && isFinite(d.needs_you) ? d.needs_you : 0;
+          F5MODEL = typeof d.model_on === 'string' ? d.model_on : null;
+          F5STATE = 'ok';
+      } else {
+          F5JOBS = [];
+          F5NEED = 0;
+          F5MODEL = null;
+          F5STATE = 'error';
+      }
+      if (F5OPEN && !F5JOBS.some(function(job) { return job.job === F5OPEN; })) {
+          F5OPEN = null;
+      }
+      repaintFranky();
+  }
+  function loadFranky() {
+      var widget = field.querySelector('[data-kind="franky"]');
+      if (!widget) return;
+      fetch('/kage/franky', {
+          headers: {Authorization: 'Bearer ' + window.KAGE_TOKEN}
+      }).then(function(response) {
+          if (!response.ok) throw new Error;
+          return response.json();
+      }).then(function(data) {
+          applyFranky(data);
+      }).catch(function(error) {
+          applyFranky(null);
+      });
+  }
+  function buildFranky(w) {
+      var body = e('div', 'f5b f5');
+      w.appendChild(body);
+      fillFranky(body);
+  }
+  function repaintFranky() {
+      var widget = field.querySelector('[data-kind="franky"]');
+      if (!widget) return;
+      var body = widget.querySelector('.f5b');
+      if (!body) return;
+      body.textContent = '';
+      fillFranky(body);
+      var countElem = widget.querySelector('.wt .n');
+      if (countElem) countElem.textContent = frankyCount();
+  }
+
+  function fillFranky(body) {
+      if (F5OPEN !== null) {
+          var foundJob = F5JOBS.filter(function (job) {
+              return job.job === F5OPEN;
+          })[0];
+          if (foundJob) {
+              fillFrankyJob(body, foundJob);
+              return;
+          }
+      }
+      if (F5STATE === 'load') {
+          body.appendChild(e('div', 'f5m', 'loading'));
+          return;
+      }
+      if (F5STATE === 'error') {
+          body.appendChild(e('div', 'f5m', 'franky unavailable'));
+          return;
+      }
+      if (F5JOBS.length === 0) {
+          body.appendChild(e('div', 'f5m', 'no jobs yet'));
+          return;
+      }
+      var m = e('div', 'f5m');
+      if (typeof F5MODEL === 'string') {
+          var modelJob = F5JOBS.filter(function (job) {
+              return job.job === F5MODEL;
+          })[0];
+          var label = modelJob && modelJob.title ? String(modelJob.title) : F5MODEL;
+          m.appendChild(document.createTextNode('model → '));
+          m.appendChild(e('b', null, label));
+      } else {
+          m.appendChild(document.createTextNode('model idle'));
+      }
+      body.appendChild(m);
+      var table = e('table', 'f5t');
+      var colgroup = e('colgroup');
+      var widths = ['16px', '48px', '', '30px', '30px', '96px', '72px'];
+      for (var i = 0; i < 7; i++) {
+          var col = e('col');
+          col.style.width = widths[i];
+          colgroup.appendChild(col);
+      }
+      table.appendChild(colgroup);
+      var thead = e('thead');
+      var tr = e('tr');
+      var headers = ['', 'w·g·t', 'job', 'try', 'kept', 'doing', 'status'];
+      for (var i = 0; i < 7; i++) {
+          tr.appendChild(e('th', null, headers[i]));
+      }
+      thead.appendChild(tr);
+      table.appendChild(thead);
+      var tbody = e('tbody');
+      F5JOBS.forEach(function (job) {
+          var g = f5group(job.state);
+          var tr = e('tr', g === 'you' ? 'you' : g === 'bad' ? 'bad' : '');
+          var glyphCell = e('td', 'f5g ' + F5GLYPH[g][1], F5GLYPH[g][0]);
+          tr.appendChild(glyphCell);
+          var marksCell = e('td', null);
+          var marksDiv = e('div', 'f5s');
+          f5marks(job).forEach(function (c) {
+              marksDiv.appendChild(e('i', c));
+          });
+          marksCell.appendChild(marksDiv);
+          tr.appendChild(marksCell);
+          var titleCell = e('td', 'nm', job.title ? String(job.title) : job.job);
+          tr.appendChild(titleCell);
+          var last = f5last(job);
+          var tryCell = e('td', 'dim', last.t ? last.t.try + '/5' : '—');
+          tr.appendChild(tryCell);
+          var variants = Array.isArray(job.variants) ? job.variants : [];
+          var total = 0;
+          var kept = 0;
+          for (var i = 0; i < variants.length; i++) {
+              if (variants[i].round === job.round) {
+                  total++;
+                  if (variants[i].kept) {
+                      kept++;
+                  }
+              }
+          }
+          var keptCell = e('td', kept > 0 ? 'okc' : 'dim', total > 0 ? kept + '/' + total : '—');
+          tr.appendChild(keptCell);
+          var doingCell = e('td', 'dim', f5doing(job));
+          tr.appendChild(doingCell);
+          var stateCell = e('td', 'f5st ' + F5GLYPH[g][1], job.state ? String(job.state) : '—');
+          tr.appendChild(stateCell);
+          tr.addEventListener('click', function () {
+              F5OPEN = job.job;
+              repaintFranky();
+          });
+          tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      body.appendChild(table);
+  }
+
+  function fillFrankyJob(body, job) {
+    var back = e('button', 'f5back', '← all jobs');
+    back.type = 'button';
+    back.onclick = function(event) {
+      event.stopPropagation();
+      F5OPEN = null;
+      repaintFranky();
+    };
+    body.appendChild(back);
+
+    var g = f5group(job.state);
+    var last = f5last(job).t;
+
+    var h = e('div', 'f5h');
+    function row(key, value, cls) {
+      var k = e('div', 'k', key);
+      var v = e('div', 'v' + (cls ? ' ' + cls : ''), value);
+      h.appendChild(k);
+      h.appendChild(v);
+    }
+    row('job', (job.title ? String(job.title) : job.job) + (job.round != null ? ' · round ' + job.round : ''));
+    row('state', F5GLYPH[g][0] + ' ' + (job.state ? String(job.state) : '—'), F5GLYPH[g][1]);
+    row('now', f5doing(job));
+    if (last && last.outcome !== 'pass' && last.defect) {
+      row('problem', String(last.defect), 'wc');
+    }
+    var actionText;
+    if (job.state === 'your go') {
+      actionText = 'start it: kage franky go ' + job.job;
+    } else if (job.state === 'your pick') {
+      actionText = 'look and pick: kage franky show ' + job.job;
+    } else if (job.state === 'blocked') {
+      actionText = 'fix the problem, then kage franky run';
+    } else if (job.state === 'gave up') {
+      actionText = 'add a brief: kage franky brief ' + job.job;
+    } else if (job.state === 'stuck') {
+      actionText = 'check Ollama, then kage franky run';
+    } else if (g === 'done') {
+      actionText = 'nothing';
+    } else {
+      actionText = 'nothing, Franky is on it';
+    }
+    row('you can', actionText);
+    body.appendChild(h);
+
+    var z = e('div', 'f5z');
+    var pairs = [['model', 'model'], ['shape', 'shape'], ['safety', 'gate'], ['sealed_test', 'test']];
+    for (var i = 0; i < pairs.length; i++) {
+      var proc = pairs[i][0];
+      var label = pairs[i][1];
+      var lastOk = null;
+      if (last && Array.isArray(last.steps)) {
+        for (var j = last.steps.length - 1; j >= 0; j--) {
+          if (last.steps[j].proc === proc) {
+            lastOk = last.steps[j].ok;
+            break;
+          }
+        }
+      }
+      var cls = '';
+      if (lastOk === true) {
+        cls = 'ok';
+      } else if (lastOk !== null && lastOk !== true) {
+        cls = 'fail';
+      } else if (proc === 'model' && F5MODEL === job.job) {
+        cls = 'on';
+      }
+      var span = e('span', cls, label);
+      z.appendChild(span);
+    }
+    body.appendChild(z);
+
+    var table = e('table', 'f5t');
+    var thead = e('tr');
+    var th1 = e('th', '', '');
+    var th2 = e('th', '', 'brief');
+    var th3 = e('th', '', 'tries');
+    thead.appendChild(th1);
+    thead.appendChild(th2);
+    thead.appendChild(th3);
+    table.appendChild(thead);
+
+    var tbody = e('tbody');
+    if (Array.isArray(job.variants)) {
+      for (var vIndex = 0; vIndex < job.variants.length; vIndex++) {
+        var v = job.variants[vIndex];
+        if (v.round === job.round) {
+          var tr = e('tr');
+          var td1 = e('td', 'dim', 'v' + v.variant);
+          var td2 = e('td', 'nm', v.brief ? String(v.brief) : '—');
+          var td3 = e('td', '');
+          if (Array.isArray(v.tries)) {
+            for (var tIndex = 0; tIndex < v.tries.length; tIndex++) {
+              var t = v.tries[tIndex];
+              var span;
+              if (t.outcome === 'pass') {
+                span = e('span', 'okc', '✓ ');
+              } else if (t.outcome == null || t.outcome === undefined) {
+                span = e('span', 'dim', '· ');
+              } else {
+                span = e('span', 'noc', '✕ ');
+              }
+              td3.appendChild(span);
+            }
+          }
+          if (v.kept === true) {
+            td3.appendChild(e('span', 'okc', 'kept'));
+          }
+          tr.appendChild(td1);
+          tr.appendChild(td2);
+          tr.appendChild(td3);
+          tbody.appendChild(tr);
+        }
+      }
+    }
+    table.appendChild(tbody);
+    body.appendChild(table);
+
+    if (job.headroom && typeof job.headroom === 'object') {
+      var hr = job.headroom;
+      var text = 'free ' + (hr.free_ram_gib != null ? hr.free_ram_gib + ' GiB' : '—') + ' · models: ' + (Array.isArray(hr.models_loaded) && hr.models_loaded.length ? hr.models_loaded.join(', ') : 'none');
+      if (hr.waiting_on && job.state === 'next up') {
+        text += ' · waiting on ' + hr.waiting_on;
+      }
+      body.appendChild(e('div', 'f5hr', text));
+    }
+
+    if (typeof job.gallery === 'string') {
+      body.appendChild(e('div', 'f5hr', 'gallery: ' + job.gallery));
+    }
+  }
+  /* WIDGET-w5-END */
+
+  /* WIDGET-w15-START */
+  var QUOTAPRO_PAGE = /* WIDGET-w15-PAGE */ "\u003c!doctype html\u003e\u003chtml\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003cstyle\u003e\nhtml,body{margin:0;background:transparent}\n:root{--bg:#08090b; --ink:#d2d4dd; --ink-2:#9ea2b2;\n    --muted:#61657a; --faint:#464a5c; --edge:#22242e;\n    --accent:#9aa1c4;                 \n    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;\n    --id-burner:#d1554f; --id-none:#828890;\n    --ok:#7fae8a; --no:#c4695f; --warn:#a9781f;\n    --mono: ui-monospace,\"SF Mono\",\"JetBrains Mono\",\"Menlo\",monospace;\n    --sans: system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;\n    --jp: \"Hiragino Mincho ProN\",\"Yu Mincho\",\"Songti SC\",serif;\n    --ease: cubic-bezier(.2,.8,.2,1);\n    --ease-spring: cubic-bezier(.34,1.5,.64,1);}\n#kage-root{display:inline-block;width:max-content;max-width:100%}\n\u003c/style\u003e\u003cscript\u003e\n(function () {\n  var fns = [], last = null;\n  window.kage = {\n    onData: function (fn) { fns.push(fn); if (last) fn(last.state, last.data); },\n    count: function (text) { parent.postMessage({type: \"count\", text: String(text)}, \"*\"); },\n    status: function (state) { parent.postMessage({type: \"status\", state: String(state)}, \"*\"); }\n  };\n  window.addEventListener(\"message\", function (e) {\n    if (e.source !== parent || !e.data || e.data.type !== \"data\") return;\n    last = e.data;\n    for (var i = 0; i \u003c fns.length; i++) fns[i](last.state, last.data);\n  });\n  document.addEventListener(\"DOMContentLoaded\", function () {\n    var root = document.getElementById(\"kage-root\"), pw = -1, ph = -1;\n    new ResizeObserver(function () {\n      var b = root.getBoundingClientRect(), w = Math.ceil(b.width), h = Math.ceil(b.height);\n      if (Math.abs(w - pw) \u003e 1 || Math.abs(h - ph) \u003e 1) {\n        pw = w; ph = h;\n        parent.postMessage({type: \"size\", w: w, h: h}, \"*\");\n      }\n    }).observe(root);\n  });\n})();\n\u003c/script\u003e\u003c/head\u003e\u003cbody\u003e\u003cdiv id=\"kage-root\"\u003e\n\u003cscript\u003e\nfunction kPct(n){ return (n == null || !isFinite(n)) ? \"--\" : Math.round(n) + \"%\"; }\nfunction kLeft(iso){ var ms = Date.parse(iso) - Date.now(); if (!isFinite(ms)) return \"--\"; if (ms \u003c= 0) return \"now\";\n  var m = Math.round(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);\n  return d ? d + \"d \" + h + \"h\" : h ? h + \"h \" + (m % 60) + \"m\" : m + \"m\"; }\nfunction kClock(iso){ var t = new Date(iso); if (isNaN(t)) return \"--\";\n  return t.toLocaleTimeString([], {hour: \"numeric\", minute: \"2-digit\"}); }\nfunction kDay(iso){ var t = new Date(iso); if (isNaN(t)) return \"--\";\n  return t.toLocaleDateString([], {weekday: \"short\"}) + \" \" + t.toLocaleTimeString([], {hour: \"numeric\"}); }\nfunction kBar(pct){ var b = document.createElement(\"div\"), f = document.createElement(\"i\"); b.className = \"k-bar\";\n  f.style.width = Math.max(0, Math.min(100, pct || 0)) + \"%\"; b.appendChild(f); return b; }\n\u003c/script\u003e\n\u003cstyle\u003e\n.k-big{font-family:var(--sans);font-weight:200;font-size:34px;letter-spacing:-1.5px;line-height:.9;color:rgba(246,248,252,.94);font-variant-numeric:tabular-nums}\n.k-t{font-family:var(--mono);font-size:9px;letter-spacing:.3px;color:rgba(228,234,245,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.k-val{font-family:var(--mono);font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}\n.k-note{font-family:var(--mono);font-size:8px;letter-spacing:.4px;color:var(--faint);white-space:nowrap}\n.k-msg{font-family:var(--mono);font-size:9.5px;line-height:1.6;color:var(--ink-2)}\n.k-msg.err{color:var(--no)}\n.k-bar{position:relative;height:6px;border-radius:3px;background:rgba(220,228,240,.07)}\n.k-bar\u003ei{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent);opacity:.85}\n.k-rows{display:grid;grid-template-columns:1fr 54px 30px;column-gap:7px;row-gap:5px;align-items:center}\n.warning .k-bar\u003ei,.critical .k-bar\u003ei{opacity:1}\n.k-bar.warning\u003ei{background:var(--warn)} .k-val.warning{color:var(--warn)}\n.k-bar.critical\u003ei{background:var(--no)} .k-val.critical{color:var(--no)}\n#ql2{width:204px}\n#ql2 \u003e .s{display:none}\n#ql2[data-state=\"data\"] \u003e .s-data,\n#ql2[data-state=\"empty\"] \u003e .s-empty,\n#ql2[data-state=\"failed\"] \u003e .s-failed,\n#ql2[data-state=\"loading\"] \u003e .s-loading{display:block}\n\u003c/style\u003e\n\u003cdiv id=\"ql2\" data-state=\"loading\"\u003e\n  \u003cdiv class=\"s s-data\"\u003e\n    \u003cdiv class=\"k-big\" data-field=\"session.resets_at\" data-value=\"\"\u003e1h 8m\u003c/div\u003e\n    \u003cdiv class=\"k-note\" style=\"margin:5px 0 10px\"\u003euntil session resets \u00b7 \u003cspan class=\"clock\"\u003e4:00 AM\u003c/span\u003e\u003c/div\u003e\n    \u003cdiv class=\"k-rows\"\u003e\u003c/div\u003e\n    \u003cdiv class=\"k-note\" style=\"margin-top:7px\" data-field=\"weekly.resets_at\" data-value=\"\"\u003eweekly limits reset Fri 3 AM\u003c/div\u003e\n  \u003c/div\u003e\n  \u003cdiv class=\"s s-empty\"\u003e\n    \u003cdiv class=\"k-msg\"\u003eNot active on this Mac.\u003c/div\u003e\n    \u003cdiv class=\"k-note\"\u003eshows usage when this account is in use\u003c/div\u003e\n  \u003c/div\u003e\n  \u003cdiv class=\"s s-failed\"\u003e\n    \u003cdiv class=\"k-msg err\"\u003eCan't read usage right now.\u003c/div\u003e\n    \u003cdiv class=\"k-note\"\u003eretrying every 60s\u003c/div\u003e\n  \u003c/div\u003e\n  \u003cdiv class=\"s s-loading\"\u003e\n    \u003cdiv class=\"k-msg\"\u003eReading usage\u2026\u003c/div\u003e\n  \u003c/div\u003e\n\u003c/div\u003e\n\u003cscript\u003e\n(function () {\n  var root = document.getElementById('ql2');\n  kage.onData(function (state, data) {\n    var sData = root.querySelector('.s-data'), sEmpty = root.querySelector('.s-empty'), sFailed = root.querySelector('.s-failed'), sLoading = root.querySelector('.s-loading');\n    var rows = root.querySelector('.k-rows');\n    root.setAttribute('data-state', state);\n    if (state === 'data') {\n      sData.style.display = 'block';\n      sEmpty.style.display = 'none';\n      sFailed.style.display = 'none';\n      sLoading.style.display = 'none';\n      var sessionResetsAt = data.session.resets_at;\n      var weeklyResetsAt = data.weekly.resets_at;\n      var sessionCountdown = kLeft(sessionResetsAt);\n      var sessionClock = kClock(sessionResetsAt);\n      var weeklyResetText = \"weekly limits reset \" + kDay(weeklyResetsAt);\n      var bigEl = sData.querySelector('.k-big');\n      bigEl.textContent = sessionCountdown;\n      bigEl.setAttribute('data-value', String(sessionResetsAt));\n      var clockEl = sData.querySelector('.clock');\n      clockEl.textContent = sessionClock;\n      var noteEl = sData.querySelector('[data-field=\"weekly.resets_at\"]');\n      noteEl.textContent = weeklyResetText;\n      noteEl.setAttribute('data-value', String(weeklyResetsAt));\n      rows.textContent = '';\n      data.limits.forEach(function (item) {\n        var labelEl = document.createElement('span');\n        labelEl.className = 'k-t';\n        labelEl.setAttribute('data-field', 'limits.[].label');\n        labelEl.setAttribute('data-value', String(item.label));\n        labelEl.textContent = item.group === 'session' ? 'Current session' : 'Week \u00b7 ' + item.label;\n        var barEl = document.createElement('div');\n        barEl.className = 'k-bar' + (item.severity === 'warning' || item.severity === 'critical' ? ' ' + item.severity : '');\n        var barInner = document.createElement('i');\n        var width = Math.max(0, Math.min(100, item.percent || 0)) + '%';\n        barInner.style.width = width;\n        barEl.appendChild(barInner);\n        var valEl = document.createElement('span');\n        valEl.className = 'k-val' + (item.severity === 'warning' || item.severity === 'critical' ? ' ' + item.severity : '');\n        valEl.setAttribute('data-field', 'limits.[].percent');\n        valEl.setAttribute('data-value', String(item.percent));\n        valEl.textContent = kPct(item.percent);\n        rows.appendChild(labelEl);\n        rows.appendChild(barEl);\n        rows.appendChild(valEl);\n      });\n      kage.status(\"on\");\n    } else if (state === 'empty') {\n      sData.style.display = 'none';\n      sEmpty.style.display = 'block';\n      sFailed.style.display = 'none';\n      sLoading.style.display = 'none';\n      kage.status(\"off\");\n    } else if (state === 'failed') {\n      sData.style.display = 'none';\n      sEmpty.style.display = 'none';\n      sFailed.style.display = 'block';\n      sLoading.style.display = 'none';\n      kage.status(\"err\");\n    } else {\n      sData.style.display = 'none';\n      sEmpty.style.display = 'none';\n      sFailed.style.display = 'none';\n      sLoading.style.display = 'block';\n      kage.status(\"\");\n    }\n  });\n})();\n\u003c/script\u003e\n\u003c/div\u003e\u003c/body\u003e\u003c/html\u003e";
+  function buildQuotapro(w, opts) {
+    var body = e("div", "fb");
+    w.appendChild(body);
+    if (FRANKY.safe || (opts && opts.ghost)) {
+      css(body, "height:" + (FRANKY.heights["quotapro"] || 111) + "px;");
+      return;
+    }
+    FRANKY.prune();
+    var f = document.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts");
+    f.style.border = "0";
+    f.style.display = "block";
+    f.style.width = (CAT["quotapro"].width - 30) + "px";
+    f.style.height = (FRANKY.heights["quotapro"] || 111) + "px";
+    f.srcdoc = QUOTAPRO_PAGE;
+    var rec = {kind: "quotapro", frame: f, countEl: w.querySelector(".wt .n")};
+    f.onload = function () { FRANKY.sendState(rec); };
+    FRANKY.frames.push(rec);
+    body.appendChild(f);
+    if (!FRANKY.started["quotapro"]) {
+      FRANKY.started["quotapro"] = true;
+      FRANKY.loaders["quotapro"] = function () {
+        fetch("/kage/claude-quota/pro", {headers: {Authorization: "Bearer " + window.KAGE_TOKEN}})
+          .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+          .then(function (d) { FRANKY.last["quotapro"] = {state: (function (d) { return FRANKY.allEmpty(d, [["session", "resets_at"], ["weekly", "resets_at"], ["limits", "[]", "label"], ["limits", "[]", "percent"]]); })(d) ? "empty" : "data", data: d}; })
+          .catch(function () { FRANKY.last["quotapro"] = {state: "failed", data: null}; })
+          .then(function () { FRANKY.broadcast("quotapro"); });
+      };
+      FRANKY.loaders["quotapro"]();
+      if (60 > 0) FRANKY.timers["quotapro"] = setInterval(FRANKY.loaders["quotapro"], 60 * 1000);
+    }
+  }
+  function quotaproCount() { var L = FRANKY.last["quotapro"]; return L && L.count ? L.count : ""; }
+  /* WIDGET-w15-END */
+
+  /* WIDGET-w17-START */
+  var QUOTAUNI_PAGE = /* WIDGET-w17-PAGE */ "\u003c!doctype html\u003e\u003chtml\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003cstyle\u003e\nhtml,body{margin:0;background:transparent}\n:root{--bg:#08090b; --ink:#d2d4dd; --ink-2:#9ea2b2;\n    --muted:#61657a; --faint:#464a5c; --edge:#22242e;\n    --accent:#9aa1c4;                 \n    --id-personal:#4c79bc; --id-school:#97cdbb; --id-family:#b6917d;\n    --id-burner:#d1554f; --id-none:#828890;\n    --ok:#7fae8a; --no:#c4695f; --warn:#a9781f;\n    --mono: ui-monospace,\"SF Mono\",\"JetBrains Mono\",\"Menlo\",monospace;\n    --sans: system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;\n    --jp: \"Hiragino Mincho ProN\",\"Yu Mincho\",\"Songti SC\",serif;\n    --ease: cubic-bezier(.2,.8,.2,1);\n    --ease-spring: cubic-bezier(.34,1.5,.64,1);}\n#kage-root{display:inline-block;width:max-content;max-width:100%}\n\u003c/style\u003e\u003cscript\u003e\n(function () {\n  var fns = [], last = null;\n  window.kage = {\n    onData: function (fn) { fns.push(fn); if (last) fn(last.state, last.data); },\n    count: function (text) { parent.postMessage({type: \"count\", text: String(text)}, \"*\"); },\n    status: function (state) { parent.postMessage({type: \"status\", state: String(state)}, \"*\"); }\n  };\n  window.addEventListener(\"message\", function (e) {\n    if (e.source !== parent || !e.data || e.data.type !== \"data\") return;\n    last = e.data;\n    for (var i = 0; i \u003c fns.length; i++) fns[i](last.state, last.data);\n  });\n  document.addEventListener(\"DOMContentLoaded\", function () {\n    var root = document.getElementById(\"kage-root\"), pw = -1, ph = -1;\n    new ResizeObserver(function () {\n      var b = root.getBoundingClientRect(), w = Math.ceil(b.width), h = Math.ceil(b.height);\n      if (Math.abs(w - pw) \u003e 1 || Math.abs(h - ph) \u003e 1) {\n        pw = w; ph = h;\n        parent.postMessage({type: \"size\", w: w, h: h}, \"*\");\n      }\n    }).observe(root);\n  });\n})();\n\u003c/script\u003e\u003c/head\u003e\u003cbody\u003e\u003cdiv id=\"kage-root\"\u003e\n\u003cscript\u003e\nfunction kPct(n){ return (n == null || !isFinite(n)) ? \"--\" : Math.round(n) + \"%\"; }\nfunction kLeft(iso){ var ms = Date.parse(iso) - Date.now(); if (!isFinite(ms)) return \"--\"; if (ms \u003c= 0) return \"now\";\n  var m = Math.round(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);\n  return d ? d + \"d \" + h + \"h\" : h ? h + \"h \" + (m % 60) + \"m\" : m + \"m\"; }\nfunction kClock(iso){ var t = new Date(iso); if (isNaN(t)) return \"--\";\n  return t.toLocaleTimeString([], {hour: \"numeric\", minute: \"2-digit\"}); }\nfunction kDay(iso){ var t = new Date(iso); if (isNaN(t)) return \"--\";\n  return t.toLocaleDateString([], {weekday: \"short\"}) + \" \" + t.toLocaleTimeString([], {hour: \"numeric\"}); }\nfunction kBar(pct){ var b = document.createElement(\"div\"), f = document.createElement(\"i\"); b.className = \"k-bar\";\n  f.style.width = Math.max(0, Math.min(100, pct || 0)) + \"%\"; b.appendChild(f); return b; }\n\u003c/script\u003e\n\u003cstyle\u003e\n.k-big{font-family:var(--sans);font-weight:200;font-size:34px;letter-spacing:-1.5px;line-height:.9;color:rgba(246,248,252,.94);font-variant-numeric:tabular-nums}\n.k-t{font-family:var(--mono);font-size:9px;letter-spacing:.3px;color:rgba(228,234,245,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.k-val{font-family:var(--mono);font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}\n.k-note{font-family:var(--mono);font-size:8px;letter-spacing:.4px;color:var(--faint);white-space:nowrap}\n.k-msg{font-family:var(--mono);font-size:9.5px;line-height:1.6;color:var(--ink-2)}\n.k-msg.err{color:var(--no)}\n.k-bar{position:relative;height:6px;border-radius:3px;background:rgba(220,228,240,.07)}\n.k-bar\u003ei{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent);opacity:.85}\n.k-rows{display:grid;grid-template-columns:1fr 54px 30px;column-gap:7px;row-gap:5px;align-items:center}\n.warning .k-bar\u003ei,.critical .k-bar\u003ei{opacity:1}\n.k-bar.warning\u003ei{background:var(--warn)} .k-val.warning{color:var(--warn)}\n.k-bar.critical\u003ei{background:var(--no)} .k-val.critical{color:var(--no)}\n#ql2{width:204px}\n#ql2 \u003e .s{display:none}\n#ql2[data-state=\"data\"] \u003e .s-data,\n#ql2[data-state=\"empty\"] \u003e .s-empty,\n#ql2[data-state=\"failed\"] \u003e .s-failed,\n#ql2[data-state=\"loading\"] \u003e .s-loading{display:block}\n\u003c/style\u003e\n\u003cdiv id=\"ql2\" data-state=\"loading\"\u003e\n  \u003cdiv class=\"s s-data\"\u003e\n    \u003cdiv class=\"k-big\" data-field=\"session.resets_at\" data-value=\"\"\u003e1h 8m\u003c/div\u003e\n    \u003cdiv class=\"k-note\" style=\"margin:5px 0 10px\"\u003euntil session resets \u00b7 \u003cspan class=\"clock\"\u003e4:00 AM\u003c/span\u003e\u003c/div\u003e\n    \u003cdiv class=\"k-rows\"\u003e\u003c/div\u003e\n    \u003cdiv class=\"k-note\" style=\"margin-top:7px\" data-field=\"weekly.resets_at\" data-value=\"\"\u003eweekly limits reset Fri 3 AM\u003c/div\u003e\n  \u003c/div\u003e\n  \u003cdiv class=\"s s-empty\"\u003e\n    \u003cdiv class=\"k-msg\"\u003eNot active on this Mac.\u003c/div\u003e\n    \u003cdiv class=\"k-note\"\u003eshows usage when this account is in use\u003c/div\u003e\n  \u003c/div\u003e\n  \u003cdiv class=\"s s-failed\"\u003e\n    \u003cdiv class=\"k-msg err\"\u003eCan't read usage right now.\u003c/div\u003e\n    \u003cdiv class=\"k-note\"\u003eretrying every 60s\u003c/div\u003e\n  \u003c/div\u003e\n  \u003cdiv class=\"s s-loading\"\u003e\n    \u003cdiv class=\"k-msg\"\u003eReading usage\u2026\u003c/div\u003e\n  \u003c/div\u003e\n\u003c/div\u003e\n\u003cscript\u003e\n(function () {\n  var root = document.getElementById('ql2');\n  kage.onData(function (state, data) {\n    var sData = root.querySelector('.s-data'), sEmpty = root.querySelector('.s-empty'), sFailed = root.querySelector('.s-failed'), sLoading = root.querySelector('.s-loading');\n    var rows = root.querySelector('.k-rows');\n    root.setAttribute('data-state', state);\n    if (state === 'data') {\n      sData.style.display = 'block';\n      sEmpty.style.display = 'none';\n      sFailed.style.display = 'none';\n      sLoading.style.display = 'none';\n      var sessionResetsAt = data.session.resets_at;\n      var weeklyResetsAt = data.weekly.resets_at;\n      var sessionCountdown = kLeft(sessionResetsAt);\n      var sessionClock = kClock(sessionResetsAt);\n      var weeklyResetText = \"weekly limits reset \" + kDay(weeklyResetsAt);\n      var bigEl = sData.querySelector('.k-big');\n      bigEl.textContent = sessionCountdown;\n      bigEl.setAttribute('data-value', String(sessionResetsAt));\n      var clockEl = sData.querySelector('.clock');\n      clockEl.textContent = sessionClock;\n      var noteEl = sData.querySelector('[data-field=\"weekly.resets_at\"]');\n      noteEl.textContent = weeklyResetText;\n      noteEl.setAttribute('data-value', String(weeklyResetsAt));\n      rows.textContent = '';\n      data.limits.forEach(function (item) {\n        var labelEl = document.createElement('span');\n        labelEl.className = 'k-t';\n        labelEl.setAttribute('data-field', 'limits.[].label');\n        labelEl.setAttribute('data-value', String(item.label));\n        labelEl.textContent = item.group === 'session' ? 'Current session' : 'Week \u00b7 ' + item.label;\n        var barEl = document.createElement('div');\n        barEl.className = 'k-bar' + (item.severity === 'warning' || item.severity === 'critical' ? ' ' + item.severity : '');\n        var barInner = document.createElement('i');\n        var width = Math.max(0, Math.min(100, item.percent || 0)) + '%';\n        barInner.style.width = width;\n        barEl.appendChild(barInner);\n        var valEl = document.createElement('span');\n        valEl.className = 'k-val' + (item.severity === 'warning' || item.severity === 'critical' ? ' ' + item.severity : '');\n        valEl.setAttribute('data-field', 'limits.[].percent');\n        valEl.setAttribute('data-value', String(item.percent));\n        valEl.textContent = kPct(item.percent);\n        rows.appendChild(labelEl);\n        rows.appendChild(barEl);\n        rows.appendChild(valEl);\n      });\n      kage.status(\"on\");\n    } else if (state === 'empty') {\n      sData.style.display = 'none';\n      sEmpty.style.display = 'block';\n      sFailed.style.display = 'none';\n      sLoading.style.display = 'none';\n      kage.status(\"off\");\n    } else if (state === 'failed') {\n      sData.style.display = 'none';\n      sEmpty.style.display = 'none';\n      sFailed.style.display = 'block';\n      sLoading.style.display = 'none';\n      kage.status(\"err\");\n    } else {\n      sData.style.display = 'none';\n      sEmpty.style.display = 'none';\n      sFailed.style.display = 'none';\n      sLoading.style.display = 'block';\n      kage.status(\"\");\n    }\n  });\n})();\n\u003c/script\u003e\n\u003c/div\u003e\u003c/body\u003e\u003c/html\u003e";
+  function buildQuotauni(w, opts) {
+    var body = e("div", "fb");
+    w.appendChild(body);
+    if (FRANKY.safe || (opts && opts.ghost)) {
+      css(body, "height:" + (FRANKY.heights["quotauni"] || 96) + "px;");
+      return;
+    }
+    FRANKY.prune();
+    var f = document.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts");
+    f.style.border = "0";
+    f.style.display = "block";
+    f.style.width = (CAT["quotauni"].width - 30) + "px";
+    f.style.height = (FRANKY.heights["quotauni"] || 96) + "px";
+    f.srcdoc = QUOTAUNI_PAGE;
+    var rec = {kind: "quotauni", frame: f, countEl: w.querySelector(".wt .n")};
+    f.onload = function () { FRANKY.sendState(rec); };
+    FRANKY.frames.push(rec);
+    body.appendChild(f);
+    if (!FRANKY.started["quotauni"]) {
+      FRANKY.started["quotauni"] = true;
+      FRANKY.loaders["quotauni"] = function () {
+        fetch("/kage/claude-quota/uni", {headers: {Authorization: "Bearer " + window.KAGE_TOKEN}})
+          .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+          .then(function (d) { FRANKY.last["quotauni"] = {state: (function (d) { return FRANKY.allEmpty(d, [["session", "resets_at"], ["weekly", "resets_at"], ["limits", "[]", "label"], ["limits", "[]", "percent"]]); })(d) ? "empty" : "data", data: d}; })
+          .catch(function () { FRANKY.last["quotauni"] = {state: "failed", data: null}; })
+          .then(function () { FRANKY.broadcast("quotauni"); });
+      };
+      FRANKY.loaders["quotauni"]();
+      if (60 > 0) FRANKY.timers["quotauni"] = setInterval(FRANKY.loaders["quotauni"], 60 * 1000);
+    }
+  }
+  function quotauniCount() { var L = FRANKY.last["quotauni"]; return L && L.count ? L.count : ""; }
+  /* WIDGET-w17-END */
+
 
   /* ================= layout state ================= */
   var layout=load(), nextG=100;
@@ -932,7 +1627,7 @@
     var l=leadOf(g); return !!l && l.kind===kind;
   }
 
-  function makeWidget(kind){
+  function makeWidget(kind, opts){
     var c=CAT[kind];
     var w=e("div","w"); w.dataset.kind=kind;
     css(w,"width:"+c.width+"px;");
@@ -941,7 +1636,7 @@
     t.appendChild(document.createTextNode(c.title));
     if(c.count) t.appendChild(e("span","n",FN[c.count]()));
     w.appendChild(t);
-    FN[c.build](w);
+    FN[c.build](w, opts);
     var x=e("button","x","×");
     x.setAttribute("aria-label","unpin "+c.title);
     x.addEventListener("click",function(ev){ ev.stopPropagation(); unpin(kind); });
@@ -1040,6 +1735,7 @@
   function unpin(kind){
     layout=layout.filter(function(p){return p.kind!==kind;});
     dissolveSingletons(); save(); render();
+    FRANKY.stop(kind);
   }
   /* a "cluster" of one is not a cluster */
   function dissolveSingletons(){
@@ -1329,7 +2025,7 @@
     chip.addEventListener("pointerdown", function(ev){
       if(ev.button!==0) return;
       ev.preventDefault();
-      var ghost=makeWidget(kind);
+      var ghost=makeWidget(kind, {ghost: true});
       ghost.classList.add("ghost");
       var xb=ghost.querySelector(".x"); if(xb) xb.remove();
       document.body.appendChild(ghost);
@@ -1518,6 +2214,8 @@
   tickClock();
   setInterval(tickClock, 10000);
   loadQuota();
+  loadFranky();
+  setInterval(loadFranky, 5000);
   requestAnimationFrame(function(){ requestAnimationFrame(boot); });
 })();
 </script>

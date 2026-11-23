@@ -1797,24 +1797,25 @@ def test_unusable_newer_does_not_block_older():
         "seven_day": {"utilization": 5, "resets_at": "FLATW"}
     })["session"]["resets_at"] == "FLAT"
 
-def test_newer_first_entry_wins():
-    # Guard against newer shape first entry not winning
+
+def test_weekly_all_wins_whatever_the_order():
+    # weekly_all wins whatever the order
     assert webapi._normalize_quota({
         "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
                    {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
-    })["seat"] == "uni"
+    })["seat"] == "pro"
     assert webapi._normalize_quota({
         "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
                    {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
-    })["weekly"]["kind"] == "weekly_scoped"
+    })["weekly"]["kind"] == "weekly_all"
     assert webapi._normalize_quota({
         "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
                    {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
-    })["weekly"]["percent"] == 10.0
+    })["weekly"]["percent"] == 90.0
     assert webapi._normalize_quota({
         "limits": [{"kind": "weekly_scoped", "percent": 10, "resets_at": "w1"},
                    {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]
-    })["weekly"]["resets_at"] == "w1"
+    })["weekly"]["resets_at"] == "w2"
     assert webapi._normalize_quota({
         "limits": [{"kind": "weekly_scoped", "percent": None, "resets_at": "w1"},
                    {"kind": "weekly_all", "percent": 90, "resets_at": "w2"}]

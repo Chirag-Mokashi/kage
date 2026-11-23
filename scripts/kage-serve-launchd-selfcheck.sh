@@ -83,10 +83,10 @@ write_fake_uv
 write_fake_launchctl "not_installed"
 check "install with uv present -> succeeds, exit 0" 0 "installed" "$SCRIPT" install
 rm -f "$TMPDIR/fakebin/uv"
-rm -f "$HOME/.config/kage/dev.kage.serve.plist"
+rm -f "$HOME/Library/LaunchAgents/dev.kage.serve.plist"
 install_output=$(PATH="$TMPDIR/fakebin:/usr/bin:/bin" "$SCRIPT" install 2>&1)
 install_exit=$?
-if [ "$install_exit" -eq 1 ] && grep -q "uv not found" <<< "$install_output" && [ ! -f "$HOME/.config/kage/dev.kage.serve.plist" ]; then
+if [ "$install_exit" -eq 1 ] && grep -q "uv not found" <<< "$install_output" && [ ! -f "$HOME/Library/LaunchAgents/dev.kage.serve.plist" ]; then
     echo "PASS: install with no uv on PATH fails loudly and writes no plist"
     passes=$((passes+1))
 else
@@ -94,11 +94,11 @@ else
     fails=$((fails+1))
 fi
 
-mkdir -p "$HOME/.config/kage"
-echo "placeholder" > "$HOME/.config/kage/dev.kage.serve.plist"
+mkdir -p "$HOME/Library/LaunchAgents"
+echo "placeholder" > "$HOME/Library/LaunchAgents/dev.kage.serve.plist"
 write_fake_launchctl "running"
 check "uninstall -> succeeds, exit 0" 0 "uninstalled" "$SCRIPT" uninstall
-if [ ! -f "$HOME/.config/kage/dev.kage.serve.plist" ]; then
+if [ ! -f "$HOME/Library/LaunchAgents/dev.kage.serve.plist" ]; then
     echo "PASS: uninstall removes the plist file"
     passes=$((passes+1))
 else

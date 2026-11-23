@@ -6,6 +6,7 @@ import datetime as _dt
 import hashlib
 import itertools
 import json
+import math
 import os
 import re
 import shutil
@@ -148,15 +149,71 @@ def _is_safe_url(url: str) -> bool:
 
 
 def _seat(raw: dict) -> str:
-    """Return the account type based on the weekly kind in the limits."""
+    """Which seat a usage response belongs to: "pro" when any limit is weekly_all, else "uni" when any is weekly_scoped, else "unknown". Order does not matter: the Pro seat also carries a weekly_scoped limit (a model-scoped allowance), so the first weekly kind seen is not the seat."""
     if not isinstance(raw, dict):
         return "unknown"
-    for entry in raw.get("limits", []) if isinstance(raw.get("limits", []), list) else []:
-        if isinstance(entry, dict) and entry.get("kind") == "weekly_scoped":
-            return "uni"
-        if isinstance(entry, dict) and entry.get("kind") == "weekly_all":
-            return "pro"
+    limits = raw.get("limits")
+    if not isinstance(limits, list):
+        return "unknown"
+    kinds = set()
+    for entry in limits:
+        if isinstance(entry, dict):
+            kinds.add(entry.get("kind"))
+    if "weekly_all" in kinds:
+        return "pro"
+    if "weekly_scoped" in kinds:
+        return "uni"
     return "unknown"
+
+
+def _labelled_limits(raw: dict) -> list:
+    """Every usage limit, titled the way Claude Code's own /usage titles it ("Current session", "Current week (all models)", "Current week (<model>)"). Never raises."""
+    if not isinstance(raw, dict):
+        return []
+    limits = raw.get("limits")
+    if not isinstance(limits, list):
+        return []
+    out = []
+    for entry in limits:
+        if not isinstance(entry, dict):
+            continue
+        kind = entry.get("kind")
+        if kind == "session":
+            group = "session"
+            label = None
+            title = "Current session"
+        elif kind == "weekly_all":
+            group = "weekly"
+            label = "all models"
+            title = "Current week (all models)"
+        elif kind == "weekly_scoped":
+            group = "weekly"
+            scope = entry.get("scope")
+            model = scope.get("model") if isinstance(scope, dict) else None
+            surface = scope.get("surface") if isinstance(scope, dict) else None
+            name = model.get("display_name") if isinstance(model, dict) and isinstance(model.get("display_name"), str) and model.get("display_name").strip() else surface.get("display_name") if isinstance(surface, dict) and isinstance(surface.get("display_name"), str) and surface.get("display_name").strip() else None
+            if isinstance(name, str):
+                label = name.strip()[:40]
+            else:
+                label = "scoped"
+            if not label:
+                label = "scoped"
+            title = f"Current week ({label})"
+        else:
+            continue
+        try:
+            percent = float(entry.get("percent"))
+        except (ValueError, TypeError, OverflowError):
+            continue
+        if not math.isfinite(percent):
+            continue
+        resets_at = entry.get("resets_at") if isinstance(entry.get("resets_at"), str) else None
+        severity = entry.get("severity")
+        if severity not in ("normal", "warning", "critical"):
+            severity = "normal"
+        binding = entry.get("is_active") is True
+        out.append({"title": title, "group": group, "label": label, "percent": percent, "resets_at": resets_at, "severity": severity, "binding": binding})
+    return out
 
 
 def _normalize_quota(raw: dict) -> dict:
@@ -192,7 +249,7 @@ def _normalize_quota(raw: dict) -> dict:
                         pass
                 resets_at = entry.get("resets_at")
                 kind = entry.get("kind")
-                if percent is not None and weekly is None:
+                if percent is not None and (weekly is None or (kind == "weekly_all" and weekly.get("kind") != "weekly_all")):
                     weekly = {"percent": percent, "resets_at": resets_at, "kind": kind}
                     weekly_origin = "limits"
     five_hour = raw.get("five_hour")
@@ -297,6 +354,92 @@ def get_claude_quota() -> dict:
             _write_audit({"type": "quota_check", "provider": "claude", "outcome": "error", "reason": _redact(str(exc), token), "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")})
             return {"available": False, "reason": _redact(str(exc), token)}
     return _cached("claude", _fetch)
+
+
+# ponytail: two known slots, the default one and ~/.claude-pro; ceiling is a third config dir, which is never read; upgrade path is to list the keychain items named "Claude Code-credentials*"
+_CLAUDE_SLOT_DIRS = (None, str(Path.home() / ".claude-pro"))
+
+
+def _claude_slot_quota(config_dir: str | None) -> dict:
+    """What one keychain slot's login reports: which seat it is and its usage windows. Cached per slot, so both seats share one request. Never raises."""
+    def _fetch() -> dict:
+        out = {"available": False, "seat": None, "session": None, "weekly": None, "signed_out": False, "error": None, "limits": []}
+        token = _claude_oauth_token_for(config_dir)
+        if token is None:
+            return out
+        try:
+            response = _http._get("https://api.anthropic.com/api/oauth/usage", headers={"Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20", "User-Agent": _CLAUDE_UA}, timeout=10)
+            data = json.loads(response)
+        except HTTPError as exc:
+            if exc.code == 401:
+                out["signed_out"] = True
+            else:
+                out["error"] = f"HTTP {exc.code}"
+            return out
+        except URLError as exc:
+            out["error"] = f"network: {exc.reason!s}"
+            return out
+        except Exception as exc:
+            out["error"] = _redact(str(exc), token)
+            return out
+        q = _normalize_quota(data)
+        out["available"] = True
+        out["seat"] = q["seat"]
+        out["session"] = q["session"]
+        out["weekly"] = q["weekly"]
+        out["limits"] = _labelled_limits(data)
+        return out
+    return _cached(f"claude-slot-{_claude_slot(config_dir)}", _fetch)
+
+
+def get_claude_seat_quota(seat: str) -> dict:
+    """One Claude seat's session and weekly usage, or why it is not active. Never raises except on an unknown seat."""
+    if seat not in ("uni", "pro"):
+        raise ValueError(f"unknown seat: {seat!r}")
+    def _fetch() -> dict:
+        result = {"seat": seat, "available": False, "active": False, "session": None, "weekly": None, "reason": None, "error": None, "limits": []}
+        def audit(outcome, reason=None):
+            record = {"type": "quota_check", "provider": "claude", "seat": seat, "outcome": outcome, "ts": _dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+            if reason is not None:
+                record["reason"] = reason
+            _write_audit(record)
+        slots = [_claude_slot_quota(d) for d in _CLAUDE_SLOT_DIRS]
+        for s in slots:
+            if s["available"] and s["seat"] == seat:
+                if s["session"] is None and s["weekly"] is None:
+                    result["error"] = "no usage windows in the response"
+                    audit("error", result["error"])
+                    return result
+                result["available"] = True
+                result["active"] = True
+                result["session"] = s["session"]
+                result["weekly"] = s["weekly"]
+                result["limits"] = s["limits"]
+                audit("ok")
+                return result
+        errors = [s["error"] for s in slots if s["error"]]
+        if errors:
+            result["error"] = errors[0]
+            audit("error", errors[0])
+            return result
+        answered = sorted({s["seat"] for s in slots if s["available"]})
+        if answered:
+            known = [a for a in answered if a != "unknown"]
+            if known:
+                result["reason"] = f"not in use here: this Mac is signed in as the {', '.join(known)} seat"
+                audit("seat_mismatch")
+                return result
+            else:
+                result["reason"] = "signed in here, but the usage response does not say which seat it is"
+                audit("seat_unknown")
+                return result
+        if any(s["signed_out"] for s in slots):
+            result["reason"] = "signed out here: active when this account is in use"
+            audit("inactive")
+            return result
+        result["reason"] = "no token for this seat on this Mac"
+        return result
+    return _cached(f"claude-seat-{seat}", _fetch)
 
 
 def _gemini_oauth_token() -> tuple[str | None, str | None]:
@@ -1318,3 +1461,158 @@ def get_screen_view(view_id: str, identity: str) -> str:
         return json.dumps(handler(identity), indent=2, default=str)
     except Exception:
         return ""
+
+
+def get_franky(limit_jobs: int = 20, ledger_path=None) -> dict:
+    """A read-only summary of Franky's job ledger for the cockpit."""
+    from kage import franky as _franky
+    records = _franky.Ledger(ledger_path).read()
+    states = _franky.replay(_franky.Ledger(ledger_path))
+    jobs_folder = _franky.franky_home() / "jobs"
+
+    job_groups = {}
+    for rec in records:
+        job = rec.get("job")
+        if not isinstance(job, str):
+            continue
+        if job not in job_groups:
+            job_groups[job] = []
+        job_groups[job].append(rec)
+
+    job_order = []
+    for job in job_groups:
+        if job not in job_order:
+            job_order.append(job)
+    job_order = job_order[-limit_jobs:] if limit_jobs >= 1 else job_order[-1:]
+    job_order.reverse()
+
+    jobs = []
+    for job in job_order:
+        job_records = job_groups[job]
+        job_dict = {"job": job}
+        job_created = None
+        for rec in job_records:
+            kind = rec.get("kind")
+            if kind == "job_created":
+                job_created = rec
+        if job_created:
+            job_dict["title"] = job_created.get("title")
+            job_dict["endpoint"] = job_created.get("endpoint")
+        else:
+            job_dict["title"] = None
+            job_dict["endpoint"] = None
+        job_dict["state"] = states.get(job, {}).get("state")
+        max_round = None
+        for rec in job_records:
+            round_val = rec.get("round")
+            if round_val is not None and (max_round is None or round_val > max_round):
+                max_round = round_val
+        job_dict["round"] = max_round
+        job_dict["needs_you"] = False
+        if job_dict["state"] in ("your go", "your pick", "blocked", "gave up"):
+            job_dict["needs_you"] = True
+
+        feasibility = None
+        headroom = None
+        for rec in reversed(job_records):
+            kind = rec.get("kind")
+            if kind == "feasibility":
+                feasibility = {
+                    "verdict": rec.get("verdict"),
+                    "estimate_min": rec.get("estimate_min"),
+                    "estimate_max": rec.get("estimate_max"),
+                }
+                break
+        for rec in reversed(job_records):
+            kind = rec.get("kind")
+            if kind == "headroom":
+                headroom = {
+                    "free_ram_gib": rec.get("free_ram_gib"),
+                    "models_loaded": rec.get("models_loaded"),
+                    "waiting_on": rec.get("waiting_on"),
+                }
+                break
+        job_dict["feasibility"] = feasibility
+        job_dict["headroom"] = headroom
+
+        gallery = None
+        if job_dict["round"] is not None and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", job):
+            gallery_path = jobs_folder / job / f"r{job_dict['round']}" / "gallery.html"
+            if gallery_path.exists():
+                gallery = str(gallery_path)
+        job_dict["gallery"] = gallery
+
+        variants = {}
+        for rec in job_records:
+            kind = rec.get("kind")
+            round_val = rec.get("round")
+            variant = rec.get("variant")
+            try_val = rec.get("try")
+            if variant is None or try_val is None:
+                continue
+            key = (round_val, variant)
+            if key not in variants:
+                variants[key] = {"round": round_val, "variant": variant, "brief": None, "kept": False, "tries": []}
+            entry = variants[key]
+            try_entry = next((t for t in entry["tries"] if t["try"] == try_val), None)
+            if try_entry is None:
+                try_entry = {"try": try_val, "outcome": None, "defect": None, "steps": []}
+                entry["tries"].append(try_entry)
+            if kind == "proc_end":
+                try_entry["steps"].append({"proc": rec.get("proc"), "ok": rec.get("ok")})
+            elif kind == "try_end":
+                try_entry["outcome"] = rec.get("outcome")
+                try_entry["defect"] = rec.get("defect")
+        for rec in job_records:
+            kind = rec.get("kind")
+            round_val = rec.get("round")
+            variant = rec.get("variant")
+            if kind in ("variant_kept", "variant_failed") and variant is not None:
+                key = (round_val, variant)
+                if key not in variants:
+                    variants[key] = {
+                        "round": round_val,
+                        "variant": variant,
+                        "brief": None,
+                        "kept": False,
+                        "tries": [],
+                    }
+                entry = variants[key]
+                entry["brief"] = rec.get("brief")
+                if kind == "variant_kept":
+                    entry["kept"] = True
+        job_dict["variants"] = list(variants.values())
+
+        jobs.append(job_dict)
+
+    model_on = None
+    open_procs = {}
+    for rec in records:
+        kind = rec.get("kind")
+        if kind == "proc_start":
+            proc = rec.get("proc")
+            if proc == "model":
+                job = rec.get("job")
+                round_val = rec.get("round")
+                variant = rec.get("variant")
+                try_val = rec.get("try")
+                key = (job, round_val, variant, try_val)
+                open_procs[key] = True
+        elif kind == "proc_end":
+            proc = rec.get("proc")
+            if proc == "model":
+                job = rec.get("job")
+                round_val = rec.get("round")
+                variant = rec.get("variant")
+                try_val = rec.get("try")
+                key = (job, round_val, variant, try_val)
+                open_procs.pop(key, None)
+    if open_procs:
+        last_key = None
+        for key in open_procs:
+            last_key = key
+        if last_key:
+            model_on = last_key[0]
+
+    needs_you_count = sum(1 for job in jobs if job["needs_you"])
+    return {"jobs": jobs, "needs_you": needs_you_count, "model_on": model_on}

@@ -113,7 +113,7 @@ def test_get_claude_usage_family_grouping(usage_env):
         make_jsonl_record(now - timedelta(hours=1), "claude-sonnet-4-6", 10, 5),
         make_jsonl_record(now - timedelta(hours=2), "claude-opus-4-8", 20, 8),
         make_jsonl_record(now - timedelta(hours=3), "claude-haiku-4-5-20251001", 5, 2),
-        make_jsonl_record(now - timedelta(hours=4), "<synthetic>", 1, 1),
+        make_jsonl_record(now - timedelta(hours=4), "claude-fable-5", 1, 1),
     ]
     (proj / "session1.jsonl").write_text("\n".join(lines) + "\n")
     result = claude_usage.get_claude_usage(now=now)
@@ -527,3 +527,47 @@ def test_get_active_model_stops_at_16mb_cap(monkeypatch, tmp_path):
     monkeypatch.setattr(claude_usage, "_claude_dir", lambda: tmp_path / "projects")
     result = claude_usage.get_active_model()
     assert result == {"model": "unknown", "family": "unknown", "ts": None, "age_seconds": None}
+
+
+def test_get_claude_usage_excludes_synthetic_from_by_model_and_families(usage_env):
+    """Synthetic records are excluded from by_model and families."""
+    now = datetime(2026, 7, 20, 12, 0, 0, tzinfo=timezone.utc)
+    proj = usage_env["proj_dir"]
+    lines = [
+        make_jsonl_record(now - timedelta(hours=1), "claude-sonnet-4-6", 10, 5),
+        make_jsonl_record(now - timedelta(hours=2), "<synthetic>", 7, 3),
+    ]
+    (proj / "session2.jsonl").write_text("\n".join(lines) + "\n")
+    result = claude_usage.get_claude_usage(now=now)
+    assert "<synthetic>" not in result["by_model"]
+    assert "claude-sonnet-4-6" in result["by_model"]
+    assert "other" not in result["families"]
+
+
+def test_get_claude_usage_synthetic_does_not_inflate_request_counts(usage_env):
+    """Synthetic records do not inflate request counts."""
+    now = datetime(2026, 7, 20, 12, 0, 0, tzinfo=timezone.utc)
+    proj = usage_env["proj_dir"]
+    lines = [
+        make_jsonl_record(now - timedelta(hours=1), "claude-sonnet-4-6", 10, 5),
+        make_jsonl_record(now - timedelta(hours=2), "<synthetic>", 7, 3),
+    ]
+    (proj / "session3.jsonl").write_text("\n".join(lines) + "\n")
+    result = claude_usage.get_claude_usage(now=now)
+    assert result["windows"]["total"]["requests"] == 1
+    assert result["windows"]["total"]["input"] == 10
+    assert result["windows"]["total"]["output"] == 5
+
+
+def test_get_claude_usage_synthetic_does_not_set_last_message_at(usage_env):
+    """Synthetic records do not set last_message_at to their timestamp."""
+    now = datetime(2026, 7, 20, 12, 0, 0, tzinfo=timezone.utc)
+    proj = usage_env["proj_dir"]
+    lines = [
+        make_jsonl_record(now - timedelta(hours=5), "claude-sonnet-4-6", 1, 1),
+        make_jsonl_record(now - timedelta(hours=1), "<synthetic>", 1, 1),
+    ]
+    (proj / "session4.jsonl").write_text("\n".join(lines) + "\n")
+    result = claude_usage.get_claude_usage(now=now)
+    assert result["last_message_at"] is not None
+    assert result["last_message_at"].startswith((now - timedelta(hours=5)).astimezone().strftime("%Y-%m-%dT%H"))

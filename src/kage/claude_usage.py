@@ -11,6 +11,7 @@ from kage.privacy import _write_audit
 from kage.warm import atomic_write_json
 
 _CURSOR_VERSION = 1
+_SYNTHETIC = "<synthetic>"
 _90D = 90 * 24 * 3600  # seconds; records older than this fold into pre_90d
 
 
@@ -232,6 +233,8 @@ def get_claude_usage(now: datetime | None = None) -> dict:
         new_files_cache[path_key] = entry
 
         for mdl, agg in entry.get("pre_90d", {}).items():
+            if mdl == _SYNTHETIC:
+                continue
             fam = _family(mdl)
             if mdl not in by_model:
                 by_model[mdl] = {**_empty_win(), "family": fam}
@@ -246,6 +249,8 @@ def get_claude_usage(now: datetime | None = None) -> dict:
         for rec in entry.get("records", []):
             ts = rec["ts"]
             mdl = rec["model"]
+            if mdl == _SYNTHETIC:
+                continue
             fam = _family(mdl)
             if mdl not in by_model:
                 by_model[mdl] = {**_empty_win(), "family": fam}
@@ -371,7 +376,7 @@ def get_active_model() -> dict:
 
             message = data.get("message", {})
             model = (message.get("model", "") if isinstance(message, dict) else "").strip()
-            if not model or model == "<synthetic>":
+            if not model or model == _SYNTHETIC:
                 continue
 
             timestamp = data.get("timestamp")
@@ -409,7 +414,7 @@ def get_correction_rates(min_requests: int = 20) -> dict:
     request_counts = {
         model: data["requests"]
         for model, data in by_model.items()
-        if model != "<synthetic>"
+        if model != _SYNTHETIC
     }
     correction_counts = {}
 

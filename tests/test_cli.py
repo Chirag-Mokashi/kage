@@ -5872,7 +5872,7 @@ def test_websearch_install_creates_plist_and_bootstraps(monkeypatch, tmp_path):
     sp_calls = []
     monkeypatch.setattr(_sp, "run", lambda cmd, **kw: sp_calls.append(cmd))
     websearch_install()
-    plist_path = tmp_path / ".config" / "kage" / "dev.kage.websearch.plist"
+    plist_path = tmp_path / "Library" / "LaunchAgents" / "dev.kage.websearch.plist"
     assert plist_path.exists()
     bootstrap_calls = [c for c in sp_calls if "bootstrap" in c and "bootout" not in c]
     assert len(bootstrap_calls) == 1
@@ -5912,7 +5912,7 @@ def test_websearch_install_ensure_json_format_failure_is_clean_exit(monkeypatch,
 def test_websearch_uninstall_removes_plist(monkeypatch, tmp_path):
     import subprocess as _sp
     from kage.cli import websearch_uninstall
-    plist_path = tmp_path / ".config" / "kage" / "dev.kage.websearch.plist"
+    plist_path = tmp_path / "Library" / "LaunchAgents" / "dev.kage.websearch.plist"
     plist_path.parent.mkdir(parents=True)
     plist_path.write_text("placeholder")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
@@ -8181,3 +8181,51 @@ def test_doctor_shows_the_fm_licence_row_when_name_detection_is_on(home):
     # presence only, never the verdict: CI runs on Linux where fm does not exist, so the row
     # correctly reads as a failure there and asserting returncode would be machine-dependent
     assert "FM name detection licence" in r.stdout
+
+
+def test_ask_local_bare_timeout_says_timed_out(monkeypatch, tmp_path):
+    """Bare TimeoutError raises 'timed out' message."""
+    _save_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
+    monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: (_ for _ in ()).throw(TimeoutError()))
+    r = CliRunner().invoke(cli.app, ["ask", "q"])
+    assert r.exit_code == 1
+    assert "timed out" in r.output
+    assert "Is Ollama running" not in r.output
+
+
+def test_ask_local_connect_timeout_says_timed_out(monkeypatch, tmp_path):
+    """URLError with TimeoutError reason raises 'timed out' message."""
+    _save_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
+    import urllib.error as _ue
+    monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: (_ for _ in ()).throw(_ue.URLError(TimeoutError())))
+    r = CliRunner().invoke(cli.app, ["ask", "q"])
+    assert r.exit_code == 1
+    assert "timed out" in r.output
+    assert "Is Ollama running" not in r.output
+
+
+def test_ask_local_remote_disconnected_says_dropped(monkeypatch, tmp_path):
+    """RemoteDisconnected raises 'dropped' message."""
+    _save_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
+    import http.client as _hc
+    monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: (_ for _ in ()).throw(_hc.RemoteDisconnected("Remote end closed connection")))
+    r = CliRunner().invoke(cli.app, ["ask", "q"])
+    assert r.exit_code == 1
+    assert "dropped" in r.output
+    assert "Is Ollama running" not in r.output
+
+
+def test_ask_local_refused_keeps_original_message(monkeypatch, tmp_path):
+    """URLError with 'refused' message keeps original 'Is Ollama running?' text."""
+    _save_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(retrieval, "_search", lambda *a, **kw: [])
+    import urllib.error as _ue
+    monkeypatch.setattr(cli._http, "_post_json", lambda *a, **kw: (_ for _ in ()).throw(_ue.URLError("refused")))
+    r = CliRunner().invoke(cli.app, ["ask", "q"])
+    assert r.exit_code == 1
+    assert "Is Ollama running" in r.output
+    assert "timed out" not in r.output
+    assert "dropped" not in r.output

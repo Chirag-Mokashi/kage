@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Uni Forms</title>
+<style>
+  /* tokens copied from src/kage/static/orbit.html :root -- keep in sync */
+  :root{
+    --bg:#08090b; --ink:#d2d4dd; --ink-2:#9ea2b2;
+    --muted:#61657a; --faint:#464a5c; --edge:#22242e;
+    --accent:#9aa1c4;
+    --ok:#7fae8a; --no:#c4695f; --warn:#a9781f;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Menlo",monospace;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 700px at 30% 10%,#141822,var(--bg));color:var(--ink);
+       font-family:var(--sans);padding:24px 16px 60px}
+  h1{font-family:var(--mono);font-size:13px;letter-spacing:2px;text-transform:uppercase;margin:0 0 6px;color:var(--ink)}
+  .sub{font-family:var(--mono);font-size:11px;color:var(--ink-2);margin:0 0 4px;max-width:900px;line-height:1.6}
+  .rec{font-family:var(--mono);font-size:11px;color:var(--accent);margin:10px 0 22px;max-width:900px;line-height:1.6}
+  .alt{margin:0 0 30px}
+  .alt h2{font-family:var(--mono);font-size:11.5px;letter-spacing:1px;margin:0 0 4px;color:var(--ink)}
+  .alt h2 b{color:var(--accent)}
+  .alt p{font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 10px;max-width:760px}
+  .states{display:flex;gap:18px;flex-wrap:wrap}
+  .st{display:flex;flex-direction:column;gap:6px}
+  .st .lab{font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--faint);text-transform:uppercase}
+
+  /* Orbit widget material, copied from orbit.html .w / .wt */
+  .w{width:234px;border-radius:11px;padding:13px 14px;
+     background:rgba(15,19,25,.42);border:1px solid rgba(255,255,255,.075);
+     backdrop-filter:blur(13px) saturate(112%);box-shadow:0 10px 34px rgba(0,0,0,.40);
+     display:flex;flex-direction:column;min-height:96px}
+  .wt{font-family:var(--mono);font-size:9.5px;letter-spacing:1.4px;text-transform:uppercase;
+      color:rgba(230,234,242,.66);display:flex;align-items:center;gap:7px;margin-bottom:11px}
+  .wt .n{margin-left:auto;font-size:8.5px;letter-spacing:.9px;color:var(--faint)}
+  .m{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+  .m.on{background:var(--ok)} .m.off{border:1.2px solid var(--muted)} .m.err{background:var(--no)}
+
+  /* theme-kit pieces (what the kit would hand Franky) */
+  .lab9{font-family:var(--mono);font-size:9px;letter-spacing:.6px;color:rgba(228,234,245,.7)}
+  .val9{font-family:var(--mono);font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .faint8{font-family:var(--mono);font-size:8px;color:var(--faint);letter-spacing:.4px}
+  .lane{height:6px;border-radius:2px;background:rgba(220,228,240,.07);display:flex;gap:1px;overflow:hidden}
+  .lane i{flex:1;display:block;border-radius:1px}
+  .lane i.f{background:var(--accent);opacity:.85}
+  .bar{position:relative;height:6px;border-radius:3px;background:rgba(220,228,240,.07);overflow:visible}
+  .bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent);opacity:.85}
+  .bar .tick{position:absolute;top:-3px;bottom:-3px;width:1.5px;background:rgba(230,234,242,.55);border-radius:1px}
+  .row{display:grid;grid-template-columns:52px 1fr 30px;column-gap:8px;align-items:center;margin-bottom:4px}
+  .under{margin:0 0 9px 60px}
+  .msg{font-family:var(--mono);font-size:9.5px;color:var(--ink-2);line-height:1.6}
+  .msg.err{color:var(--no)}
+  .big{font-weight:200;font-size:44px;letter-spacing:-2px;line-height:.9;color:rgba(246,248,252,.94);font-variant-numeric:tabular-nums}
+  .big small{font-size:16px;letter-spacing:0;color:var(--ink-2);margin-left:2px}
+  .sent{font-size:12px;line-height:1.55;color:var(--ink-2)}
+  .sent b{color:rgba(246,248,252,.94);font-weight:500}
+</style>
+</head>
+<body>
+<h1>Claude Uni widget: six forms</h1>
+<p class="sub">Axis: how the two windows (5-hour session, weekly) are drawn. Held constant: Orbit's
+widget material, 234px width (204px content), mono labels, the moonlight-slate accent, the green
+"active" mark from QUOTA, and plain words for not active and error.</p>
+<p class="sub">Data is the fixture Franky tests against (session 33%, weekly 0%), with "now" fixed
+at 6:28 PM so the countdowns are stable: session resets 9:40 PM (3h 12m), weekly Wed Nov 19, 2 PM.</p>
+<p class="rec" style="color:var(--ok)">Picked 2026-11-14: U6 · countdown first. This page is the spec for the Claude Uni and Claude Pro widgets.</p>
+<p class="rec">Recommendation: U2 (bars with a time tick). The tick shows how far through the window
+you are, so 33% used at 36% elapsed reads at a glance as "on pace". U1 matches QUOTA exactly but
+can't show pace. Concern: the tick is one more mark at 6px tall, so check that it's readable at
+the real size.</p>
+<div id="alts"></div>
+
+<script>
+// Fixed sample: the sealed fixture's values, formatted the way the theme kit's helpers would.
+var D = {
+  session:{pct:33, resets:"9:40 PM", left:"3h 12m", elapsed:36},
+  weekly:{pct:0, resets:"Wed 2 PM", left:"5d 19h", elapsed:17}
+};
+function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
+function head(state){
+  var h=el("div","wt");
+  var m=el("span","m "+(state==="data"?"on":state==="empty"?"off":"err"));
+  h.appendChild(m);h.appendChild(el("span",null,"CLAUDE UNI"));
+  h.appendChild(el("span","n",state==="data"?"active":state==="empty"?"not active":"error"));
+  return h;
+}
+function lane(p){var l=el("div","lane"),n=Math.round(p/10);for(var i=0;i<10;i++)l.appendChild(el("i",i<n?"f":""));return l}
+function bar(p,tick){var b=el("div","bar"),f=el("div","fill");f.style.width=p+"%";b.appendChild(f);
+  if(tick!=null){var t=el("div","tick");t.style.left=tick+"%";b.appendChild(t)}return b}
+function notActive(w){w.appendChild(el("div","msg","Not active on this Mac."));
+  w.appendChild(el("div","faint8","shows usage when this account is in use"))}
+function failed(w){w.appendChild(el("div","msg err","Can't read usage right now."));
+  w.appendChild(el("div","faint8","quota endpoint answered 500 · retrying every 60s"))}
+
+var ALTS = [
+ {id:"U1", name:"segmented bars, like QUOTA", note:"The QUOTA widget's 10-part bar, one row per window, reset time under each. Baseline: the look you already chose.",
+  draw:function(w){[["SESSION",D.session,"resets in "+D.session.left],["WEEKLY",D.weekly,"resets "+D.weekly.resets]].forEach(function(r){
+    var row=el("div","row");row.appendChild(el("span","lab9",r[0]));row.appendChild(lane(r[1].pct));row.appendChild(el("span","val9",r[1].pct+"%"));
+    w.appendChild(row);w.appendChild(el("div","faint8 under",r[2]))})}},
+ {id:"U2", name:"bars with a time tick", note:"Continuous fill = used; the tick = how far through the window you are. Fill left of tick means under pace.",
+  draw:function(w){[["SESSION",D.session,"resets in "+D.session.left],["WEEKLY",D.weekly,"resets "+D.weekly.resets]].forEach(function(r){
+    var row=el("div","row");row.appendChild(el("span","lab9",r[0]));row.appendChild(bar(r[1].pct,r[1].elapsed));row.appendChild(el("span","val9",r[1].pct+"%"));
+    w.appendChild(row);w.appendChild(el("div","faint8 under",r[2]))})}},
+ {id:"U3", name:"two rings", note:"Session as the outer ring, weekly as the inner one, session % in the middle. Densest; the weekly ring is small.",
+  draw:function(w){var ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg");s.setAttribute("width","72");s.setAttribute("height","72");s.setAttribute("viewBox","0 0 72 72");
+    function ring(r,p,op){var c=2*Math.PI*r;[["rgba(220,228,240,.08)",c],["#9aa1c4",c*p/100]].forEach(function(a,i){var e=document.createElementNS(ns,"circle");
+      e.setAttribute("cx","36");e.setAttribute("cy","36");e.setAttribute("r",r);e.setAttribute("fill","none");e.setAttribute("stroke",a[0]);e.setAttribute("stroke-width","5");
+      if(i){e.setAttribute("stroke-dasharray",a[1]+" "+c);e.setAttribute("transform","rotate(-90 36 36)");e.setAttribute("opacity",op);e.setAttribute("stroke-linecap","round")}s.appendChild(e)})}
+    ring(31,D.session.pct,.9);ring(23,D.weekly.pct,.6);
+    var t=document.createElementNS(ns,"text");t.setAttribute("x","36");t.setAttribute("y","40");t.setAttribute("text-anchor","middle");t.setAttribute("fill","#d2d4dd");
+    t.setAttribute("font-family","ui-monospace,Menlo,monospace");t.setAttribute("font-size","12");t.textContent=D.session.pct+"%";s.appendChild(t);
+    var box=el("div");box.style.cssText="display:flex;gap:12px;align-items:center";box.appendChild(s);
+    var k=el("div");k.appendChild(el("div","lab9","SESSION "+D.session.pct+"%"));k.appendChild(el("div","faint8","resets in "+D.session.left));
+    var k2=el("div","lab9","WEEKLY "+D.weekly.pct+"%");k2.style.marginTop="8px";k.appendChild(k2);k.appendChild(el("div","faint8","resets "+D.weekly.resets));
+    box.appendChild(k);w.appendChild(box)}},
+ {id:"U4", name:"big session number", note:"The session % as the headline, weekly as a single quiet row. Reads from across the room; weekly is secondary.",
+  draw:function(w){var b=el("div","big",String(D.session.pct));b.appendChild(el("small",null,"%"));w.appendChild(b);
+    var c=el("div","faint8","session · resets in "+D.session.left);c.style.margin="5px 0 10px";w.appendChild(c);
+    var row=el("div","row");row.appendChild(el("span","lab9","WEEKLY"));row.appendChild(lane(D.weekly.pct));row.appendChild(el("span","val9",D.weekly.pct+"%"));w.appendChild(row)}},
+ {id:"U5", name:"one sentence", note:"No graphics. Honest simplest form: nothing to misread, nothing to compare.",
+  draw:function(w){var s=el("div","sent");s.appendChild(document.createTextNode("Session "));s.appendChild(el("b",null,D.session.pct+"% used"));
+    s.appendChild(document.createTextNode(", resets in "+D.session.left+". This week "));s.appendChild(el("b",null,D.weekly.pct+"%"));
+    s.appendChild(document.createTextNode(", resets "+D.weekly.resets+"."));w.appendChild(s)}},
+ {id:"U6", name:"countdown first", note:"Time until the session resets is the headline; percents are small. For when the question is 'when can I go again'.",
+  draw:function(w){var b=el("div","big",D.session.left.replace(" "," "));b.style.fontSize="34px";w.appendChild(b);
+    var c=el("div","faint8","until session resets · "+D.session.resets);c.style.margin="5px 0 10px";w.appendChild(c);
+    [["SESSION",D.session],["WEEKLY",D.weekly]].forEach(function(r){var row=el("div","row");row.appendChild(el("span","lab9",r[0]));
+      row.appendChild(bar(r[1].pct));row.appendChild(el("span","val9",r[1].pct+"%"));w.appendChild(row)})}}
+];
+
+var root=document.getElementById("alts");
+ALTS.forEach(function(a){
+  var sec=el("section","alt"),h=el("h2");h.appendChild(el("b",null,a.id));h.appendChild(document.createTextNode(" · "+a.name));
+  sec.appendChild(h);sec.appendChild(el("p",null,a.note));
+  var sts=el("div","states");
+  [["data","with data"],["empty","not active"],["failed","error"]].forEach(function(s){
+    var st=el("div","st");st.appendChild(el("span","lab",s[1]));
+    var w=el("div","w");w.appendChild(head(s[0]));
+    if(s[0]==="data")a.draw(w);else if(s[0]==="empty")notActive(w);else failed(w);
+    st.appendChild(w);sts.appendChild(st)});
+  sec.appendChild(sts);root.appendChild(sec)});
+</script>
+</body>
+</html>

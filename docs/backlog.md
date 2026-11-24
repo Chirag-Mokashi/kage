@@ -12,7 +12,31 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
-## A DB connection string with a HOSTNAME is allowlistable; only the IP form is protected (found 2026-11-23)
+## ~~A DB connection string with a HOSTNAME is allowlistable; only the IP form is protected~~ FIXED 2026-11-23 (found 2026-11-23)
+
+**FIXED the same day, by option (a): `DB connection string` moved to immediately above `Email`
+in `_PII_PATTERNS`.** All four forms now reach `DB_CONNECTION_STRING` and `add_allow` refuses
+each. Regression tests in `tests/test_gate.py` pin both halves — the four connection-string
+forms are refused, and `octocat@github.test` / `chirag@okaxis` still resolve to `EMAIL` /
+`UPI_ID` and stay allowlistable, so the move did not over-correct. Mutation-verified: putting
+the entry back where it was fails exactly the two hostname cases, while the IP and socket forms
+keep passing, which is the defect's own shape.
+
+**The reorder was measured before it was trusted**, since it changes labelling for every input:
+`scripts/probes/probe_pii_reorder_differential.py` diffed the label multiset under both orders
+over **393 real corpus documents plus 13 targeted fixture shapes — 3 changed, and none of them
+was a corpus document.** Two are the fix itself. The third is a real false positive the fix
+introduces: `https://example.com/mail?to=a:b@c.com` moves `EMAIL` -> `DB_CONNECTION_STRING`,
+which fails **safe** — that URL becomes un-allowlistable rather than exposable, so the cost is
+being refused an allowlist entry for a rare shape. `ssh://git@github.com/org/repo.git` is
+unaffected, because the pattern needs `user:pass@` and `git@` has no colon.
+
+Options (b) tightening the UPI pattern and (c) treating a span inside a larger match as
+un-allowlistable were **not** taken. (c) remains the general fix for this whole class — this one
+repaired a single ordering, and nothing stops the next pattern pair colliding the same way.
+
+The original report follows.
+
 
 `_UN_ALLOWLISTABLE` contains `DB_CONNECTION_STRING`, so `kage allow add` is supposed to refuse
 one. It does — but only when the host is an IP address or a socket path. **Reproduced live

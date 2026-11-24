@@ -389,3 +389,35 @@ def test_un_allowlistable_member_cannot_be_allowlisted(label, home):
     assert label in detected, f"Sample '{sample}' detected as {sorted(detected)}; expected '{label}'"
     with pytest.raises(ValueError):
         gate.add_allow(f"test-{label}", sample)
+
+
+@pytest.mark.parametrize("value", [
+    "postgres://user:pw@dbhost:5432/db",
+    "postgres://user:pw@db.example.com:5432/app",
+    "postgres://user:pw@192.168.1.10:5432/app",
+    "postgres://user:pw@/var/run/pg",
+])
+def test_db_connection_string_is_never_allowlistable(value, home):
+    """a hostname host must reach the same label an IP host does, or the credential is allowlistable."""
+    mapping = substitute(value, _PII_PATTERNS)[1]
+    detected = set()
+    for key in mapping:
+        detected.add(key[1:-1].rsplit("_", 1)[0])
+    assert detected == {"DB_CONNECTION_STRING"}, f"detected: {sorted(detected)}"
+    with pytest.raises(ValueError):
+        gate.add_allow("db", value)
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("octocat@github.test", "EMAIL"),
+    ("chirag@okaxis", "UPI_ID"),
+])
+def test_ordinary_contact_values_stay_allowlistable(value, expected, home):
+    """moving the DB pattern earlier must not make ordinary contact values un-allowlistable."""
+    mapping = substitute(value, _PII_PATTERNS)[1]
+    detected = set()
+    for key in mapping:
+        detected.add(key[1:-1].rsplit("_", 1)[0])
+    assert expected in detected, f"detected: {sorted(detected)}"
+    gate.add_allow("ok", value)
+    assert value.lower() in gate.allowlist_values()

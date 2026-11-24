@@ -20,6 +20,11 @@ _PII_PATTERNS: list[dict] = [
     {"name": "IFSC code",        "pattern": r"\b[A-Z]{4}0[A-Z0-9]{6}\b"},
     {"name": "Vehicle reg (IN)", "pattern": r"\b[A-Z]{2}[\s-]?\d{2}[\s-]?[A-Z]{1,2}[\s-]?\d{4}\b"},
     # CONTACT INFORMATION
+    # patterns apply in list order; the first match claims the span
+    # with a hostname, UPI ID or Email claimed the user:pass@host span first
+    # those two labels are allowlistable, DB_CONNECTION_STRING is not -- so the secret could be allowlisted
+    # only an IP or socket host reached the right label; measured 2026-11-23
+    {"name": "DB connection string", "pattern": r"\w+://[^:\s\[]+:[^@\s\[]+@[^\s\[]+"},
     {"name": "Email",            "pattern": r"(?<!\[)[^\s@\[\]]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"},
     {"name": "Phone (IN)",       "pattern": r"\b(\+91[\s-]?)?[6-9]\d{9}\b"},
     {"name": "Phone (intl)",     "pattern": r"\+[1-9]\d{1,14}\b"},
@@ -46,7 +51,6 @@ _PII_PATTERNS: list[dict] = [
     {"name": "JWT token",        "pattern": r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"},
     {"name": "SSH private key",  "pattern": r"-----BEGIN [A-Z ]+ PRIVATE KEY-----"},
     {"name": ".env secret",      "pattern": r"(?i)\b(SECRET|TOKEN|KEY|PASS)\s*=\s*[^\s\[]{8,}"},
-    {"name": "DB connection string", "pattern": r"\w+://[^:\s\[]+:[^@\s\[]+@[^\s\[]+"},
     # NETWORK AND SYSTEM
     # IPv4 removed (audit WI-3): private IPs aren't sensitive and it false-matched
     # 4-part version strings like 1.2.3.4. IPv6/MAC kept (distinctive, low FP).

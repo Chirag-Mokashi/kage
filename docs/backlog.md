@@ -12,6 +12,52 @@ point-in-time observations, not guaranteed-current state (same discipline as
 
 ---
 
+## A DB connection string with a HOSTNAME is allowlistable; only the IP form is protected (found 2026-11-23)
+
+`_UN_ALLOWLISTABLE` contains `DB_CONNECTION_STRING`, so `kage allow add` is supposed to refuse
+one. It does — but only when the host is an IP address or a socket path. **Reproduced live
+against `gate.add_allow` in an isolated home:**
+
+```
+ACCEPTED  postgres://user:pw@dbhost:5432/db
+ACCEPTED  postgres://user:pw@db.example.com:5432/app
+refused   postgres://user:pw@192.168.1.10:5432/app
+```
+
+Both accepted values were written into `allowlist.json` **with the password in cleartext**, and
+an allowlisted value is un-redacted on egress by design — so the credential stops being masked.
+
+**Why:** `substitute()` applies `_PII_PATTERNS` **in list order** and the first pattern to match
+a span claims it. Two patterns sit far earlier than `DB connection string` and swallow the
+`user:pass@host` span:
+
+- **UPI ID** `\b[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}\b(?!\.[a-zA-Z])` matches `pw@dbhost` -> `UPI_ID`
+- **Email** `(?<!\[)[^\s@\[\]]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b` matches `pw@db.example.com` -> `EMAIL`
+
+`UPI_ID` and `EMAIL` are both **allowlistable** (verified: neither is in `_UN_ALLOWLISTABLE`), so
+the value is labelled as something the gate is happy to let through. An IP or socket host matches
+neither (digits fail `[a-zA-Z]{2,}`, and an IP has no alphabetic TLD), which is the only reason
+the third case is refused.
+
+**This is a pattern-ORDER defect, not a missing pattern.** Candidate fixes, smallest first, none
+applied: (a) move `DB connection string` above `UPI ID`/`Email` in `_PII_PATTERNS` — one-line, but
+it changes labelling for every input and wants a differential run over the corpus before it is
+trusted; (b) tighten the UPI pattern so a `scheme://` prefix disqualifies it; (c) treat a span
+that is *inside* a larger match as un-allowlistable regardless of which pattern claimed it, which
+is the general fix and the largest.
+
+**The new parametrized test cannot catch this**, by construction — it necessarily uses the one
+sample that *does* reach the label (`postgres://user:pw@192.168.1.10:5432/app`). A regression test
+for this gap has to assert the *hostname* form is refused, which fails today. Not added, so that
+the suite stays green; this entry is the record.
+
+Found while probing which `_UN_ALLOWLISTABLE` members are reachable at all, for the parametrized
+test in the entry below (`scripts/probes/probe_unallowlistable_reachable.py`). 14 of 15 members
+were reachable with a hand-written sample on the first try; chasing the fifteenth is what
+surfaced this.
+
+---
+
 ## Mutation testing of `gate.py` and `guard.py`: 17 survivors, and a set whose members are individually unpinned (found 2026-11-23)
 
 Measured, not estimated. 50 hand-written mutants (30 `gate.py`, 20 `guard.py`), each applied,

@@ -3,6 +3,8 @@ from pathlib import Path
 import pytest
 from kage import fm, gate, runtime
 from kage.config import Config
+from kage.pii import _PII_PATTERNS
+from kage.redact import substitute
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
@@ -352,3 +354,38 @@ def test_carry_forward_survives_a_raising_detector(home, monkeypatch):
     # a soft error keeps carry-forward; a raise must not silently un-mask an earlier name
     assert masked == "[PERSON_1] sent it"
     assert status["name_detection"] == "error-RuntimeError"
+
+
+_UN_ALLOWLISTABLE_SAMPLES = {
+    "API_KEY_IN_CONTEXT": "api_key=abcd1234efgh",
+    "AWS_ACCESS_KEY": "AKIAIOSFODNN7EXAMPLE",
+    "BEARER_TOKEN": "Bearer abc123XYZtoken",
+    "CREDIT_DEBIT_CARD": "4111111111111111",
+    "CVV": "cvv: 123",
+    "DB_CONNECTION_STRING": "postgres://user:pw@192.168.1.10:5432/app",
+    "ENV_SECRET": "KEY=abcdefgh12",
+    "GITHUB_OAUTH": "gho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "GITHUB_PAT": "ghp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "GOOGLE_KEY": "AIzaccccccccccccccccccccccccccccccccccc",
+    "JWT_TOKEN": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.SflKxwRJSMeKKF2QT4",
+    "OPENAI_ANTHROPIC_KEY": "sk-dddddddddddddddddddddddddddddddd",
+    "PASSWORD_FIELD": "password: hunter2abc",
+    "SECRET_TOKEN_IN_CONTEXT": "access key: abcdefgh12",
+    "SSH_PRIVATE_KEY": "-----BEGIN RSA PRIVATE KEY-----"
+}
+
+def test_un_allowlistable_samples_cover_every_member():
+    """A member with no sample can be deleted from the set with nothing failing."""
+    missing = set(gate._UN_ALLOWLISTABLE) - set(_UN_ALLOWLISTABLE_SAMPLES)
+    extra = set(_UN_ALLOWLISTABLE_SAMPLES) - set(gate._UN_ALLOWLISTABLE)
+    assert set(_UN_ALLOWLISTABLE_SAMPLES) == set(gate._UN_ALLOWLISTABLE), f"Missing: {sorted(missing)}, Extra: {sorted(extra)}"
+
+@pytest.mark.parametrize("label", sorted(_UN_ALLOWLISTABLE_SAMPLES))
+def test_un_allowlistable_member_cannot_be_allowlisted(label, home):
+    """Each member must be individually enforced, not just the set as a whole."""
+    sample = _UN_ALLOWLISTABLE_SAMPLES[label]
+    _, mapping = substitute(sample, _PII_PATTERNS)
+    detected = {key[1:-1].rsplit("_", 1)[0] for key in mapping.keys()}
+    assert label in detected, f"Sample '{sample}' detected as {sorted(detected)}; expected '{label}'"
+    with pytest.raises(ValueError):
+        gate.add_allow(f"test-{label}", sample)

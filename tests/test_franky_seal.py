@@ -57,16 +57,20 @@ def test_place_slots_one_gutter_right_of_the_rightmost_default():
     w15 = ',\n    {kind:"quotapro",  x:1072, y:60, g:null}'
     w17 = ',\n    {kind:"quotauni",  x:1072, y:233, g:null}'
     w24 = ',\n    {kind:"status",  x:1072, y:391, g:null}'
-    assert w15 in ORBIT_SRC and w17 in ORBIT_SRC and w24 in ORBIT_SRC
+    w26 = ',\n    {kind:"usage",  x:1072, y:800, g:null}'
+    assert w15 in ORBIT_SRC and w17 in ORBIT_SRC and w24 in ORBIT_SRC and w26 in ORBIT_SRC
     assert 'FRANKY.heights["quotapro"] || 111)' in ORBIT_SRC and 'FRANKY.heights["quotauni"] || 96)' in ORBIT_SRC
-    assert 'FRANKY.heights["status"] || 347)' in ORBIT_SRC
-    assert slot(ORBIT_SRC, 300) == (1072, 391 + 347 + 50 + F.GUTTER)
-    # without w24, under w17
-    assert slot(ORBIT_SRC.replace(w24, ""), 300) == (1072, 233 + 96 + 50 + F.GUTTER)
+    assert 'FRANKY.heights["status"] || 347)' in ORBIT_SRC and 'FRANKY.heights["usage"] || 135)' in ORBIT_SRC
+    # w26 is the lowest card of the column, so the next widget stacks under it
+    assert slot(ORBIT_SRC, 300) == (1072, 800 + 135 + 50 + F.GUTTER)
+    # without w26, under w24
+    assert slot(ORBIT_SRC.replace(w26, ""), 300) == (1072, 391 + 347 + 50 + F.GUTTER)
+    # without w24 either, under w17
+    assert slot(ORBIT_SRC.replace(w26, "").replace(w24, ""), 300) == (1072, 233 + 96 + 50 + F.GUTTER)
     # a column of one: under w15, below its card (111 + 50)
-    assert slot(ORBIT_SRC.replace(w24, "").replace(w17, ""), 300) == (1072, 60 + 111 + 50 + F.GUTTER)
+    assert slot(ORBIT_SRC.replace(w26, "").replace(w24, "").replace(w17, ""), 300) == (1072, 60 + 111 + 50 + F.GUTTER)
     # with none of them, franky (x 580, 480 wide) is rightmost and a 234-wide widget still fits to its right
-    assert slot(ORBIT_SRC.replace(w24, "").replace(w17, "").replace(w15, ""), 234) == (580 + 480 + F.GUTTER, 60)
+    assert slot(ORBIT_SRC.replace(w26, "").replace(w24, "").replace(w17, "").replace(w15, ""), 234) == (580 + 480 + F.GUTTER, 60)
 
 
 def test_every_endpoint_the_live_orbit_fetches_has_a_stub():

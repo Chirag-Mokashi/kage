@@ -761,9 +761,12 @@ STUB_SEAT_OFF = {"available": False, "active": False, "session": None, "weekly":
 # w24 (Kage Status) made the live Orbit itself fetch /kage/status (2026-11-23)
 STUB_STATUS = {"identity": "stub-identity", "project": None, "project_source": "fallback", "session_turns": 0,
                "ram_percent": 10.0, "monitor_running": False, "mask_restored_count": 0, "uptime_seconds": 0}
+# and w26 (Claude Usage) made it fetch /kage/claude-usage
+STUB_USAGE = {"available": False, "reason": "stub", "windows": {}, "last_message_at": None, "transcript_count": 0}
 PARENT_STUBS = {"/kage/today": STUB_TODAY, "/kage/limits": STUB_LIMITS, "/kage/franky": STUB_FRANKY,
                 "/kage/claude-quota/pro": dict(STUB_SEAT_OFF, seat="pro"),
-                "/kage/claude-quota/uni": dict(STUB_SEAT_OFF, seat="uni"), "/kage/status": STUB_STATUS}
+                "/kage/claude-quota/uni": dict(STUB_SEAT_OFF, seat="uni"), "/kage/status": STUB_STATUS,
+                "/kage/claude-usage": STUB_USAGE}
 
 
 def place(orbit_src: str, *, kind: str, wid: str, title: str, width: int, block: str) -> str:
@@ -791,8 +794,12 @@ def place(orbit_src: str, *, kind: str, wid: str, title: str, width: int, block:
             m = re.search(r'FRANKY\.heights\["' + re.escape(kk) + r'"\] \|\| (\d+)\)', orbit_src)
             return int(m.group(1)) + 50 if m else 200
         # under the LOWEST card of the rightmost column: w15 and w17 share right edge 1306, and
-        # max() on the edge alone returned w15, stacking the next widget onto w17 (2026-11-18)
-        k, sx, sy = max(slots, key=lambda s: (s[1] + int(widths.get(s[0], 0)), s[2] + card_h(s[0])))
+        # max() on the edge alone returned w15, stacking the next widget onto w17 (2026-11-18).
+        # The column is its LEFT edge, not its right one: w24 (274 wide) and w26 (242 wide) both
+        # start at x 1072, and keying on the right edge picked w24 and landed the next widget on
+        # w26 (2026-11-23). ponytail: cards in one column share a left edge here; a column whose
+        # cards start at different x would need an overlap test instead
+        k, sx, sy = max(slots, key=lambda s: (s[1], s[2] + card_h(s[0])))
         x, y = sx, sy + card_h(k) + GUTTER
     ckind = kind[0].upper() + kind[1:]
     cat_line = (f',\n    {kind}:{{ id:"{wid}", v:1, title:{_js_literal(title)}, width:{width}, '

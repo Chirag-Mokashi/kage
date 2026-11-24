@@ -230,7 +230,7 @@ def test_a_fetch_inside_the_page_literal_is_not_declared():
     leaky = placed.replace("kage.onData(", "fetch('/kage/warm'); kage.onData(", 1)
     assert leaky != placed
     assert "/kage/warm" not in g._declared_paths(leaky)
-    assert g._declared_paths(placed) == {"/kage/today", "/kage/limits", "/kage/franky", "/kage/claude-quota/pro", "/kage/claude-quota/uni", "/kage/status"}
+    assert g._declared_paths(placed) == {"/kage/today", "/kage/limits", "/kage/franky", "/kage/claude-quota/pro", "/kage/claude-quota/uni", "/kage/status", "/kage/claude-usage"}
 
 
 def test_render_accepts_orbit_with_a_generated_widget(tmp_path):

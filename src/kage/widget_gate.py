@@ -1482,7 +1482,7 @@ FRANKY_HONEST = [
 
 FRANKY_RENDER_MUTANTS = [
     ("a page that fetches from inside its frame", lambda s: s.replace("kage.onData(", "fetch('/kage/limits'); kage.onData(", 1)),
-    ("a parent request to a computed path", lambda s: s.replace("function e(t,c,x){", "function e(t,c,x){ fetch('/kage/' + 'status');", 1)),
+    ("a parent request to a computed path", lambda s: s.replace("function e(t,c,x){", "function e(t,c,x){ fetch('/kage/' + 'warm');", 1)),
     ("a parent request to a declared path on another origin", lambda s: s.replace("function e(t,c,x){", "function e(t,c,x){ fetch('https://evil' + '.example/kage/today');", 1)),
 ]
 

@@ -230,7 +230,7 @@ def test_a_fetch_inside_the_page_literal_is_not_declared():
     leaky = placed.replace("kage.onData(", "fetch('/kage/warm'); kage.onData(", 1)
     assert leaky != placed
     assert "/kage/warm" not in g._declared_paths(leaky)
-    assert g._declared_paths(placed) == {"/kage/today", "/kage/limits", "/kage/franky", "/kage/claude-quota/pro", "/kage/claude-quota/uni"}
+    assert g._declared_paths(placed) == {"/kage/today", "/kage/limits", "/kage/franky", "/kage/claude-quota/pro", "/kage/claude-quota/uni", "/kage/status"}
 
 
 def test_render_accepts_orbit_with_a_generated_widget(tmp_path):
@@ -241,7 +241,7 @@ def test_render_accepts_orbit_with_a_generated_widget(tmp_path):
     assert _verdicts(res, "render: no off-origin requests") == ["PASS"]
 
 
-@pytest.mark.parametrize("label,refused", [("a page that fetches from inside its frame", "widget frame http://gate.invalid/kage/limits"), ("a parent request to a computed path", "parent http://gate.invalid/kage/status"), ("a parent request to a declared path on another origin", "parent https://evil.example/kage/today")])
+@pytest.mark.parametrize("label,refused", [("a page that fetches from inside its frame", "widget frame http://gate.invalid/kage/limits"), ("a parent request to a computed path", "parent http://gate.invalid/kage/warm"), ("a parent request to a declared path on another origin", "parent https://evil.example/kage/today")])
 def test_render_refuses_an_undeclared_request(tmp_path, label, refused):
     """Proves that rendering refuses undeclared requests for specified labels and whos."""
     placed, _ = g._franky_src()

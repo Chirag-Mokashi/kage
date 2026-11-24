@@ -758,9 +758,12 @@ STUB_FRANKY = {"jobs": [], "needs_you": 0, "model_on": None}
 # the parent request it and fails (w15, 2026-11-16); not-active draws the quota widgets' quiet state
 STUB_SEAT_OFF = {"available": False, "active": False, "session": None, "weekly": None, "limits": [],
                  "reason": "stub", "error": None}
+# w24 (Kage Status) made the live Orbit itself fetch /kage/status (2026-11-23)
+STUB_STATUS = {"identity": "stub-identity", "project": None, "project_source": "fallback", "session_turns": 0,
+               "ram_percent": 10.0, "monitor_running": False, "mask_restored_count": 0, "uptime_seconds": 0}
 PARENT_STUBS = {"/kage/today": STUB_TODAY, "/kage/limits": STUB_LIMITS, "/kage/franky": STUB_FRANKY,
                 "/kage/claude-quota/pro": dict(STUB_SEAT_OFF, seat="pro"),
-                "/kage/claude-quota/uni": dict(STUB_SEAT_OFF, seat="uni")}
+                "/kage/claude-quota/uni": dict(STUB_SEAT_OFF, seat="uni"), "/kage/status": STUB_STATUS}
 
 
 def place(orbit_src: str, *, kind: str, wid: str, title: str, width: int, block: str) -> str:

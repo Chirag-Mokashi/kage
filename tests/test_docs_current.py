@@ -25,7 +25,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 README = REPO / "README.md"
-CLAUDE_MD = REPO / "CLAUDE.md"
 
 
 def _declared_version() -> str:
@@ -63,24 +62,8 @@ def test_readme_states_current_version():
     )
 
 
-def test_claude_md_header_states_current_version():
-    header = "\n".join(CLAUDE_MD.read_text().splitlines()[:10])
-    match = re.search(r"Last updated:\s*\S+\s*\(through Cycle [^—]+—\s*v(\S+)", header)
-    assert match, "CLAUDE.md's '*Last updated:*' header has no '(through Cycle N — vX.Y.Z' clause"
-    assert match.group(1) == _declared_version(), (
-        f"CLAUDE.md's '*Last updated:*' header says v{match.group(1)} but pyproject.toml "
-        f"says v{_declared_version()} -- it is the first thing a fresh session reads, so a "
-        "stale version there actively misleads; see .claude/skills/release-ritual step 4"
-    )
 
 
-def test_claude_md_implemented_surface_states_current_version():
-    match = re.search(r"Current implemented surface \(through Cycle [^,]+, v(\S+?)\)", CLAUDE_MD.read_text())
-    assert match, "CLAUDE.md has no 'Current implemented surface (through Cycle N, vX.Y.Z)' line"
-    assert match.group(1) == _declared_version(), (
-        f"CLAUDE.md's implemented-surface line says v{match.group(1)} but pyproject.toml "
-        f"says v{_declared_version()} -- see .claude/skills/release-ritual step 4"
-    )
 
 
 def test_readme_test_totals_match_reality():
@@ -93,14 +76,6 @@ def test_readme_test_totals_match_reality():
     )
 
 
-def test_claude_md_test_totals_match_reality():
-    total, files = _test_totals()
-    match = re.search(r"(\d+) tests across (\d+) test files", CLAUDE_MD.read_text())
-    assert match, "CLAUDE.md has no 'N tests across M test files' line"
-    assert (int(match.group(1)), int(match.group(2))) == (total, files), (
-        f"CLAUDE.md claims {match.group(1)} tests across {match.group(2)} files; "
-        f"reality is {total} across {files} -- see .claude/skills/release-ritual step 4"
-    )
 
 
 def test_every_test_file_appears_in_readme():

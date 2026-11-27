@@ -10,7 +10,7 @@ model running on the machine itself.** Cloud is an escalation, not a dependency.
 ## Current state — v0.76.0
 
 Working CLI, HTTP server, OpenAI-compatible chat endpoint, MCP server, four agents, and a
-browser cockpit. 471 commits across 90 numbered development cycles since May 2026.
+browser cockpit. Built across 90 numbered development cycles since May 2026.
 
 ```
 src/      78 Python files    19,368 lines

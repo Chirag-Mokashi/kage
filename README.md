@@ -14,11 +14,11 @@ browser cockpit. Built across 90 numbered development cycles since May 2026.
 
 ```
 src/      78 Python files    19,368 lines
-tests/    60 test files      28,251 lines     2,000 tests
+tests/    60 test files      28,226 lines     2,187 tests
 docs/    142 design docs
 ```
 
-(2000 tests total across 60 test files)
+(2,187 tests total across 60 test files — `uv run pytest --collect-only -q`)
 
 **1.46 lines of test per line of source.** Every non-trivial change ships with a test that
 is verified to fail against the broken version first — a test that passes either way proves
@@ -88,63 +88,63 @@ and configured per-identity.
 | File | Tests |
 |---|---|
 | `test_cli.py` | 647 |
-| `test_webapi.py` | 168 |
-| `test_serve.py` | 104 |
+| `test_webapi.py` | 175 |
+| `test_serve.py` | 118 |
 | `test_scout.py` | 101 |
 | `test_monitor.py` | 73 |
 | `test_librarian.py` | 70 |
-| `test_gate.py` | 43 |
-| `test_claude_pool_seat.py` | 43 |
+| `test_franky_seal.py` | 64 |
+| `test_gate.py` | 61 |
+| `test_claude_pool_seat.py` | 58 |
+| `test_widget_gate.py` | 49 |
 | `test_claude_usage.py` | 40 |
+| `test_franky.py` | 33 |
 | `test_learn.py` | 33 |
 | `test_agent.py` | 32 |
 | `test_warm_producers.py` | 29 |
-| `test_franky_seal.py` | 29 |
+| `test_franky_loop.py` | 27 |
 | `test_launcher.py` | 26 |
 | `test_seams.py` | 25 |
-| `test_cockpit_orbit_browser.py` | 24 |
 | `test_calendar_write.py` | 24 |
-| `test_router.py` | 23 |
+| `test_cockpit_orbit_browser.py` | 24 |
 | `test_context.py` | 23 |
-| `test_widget_gate.py` | 22 |
+| `test_router.py` | 23 |
+| `test_franky_jobs.py` | 22 |
 | `test_guard.py` | 22 |
-| `test_fm.py` | 21 |
 | `test_engine.py` | 21 |
+| `test_fm.py` | 21 |
+| `test_franky_generate.py` | 21 |
+| `test_screen.py` | 21 |
 | `test_warm.py` | 20 |
 | `test_webapi_claude_seats.py` | 19 |
-| `test_screen.py` | 18 |
-| `test_franky.py` | 17 |
-| `test_franky_uifirst.py` | 15 |
-| `test_franky_jobs.py` | 15 |
-| `test_franky_generate.py` | 15 |
+| `test_franky_memory.py` | 16 |
 | `test_cockpit_orbit.py` | 15 |
-| `test_monitor_control.py` | 14 |
+| `test_franky_uifirst.py` | 15 |
 | `test_ask_pipeline_drift.py` | 14 |
-| `test_pii.py` | 13 |
+| `test_franky_turn.py` | 14 |
+| `test_monitor_control.py` | 14 |
 | `test_cli_franky.py` | 13 |
-| `test_websearch.py` | 11 |
-| `test_stream.py` | 11 |
+| `test_franky_round.py` | 13 |
+| `test_franky_spec.py` | 13 |
+| `test_pii.py` | 13 |
 | `test_observe.py` | 11 |
-| `test_franky_turn.py` | 11 |
-| `test_franky_memory.py` | 11 |
-| `test_franky_loop.py` | 10 |
-| `test_turn_recording.py` | 9 |
-| `test_redact.py` | 9 |
+| `test_stream.py` | 11 |
+| `test_websearch.py` | 11 |
 | `test_budget.py` | 9 |
-| `test_sensitive.py` | 8 |
-| `test_franky_spec.py` | 8 |
+| `test_redact.py` | 9 |
+| `test_turn_recording.py` | 9 |
 | `test_cockpit_receipt.py` | 8 |
-| `test_franky_round.py` | 7 |
+| `test_sensitive.py` | 8 |
 | `test_cli_surface_guard.py` | 7 |
+| `test_franky_reveal.py` | 6 |
 | `test_webapi_franky.py` | 6 |
-| `test_cockpit_morning_brief.py` | 5 |
 | `test_cockpit_agent_abort.py` | 5 |
-| `test_vision.py` | 4 |
+| `test_cockpit_morning_brief.py` | 5 |
 | `test_docs_current.py` | 4 |
-| `test_http_redirect.py` | 3 |
-| `test_franky_reveal.py` | 3 |
-| `test_conftest_isolation.py` | 3 |
+| `test_vision.py` | 4 |
 | `test_cockpit_scrollbars.py` | 3 |
+| `test_conftest_isolation.py` | 3 |
+| `test_http_redirect.py` | 3 |
 | `test_cockpit_render.py` | 2 |
 | `test_cockpit_identity_switch.py` | 1 |
 

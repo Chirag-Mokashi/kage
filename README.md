@@ -7,6 +7,26 @@ withholds anything private before a single byte reaches a vendor.
 The design constraint that shapes everything else: **the default reasoning tier is a 14B
 model running on the machine itself.** Cloud is an escalation, not a dependency.
 
+## See it running
+
+**[docs/screenshots/](docs/screenshots/)** — four captures from a real `kage serve` driven
+by a real local model, with fabricated data from a throwaway `KAGE_HOME`. None are mockups.
+
+Open these two side by side:
+**[the answer](docs/screenshots/02-grounded-answer.png)** and
+**[the refusal](docs/screenshots/03-identity-wall.png)**. Same question, two identities. The
+note exists on disk; asked as one identity kage answers from it, asked as the other it says
+it does not know — and the wall is enforced before retrieval, so the note never enters the
+prompt at all.
+
+Under every answer sits the provenance receipt: `local · qwen3:14b · 0 arms · 0 masked`,
+then *"Stayed fully local on this machine — the device you're using isn't declared, so this
+doesn't confirm nothing left it."* kage knows the request stayed here; it does not know
+which device you are sitting at unless that device says so, and it refuses to claim more
+than it can prove.
+
+The other two are the full cockpit and the Orbit widget workbench.
+
 ## Current state — v0.76.0
 
 Working CLI, HTTP server, OpenAI-compatible chat endpoint, MCP server, four agents, and a
@@ -83,6 +103,10 @@ uv run pytest -q
 
 Requires Python 3.12+ and a local [Ollama](https://ollama.com). Cloud providers are optional
 and configured per-identity.
+
+**macOS only, in part.** The broker, memory, privacy gate, retrieval, HTTP server and CLI are
+portable Python. The arms are not: calendar, mail, screen observation and the on-device name
+detector are built on `osascript`, Accessibility and pyobjc, and are skipped elsewhere.
 
 ## Test surface
 

@@ -1,0 +1,208 @@
+{
+ "answers_file": "feynman_answers.jsonl",
+ "n": 20,
+ "passed": 19,
+ "pass_rate": 0.95,
+ "blocklist_size": 55,
+ "blocklist": {
+  "arm": 1229,
+  "cold review": 688,
+  "token": 655,
+  "mcp": 606,
+  "ollama": 490,
+  "tier": 424,
+  "chunk": 320,
+  "endpoint": 319,
+  "fm": 311,
+  "dispatch": 302,
+  "pii": 299,
+  "seat": 275,
+  "seam": 262,
+  "ponytail": 259,
+  "egress": 239,
+  "orbit": 239,
+  "schema": 212,
+  "placeholder": 209,
+  "provenance": 185,
+  "3e": 174,
+  "odysseus": 169,
+  "adk": 166,
+  "regex": 165,
+  "chromadb": 156,
+  "embed": 150,
+  "7-step": 138,
+  "cosmos": 138,
+  "daemon": 128,
+  "hitl": 123,
+  "vector": 118,
+  "triage": 108,
+  "allowlist": 97,
+  "layer 3e": 96,
+  "sse": 95,
+  "embedding": 90,
+  "chroma": 82,
+  "fts5": 71,
+  "fail-closed": 67,
+  "substrate": 65,
+  "num_ctx": 53,
+  "fail-open": 44,
+  "rrf": 42,
+  "bm25": 42,
+  "reranker": 39,
+  "jugaad": 39,
+  "qwen": 37,
+  "two-pass": 32,
+  "sentinel": 31,
+  "foundationmodels": 26,
+  "rerank": 26,
+  "warm-context": 15,
+  "context window": 15,
+  "partition wall": 13,
+  "identity axis": 13,
+  "two-pass gate": 10
+ },
+ "results": [
+  {
+   "q": "What does kage do?",
+   "a": "kage keeps your notes on your own Mac and hands the useful bits to whichever AI you are talking to. Anything personal gets hidden before it leaves the machine.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "Is my phone number safe if I ask Claude something?",
+   "a": "Yes. kage spots the number and swaps it for a stand-in label before the question goes out, then puts the real number back in the answer you see.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "Why did my question go to the local model instead of Claude?",
+   "a": "It was a short, simple question, so kage kept it on your Mac to save money and keep it private.",
+   "jargon": [],
+   "sentences": 1,
+   "pass": true
+  },
+  {
+   "q": "Can you find what I wrote about my thesis?",
+   "a": "Yes, your thesis note is about spotting brain tumors in special camera images. Want me to read you the main idea?",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "What happens if kage isn't sure something is private?",
+   "a": "It hides it anyway and puts it on a short review list, so you can tell it later whether that thing is fine to share.",
+   "jargon": [],
+   "sentences": 1,
+   "pass": true
+  },
+  {
+   "q": "Why is search slow right now?",
+   "a": "The part that understands meaning isn't running, so kage is matching your exact words only. Start Ollama and it will be quick and smarter again.",
+   "jargon": [
+    "ollama"
+   ],
+   "sentences": 2,
+   "pass": false
+  },
+  {
+   "q": "How does kage remember things?",
+   "a": "Every note is saved as a plain text file on your Mac, plus an index so it can find them fast by words and by meaning.",
+   "jargon": [],
+   "sentences": 1,
+   "pass": true
+  },
+  {
+   "q": "What is the review list?",
+   "a": "It is a list of things kage hid but wasn't sure about. You can mark each one as always hide or fine to send.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "Can kage add a meeting to my calendar?",
+   "a": "Yes, it can create new events, but it can't change or delete ones that are already there.",
+   "jargon": [],
+   "sentences": 1,
+   "pass": true
+  },
+  {
+   "q": "Is anything sent to the cloud when I search my notes?",
+   "a": "No. Searching your notes happens entirely on your Mac.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "Why didn't kage hide my friend's name?",
+   "a": "Name spotting uses Apple's on-device model, and it is switched off right now. Turn on name detection in settings and it will hide names too.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "What did Scout find overnight?",
+   "a": "Scout found three new papers on on-device assistants and one tool that looks like a rival to kage. I saved short summaries for you.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "Can my school notes show up in personal chats?",
+   "a": "No. School notes and personal notes are kept apart, and a search in one never sees the other.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "How much have I spent on cloud AI this week?",
+   "a": "About four dollars, almost all of it from two long coding chats.",
+   "jargon": [],
+   "sentences": 1,
+   "pass": true
+  },
+  {
+   "q": "Why did kage refuse to send my message?",
+   "a": "It found something that looked like a password, and those are never allowed to leave your Mac, even if you say yes.",
+   "jargon": [],
+   "sentences": 1,
+   "pass": true
+  },
+  {
+   "q": "What's the difference between the local model and Claude?",
+   "a": "The local model runs on your Mac, is free and private, but is less clever. Claude is smarter but lives in the cloud, so kage hides your personal details before asking it.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "Can I undo something kage learned about me?",
+   "a": "Yes. Tell me which note to forget and I will delete it and remove it from the index.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "How does kage decide which notes are relevant?",
+   "a": "It looks for your words and for notes that mean something similar, mixes the two lists, and puts the best matches first.",
+   "jargon": [],
+   "sentences": 1,
+   "pass": true
+  },
+  {
+   "q": "Is my bank account number ever shown to the AI?",
+   "a": "No. Card and account numbers are always hidden, and you can't turn that off by accident.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  },
+  {
+   "q": "What should I do if kage stops working?",
+   "a": "Open the terminal and run kage doctor. It checks each part and tells you in plain words what is broken.",
+   "jargon": [],
+   "sentences": 2,
+   "pass": true
+  }
+ ]
+}

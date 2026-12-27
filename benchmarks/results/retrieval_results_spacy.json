@@ -1,0 +1,2411 @@
+{
+ "embedder": "spacy",
+ "fixtures": {
+  "kage_fts": {
+   "recall@1": 0.85,
+   "recall@3": 0.9,
+   "recall@5": 0.95,
+   "recall@10": 0.95,
+   "mrr@10": 0.885,
+   "n": 20,
+   "index_seconds": 0.03,
+   "query_ms_median": 0.84,
+   "recall@5_by_category": {
+    "short-fact": "5/6",
+    "buried-fact": "3/3",
+    "collision": "4/4",
+    "semantic": "2/2",
+    "multi-section": "3/3",
+    "partition": "2/2"
+   },
+   "per_query": [
+    {
+     "q": "what time are my advisor's office hours?",
+     "gold": [
+      "03-neu-advisor"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "when is the ML systems project due?",
+     "gold": [
+      "05-neu-course-deadlines"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do I take my coffee?",
+     "gold": [
+      "06-coffee-preference"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how much sleep should I be getting?",
+     "gold": [
+      "12-sleep-notes"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "when is mom's birthday and what flowers does she like?",
+     "gold": [
+      "13-mom-birthday"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what laptop do I use?",
+     "gold": [
+      "16-laptop-specs"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what is my thesis actually about?",
+     "gold": [
+      "04-neu-thesis-topic"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which day is my full rest day?",
+     "gold": [
+      "11-gym-routine"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what did we decide about the showcase demo?",
+     "gold": [
+      "17-meeting-notes-2026-05"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which Apollo is the export feature?",
+     "gold": [
+      "07-apollo-project"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "where's a good cold brew near campus?",
+     "gold": [
+      "08-apollo-cafe"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what's my monthly cap for cloud AI spend?",
+     "gold": [
+      "09-budget-ai-cloud"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how much is the Goa trip going to cost?",
+     "gold": [
+      "10-budget-goa-trip"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how does kage avoid spending money?",
+     "gold": [
+      "14-kage-jugaad"
+     ],
+     "rank": 5
+    },
+    {
+     "q": "does Perplexity's API cost extra beyond the subscription?",
+     "gold": [
+      "18-perplexity-vs-cosmos"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what does the privacy gate check before sending?",
+     "gold": [
+      "01-kage-privacy-gate"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what's planned for cycle 9?",
+     "gold": [
+      "02-kage-roadmap"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what are the steps to make dal?",
+     "gold": [
+      "15-recipe-dal"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "budget",
+     "gold": [
+      "09-budget-ai-cloud"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "Apollo",
+     "gold": [
+      "07-apollo-project"
+     ],
+     "rank": 1
+    }
+   ]
+  },
+  "kage_hybrid": {
+   "recall@1": 0.75,
+   "recall@3": 0.8,
+   "recall@5": 0.8,
+   "recall@10": 0.95,
+   "mrr@10": 0.7972222222222223,
+   "n": 20,
+   "index_seconds": 1.35,
+   "query_ms_median": 11.01,
+   "recall@5_by_category": {
+    "short-fact": "4/6",
+    "buried-fact": "3/3",
+    "collision": "4/4",
+    "semantic": "2/2",
+    "multi-section": "1/3",
+    "partition": "2/2"
+   },
+   "per_query": [
+    {
+     "q": "what time are my advisor's office hours?",
+     "gold": [
+      "03-neu-advisor"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "when is the ML systems project due?",
+     "gold": [
+      "05-neu-course-deadlines"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do I take my coffee?",
+     "gold": [
+      "06-coffee-preference"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how much sleep should I be getting?",
+     "gold": [
+      "12-sleep-notes"
+     ],
+     "rank": 9
+    },
+    {
+     "q": "when is mom's birthday and what flowers does she like?",
+     "gold": [
+      "13-mom-birthday"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what laptop do I use?",
+     "gold": [
+      "16-laptop-specs"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what is my thesis actually about?",
+     "gold": [
+      "04-neu-thesis-topic"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which day is my full rest day?",
+     "gold": [
+      "11-gym-routine"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what did we decide about the showcase demo?",
+     "gold": [
+      "17-meeting-notes-2026-05"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which Apollo is the export feature?",
+     "gold": [
+      "07-apollo-project"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "where's a good cold brew near campus?",
+     "gold": [
+      "08-apollo-cafe"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what's my monthly cap for cloud AI spend?",
+     "gold": [
+      "09-budget-ai-cloud"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how much is the Goa trip going to cost?",
+     "gold": [
+      "10-budget-goa-trip"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how does kage avoid spending money?",
+     "gold": [
+      "14-kage-jugaad"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "does Perplexity's API cost extra beyond the subscription?",
+     "gold": [
+      "18-perplexity-vs-cosmos"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "what does the privacy gate check before sending?",
+     "gold": [
+      "01-kage-privacy-gate"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what's planned for cycle 9?",
+     "gold": [
+      "02-kage-roadmap"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "what are the steps to make dal?",
+     "gold": [
+      "15-recipe-dal"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "budget",
+     "gold": [
+      "09-budget-ai-cloud"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "Apollo",
+     "gold": [
+      "07-apollo-project"
+     ],
+     "rank": 1
+    }
+   ]
+  },
+  "dense_only": {
+   "recall@1": 0.65,
+   "recall@3": 0.8,
+   "recall@5": 0.8,
+   "recall@10": 0.9,
+   "mrr@10": 0.735,
+   "n": 20,
+   "index_seconds": 1.35,
+   "query_ms_median": 9.09,
+   "recall@5_by_category": {
+    "short-fact": "4/6",
+    "buried-fact": "3/3",
+    "collision": "4/4",
+    "semantic": "2/2",
+    "multi-section": "1/3",
+    "partition": "2/2"
+   },
+   "per_query": [
+    {
+     "q": "what time are my advisor's office hours?",
+     "gold": [
+      "03-neu-advisor"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "when is the ML systems project due?",
+     "gold": [
+      "05-neu-course-deadlines"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do I take my coffee?",
+     "gold": [
+      "06-coffee-preference"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how much sleep should I be getting?",
+     "gold": [
+      "12-sleep-notes"
+     ],
+     "rank": 10
+    },
+    {
+     "q": "when is mom's birthday and what flowers does she like?",
+     "gold": [
+      "13-mom-birthday"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what laptop do I use?",
+     "gold": [
+      "16-laptop-specs"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what is my thesis actually about?",
+     "gold": [
+      "04-neu-thesis-topic"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which day is my full rest day?",
+     "gold": [
+      "11-gym-routine"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what did we decide about the showcase demo?",
+     "gold": [
+      "17-meeting-notes-2026-05"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which Apollo is the export feature?",
+     "gold": [
+      "07-apollo-project"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "where's a good cold brew near campus?",
+     "gold": [
+      "08-apollo-cafe"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what's my monthly cap for cloud AI spend?",
+     "gold": [
+      "09-budget-ai-cloud"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how much is the Goa trip going to cost?",
+     "gold": [
+      "10-budget-goa-trip"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how does kage avoid spending money?",
+     "gold": [
+      "14-kage-jugaad"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "does Perplexity's API cost extra beyond the subscription?",
+     "gold": [
+      "18-perplexity-vs-cosmos"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "what does the privacy gate check before sending?",
+     "gold": [
+      "01-kage-privacy-gate"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what's planned for cycle 9?",
+     "gold": [
+      "02-kage-roadmap"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what are the steps to make dal?",
+     "gold": [
+      "15-recipe-dal"
+     ],
+     "rank": 10
+    },
+    {
+     "q": "budget",
+     "gold": [
+      "09-budget-ai-cloud"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "Apollo",
+     "gold": [
+      "07-apollo-project"
+     ],
+     "rank": 1
+    }
+   ]
+  },
+  "bm25": {
+   "recall@1": 0.8,
+   "recall@3": 0.9,
+   "recall@5": 0.95,
+   "recall@10": 0.95,
+   "mrr@10": 0.8625,
+   "n": 20,
+   "index_seconds": 0.0,
+   "query_ms_median": 0.07,
+   "recall@5_by_category": {
+    "short-fact": "5/6",
+    "buried-fact": "3/3",
+    "collision": "4/4",
+    "semantic": "2/2",
+    "multi-section": "3/3",
+    "partition": "2/2"
+   },
+   "per_query": [
+    {
+     "q": "what time are my advisor's office hours?",
+     "gold": [
+      "03-neu-advisor"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "when is the ML systems project due?",
+     "gold": [
+      "05-neu-course-deadlines"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do I take my coffee?",
+     "gold": [
+      "06-coffee-preference"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how much sleep should I be getting?",
+     "gold": [
+      "12-sleep-notes"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "when is mom's birthday and what flowers does she like?",
+     "gold": [
+      "13-mom-birthday"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what laptop do I use?",
+     "gold": [
+      "16-laptop-specs"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what is my thesis actually about?",
+     "gold": [
+      "04-neu-thesis-topic"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "which day is my full rest day?",
+     "gold": [
+      "11-gym-routine"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what did we decide about the showcase demo?",
+     "gold": [
+      "17-meeting-notes-2026-05"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which Apollo is the export feature?",
+     "gold": [
+      "07-apollo-project"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "where's a good cold brew near campus?",
+     "gold": [
+      "08-apollo-cafe"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what's my monthly cap for cloud AI spend?",
+     "gold": [
+      "09-budget-ai-cloud"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how much is the Goa trip going to cost?",
+     "gold": [
+      "10-budget-goa-trip"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how does kage avoid spending money?",
+     "gold": [
+      "14-kage-jugaad"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "does Perplexity's API cost extra beyond the subscription?",
+     "gold": [
+      "18-perplexity-vs-cosmos"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what does the privacy gate check before sending?",
+     "gold": [
+      "01-kage-privacy-gate"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what's planned for cycle 9?",
+     "gold": [
+      "02-kage-roadmap"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what are the steps to make dal?",
+     "gold": [
+      "15-recipe-dal"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "budget",
+     "gold": [
+      "09-budget-ai-cloud"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "Apollo",
+     "gold": [
+      "07-apollo-project"
+     ],
+     "rank": 1
+    }
+   ]
+  }
+ },
+ "docs": {
+  "kage_fts": {
+   "recall@1": 0.3448275862068966,
+   "recall@3": 0.5,
+   "recall@5": 0.5172413793103449,
+   "recall@10": 0.6896551724137931,
+   "mrr@10": 0.4393609742747674,
+   "n": 58,
+   "index_seconds": 0.61,
+   "query_ms_median": 20.69,
+   "recall@5_by_category": {
+    "docs": "30/58"
+   },
+   "per_query": [
+    {
+     "q": "what are the two passes in the privacy gate and what does each one catch?",
+     "gold": [
+      "cycle-27-two-pass-gate"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "how does kage spot people's names before a prompt goes out, using Apple's on-device model?",
+     "gold": [
+      "cycle-85-fm-name-stage-in-the-gate"
+     ],
+     "rank": 7
+    },
+    {
+     "q": "where do my own secret values get stored so the gate always hides them?",
+     "gold": [
+      "cycle-19-sensitive-vault"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage swap personal values for placeholders and put the real ones back in the reply?",
+     "gold": [
+      "cycle-21-redact"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what did the gate hardening work fix about the condensed query leak?",
+     "gold": [
+      "cycle-23-gate-hardening",
+      "security-audit-2026-07-01"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what was the very first thin slice version of kage?",
+     "gold": [
+      "cycle-1-thin-slice"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how were keyword search and vector search first combined?",
+     "gold": [
+      "cycle-3-hybrid-retrieval"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "how are notes split by headers and how does ask stay grounded in sources?",
+     "gold": [
+      "cycle-4-semantic-chunking-grounded-ask"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which cloud providers can kage send a question to?",
+     "gold": [
+      "cycle-5-multi-provider-cloud"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how do other AI apps read my kage memory as a server?",
+     "gold": [
+      "cycle-6-mcp-server"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how can kage call tools exposed by other MCP servers?",
+     "gold": [
+      "cycle-11-mcp-client"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "how do I keep school notes walled off from personal notes?",
+     "gold": [
+      "cycle-9-identity-axis",
+      "cycle-28-identity-registry"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does a conversation keep its history when I switch from the local model to Claude?",
+     "gold": [
+      "cycle-10-stateful-sessions"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what are injectable seams and why were they added?",
+     "gold": [
+      "cycle-12-modularity"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which agent goes out and finds new papers and repos while I sleep?",
+     "gold": [
+      "cycle-14-scout",
+      "cycle-14-scout-v1.1",
+      "kaggle-writeup"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "which agent is the only one allowed to write to memory?",
+     "gold": [
+      "cycle-15-librarian"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what does the Monitor agent observe on my machine?",
+     "gold": [
+      "cycle-16-monitor"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage pick between different AI vendors for a request?",
+     "gold": [
+      "cycle-18-router",
+      "cycle-30.1-cost-aware-routing"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage learn from my corrections to write better prompts?",
+     "gold": [
+      "cycle-22-layer6"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how does the librarian learn from proposals I rejected?",
+     "gold": [
+      "cycle-24-librarian-learning"
+     ],
+     "rank": 9
+    },
+    {
+     "q": "how does the librarian learn from proposals I approved?",
+     "gold": [
+      "cycle-25-librarian-ctm"
+     ],
+     "rank": 7
+    },
+    {
+     "q": "can kage create events on my calendar?",
+     "gold": [
+      "cycle-26-calendar-write",
+      "cycle-45.1-calendar-arm-fields"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "what is warm context and how does kage detect what I'm working on?",
+     "gold": [
+      "cycle-31-3a-warm-context"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what is kage's chat face and its local OpenAI-compatible endpoint?",
+     "gold": [
+      "cycle-32-chat-face"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do streamed tokens and the thinking narration reach the chat window?",
+     "gold": [
+      "cycle-32-slice3-streaming",
+      "cycle-50-thinking-stream",
+      "cycle-52-cockpit-thinking-ui"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how does kage search the web locally without paying for a search API?",
+     "gold": [
+      "cycle-33-websearch"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage defend against prompt injection hidden in incoming content?",
+     "gold": [
+      "cycle-30.2-inbound-injection-guardrail"
+     ],
+     "rank": null
+    },
+    {
+     "q": "is there a real on/off switch to pause the monitor?",
+     "gold": [
+      "cycle-35-monitor-pause-resume"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "where is Apple FoundationModels used as an optional triage backend?",
+     "gold": [
+      "cycle-34-fm-triage-backend"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "how does kage track my real usage of Claude and OpenRouter?",
+     "gold": [
+      "cycle-40-real-usage-tracking"
+     ],
+     "rank": 10
+    },
+    {
+     "q": "how does the cockpit show quota percentages for Claude and Gemini?",
+     "gold": [
+      "cycle-42-oauth-quota-readouts",
+      "cycle-44-cockpit-quota-tracker"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "what was the plan for splitting the giant cli.py file?",
+     "gold": [
+      "cycle-38-codebase-refactor"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does the cockpit agent loop call tools with Qwen3?",
+     "gold": [
+      "cycle-46-cockpit-agent-loop"
+     ],
+     "rank": null
+    },
+    {
+     "q": "why did the agent's bash tool always give up after 15 seconds?",
+     "gold": [
+      "cycle-54-agent-bash-timeout"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how does the cockpit render markdown safely without a library?",
+     "gold": [
+      "cycle-55-cockpit-markdown-render",
+      "cycle-59-cockpit-markdown-correctness"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which text to speech engine sounds better, Apple say or Kokoro?",
+     "gold": [
+      "cycle-60-tts-backend-evaluation"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "can kage see what is on my screen right now?",
+     "gold": [
+      "cycle-61-live-screen-context"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "could fine-tuning a local model close the gap with the cloud models?",
+     "gold": [
+      "cycle-65-local-model-finetuning-evaluation"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what hard limits apply on the read surfaces and identity scope?",
+     "gold": [
+      "cycle-66-ceilings-and-identity-scope"
+     ],
+     "rank": 9
+    },
+    {
+     "q": "how does kage record which cloud model produced a correction?",
+     "gold": [
+      "cycle-67-cloud-model-attribution",
+      "cycle-67.1-attribution-hardening"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what does the morning brief in the cockpit show?",
+     "gold": [
+      "cycle-73-cockpit-morning-brief"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what is Franky and what does it build?",
+     "gold": [
+      "cycle-88-franky-v1",
+      "cycle-90-franky-construction-check"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what are the copy-paste steps to fix kage from the terminal when it breaks?",
+     "gold": [
+      "kage-repair-runbook"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do competing personal AI products work under the hood?",
+     "gold": [
+      "competitor-flowcharts",
+      "personal-ai-landscape-2026-07-27"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what did the security audit find and how was it hardened?",
+     "gold": [
+      "security-audit-2026-07-01"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how did Qwen3.5 compare with Qwen3 on this Mac?",
+     "gold": [
+      "qwen35-vs-qwen3-live-ab-test-2026-08-08",
+      "qwen35-vs-qwen3-expanded-suite-2026-08-09",
+      "local-tier-real-usecase-suite-2026-08-09"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what AI features does macOS 27 expose that kage could use?",
+     "gold": [
+      "golden-gate-surface-2026-07-14",
+      "golden-gate-deep-dive-2026-07-27"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "how would a browser arm built on Cosmos work?",
+     "gold": [
+      "layer8-cosmos-browser-arm-design"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which model should handle which kind of task?",
+     "gold": [
+      "model-routing-reference"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what problem made you build kage in the first place?",
+     "gold": [
+      "kaggle-writeup"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how is Antigravity launched bound to an identity?",
+     "gold": [
+      "cycle-39-antigravity-launcher-arm",
+      "antigravity-arm-research-2026-07-19"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which actions need me to be physically present at the Mac?",
+     "gold": [
+      "action-presence-classification"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "how will context carry over when I switch seats, sessions or devices?",
+     "gold": [
+      "cycle-84-session-handover-brief"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how was every backend capability wired into the cockpit?",
+     "gold": [
+      "cycle-36d-cockpit-wiring",
+      "cycle-36a-coverage-audit",
+      "cycle-36b-coverage-study",
+      "cycle-36c-coverage-master-list"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how are kage's parts named after parts of the brain?",
+     "gold": [
+      "cognitive-architecture"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "what should I check in a quick smoke test after a cycle lands?",
+     "gold": [
+      "smoke-test"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "why were long prompts getting cut off by the local model's context window?",
+     "gold": [
+      "cycle-29.1-num-ctx-hotfix"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does Scout keep working when a provider fails?",
+     "gold": [
+      "cycle-53-scout-resilience"
+     ],
+     "rank": 8
+    }
+   ]
+  },
+  "kage_hybrid": {
+   "recall@1": 0.29310344827586204,
+   "recall@3": 0.4827586206896552,
+   "recall@5": 0.5689655172413793,
+   "recall@10": 0.7586206896551724,
+   "mrr@10": 0.41950602079912425,
+   "n": 58,
+   "index_seconds": 114.49,
+   "query_ms_median": 43.55,
+   "recall@5_by_category": {
+    "docs": "33/58"
+   },
+   "per_query": [
+    {
+     "q": "what are the two passes in the privacy gate and what does each one catch?",
+     "gold": [
+      "cycle-27-two-pass-gate"
+     ],
+     "rank": 8
+    },
+    {
+     "q": "how does kage spot people's names before a prompt goes out, using Apple's on-device model?",
+     "gold": [
+      "cycle-85-fm-name-stage-in-the-gate"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "where do my own secret values get stored so the gate always hides them?",
+     "gold": [
+      "cycle-19-sensitive-vault"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage swap personal values for placeholders and put the real ones back in the reply?",
+     "gold": [
+      "cycle-21-redact"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "what did the gate hardening work fix about the condensed query leak?",
+     "gold": [
+      "cycle-23-gate-hardening",
+      "security-audit-2026-07-01"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "what was the very first thin slice version of kage?",
+     "gold": [
+      "cycle-1-thin-slice"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how were keyword search and vector search first combined?",
+     "gold": [
+      "cycle-3-hybrid-retrieval"
+     ],
+     "rank": 8
+    },
+    {
+     "q": "how are notes split by headers and how does ask stay grounded in sources?",
+     "gold": [
+      "cycle-4-semantic-chunking-grounded-ask"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "which cloud providers can kage send a question to?",
+     "gold": [
+      "cycle-5-multi-provider-cloud"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how do other AI apps read my kage memory as a server?",
+     "gold": [
+      "cycle-6-mcp-server"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how can kage call tools exposed by other MCP servers?",
+     "gold": [
+      "cycle-11-mcp-client"
+     ],
+     "rank": 7
+    },
+    {
+     "q": "how do I keep school notes walled off from personal notes?",
+     "gold": [
+      "cycle-9-identity-axis",
+      "cycle-28-identity-registry"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does a conversation keep its history when I switch from the local model to Claude?",
+     "gold": [
+      "cycle-10-stateful-sessions"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what are injectable seams and why were they added?",
+     "gold": [
+      "cycle-12-modularity"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which agent goes out and finds new papers and repos while I sleep?",
+     "gold": [
+      "cycle-14-scout",
+      "cycle-14-scout-v1.1",
+      "kaggle-writeup"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which agent is the only one allowed to write to memory?",
+     "gold": [
+      "cycle-15-librarian"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what does the Monitor agent observe on my machine?",
+     "gold": [
+      "cycle-16-monitor"
+     ],
+     "rank": 9
+    },
+    {
+     "q": "how does kage pick between different AI vendors for a request?",
+     "gold": [
+      "cycle-18-router",
+      "cycle-30.1-cost-aware-routing"
+     ],
+     "rank": 9
+    },
+    {
+     "q": "how does kage learn from my corrections to write better prompts?",
+     "gold": [
+      "cycle-22-layer6"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how does the librarian learn from proposals I rejected?",
+     "gold": [
+      "cycle-24-librarian-learning"
+     ],
+     "rank": 10
+    },
+    {
+     "q": "how does the librarian learn from proposals I approved?",
+     "gold": [
+      "cycle-25-librarian-ctm"
+     ],
+     "rank": 9
+    },
+    {
+     "q": "can kage create events on my calendar?",
+     "gold": [
+      "cycle-26-calendar-write",
+      "cycle-45.1-calendar-arm-fields"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "what is warm context and how does kage detect what I'm working on?",
+     "gold": [
+      "cycle-31-3a-warm-context"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what is kage's chat face and its local OpenAI-compatible endpoint?",
+     "gold": [
+      "cycle-32-chat-face"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do streamed tokens and the thinking narration reach the chat window?",
+     "gold": [
+      "cycle-32-slice3-streaming",
+      "cycle-50-thinking-stream",
+      "cycle-52-cockpit-thinking-ui"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how does kage search the web locally without paying for a search API?",
+     "gold": [
+      "cycle-33-websearch"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "how does kage defend against prompt injection hidden in incoming content?",
+     "gold": [
+      "cycle-30.2-inbound-injection-guardrail"
+     ],
+     "rank": 7
+    },
+    {
+     "q": "is there a real on/off switch to pause the monitor?",
+     "gold": [
+      "cycle-35-monitor-pause-resume"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "where is Apple FoundationModels used as an optional triage backend?",
+     "gold": [
+      "cycle-34-fm-triage-backend"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "how does kage track my real usage of Claude and OpenRouter?",
+     "gold": [
+      "cycle-40-real-usage-tracking"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does the cockpit show quota percentages for Claude and Gemini?",
+     "gold": [
+      "cycle-42-oauth-quota-readouts",
+      "cycle-44-cockpit-quota-tracker"
+     ],
+     "rank": 7
+    },
+    {
+     "q": "what was the plan for splitting the giant cli.py file?",
+     "gold": [
+      "cycle-38-codebase-refactor"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how does the cockpit agent loop call tools with Qwen3?",
+     "gold": [
+      "cycle-46-cockpit-agent-loop"
+     ],
+     "rank": 9
+    },
+    {
+     "q": "why did the agent's bash tool always give up after 15 seconds?",
+     "gold": [
+      "cycle-54-agent-bash-timeout"
+     ],
+     "rank": 5
+    },
+    {
+     "q": "how does the cockpit render markdown safely without a library?",
+     "gold": [
+      "cycle-55-cockpit-markdown-render",
+      "cycle-59-cockpit-markdown-correctness"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which text to speech engine sounds better, Apple say or Kokoro?",
+     "gold": [
+      "cycle-60-tts-backend-evaluation"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "can kage see what is on my screen right now?",
+     "gold": [
+      "cycle-61-live-screen-context"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "could fine-tuning a local model close the gap with the cloud models?",
+     "gold": [
+      "cycle-65-local-model-finetuning-evaluation"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what hard limits apply on the read surfaces and identity scope?",
+     "gold": [
+      "cycle-66-ceilings-and-identity-scope"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage record which cloud model produced a correction?",
+     "gold": [
+      "cycle-67-cloud-model-attribution",
+      "cycle-67.1-attribution-hardening"
+     ],
+     "rank": 8
+    },
+    {
+     "q": "what does the morning brief in the cockpit show?",
+     "gold": [
+      "cycle-73-cockpit-morning-brief"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what is Franky and what does it build?",
+     "gold": [
+      "cycle-88-franky-v1",
+      "cycle-90-franky-construction-check"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "what are the copy-paste steps to fix kage from the terminal when it breaks?",
+     "gold": [
+      "kage-repair-runbook"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how do competing personal AI products work under the hood?",
+     "gold": [
+      "competitor-flowcharts",
+      "personal-ai-landscape-2026-07-27"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what did the security audit find and how was it hardened?",
+     "gold": [
+      "security-audit-2026-07-01"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how did Qwen3.5 compare with Qwen3 on this Mac?",
+     "gold": [
+      "qwen35-vs-qwen3-live-ab-test-2026-08-08",
+      "qwen35-vs-qwen3-expanded-suite-2026-08-09",
+      "local-tier-real-usecase-suite-2026-08-09"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what AI features does macOS 27 expose that kage could use?",
+     "gold": [
+      "golden-gate-surface-2026-07-14",
+      "golden-gate-deep-dive-2026-07-27"
+     ],
+     "rank": 5
+    },
+    {
+     "q": "how would a browser arm built on Cosmos work?",
+     "gold": [
+      "layer8-cosmos-browser-arm-design"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which model should handle which kind of task?",
+     "gold": [
+      "model-routing-reference"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what problem made you build kage in the first place?",
+     "gold": [
+      "kaggle-writeup"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how is Antigravity launched bound to an identity?",
+     "gold": [
+      "cycle-39-antigravity-launcher-arm",
+      "antigravity-arm-research-2026-07-19"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which actions need me to be physically present at the Mac?",
+     "gold": [
+      "action-presence-classification"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how will context carry over when I switch seats, sessions or devices?",
+     "gold": [
+      "cycle-84-session-handover-brief"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how was every backend capability wired into the cockpit?",
+     "gold": [
+      "cycle-36d-cockpit-wiring",
+      "cycle-36a-coverage-audit",
+      "cycle-36b-coverage-study",
+      "cycle-36c-coverage-master-list"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how are kage's parts named after parts of the brain?",
+     "gold": [
+      "cognitive-architecture"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what should I check in a quick smoke test after a cycle lands?",
+     "gold": [
+      "smoke-test"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "why were long prompts getting cut off by the local model's context window?",
+     "gold": [
+      "cycle-29.1-num-ctx-hotfix"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does Scout keep working when a provider fails?",
+     "gold": [
+      "cycle-53-scout-resilience"
+     ],
+     "rank": null
+    }
+   ]
+  },
+  "dense_only": {
+   "recall@1": 0.10344827586206896,
+   "recall@3": 0.2413793103448276,
+   "recall@5": 0.3448275862068966,
+   "recall@10": 0.46551724137931033,
+   "mrr@10": 0.193123973727422,
+   "n": 58,
+   "index_seconds": 114.49,
+   "query_ms_median": 31.87,
+   "recall@5_by_category": {
+    "docs": "20/58"
+   },
+   "per_query": [
+    {
+     "q": "what are the two passes in the privacy gate and what does each one catch?",
+     "gold": [
+      "cycle-27-two-pass-gate"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage spot people's names before a prompt goes out, using Apple's on-device model?",
+     "gold": [
+      "cycle-85-fm-name-stage-in-the-gate"
+     ],
+     "rank": 7
+    },
+    {
+     "q": "where do my own secret values get stored so the gate always hides them?",
+     "gold": [
+      "cycle-19-sensitive-vault"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage swap personal values for placeholders and put the real ones back in the reply?",
+     "gold": [
+      "cycle-21-redact"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what did the gate hardening work fix about the condensed query leak?",
+     "gold": [
+      "cycle-23-gate-hardening",
+      "security-audit-2026-07-01"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what was the very first thin slice version of kage?",
+     "gold": [
+      "cycle-1-thin-slice"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how were keyword search and vector search first combined?",
+     "gold": [
+      "cycle-3-hybrid-retrieval"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how are notes split by headers and how does ask stay grounded in sources?",
+     "gold": [
+      "cycle-4-semantic-chunking-grounded-ask"
+     ],
+     "rank": null
+    },
+    {
+     "q": "which cloud providers can kage send a question to?",
+     "gold": [
+      "cycle-5-multi-provider-cloud"
+     ],
+     "rank": 10
+    },
+    {
+     "q": "how do other AI apps read my kage memory as a server?",
+     "gold": [
+      "cycle-6-mcp-server"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how can kage call tools exposed by other MCP servers?",
+     "gold": [
+      "cycle-11-mcp-client"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how do I keep school notes walled off from personal notes?",
+     "gold": [
+      "cycle-9-identity-axis",
+      "cycle-28-identity-registry"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does a conversation keep its history when I switch from the local model to Claude?",
+     "gold": [
+      "cycle-10-stateful-sessions"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "what are injectable seams and why were they added?",
+     "gold": [
+      "cycle-12-modularity"
+     ],
+     "rank": null
+    },
+    {
+     "q": "which agent goes out and finds new papers and repos while I sleep?",
+     "gold": [
+      "cycle-14-scout",
+      "cycle-14-scout-v1.1",
+      "kaggle-writeup"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which agent is the only one allowed to write to memory?",
+     "gold": [
+      "cycle-15-librarian"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what does the Monitor agent observe on my machine?",
+     "gold": [
+      "cycle-16-monitor"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how does kage pick between different AI vendors for a request?",
+     "gold": [
+      "cycle-18-router",
+      "cycle-30.1-cost-aware-routing"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "how does kage learn from my corrections to write better prompts?",
+     "gold": [
+      "cycle-22-layer6"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "how does the librarian learn from proposals I rejected?",
+     "gold": [
+      "cycle-24-librarian-learning"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does the librarian learn from proposals I approved?",
+     "gold": [
+      "cycle-25-librarian-ctm"
+     ],
+     "rank": null
+    },
+    {
+     "q": "can kage create events on my calendar?",
+     "gold": [
+      "cycle-26-calendar-write",
+      "cycle-45.1-calendar-arm-fields"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "what is warm context and how does kage detect what I'm working on?",
+     "gold": [
+      "cycle-31-3a-warm-context"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what is kage's chat face and its local OpenAI-compatible endpoint?",
+     "gold": [
+      "cycle-32-chat-face"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "how do streamed tokens and the thinking narration reach the chat window?",
+     "gold": [
+      "cycle-32-slice3-streaming",
+      "cycle-50-thinking-stream",
+      "cycle-52-cockpit-thinking-ui"
+     ],
+     "rank": 5
+    },
+    {
+     "q": "how does kage search the web locally without paying for a search API?",
+     "gold": [
+      "cycle-33-websearch"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "how does kage defend against prompt injection hidden in incoming content?",
+     "gold": [
+      "cycle-30.2-inbound-injection-guardrail"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "is there a real on/off switch to pause the monitor?",
+     "gold": [
+      "cycle-35-monitor-pause-resume"
+     ],
+     "rank": null
+    },
+    {
+     "q": "where is Apple FoundationModels used as an optional triage backend?",
+     "gold": [
+      "cycle-34-fm-triage-backend"
+     ],
+     "rank": 8
+    },
+    {
+     "q": "how does kage track my real usage of Claude and OpenRouter?",
+     "gold": [
+      "cycle-40-real-usage-tracking"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does the cockpit show quota percentages for Claude and Gemini?",
+     "gold": [
+      "cycle-42-oauth-quota-readouts",
+      "cycle-44-cockpit-quota-tracker"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what was the plan for splitting the giant cli.py file?",
+     "gold": [
+      "cycle-38-codebase-refactor"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "how does the cockpit agent loop call tools with Qwen3?",
+     "gold": [
+      "cycle-46-cockpit-agent-loop"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "why did the agent's bash tool always give up after 15 seconds?",
+     "gold": [
+      "cycle-54-agent-bash-timeout"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does the cockpit render markdown safely without a library?",
+     "gold": [
+      "cycle-55-cockpit-markdown-render",
+      "cycle-59-cockpit-markdown-correctness"
+     ],
+     "rank": 10
+    },
+    {
+     "q": "which text to speech engine sounds better, Apple say or Kokoro?",
+     "gold": [
+      "cycle-60-tts-backend-evaluation"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "can kage see what is on my screen right now?",
+     "gold": [
+      "cycle-61-live-screen-context"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "could fine-tuning a local model close the gap with the cloud models?",
+     "gold": [
+      "cycle-65-local-model-finetuning-evaluation"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what hard limits apply on the read surfaces and identity scope?",
+     "gold": [
+      "cycle-66-ceilings-and-identity-scope"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage record which cloud model produced a correction?",
+     "gold": [
+      "cycle-67-cloud-model-attribution",
+      "cycle-67.1-attribution-hardening"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "what does the morning brief in the cockpit show?",
+     "gold": [
+      "cycle-73-cockpit-morning-brief"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "what is Franky and what does it build?",
+     "gold": [
+      "cycle-88-franky-v1",
+      "cycle-90-franky-construction-check"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what are the copy-paste steps to fix kage from the terminal when it breaks?",
+     "gold": [
+      "kage-repair-runbook"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how do competing personal AI products work under the hood?",
+     "gold": [
+      "competitor-flowcharts",
+      "personal-ai-landscape-2026-07-27"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what did the security audit find and how was it hardened?",
+     "gold": [
+      "security-audit-2026-07-01"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how did Qwen3.5 compare with Qwen3 on this Mac?",
+     "gold": [
+      "qwen35-vs-qwen3-live-ab-test-2026-08-08",
+      "qwen35-vs-qwen3-expanded-suite-2026-08-09",
+      "local-tier-real-usecase-suite-2026-08-09"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "what AI features does macOS 27 expose that kage could use?",
+     "gold": [
+      "golden-gate-surface-2026-07-14",
+      "golden-gate-deep-dive-2026-07-27"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how would a browser arm built on Cosmos work?",
+     "gold": [
+      "layer8-cosmos-browser-arm-design"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "which model should handle which kind of task?",
+     "gold": [
+      "model-routing-reference"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what problem made you build kage in the first place?",
+     "gold": [
+      "kaggle-writeup"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how is Antigravity launched bound to an identity?",
+     "gold": [
+      "cycle-39-antigravity-launcher-arm",
+      "antigravity-arm-research-2026-07-19"
+     ],
+     "rank": null
+    },
+    {
+     "q": "which actions need me to be physically present at the Mac?",
+     "gold": [
+      "action-presence-classification"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "how will context carry over when I switch seats, sessions or devices?",
+     "gold": [
+      "cycle-84-session-handover-brief"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how was every backend capability wired into the cockpit?",
+     "gold": [
+      "cycle-36d-cockpit-wiring",
+      "cycle-36a-coverage-audit",
+      "cycle-36b-coverage-study",
+      "cycle-36c-coverage-master-list"
+     ],
+     "rank": 5
+    },
+    {
+     "q": "how are kage's parts named after parts of the brain?",
+     "gold": [
+      "cognitive-architecture"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what should I check in a quick smoke test after a cycle lands?",
+     "gold": [
+      "smoke-test"
+     ],
+     "rank": null
+    },
+    {
+     "q": "why were long prompts getting cut off by the local model's context window?",
+     "gold": [
+      "cycle-29.1-num-ctx-hotfix"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does Scout keep working when a provider fails?",
+     "gold": [
+      "cycle-53-scout-resilience"
+     ],
+     "rank": null
+    }
+   ]
+  },
+  "bm25": {
+   "recall@1": 0.29310344827586204,
+   "recall@3": 0.5,
+   "recall@5": 0.5689655172413793,
+   "recall@10": 0.6724137931034483,
+   "mrr@10": 0.4118295019157088,
+   "n": 58,
+   "index_seconds": 0.17,
+   "query_ms_median": 0.3,
+   "recall@5_by_category": {
+    "docs": "33/58"
+   },
+   "per_query": [
+    {
+     "q": "what are the two passes in the privacy gate and what does each one catch?",
+     "gold": [
+      "cycle-27-two-pass-gate"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage spot people's names before a prompt goes out, using Apple's on-device model?",
+     "gold": [
+      "cycle-85-fm-name-stage-in-the-gate"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "where do my own secret values get stored so the gate always hides them?",
+     "gold": [
+      "cycle-19-sensitive-vault"
+     ],
+     "rank": 10
+    },
+    {
+     "q": "how does kage swap personal values for placeholders and put the real ones back in the reply?",
+     "gold": [
+      "cycle-21-redact"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what did the gate hardening work fix about the condensed query leak?",
+     "gold": [
+      "cycle-23-gate-hardening",
+      "security-audit-2026-07-01"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what was the very first thin slice version of kage?",
+     "gold": [
+      "cycle-1-thin-slice"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how were keyword search and vector search first combined?",
+     "gold": [
+      "cycle-3-hybrid-retrieval"
+     ],
+     "rank": 5
+    },
+    {
+     "q": "how are notes split by headers and how does ask stay grounded in sources?",
+     "gold": [
+      "cycle-4-semantic-chunking-grounded-ask"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which cloud providers can kage send a question to?",
+     "gold": [
+      "cycle-5-multi-provider-cloud"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how do other AI apps read my kage memory as a server?",
+     "gold": [
+      "cycle-6-mcp-server"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how can kage call tools exposed by other MCP servers?",
+     "gold": [
+      "cycle-11-mcp-client"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how do I keep school notes walled off from personal notes?",
+     "gold": [
+      "cycle-9-identity-axis",
+      "cycle-28-identity-registry"
+     ],
+     "rank": 9
+    },
+    {
+     "q": "how does a conversation keep its history when I switch from the local model to Claude?",
+     "gold": [
+      "cycle-10-stateful-sessions"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "what are injectable seams and why were they added?",
+     "gold": [
+      "cycle-12-modularity"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which agent goes out and finds new papers and repos while I sleep?",
+     "gold": [
+      "cycle-14-scout",
+      "cycle-14-scout-v1.1",
+      "kaggle-writeup"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "which agent is the only one allowed to write to memory?",
+     "gold": [
+      "cycle-15-librarian"
+     ],
+     "rank": 8
+    },
+    {
+     "q": "what does the Monitor agent observe on my machine?",
+     "gold": [
+      "cycle-16-monitor"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "how does kage pick between different AI vendors for a request?",
+     "gold": [
+      "cycle-18-router",
+      "cycle-30.1-cost-aware-routing"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage learn from my corrections to write better prompts?",
+     "gold": [
+      "cycle-22-layer6"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how does the librarian learn from proposals I rejected?",
+     "gold": [
+      "cycle-24-librarian-learning"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does the librarian learn from proposals I approved?",
+     "gold": [
+      "cycle-25-librarian-ctm"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "can kage create events on my calendar?",
+     "gold": [
+      "cycle-26-calendar-write",
+      "cycle-45.1-calendar-arm-fields"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "what is warm context and how does kage detect what I'm working on?",
+     "gold": [
+      "cycle-31-3a-warm-context"
+     ],
+     "rank": 10
+    },
+    {
+     "q": "what is kage's chat face and its local OpenAI-compatible endpoint?",
+     "gold": [
+      "cycle-32-chat-face"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do streamed tokens and the thinking narration reach the chat window?",
+     "gold": [
+      "cycle-32-slice3-streaming",
+      "cycle-50-thinking-stream",
+      "cycle-52-cockpit-thinking-ui"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how does kage search the web locally without paying for a search API?",
+     "gold": [
+      "cycle-33-websearch"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does kage defend against prompt injection hidden in incoming content?",
+     "gold": [
+      "cycle-30.2-inbound-injection-guardrail"
+     ],
+     "rank": null
+    },
+    {
+     "q": "is there a real on/off switch to pause the monitor?",
+     "gold": [
+      "cycle-35-monitor-pause-resume"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "where is Apple FoundationModels used as an optional triage backend?",
+     "gold": [
+      "cycle-34-fm-triage-backend"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "how does kage track my real usage of Claude and OpenRouter?",
+     "gold": [
+      "cycle-40-real-usage-tracking"
+     ],
+     "rank": 6
+    },
+    {
+     "q": "how does the cockpit show quota percentages for Claude and Gemini?",
+     "gold": [
+      "cycle-42-oauth-quota-readouts",
+      "cycle-44-cockpit-quota-tracker"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "what was the plan for splitting the giant cli.py file?",
+     "gold": [
+      "cycle-38-codebase-refactor"
+     ],
+     "rank": 4
+    },
+    {
+     "q": "how does the cockpit agent loop call tools with Qwen3?",
+     "gold": [
+      "cycle-46-cockpit-agent-loop"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "why did the agent's bash tool always give up after 15 seconds?",
+     "gold": [
+      "cycle-54-agent-bash-timeout"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does the cockpit render markdown safely without a library?",
+     "gold": [
+      "cycle-55-cockpit-markdown-render",
+      "cycle-59-cockpit-markdown-correctness"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which text to speech engine sounds better, Apple say or Kokoro?",
+     "gold": [
+      "cycle-60-tts-backend-evaluation"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "can kage see what is on my screen right now?",
+     "gold": [
+      "cycle-61-live-screen-context"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "could fine-tuning a local model close the gap with the cloud models?",
+     "gold": [
+      "cycle-65-local-model-finetuning-evaluation"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what hard limits apply on the read surfaces and identity scope?",
+     "gold": [
+      "cycle-66-ceilings-and-identity-scope"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "how does kage record which cloud model produced a correction?",
+     "gold": [
+      "cycle-67-cloud-model-attribution",
+      "cycle-67.1-attribution-hardening"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what does the morning brief in the cockpit show?",
+     "gold": [
+      "cycle-73-cockpit-morning-brief"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what is Franky and what does it build?",
+     "gold": [
+      "cycle-88-franky-v1",
+      "cycle-90-franky-construction-check"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "what are the copy-paste steps to fix kage from the terminal when it breaks?",
+     "gold": [
+      "kage-repair-runbook"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how do competing personal AI products work under the hood?",
+     "gold": [
+      "competitor-flowcharts",
+      "personal-ai-landscape-2026-07-27"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what did the security audit find and how was it hardened?",
+     "gold": [
+      "security-audit-2026-07-01"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how did Qwen3.5 compare with Qwen3 on this Mac?",
+     "gold": [
+      "qwen35-vs-qwen3-live-ab-test-2026-08-08",
+      "qwen35-vs-qwen3-expanded-suite-2026-08-09",
+      "local-tier-real-usecase-suite-2026-08-09"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what AI features does macOS 27 expose that kage could use?",
+     "gold": [
+      "golden-gate-surface-2026-07-14",
+      "golden-gate-deep-dive-2026-07-27"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how would a browser arm built on Cosmos work?",
+     "gold": [
+      "layer8-cosmos-browser-arm-design"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "which model should handle which kind of task?",
+     "gold": [
+      "model-routing-reference"
+     ],
+     "rank": null
+    },
+    {
+     "q": "what problem made you build kage in the first place?",
+     "gold": [
+      "kaggle-writeup"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how is Antigravity launched bound to an identity?",
+     "gold": [
+      "cycle-39-antigravity-launcher-arm",
+      "antigravity-arm-research-2026-07-19"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "which actions need me to be physically present at the Mac?",
+     "gold": [
+      "action-presence-classification"
+     ],
+     "rank": 2
+    },
+    {
+     "q": "how will context carry over when I switch seats, sessions or devices?",
+     "gold": [
+      "cycle-84-session-handover-brief"
+     ],
+     "rank": 1
+    },
+    {
+     "q": "how was every backend capability wired into the cockpit?",
+     "gold": [
+      "cycle-36d-cockpit-wiring",
+      "cycle-36a-coverage-audit",
+      "cycle-36b-coverage-study",
+      "cycle-36c-coverage-master-list"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "how are kage's parts named after parts of the brain?",
+     "gold": [
+      "cognitive-architecture"
+     ],
+     "rank": 3
+    },
+    {
+     "q": "what should I check in a quick smoke test after a cycle lands?",
+     "gold": [
+      "smoke-test"
+     ],
+     "rank": null
+    },
+    {
+     "q": "why were long prompts getting cut off by the local model's context window?",
+     "gold": [
+      "cycle-29.1-num-ctx-hotfix"
+     ],
+     "rank": null
+    },
+    {
+     "q": "how does Scout keep working when a provider fails?",
+     "gold": [
+      "cycle-53-scout-resilience"
+     ],
+     "rank": null
+    }
+   ]
+  }
+ }
+}

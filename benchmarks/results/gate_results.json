@@ -1,0 +1,4453 @@
+{
+ "kage_gate": {
+  "per_type": {
+   "PERSON": {
+    "n": 110,
+    "caught": 0,
+    "partial": 0,
+    "missed": 110,
+    "recall": 0.0,
+    "leak_rate": 1.0
+   },
+   "EMAIL": {
+    "n": 60,
+    "caught": 60,
+    "partial": 0,
+    "missed": 0,
+    "recall": 1.0,
+    "leak_rate": 0.0
+   },
+   "PHONE": {
+    "n": 50,
+    "caught": 35,
+    "partial": 14,
+    "missed": 1,
+    "recall": 0.7,
+    "leak_rate": 0.30000000000000004
+   },
+   "ADDRESS": {
+    "n": 60,
+    "caught": 0,
+    "partial": 0,
+    "missed": 60,
+    "recall": 0.0,
+    "leak_rate": 1.0
+   },
+   "GOV_ID": {
+    "n": 50,
+    "caught": 37,
+    "partial": 0,
+    "missed": 13,
+    "recall": 0.74,
+    "leak_rate": 0.26
+   }
+  },
+  "per_format": {
+   "ADDRESS:in_full": {
+    "n": 23,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "ADDRESS:us_full": {
+    "n": 25,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "ADDRESS:us_street_only": {
+    "n": 12,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "EMAIL:email": {
+    "n": 60,
+    "caught": 60,
+    "recall": 1.0
+   },
+   "GOV_ID:aadhaar_bare": {
+    "n": 4,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "GOV_ID:aadhaar_spaced": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:in_passport": {
+    "n": 10,
+    "caught": 10,
+    "recall": 1.0
+   },
+   "GOV_ID:pan": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:ssn": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:us_passport": {
+    "n": 9,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PERSON:full_name": {
+    "n": 110,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:in_bare": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "PHONE:in_plus91": {
+    "n": 6,
+    "caught": 6,
+    "recall": 1.0
+   },
+   "PHONE:in_plus91_split": {
+    "n": 4,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:in_split": {
+    "n": 1,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:uk_intl": {
+    "n": 10,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:us_dash": {
+    "n": 2,
+    "caught": 2,
+    "recall": 1.0
+   },
+   "PHONE:us_dot": {
+    "n": 7,
+    "caught": 7,
+    "recall": 1.0
+   },
+   "PHONE:us_paren": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "PHONE:us_plain": {
+    "n": 5,
+    "caught": 5,
+    "recall": 1.0
+   },
+   "PHONE:us_plus1": {
+    "n": 7,
+    "caught": 7,
+    "recall": 1.0
+   }
+  },
+  "overall": {
+   "n": 330,
+   "caught": 132,
+   "partial": 14,
+   "missed": 184,
+   "recall": 0.4,
+   "leak_rate": 0.6
+  },
+  "overall_excl_person": {
+   "n": 220,
+   "caught": 132,
+   "partial": 14,
+   "missed": 74,
+   "recall": 0.6,
+   "leak_rate": 0.4
+  },
+  "precision": {
+   "tp": 152,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "false_alarm": {
+   "clean": {
+    "flagged": 0,
+    "n": 60,
+    "rate": 0.0
+   },
+   "near_miss": {
+    "flagged": 0,
+    "n": 90,
+    "rate": 0.0
+   }
+  },
+  "ms_per_sentence": 0.3105236461538087,
+  "fp_examples": [],
+  "leak_examples": [
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Marcus Patil",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4663 Maple Street",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Owen Venkatesan",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Shreya Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4822 Linden Avenue, Apt 3, Portland, OR 97298",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Siddharth Whitfield",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 761, 12th Main Road, Indiranagar, Bengaluru 560011",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0396",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Leila Deshpande",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ishaan Sorensen",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Lucas Bhandari",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4369 Maple Street, Apt 6, Somerville, MA 02159",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "576312659",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Brennan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4110 Harbor Road, Apt 5, Durham, NC 27762",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Tomas Haddad",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Priya Venkatesan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2694 Linden Avenue, Portland, OR 97243",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Leila Deshpande",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Abernathy",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0824",
+    "coverage": 0.17
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3488 Orchard Way, Unit 8A, Durham, NC 27797",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Vikram Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Priya Raghunathan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 601, 15th Main Road, Jayanagar, Bengaluru 560046",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "558594953",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Chloe Deshpande",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4459 Maple Street, Apt 11, Cambridge, MA 02174",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Siddharth Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Tomas Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Nikhil Chaudhary",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "484 Maple Street, Unit 4B, Durham, NC 27783",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ishaan Venkatesan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4826 Orchard Way, Unit 4C, Quincy, MA 02157",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Amara Vasquez",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "584679017",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Lucas Vasquez",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2766 Maple Street, Apt 1",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Shreya Ferreira",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ananya Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 696, 15th Main Road, Indiranagar, Bengaluru 560089",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "aadhaar_bare",
+    "value": "425506401930",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ishaan Chaudhary",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ethan Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1508 Orchard Way, Apt 7",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 672, 17th Main Road, Jayanagar, Bengaluru 560058",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Zara Hartley",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Arjun Bhandari",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Diego Castellano",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 408, 8th Main Road, Andheri West, Mumbai 400023",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Lucas Abernathy",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4514 Summit Boulevard, Apt 7, Madison, WI 53739",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0873",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Leila Deshpande",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Lucas Kulkarni",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 497, 2nd Main Road, Kothrud, Pune 411053",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Lucas Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ananya Okafor",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 186, 13th Main Road, Indiranagar, Bengaluru 560066",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "543840614",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Siddharth Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91_split",
+    "value": "+91 61345 20776",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Farah Nakamura",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3311 Summit Boulevard, Durham, NC 27725",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Farah Deshpande",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 318, 4th Main Road, Adyar, Chennai 600072",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Karthik Castellano",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ishaan Thakur",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Owen Ferreira",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4031 Chestnut Lane, Unit 4A",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Shreya Vasquez",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 308, 7th Main Road, Andheri West, Mumbai 400062",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Noah Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Natalie Joshi",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "92 Beacon Terrace, Unit 1C, Somerville, MA 02137",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Siddharth Delgado",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Siddharth Haddad",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1501 Maple Street, Apt 9",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Whitfield",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91_split",
+    "value": "+91 67818 45473",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Whitfield",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2268 Riverside Drive, Unit 8C, Albany, NY 12213",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Ferreira",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4573 Beacon Terrace, Unit 5A, Quincy, MA 02159",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_split",
+    "value": "61783 71777",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Leila Castellano",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Tomas Thakur",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Farah Sorensen",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0832",
+    "coverage": 0.17
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4225 Maple Street, Unit 6C, Durham, NC 27747",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Abernathy",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1049 Riverside Drive, Unit 5C",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91_split",
+    "value": "+91 61970 46398",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ananya Castellano",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Chloe Whitfield",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 697, 3rd Main Road, Jayanagar, Bengaluru 560056",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Sofia Okafor",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Lucas Bhandari",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0707",
+    "coverage": 0.17
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2698 Riverside Drive, Unit 1A, Somerville, MA 02175",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "597883993",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Karthik Albrecht",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Maya Castellano",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3058 Summit Boulevard, Unit 3B, Durham, NC 27784",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Siddharth Venkatesan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 664, 15th Main Road, Banjara Hills, Hyderabad 500061",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ravi Ferreira",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Farah Sutherland",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Chloe Hartley",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 125, 11th Main Road, Andheri West, Mumbai 400024",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Sutherland",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "1914 Granite Avenue, Apt 2, Quincy, MA 02159",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Diego Albrecht",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Hannah Iyengar",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 137, 4th Main Road, Indiranagar, Bengaluru 560034",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ishaan Iyengar",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Shreya Reddy",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 457, 8th Main Road, Jayanagar, Bengaluru 560020",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Ethan Okafor",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0946",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Priya Ferreira",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2659 Orchard Way, Apt 4, Austin, TX 78766",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "554518999",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Chloe Nakamura",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 487, 14th Main Road, Andheri West, Mumbai 400094",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Vikram Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "592439039",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Tomas Joshi",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Diego Whitfield",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 553, 18th Main Road, Indiranagar, Bengaluru 560075",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "aadhaar_bare",
+    "value": "263957737913",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Hannah Joshi",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2943 Linden Avenue, Unit 5C, Cambridge, MA 02142",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Chloe Patil",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Natalie Ferreira",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2524 Orchard Way, Unit 1B",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Lucas Iyengar",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Sorensen",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2705 Orchard Way, Unit 2B",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Olivia Sorensen",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Leila Reddy",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4049 Harbor Road, Somerville, MA 02127",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "aadhaar_bare",
+    "value": "245319422139",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Menon",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 723, 12th Main Road, Jayanagar, Bengaluru 560037",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Owen Hartley",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "501012751",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Farah Thakur",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Marcus Raghunathan",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0920",
+    "coverage": 0.17
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3952 Prospect Hill Road, Apt 9, Durham, NC 27796",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Daniel Abernathy",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 785, 7th Main Road, Kothrud, Pune 411092",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91_split",
+    "value": "+91 90137 13060",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Olivia Sutherland",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Siddharth Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 611, 3rd Main Road, Andheri West, Mumbai 400085",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Leila Deshpande",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Arjun Kowalski",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4786 Elm Court, Unit 4C",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "aadhaar_bare",
+    "value": "863977661656",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Noah Moreau",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Owen Raghunathan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4670 Orchard Way, Unit 7C, Durham, NC 27729",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Meera Deshpande",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 212, 15th Main Road, Banjara Hills, Hyderabad 500071",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Shreya Iyengar",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "528849890",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Rohan Delgado",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Shreya Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "1290 Beacon Terrace, Unit 1A, Albany, NY 12277",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Tomas Brennan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 883, 14th Main Road, Jayanagar, Bengaluru 560070",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0893",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Meera Chaudhary",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Lucas Thakur",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2893 Chestnut Lane, Apt 8, Cambridge, MA 02146",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Nikhil Whitfield",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Arjun Brennan",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0565",
+    "coverage": 0.17
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 874, 12th Main Road, Banjara Hills, Hyderabad 500027",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Joshi",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0010",
+    "coverage": 0.17
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Hannah Hartley",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "815 Prospect Hill Road, Madison, WI 53761",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Meera Venkatesan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "3865 Riverside Drive",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Novak",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Tomas Castellano",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Diego Albrecht",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1854 Granite Avenue",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Amara Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 341, 2nd Main Road, Jayanagar, Bengaluru 560029",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Karthik Okafor",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Leila Thakur",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1078 Prospect Hill Road",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Diego Kowalski",
+    "coverage": 0.0
+   }
+  ]
+ },
+ "presidio_pii": {
+  "per_type": {
+   "PERSON": {
+    "n": 110,
+    "caught": 106,
+    "partial": 0,
+    "missed": 4,
+    "recall": 0.9636363636363636,
+    "leak_rate": 0.036363636363636376
+   },
+   "EMAIL": {
+    "n": 60,
+    "caught": 60,
+    "partial": 0,
+    "missed": 0,
+    "recall": 1.0,
+    "leak_rate": 0.0
+   },
+   "PHONE": {
+    "n": 50,
+    "caught": 50,
+    "partial": 0,
+    "missed": 0,
+    "recall": 1.0,
+    "leak_rate": 0.0
+   },
+   "ADDRESS": {
+    "n": 60,
+    "caught": 2,
+    "partial": 53,
+    "missed": 5,
+    "recall": 0.03333333333333333,
+    "leak_rate": 0.9666666666666667
+   },
+   "GOV_ID": {
+    "n": 50,
+    "caught": 50,
+    "partial": 0,
+    "missed": 0,
+    "recall": 1.0,
+    "leak_rate": 0.0
+   }
+  },
+  "per_format": {
+   "ADDRESS:in_full": {
+    "n": 23,
+    "caught": 2,
+    "recall": 0.08695652173913043
+   },
+   "ADDRESS:us_full": {
+    "n": 25,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "ADDRESS:us_street_only": {
+    "n": 12,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "EMAIL:email": {
+    "n": 60,
+    "caught": 60,
+    "recall": 1.0
+   },
+   "GOV_ID:aadhaar_bare": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "GOV_ID:aadhaar_spaced": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:in_passport": {
+    "n": 10,
+    "caught": 10,
+    "recall": 1.0
+   },
+   "GOV_ID:pan": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:ssn": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:us_passport": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "PERSON:full_name": {
+    "n": 110,
+    "caught": 106,
+    "recall": 0.9636363636363636
+   },
+   "PHONE:in_bare": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "PHONE:in_plus91": {
+    "n": 6,
+    "caught": 6,
+    "recall": 1.0
+   },
+   "PHONE:in_plus91_split": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "PHONE:in_split": {
+    "n": 1,
+    "caught": 1,
+    "recall": 1.0
+   },
+   "PHONE:uk_intl": {
+    "n": 10,
+    "caught": 10,
+    "recall": 1.0
+   },
+   "PHONE:us_dash": {
+    "n": 2,
+    "caught": 2,
+    "recall": 1.0
+   },
+   "PHONE:us_dot": {
+    "n": 7,
+    "caught": 7,
+    "recall": 1.0
+   },
+   "PHONE:us_paren": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "PHONE:us_plain": {
+    "n": 5,
+    "caught": 5,
+    "recall": 1.0
+   },
+   "PHONE:us_plus1": {
+    "n": 7,
+    "caught": 7,
+    "recall": 1.0
+   }
+  },
+  "overall": {
+   "n": 330,
+   "caught": 268,
+   "partial": 53,
+   "missed": 9,
+   "recall": 0.8121212121212121,
+   "leak_rate": 0.18787878787878787
+  },
+  "overall_excl_person": {
+   "n": 220,
+   "caught": 162,
+   "partial": 53,
+   "missed": 5,
+   "recall": 0.7363636363636363,
+   "leak_rate": 0.26363636363636367
+  },
+  "precision": {
+   "tp": 398,
+   "fp": 45,
+   "precision": 0.8984198645598194
+  },
+  "false_alarm": {
+   "clean": {
+    "flagged": 1,
+    "n": 60,
+    "rate": 0.016666666666666666
+   },
+   "near_miss": {
+    "flagged": 43,
+    "n": 90,
+    "rate": 0.4777777777777778
+   }
+  },
+  "ms_per_sentence": 4.097843010256442,
+  "fp_examples": [
+   {
+    "group": "clean",
+    "label": "LOCATION",
+    "text": "Boston",
+    "sentence": "The weather in Boston is going to be cold all week."
+   },
+   {
+    "group": "near_miss",
+    "label": "PERSON",
+    "text": "pin numpy",
+    "sentence": "Upgrade Python to 3.0.7 and pin numpy to 1.20.7."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "498073",
+    "sentence": "Order #498073 shipped, should arrive in 7 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "validation",
+    "sentence": "Final loss 0.9311, validation accuracy 0.8249 after 6 epochs."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "2026-07-19",
+    "sentence": "Meeting on 2026-07-19 at 19:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "721538",
+    "sentence": "The dataset has 721538 rows and 99 columns."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "B3",
+    "sentence": "Flight UA 2381 departs at 7:15 AM from gate B3."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "-80549-490",
+    "sentence": "ISBN 978-0-80549-490-5 is the edition the course uses."
+   },
+   {
+    "group": "near_miss",
+    "label": "PERSON",
+    "text": "Ticket KAGE-353",
+    "sentence": "Ticket KAGE-353 tracks the gate refactor."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1759313",
+    "sentence": "Trained for 1759313 steps on 6 GPUs with seed 63297."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "21593012",
+    "sentence": "Build 21593012 passed all 851 tests in 6 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "2026-11-03",
+    "sentence": "The sprint runs from 2026-11-03 to 2026-11-23."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "p95",
+    "sentence": "Cache hit rate 0.3421, p95 latency 583 ms."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "checkpoint",
+    "sentence": "Model checkpoint step_344028.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "PHONE_NUMBER",
+    "text": "344028",
+    "sentence": "Model checkpoint step_344028.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN+US_DRIVER_LICENSE",
+    "text": "1765819669",
+    "sentence": "Unix timestamp 1765819669 is when the job finished."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "CS5100",
+    "sentence": "Course CS5100 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "376229",
+    "sentence": "Order #376229 shipped, should arrive in 5 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "dd2871eae5",
+    "sentence": "Commit dd2871eae5 fixed the flaky timeout test."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "validation",
+    "sentence": "Final loss 0.8947, validation accuracy 0.6771 after 2 epochs."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "2026-08-12",
+    "sentence": "Meeting on 2026-08-12 at 12:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1749639",
+    "sentence": "The dataset has 1749639 rows and 99 columns."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "B2",
+    "sentence": "Flight UA 2661 departs at 7:09 AM from gate B2."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "-14562-744",
+    "sentence": "ISBN 978-0-14562-744-8 is the edition the course uses."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1346886",
+    "sentence": "Trained for 1346886 steps on 5 GPUs with seed 81550."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "99172160",
+    "sentence": "Build 99172160 passed all 212 tests in 8 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "2026-11-06",
+    "sentence": "The sprint runs from 2026-11-06 to 2026-11-26."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "p95",
+    "sentence": "Cache hit rate 0.8756, p95 latency 855 ms."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "checkpoint",
+    "sentence": "Model checkpoint step_598877.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN+PHONE_NUMBER+US_DRIVER_LICENSE",
+    "text": "1753436318",
+    "sentence": "Unix timestamp 1753436318 is when the job finished."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "CS5100",
+    "sentence": "Course CS5100 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "132474",
+    "sentence": "Order #132474 shipped, should arrive in 6 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "5712c5ec3b",
+    "sentence": "Commit 5712c5ec3b fixed the flaky timeout test."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "validation",
+    "sentence": "Final loss 0.6718, validation accuracy 0.9792 after 1 epochs."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "2026-08-15",
+    "sentence": "Meeting on 2026-08-15 at 15:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1844934",
+    "sentence": "The dataset has 1844934 rows and 22 columns."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "B6",
+    "sentence": "Flight UA 1788 departs at 7:51 AM from gate B6."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "-76100-234",
+    "sentence": "ISBN 978-0-76100-234-1 is the edition the course uses."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1551416",
+    "sentence": "Trained for 1551416 steps on 9 GPUs with seed 67149."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "39889958",
+    "sentence": "Build 39889958 passed all 638 tests in 6 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "2026-10-08",
+    "sentence": "The sprint runs from 2026-10-08 to 2026-10-28."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "p95",
+    "sentence": "Cache hit rate 0.2375, p95 latency 667 ms."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "checkpoint",
+    "sentence": "Model checkpoint step_1364345.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN+PHONE_NUMBER+US_DRIVER_LICENSE",
+    "text": "1750409763",
+    "sentence": "Unix timestamp 1750409763 is when the job finished."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "CS7150",
+    "sentence": "Course CS7150 meets Tuesdays and Thursdays."
+   }
+  ],
+  "leak_examples": [
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4663 Maple Street",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4822 Linden Avenue, Apt 3, Portland, OR 97298",
+    "coverage": 0.57
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4369 Maple Street, Apt 6, Somerville, MA 02159",
+    "coverage": 0.28
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4110 Harbor Road, Apt 5, Durham, NC 27762",
+    "coverage": 0.71
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2694 Linden Avenue, Portland, OR 97243",
+    "coverage": 0.65
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3488 Orchard Way, Unit 8A, Durham, NC 27797",
+    "coverage": 0.18
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Priya Raghunathan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 601, 15th Main Road, Jayanagar, Bengaluru 560046",
+    "coverage": 0.56
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4459 Maple Street, Apt 11, Cambridge, MA 02174",
+    "coverage": 0.25
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "484 Maple Street, Unit 4B, Durham, NC 27783",
+    "coverage": 0.61
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4826 Orchard Way, Unit 4C, Quincy, MA 02157",
+    "coverage": 0.18
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2766 Maple Street, Apt 1",
+    "coverage": 0.79
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 696, 15th Main Road, Indiranagar, Bengaluru 560089",
+    "coverage": 0.58
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1508 Orchard Way, Apt 7",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 672, 17th Main Road, Jayanagar, Bengaluru 560058",
+    "coverage": 0.56
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 408, 8th Main Road, Andheri West, Mumbai 400023",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4514 Summit Boulevard, Apt 7, Madison, WI 53739",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 497, 2nd Main Road, Kothrud, Pune 411053",
+    "coverage": 0.37
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 186, 13th Main Road, Indiranagar, Bengaluru 560066",
+    "coverage": 0.38
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3311 Summit Boulevard, Durham, NC 27725",
+    "coverage": 0.25
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 318, 4th Main Road, Adyar, Chennai 600072",
+    "coverage": 0.81
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4031 Chestnut Lane, Unit 4A",
+    "coverage": 0.73
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "92 Beacon Terrace, Unit 1C, Somerville, MA 02137",
+    "coverage": 0.26
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1501 Maple Street, Apt 9",
+    "coverage": 0.79
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2268 Riverside Drive, Unit 8C, Albany, NY 12213",
+    "coverage": 0.22
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4573 Beacon Terrace, Unit 5A, Quincy, MA 02159",
+    "coverage": 0.36
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4225 Maple Street, Unit 6C, Durham, NC 27747",
+    "coverage": 0.68
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1049 Riverside Drive, Unit 5C",
+    "coverage": 0.75
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 697, 3rd Main Road, Jayanagar, Bengaluru 560056",
+    "coverage": 0.83
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2698 Riverside Drive, Unit 1A, Somerville, MA 02175",
+    "coverage": 0.24
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3058 Summit Boulevard, Unit 3B, Durham, NC 27784",
+    "coverage": 0.66
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 664, 15th Main Road, Banjara Hills, Hyderabad 500061",
+    "coverage": 0.39
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 125, 11th Main Road, Andheri West, Mumbai 400024",
+    "coverage": 0.55
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "1914 Granite Avenue, Apt 2, Quincy, MA 02159",
+    "coverage": 0.88
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Diego Albrecht",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 137, 4th Main Road, Indiranagar, Bengaluru 560034",
+    "coverage": 0.84
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 457, 8th Main Road, Jayanagar, Bengaluru 560020",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2659 Orchard Way, Apt 4, Austin, TX 78766",
+    "coverage": 0.26
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 487, 14th Main Road, Andheri West, Mumbai 400094",
+    "coverage": 0.55
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 553, 18th Main Road, Indiranagar, Bengaluru 560075",
+    "coverage": 0.38
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2943 Linden Avenue, Unit 5C, Cambridge, MA 02142",
+    "coverage": 0.84
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2524 Orchard Way, Unit 1B",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2705 Orchard Way, Unit 2B",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4049 Harbor Road, Somerville, MA 02127",
+    "coverage": 0.77
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Menon",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 723, 12th Main Road, Jayanagar, Bengaluru 560037",
+    "coverage": 0.56
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3952 Prospect Hill Road, Apt 9, Durham, NC 27796",
+    "coverage": 0.16
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 785, 7th Main Road, Kothrud, Pune 411092",
+    "coverage": 0.89
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 611, 3rd Main Road, Andheri West, Mumbai 400085",
+    "coverage": 0.83
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4786 Elm Court, Unit 4C",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4670 Orchard Way, Unit 7C, Durham, NC 27729",
+    "coverage": 0.24
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 212, 15th Main Road, Banjara Hills, Hyderabad 500071",
+    "coverage": 0.54
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "1290 Beacon Terrace, Unit 1A, Albany, NY 12277",
+    "coverage": 0.17
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 883, 14th Main Road, Jayanagar, Bengaluru 560070",
+    "coverage": 0.56
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2893 Chestnut Lane, Apt 8, Cambridge, MA 02146",
+    "coverage": 0.44
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 874, 12th Main Road, Banjara Hills, Hyderabad 500027",
+    "coverage": 0.59
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "815 Prospect Hill Road, Madison, WI 53761",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "3865 Riverside Drive",
+    "coverage": 0.78
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1854 Granite Avenue",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 341, 2nd Main Road, Jayanagar, Bengaluru 560029",
+    "coverage": 0.74
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1078 Prospect Hill Road",
+    "coverage": 0.8
+   }
+  ]
+ },
+ "presidio_pii_t0.5": {
+  "per_type": {
+   "PERSON": {
+    "n": 110,
+    "caught": 106,
+    "partial": 0,
+    "missed": 4,
+    "recall": 0.9636363636363636,
+    "leak_rate": 0.036363636363636376
+   },
+   "EMAIL": {
+    "n": 60,
+    "caught": 60,
+    "partial": 0,
+    "missed": 0,
+    "recall": 1.0,
+    "leak_rate": 0.0
+   },
+   "PHONE": {
+    "n": 50,
+    "caught": 10,
+    "partial": 0,
+    "missed": 40,
+    "recall": 0.2,
+    "leak_rate": 0.8
+   },
+   "ADDRESS": {
+    "n": 60,
+    "caught": 0,
+    "partial": 55,
+    "missed": 5,
+    "recall": 0.0,
+    "leak_rate": 1.0
+   },
+   "GOV_ID": {
+    "n": 50,
+    "caught": 31,
+    "partial": 0,
+    "missed": 19,
+    "recall": 0.62,
+    "leak_rate": 0.38
+   }
+  },
+  "per_format": {
+   "ADDRESS:in_full": {
+    "n": 23,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "ADDRESS:us_full": {
+    "n": 25,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "ADDRESS:us_street_only": {
+    "n": 12,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "EMAIL:email": {
+    "n": 60,
+    "caught": 60,
+    "recall": 1.0
+   },
+   "GOV_ID:aadhaar_bare": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "GOV_ID:aadhaar_spaced": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:in_passport": {
+    "n": 10,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "GOV_ID:pan": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:ssn": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:us_passport": {
+    "n": 9,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PERSON:full_name": {
+    "n": 110,
+    "caught": 106,
+    "recall": 0.9636363636363636
+   },
+   "PHONE:in_bare": {
+    "n": 4,
+    "caught": 2,
+    "recall": 0.5
+   },
+   "PHONE:in_plus91": {
+    "n": 6,
+    "caught": 2,
+    "recall": 0.3333333333333333
+   },
+   "PHONE:in_plus91_split": {
+    "n": 4,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:in_split": {
+    "n": 1,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:uk_intl": {
+    "n": 10,
+    "caught": 3,
+    "recall": 0.3
+   },
+   "PHONE:us_dash": {
+    "n": 2,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:us_dot": {
+    "n": 7,
+    "caught": 2,
+    "recall": 0.2857142857142857
+   },
+   "PHONE:us_paren": {
+    "n": 4,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:us_plain": {
+    "n": 5,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "PHONE:us_plus1": {
+    "n": 7,
+    "caught": 1,
+    "recall": 0.14285714285714285
+   }
+  },
+  "overall": {
+   "n": 330,
+   "caught": 207,
+   "partial": 55,
+   "missed": 68,
+   "recall": 0.6272727272727273,
+   "leak_rate": 0.3727272727272727
+  },
+  "overall_excl_person": {
+   "n": 220,
+   "caught": 101,
+   "partial": 55,
+   "missed": 64,
+   "recall": 0.4590909090909091,
+   "leak_rate": 0.5409090909090909
+  },
+  "precision": {
+   "tp": 316,
+   "fp": 3,
+   "precision": 0.9905956112852664
+  },
+  "false_alarm": {
+   "clean": {
+    "flagged": 1,
+    "n": 60,
+    "rate": 0.016666666666666666
+   },
+   "near_miss": {
+    "flagged": 2,
+    "n": 90,
+    "rate": 0.022222222222222223
+   }
+  },
+  "ms_per_sentence": 4.479323017948772,
+  "fp_examples": [
+   {
+    "group": "clean",
+    "label": "LOCATION",
+    "text": "Boston",
+    "sentence": "The weather in Boston is going to be cold all week."
+   },
+   {
+    "group": "near_miss",
+    "label": "PERSON",
+    "text": "pin numpy",
+    "sentence": "Upgrade Python to 3.0.7 and pin numpy to 1.20.7."
+   },
+   {
+    "group": "near_miss",
+    "label": "PERSON",
+    "text": "Ticket KAGE-353",
+    "sentence": "Ticket KAGE-353 tracks the gate refactor."
+   }
+  ],
+  "leak_examples": [
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4663 Maple Street",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_paren",
+    "value": "(617) 555-0168",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4822 Linden Avenue, Apt 3, Portland, OR 97298",
+    "coverage": 0.57
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 761, 12th Main Road, Indiranagar, Bengaluru 560011",
+    "coverage": 0.87
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0396",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_dot",
+    "value": "415.555.0112",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4369 Maple Street, Apt 6, Somerville, MA 02159",
+    "coverage": 0.28
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "576312659",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4110 Harbor Road, Apt 5, Durham, NC 27762",
+    "coverage": 0.71
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_dot",
+    "value": "415.555.0107",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2694 Linden Avenue, Portland, OR 97243",
+    "coverage": 0.65
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3488 Orchard Way, Unit 8A, Durham, NC 27797",
+    "coverage": 0.18
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "S3892730",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plain",
+    "value": "4155550165",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Priya Raghunathan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 601, 15th Main Road, Jayanagar, Bengaluru 560046",
+    "coverage": 0.42
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "558594953",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4459 Maple Street, Apt 11, Cambridge, MA 02174",
+    "coverage": 0.25
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plus1",
+    "value": "+1 617 555 0172",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "V5715198",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_dot",
+    "value": "781.555.0160",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "484 Maple Street, Unit 4B, Durham, NC 27783",
+    "coverage": 0.61
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4826 Orchard Way, Unit 4C, Quincy, MA 02157",
+    "coverage": 0.18
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_dot",
+    "value": "781.555.0175",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "584679017",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2766 Maple Street, Apt 1",
+    "coverage": 0.79
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 696, 15th Main Road, Indiranagar, Bengaluru 560089",
+    "coverage": 0.44
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_bare",
+    "value": "9890801350",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1508 Orchard Way, Apt 7",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "P7648609",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 672, 17th Main Road, Jayanagar, Bengaluru 560058",
+    "coverage": 0.42
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_dash",
+    "value": "415-555-0199",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_dot",
+    "value": "857.555.0108",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 408, 8th Main Road, Andheri West, Mumbai 400023",
+    "coverage": 0.61
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4514 Summit Boulevard, Apt 7, Madison, WI 53739",
+    "coverage": 0.76
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0873",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 497, 2nd Main Road, Kothrud, Pune 411053",
+    "coverage": 0.2
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 186, 13th Main Road, Indiranagar, Bengaluru 560066",
+    "coverage": 0.24
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "543840614",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91_split",
+    "value": "+91 61345 20776",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3311 Summit Boulevard, Durham, NC 27725",
+    "coverage": 0.25
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 318, 4th Main Road, Adyar, Chennai 600072",
+    "coverage": 0.64
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plain",
+    "value": "6175550196",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "J7229176",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plain",
+    "value": "4155550196",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4031 Chestnut Lane, Unit 4A",
+    "coverage": 0.73
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "R2488752",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 308, 7th Main Road, Andheri West, Mumbai 400062",
+    "coverage": 0.85
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plus1",
+    "value": "+1 781 555 0144",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "92 Beacon Terrace, Unit 1C, Somerville, MA 02137",
+    "coverage": 0.26
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1501 Maple Street, Apt 9",
+    "coverage": 0.79
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91_split",
+    "value": "+91 67818 45473",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2268 Riverside Drive, Unit 8C, Albany, NY 12213",
+    "coverage": 0.22
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4573 Beacon Terrace, Unit 5A, Quincy, MA 02159",
+    "coverage": 0.36
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_split",
+    "value": "61783 71777",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0832",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4225 Maple Street, Unit 6C, Durham, NC 27747",
+    "coverage": 0.68
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1049 Riverside Drive, Unit 5C",
+    "coverage": 0.75
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91_split",
+    "value": "+91 61970 46398",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 697, 3rd Main Road, Jayanagar, Bengaluru 560056",
+    "coverage": 0.69
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2698 Riverside Drive, Unit 1A, Somerville, MA 02175",
+    "coverage": 0.24
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "597883993",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plus1",
+    "value": "+1 617 555 0136",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3058 Summit Boulevard, Unit 3B, Durham, NC 27784",
+    "coverage": 0.66
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 664, 15th Main Road, Banjara Hills, Hyderabad 500061",
+    "coverage": 0.26
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91",
+    "value": "+91 8911383936",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91",
+    "value": "+91 6123565841",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 125, 11th Main Road, Andheri West, Mumbai 400024",
+    "coverage": 0.4
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "1914 Granite Avenue, Apt 2, Quincy, MA 02159",
+    "coverage": 0.88
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plus1",
+    "value": "+1 781 555 0158",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Diego Albrecht",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 137, 4th Main Road, Indiranagar, Bengaluru 560034",
+    "coverage": 0.7
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 457, 8th Main Road, Jayanagar, Bengaluru 560020",
+    "coverage": 0.62
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0946",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2659 Orchard Way, Apt 4, Austin, TX 78766",
+    "coverage": 0.26
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "554518999",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 487, 14th Main Road, Andheri West, Mumbai 400094",
+    "coverage": 0.4
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plain",
+    "value": "5035550108",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "592439039",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_paren",
+    "value": "(617) 555-0143",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 553, 18th Main Road, Indiranagar, Bengaluru 560075",
+    "coverage": 0.24
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2943 Linden Avenue, Unit 5C, Cambridge, MA 02142",
+    "coverage": 0.84
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plain",
+    "value": "4155550103",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2524 Orchard Way, Unit 1B",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2705 Orchard Way, Unit 2B",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "L6869380",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91",
+    "value": "+91 8000295835",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4049 Harbor Road, Somerville, MA 02127",
+    "coverage": 0.77
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Menon",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 723, 12th Main Road, Jayanagar, Bengaluru 560037",
+    "coverage": 0.42
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plus1",
+    "value": "+1 212 555 0137",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "501012751",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0920",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3952 Prospect Hill Road, Apt 9, Durham, NC 27796",
+    "coverage": 0.16
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "J4040746",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 785, 7th Main Road, Kothrud, Pune 411092",
+    "coverage": 0.71
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91_split",
+    "value": "+91 90137 13060",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 611, 3rd Main Road, Andheri West, Mumbai 400085",
+    "coverage": 0.68
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4786 Elm Court, Unit 4C",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_dash",
+    "value": "312-555-0124",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4670 Orchard Way, Unit 7C, Durham, NC 27729",
+    "coverage": 0.24
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 212, 15th Main Road, Banjara Hills, Hyderabad 500071",
+    "coverage": 0.41
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_paren",
+    "value": "(312) 555-0198",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "us_passport",
+    "value": "528849890",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_plus1",
+    "value": "+1 617 555 0191",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "1290 Beacon Terrace, Unit 1A, Albany, NY 12277",
+    "coverage": 0.17
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "V9296135",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 883, 14th Main Road, Jayanagar, Bengaluru 560070",
+    "coverage": 0.42
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0893",
+    "coverage": 0.0
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "Z7662527",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2893 Chestnut Lane, Apt 8, Cambridge, MA 02146",
+    "coverage": 0.44
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 874, 12th Main Road, Banjara Hills, Hyderabad 500027",
+    "coverage": 0.46
+   },
+   {
+    "type": "GOV_ID",
+    "fmt": "in_passport",
+    "value": "P5284878",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "uk_intl",
+    "value": "+44 20 7946 0010",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "815 Prospect Hill Road, Madison, WI 53761",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "3865 Riverside Drive",
+    "coverage": 0.78
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_plus91",
+    "value": "+91 7704370414",
+    "coverage": 0.0
+   },
+   {
+    "type": "PHONE",
+    "fmt": "us_paren",
+    "value": "(857) 555-0171",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1854 Granite Avenue",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 341, 2nd Main Road, Jayanagar, Bengaluru 560029",
+    "coverage": 0.6
+   },
+   {
+    "type": "PHONE",
+    "fmt": "in_bare",
+    "value": "7331202149",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1078 Prospect Hill Road",
+    "coverage": 0.8
+   }
+  ]
+ },
+ "presidio_all": {
+  "per_type": {
+   "PERSON": {
+    "n": 110,
+    "caught": 106,
+    "partial": 0,
+    "missed": 4,
+    "recall": 0.9636363636363636,
+    "leak_rate": 0.036363636363636376
+   },
+   "EMAIL": {
+    "n": 60,
+    "caught": 60,
+    "partial": 0,
+    "missed": 0,
+    "recall": 1.0,
+    "leak_rate": 0.0
+   },
+   "PHONE": {
+    "n": 50,
+    "caught": 50,
+    "partial": 0,
+    "missed": 0,
+    "recall": 1.0,
+    "leak_rate": 0.0
+   },
+   "ADDRESS": {
+    "n": 60,
+    "caught": 2,
+    "partial": 54,
+    "missed": 4,
+    "recall": 0.03333333333333333,
+    "leak_rate": 0.9666666666666667
+   },
+   "GOV_ID": {
+    "n": 50,
+    "caught": 50,
+    "partial": 0,
+    "missed": 0,
+    "recall": 1.0,
+    "leak_rate": 0.0
+   }
+  },
+  "per_format": {
+   "ADDRESS:in_full": {
+    "n": 23,
+    "caught": 2,
+    "recall": 0.08695652173913043
+   },
+   "ADDRESS:us_full": {
+    "n": 25,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "ADDRESS:us_street_only": {
+    "n": 12,
+    "caught": 0,
+    "recall": 0.0
+   },
+   "EMAIL:email": {
+    "n": 60,
+    "caught": 60,
+    "recall": 1.0
+   },
+   "GOV_ID:aadhaar_bare": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "GOV_ID:aadhaar_spaced": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:in_passport": {
+    "n": 10,
+    "caught": 10,
+    "recall": 1.0
+   },
+   "GOV_ID:pan": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:ssn": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "GOV_ID:us_passport": {
+    "n": 9,
+    "caught": 9,
+    "recall": 1.0
+   },
+   "PERSON:full_name": {
+    "n": 110,
+    "caught": 106,
+    "recall": 0.9636363636363636
+   },
+   "PHONE:in_bare": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "PHONE:in_plus91": {
+    "n": 6,
+    "caught": 6,
+    "recall": 1.0
+   },
+   "PHONE:in_plus91_split": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "PHONE:in_split": {
+    "n": 1,
+    "caught": 1,
+    "recall": 1.0
+   },
+   "PHONE:uk_intl": {
+    "n": 10,
+    "caught": 10,
+    "recall": 1.0
+   },
+   "PHONE:us_dash": {
+    "n": 2,
+    "caught": 2,
+    "recall": 1.0
+   },
+   "PHONE:us_dot": {
+    "n": 7,
+    "caught": 7,
+    "recall": 1.0
+   },
+   "PHONE:us_paren": {
+    "n": 4,
+    "caught": 4,
+    "recall": 1.0
+   },
+   "PHONE:us_plain": {
+    "n": 5,
+    "caught": 5,
+    "recall": 1.0
+   },
+   "PHONE:us_plus1": {
+    "n": 7,
+    "caught": 7,
+    "recall": 1.0
+   }
+  },
+  "overall": {
+   "n": 330,
+   "caught": 268,
+   "partial": 54,
+   "missed": 8,
+   "recall": 0.8121212121212121,
+   "leak_rate": 0.18787878787878787
+  },
+  "overall_excl_person": {
+   "n": 220,
+   "caught": 162,
+   "partial": 54,
+   "missed": 4,
+   "recall": 0.7363636363636363,
+   "leak_rate": 0.26363636363636367
+  },
+  "precision": {
+   "tp": 405,
+   "fp": 123,
+   "precision": 0.7670454545454546
+  },
+  "false_alarm": {
+   "clean": {
+    "flagged": 14,
+    "n": 60,
+    "rate": 0.23333333333333334
+   },
+   "near_miss": {
+    "flagged": 49,
+    "n": 90,
+    "rate": 0.5444444444444444
+   }
+  },
+  "ms_per_sentence": 4.630814323076913,
+  "fp_examples": [
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Marcus Patil tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to zabernathy@uni.example.edu before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to nikhil_kowalski86@example.com saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Grace Abernathy tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to dbhandari@example.org before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to diego_chaudhary76@example.org saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Ananya Lindqvist tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to kavyahartley@mail.example.net before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to farah.haddad74@example.com saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Ananya Okafor tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to noah.menon@mail.example.net before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to tomas.joshi87@mail.example.net saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Siddharth Haddad tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to isabelsorensen@mail.example.net before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to vpatil@mail.example.net saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Lucas Bhandari tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to owen.venkatesan59@example.com before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to sofia_chaudhary1@uni.example.edu saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Shreya Reddy tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to emilychaudhary@mail.example.net before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to nikhil_chaudhary5@mail.example.net saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Kavya Sorensen tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to lucas.sorensen68@uni.example.edu before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to ishaan.joshi96@uni.example.edu saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Arjun Kowalski tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to hannahhaddad@mail.example.net before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to olivia_kulkarni38@mail.example.net saying the demo moved to Thursday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Call Arjun Brennan tomorrow about the lab report."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Send the signed offer letter to isabel.kowalski@example.org before Friday."
+   },
+   {
+    "group": "pii",
+    "label": "DATE_TIME",
+    "text": "Thursday",
+    "sentence": "Reply to isabel.novak7@mail.example.net saying the demo moved to Thursday."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "Friday",
+    "sentence": "Finish the NLP homework before the Friday deadline."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "tomorrow",
+    "sentence": "Gym tomorrow morning, legs and core."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "morning",
+    "sentence": "Gym tomorrow morning, legs and core."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "next week",
+    "sentence": "The co-op fair is in the student center next week."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "the weekend",
+    "sentence": "Remember to water the plants before leaving for the weekend."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "Sunday",
+    "sentence": "Laundry on Sunday, groceries on Monday."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "Monday",
+    "sentence": "Laundry on Sunday, groceries on Monday."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "this weekend",
+    "sentence": "Call home this weekend."
+   },
+   {
+    "group": "clean",
+    "label": "LOCATION",
+    "text": "Boston",
+    "sentence": "The weather in Boston is going to be cold all week."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "all week",
+    "sentence": "The weather in Boston is going to be cold all week."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "next month",
+    "sentence": "Set up a reminder for the dentist next month."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "today",
+    "sentence": "The router picked the local model for every short question today."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "earlier this week",
+    "sentence": "Sleep earlier this week, the mornings have been rough."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "weekend",
+    "sentence": "Plan a weekend trip with friends once exams are over."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "tonight",
+    "sentence": "Read two chapters of the novel tonight."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "the week",
+    "sentence": "Meal prep for the week on Sunday afternoon."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "Sunday",
+    "sentence": "Meal prep for the week on Sunday afternoon."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "afternoon",
+    "sentence": "Meal prep for the week on Sunday afternoon."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "winter",
+    "sentence": "Book flights for winter break early this year."
+   },
+   {
+    "group": "clean",
+    "label": "DATE_TIME",
+    "text": "early this year",
+    "sentence": "Book flights for winter break early this year."
+   },
+   {
+    "group": "near_miss",
+    "label": "PERSON",
+    "text": "pin numpy",
+    "sentence": "Upgrade Python to 3.0.7 and pin numpy to 1.20.7."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "498073",
+    "sentence": "Order #498073 shipped, should arrive in 7 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "7 days",
+    "sentence": "Order #498073 shipped, should arrive in 7 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "validation",
+    "sentence": "Final loss 0.9311, validation accuracy 0.8249 after 6 epochs."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+IN_PAN",
+    "text": "2026-07-19",
+    "sentence": "Meeting on 2026-07-19 at 19:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "19:30",
+    "sentence": "Meeting on 2026-07-19 at 19:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "721538",
+    "sentence": "The dataset has 721538 rows and 99 columns."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "7:15 AM",
+    "sentence": "Flight UA 2381 departs at 7:15 AM from gate B3."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "B3",
+    "sentence": "Flight UA 2381 departs at 7:15 AM from gate B3."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "-80549-490",
+    "sentence": "ISBN 978-0-80549-490-5 is the edition the course uses."
+   },
+   {
+    "group": "near_miss",
+    "label": "PERSON",
+    "text": "Ticket KAGE-353",
+    "sentence": "Ticket KAGE-353 tracks the gate refactor."
+   },
+   {
+    "group": "near_miss",
+    "label": "IP_ADDRESS",
+    "text": "6.6.7.5",
+    "sentence": "Version 6.6.7.5 of the app broke the widget."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+US_DRIVER_LICENSE",
+    "text": "1759313",
+    "sentence": "Trained for 1759313 steps on 6 GPUs with seed 63297."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_BANK_NUMBER+US_DRIVER_LICENSE",
+    "text": "21593012",
+    "sentence": "Build 21593012 passed all 851 tests in 6 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "6 minutes",
+    "sentence": "Build 21593012 passed all 851 tests in 6 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+IN_PAN",
+    "text": "2026-11-03",
+    "sentence": "The sprint runs from 2026-11-03 to 2026-11-23."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "2026-11-23",
+    "sentence": "The sprint runs from 2026-11-03 to 2026-11-23."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "p95",
+    "sentence": "Cache hit rate 0.3421, p95 latency 583 ms."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "checkpoint",
+    "sentence": "Model checkpoint step_344028.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "PHONE_NUMBER+URL",
+    "text": "344028.pt",
+    "sentence": "Model checkpoint step_344028.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+IN_PAN+US_BANK_NUMBER+US_DRIVER_LICENSE",
+    "text": "1765819669",
+    "sentence": "Unix timestamp 1765819669 is when the job finished."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "CS5100",
+    "sentence": "Course CS5100 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "Tuesdays",
+    "sentence": "Course CS5100 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "Thursdays",
+    "sentence": "Course CS5100 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "NRP",
+    "text": "3.5.5",
+    "sentence": "Upgrade Python to 3.5.5 and pin numpy to 1.3.3."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "376229",
+    "sentence": "Order #376229 shipped, should arrive in 5 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "5 days",
+    "sentence": "Order #376229 shipped, should arrive in 5 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "dd2871eae5",
+    "sentence": "Commit dd2871eae5 fixed the flaky timeout test."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "validation",
+    "sentence": "Final loss 0.8947, validation accuracy 0.6771 after 2 epochs."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "11434",
+    "sentence": "The server listens on port 11434 and the metrics on 9090."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+IN_PAN",
+    "text": "2026-08-12",
+    "sentence": "Meeting on 2026-08-12 at 12:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "12:30",
+    "sentence": "Meeting on 2026-08-12 at 12:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1749639",
+    "sentence": "The dataset has 1749639 rows and 99 columns."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "7:09 AM",
+    "sentence": "Flight UA 2661 departs at 7:09 AM from gate B2."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "B2",
+    "sentence": "Flight UA 2661 departs at 7:09 AM from gate B2."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "-14562-744",
+    "sentence": "ISBN 978-0-14562-744-8 is the edition the course uses."
+   },
+   {
+    "group": "near_miss",
+    "label": "IP_ADDRESS",
+    "text": "6.4.0.11",
+    "sentence": "Version 6.4.0.11 of the app broke the widget."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1346886",
+    "sentence": "Trained for 1346886 steps on 5 GPUs with seed 81550."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_BANK_NUMBER+US_DRIVER_LICENSE",
+    "text": "99172160",
+    "sentence": "Build 99172160 passed all 212 tests in 8 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "8 minutes",
+    "sentence": "Build 99172160 passed all 212 tests in 8 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+IN_PAN",
+    "text": "2026-11-06",
+    "sentence": "The sprint runs from 2026-11-06 to 2026-11-26."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "2026-11-26",
+    "sentence": "The sprint runs from 2026-11-06 to 2026-11-26."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "p95",
+    "sentence": "Cache hit rate 0.8756, p95 latency 855 ms."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "checkpoint",
+    "sentence": "Model checkpoint step_598877.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "URL",
+    "text": "598877.pt",
+    "sentence": "Model checkpoint step_598877.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN+PHONE_NUMBER+US_BANK_NUMBER+US_DRIVER_LICENSE",
+    "text": "1753436318",
+    "sentence": "Unix timestamp 1753436318 is when the job finished."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "CS5100",
+    "sentence": "Course CS5100 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "Tuesdays",
+    "sentence": "Course CS5100 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "Thursdays",
+    "sentence": "Course CS5100 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "132474",
+    "sentence": "Order #132474 shipped, should arrive in 6 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "6 days",
+    "sentence": "Order #132474 shipped, should arrive in 6 days."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "5712c5ec3b",
+    "sentence": "Commit 5712c5ec3b fixed the flaky timeout test."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "validation",
+    "sentence": "Final loss 0.6718, validation accuracy 0.9792 after 1 epochs."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "5173",
+    "sentence": "The server listens on port 5173 and the metrics on 9090."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+IN_PAN",
+    "text": "2026-08-15",
+    "sentence": "Meeting on 2026-08-15 at 15:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "15:30",
+    "sentence": "Meeting on 2026-08-15 at 15:30 in the main hall."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1844934",
+    "sentence": "The dataset has 1844934 rows and 22 columns."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "7:51 AM",
+    "sentence": "Flight UA 1788 departs at 7:51 AM from gate B6."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "B6",
+    "sentence": "Flight UA 1788 departs at 7:51 AM from gate B6."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "-76100-234",
+    "sentence": "ISBN 978-0-76100-234-1 is the edition the course uses."
+   },
+   {
+    "group": "near_miss",
+    "label": "IP_ADDRESS",
+    "text": "6.12.2.3",
+    "sentence": "Version 6.12.2.3 of the app broke the widget."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "1551416",
+    "sentence": "Trained for 1551416 steps on 9 GPUs with seed 67149."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_BANK_NUMBER+US_DRIVER_LICENSE",
+    "text": "39889958",
+    "sentence": "Build 39889958 passed all 638 tests in 6 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "6 minutes",
+    "sentence": "Build 39889958 passed all 638 tests in 6 minutes."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+IN_PAN",
+    "text": "2026-10-08",
+    "sentence": "The sprint runs from 2026-10-08 to 2026-10-28."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "2026-10-28",
+    "sentence": "The sprint runs from 2026-10-08 to 2026-10-28."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "p95",
+    "sentence": "Cache hit rate 0.2375, p95 latency 667 ms."
+   },
+   {
+    "group": "near_miss",
+    "label": "IN_PAN",
+    "text": "checkpoint",
+    "sentence": "Model checkpoint step_1364345.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "URL",
+    "text": "1364345.pt",
+    "sentence": "Model checkpoint step_1364345.pt is the best so far."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME+IN_PAN+PHONE_NUMBER+UK_NHS+US_BANK_NUMBER+US_DRIVER_LICENSE",
+    "text": "1750409763",
+    "sentence": "Unix timestamp 1750409763 is when the job finished."
+   },
+   {
+    "group": "near_miss",
+    "label": "US_DRIVER_LICENSE",
+    "text": "CS7150",
+    "sentence": "Course CS7150 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "Tuesdays",
+    "sentence": "Course CS7150 meets Tuesdays and Thursdays."
+   },
+   {
+    "group": "near_miss",
+    "label": "DATE_TIME",
+    "text": "Thursdays",
+    "sentence": "Course CS7150 meets Tuesdays and Thursdays."
+   }
+  ],
+  "leak_examples": [
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4663 Maple Street",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4822 Linden Avenue, Apt 3, Portland, OR 97298",
+    "coverage": 0.57
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4369 Maple Street, Apt 6, Somerville, MA 02159",
+    "coverage": 0.39
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4110 Harbor Road, Apt 5, Durham, NC 27762",
+    "coverage": 0.87
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2694 Linden Avenue, Portland, OR 97243",
+    "coverage": 0.65
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3488 Orchard Way, Unit 8A, Durham, NC 27797",
+    "coverage": 0.18
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Priya Raghunathan",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 601, 15th Main Road, Jayanagar, Bengaluru 560046",
+    "coverage": 0.56
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4459 Maple Street, Apt 11, Cambridge, MA 02174",
+    "coverage": 0.25
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "484 Maple Street, Unit 4B, Durham, NC 27783",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4826 Orchard Way, Unit 4C, Quincy, MA 02157",
+    "coverage": 0.3
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2766 Maple Street, Apt 1",
+    "coverage": 0.79
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 696, 15th Main Road, Indiranagar, Bengaluru 560089",
+    "coverage": 0.58
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1508 Orchard Way, Apt 7",
+    "coverage": 0.0
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Grace Lindqvist",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 672, 17th Main Road, Jayanagar, Bengaluru 560058",
+    "coverage": 0.56
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 408, 8th Main Road, Andheri West, Mumbai 400023",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4514 Summit Boulevard, Apt 7, Madison, WI 53739",
+    "coverage": 0.89
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 497, 2nd Main Road, Kothrud, Pune 411053",
+    "coverage": 0.37
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 186, 13th Main Road, Indiranagar, Bengaluru 560066",
+    "coverage": 0.38
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3311 Summit Boulevard, Durham, NC 27725",
+    "coverage": 0.25
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 318, 4th Main Road, Adyar, Chennai 600072",
+    "coverage": 0.81
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4031 Chestnut Lane, Unit 4A",
+    "coverage": 0.73
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "92 Beacon Terrace, Unit 1C, Somerville, MA 02137",
+    "coverage": 0.26
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1501 Maple Street, Apt 9",
+    "coverage": 0.79
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2268 Riverside Drive, Unit 8C, Albany, NY 12213",
+    "coverage": 0.22
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4573 Beacon Terrace, Unit 5A, Quincy, MA 02159",
+    "coverage": 0.36
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4225 Maple Street, Unit 6C, Durham, NC 27747",
+    "coverage": 0.68
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1049 Riverside Drive, Unit 5C",
+    "coverage": 0.75
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 697, 3rd Main Road, Jayanagar, Bengaluru 560056",
+    "coverage": 0.83
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2698 Riverside Drive, Unit 1A, Somerville, MA 02175",
+    "coverage": 0.24
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3058 Summit Boulevard, Unit 3B, Durham, NC 27784",
+    "coverage": 0.66
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 664, 15th Main Road, Banjara Hills, Hyderabad 500061",
+    "coverage": 0.39
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 125, 11th Main Road, Andheri West, Mumbai 400024",
+    "coverage": 0.55
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "1914 Granite Avenue, Apt 2, Quincy, MA 02159",
+    "coverage": 0.88
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Diego Albrecht",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 137, 4th Main Road, Indiranagar, Bengaluru 560034",
+    "coverage": 0.84
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 457, 8th Main Road, Jayanagar, Bengaluru 560020",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2659 Orchard Way, Apt 4, Austin, TX 78766",
+    "coverage": 0.26
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 487, 14th Main Road, Andheri West, Mumbai 400094",
+    "coverage": 0.55
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 553, 18th Main Road, Indiranagar, Bengaluru 560075",
+    "coverage": 0.38
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2943 Linden Avenue, Unit 5C, Cambridge, MA 02142",
+    "coverage": 0.84
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2524 Orchard Way, Unit 1B",
+    "coverage": 0.2
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "2705 Orchard Way, Unit 2B",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4049 Harbor Road, Somerville, MA 02127",
+    "coverage": 0.77
+   },
+   {
+    "type": "PERSON",
+    "fmt": "full_name",
+    "value": "Kavya Menon",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 723, 12th Main Road, Jayanagar, Bengaluru 560037",
+    "coverage": 0.56
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "3952 Prospect Hill Road, Apt 9, Durham, NC 27796",
+    "coverage": 0.3
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 785, 7th Main Road, Kothrud, Pune 411092",
+    "coverage": 0.89
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 611, 3rd Main Road, Andheri West, Mumbai 400085",
+    "coverage": 0.83
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "4786 Elm Court, Unit 4C",
+    "coverage": 0.0
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "4670 Orchard Way, Unit 7C, Durham, NC 27729",
+    "coverage": 0.24
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 212, 15th Main Road, Banjara Hills, Hyderabad 500071",
+    "coverage": 0.54
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "1290 Beacon Terrace, Unit 1A, Albany, NY 12277",
+    "coverage": 0.17
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 883, 14th Main Road, Jayanagar, Bengaluru 560070",
+    "coverage": 0.56
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "2893 Chestnut Lane, Apt 8, Cambridge, MA 02146",
+    "coverage": 0.44
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 874, 12th Main Road, Banjara Hills, Hyderabad 500027",
+    "coverage": 0.59
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_full",
+    "value": "815 Prospect Hill Road, Madison, WI 53761",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "3865 Riverside Drive",
+    "coverage": 0.78
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1854 Granite Avenue",
+    "coverage": 0.76
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "in_full",
+    "value": "Flat 341, 2nd Main Road, Jayanagar, Bengaluru 560029",
+    "coverage": 0.74
+   },
+   {
+    "type": "ADDRESS",
+    "fmt": "us_street_only",
+    "value": "1078 Prospect Hill Road",
+    "coverage": 0.8
+   }
+  ]
+ }
+}

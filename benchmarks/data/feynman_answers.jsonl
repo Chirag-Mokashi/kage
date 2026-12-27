@@ -1,0 +1,20 @@
+{"q": "What does kage do?", "a": "kage keeps your notes on your own Mac and hands the useful bits to whichever AI you are talking to. Anything personal gets hidden before it leaves the machine."}
+{"q": "Is my phone number safe if I ask Claude something?", "a": "Yes. kage spots the number and swaps it for a stand-in label before the question goes out, then puts the real number back in the answer you see."}
+{"q": "Why did my question go to the local model instead of Claude?", "a": "It was a short, simple question, so kage kept it on your Mac to save money and keep it private."}
+{"q": "Can you find what I wrote about my thesis?", "a": "Yes, your thesis note is about spotting brain tumors in special camera images. Want me to read you the main idea?"}
+{"q": "What happens if kage isn't sure something is private?", "a": "It hides it anyway and puts it on a short review list, so you can tell it later whether that thing is fine to share."}
+{"q": "Why is search slow right now?", "a": "The part that understands meaning isn't running, so kage is matching your exact words only. Start Ollama and it will be quick and smarter again."}
+{"q": "How does kage remember things?", "a": "Every note is saved as a plain text file on your Mac, plus an index so it can find them fast by words and by meaning."}
+{"q": "What is the review list?", "a": "It is a list of things kage hid but wasn't sure about. You can mark each one as always hide or fine to send."}
+{"q": "Can kage add a meeting to my calendar?", "a": "Yes, it can create new events, but it can't change or delete ones that are already there."}
+{"q": "Is anything sent to the cloud when I search my notes?", "a": "No. Searching your notes happens entirely on your Mac."}
+{"q": "Why didn't kage hide my friend's name?", "a": "Name spotting uses Apple's on-device model, and it is switched off right now. Turn on name detection in settings and it will hide names too."}
+{"q": "What did Scout find overnight?", "a": "Scout found three new papers on on-device assistants and one tool that looks like a rival to kage. I saved short summaries for you."}
+{"q": "Can my school notes show up in personal chats?", "a": "No. School notes and personal notes are kept apart, and a search in one never sees the other."}
+{"q": "How much have I spent on cloud AI this week?", "a": "About four dollars, almost all of it from two long coding chats."}
+{"q": "Why did kage refuse to send my message?", "a": "It found something that looked like a password, and those are never allowed to leave your Mac, even if you say yes."}
+{"q": "What's the difference between the local model and Claude?", "a": "The local model runs on your Mac, is free and private, but is less clever. Claude is smarter but lives in the cloud, so kage hides your personal details before asking it."}
+{"q": "Can I undo something kage learned about me?", "a": "Yes. Tell me which note to forget and I will delete it and remove it from the index."}
+{"q": "How does kage decide which notes are relevant?", "a": "It looks for your words and for notes that mean something similar, mixes the two lists, and puts the best matches first."}
+{"q": "Is my bank account number ever shown to the AI?", "a": "No. Card and account numbers are always hidden, and you can't turn that off by accident."}
+{"q": "What should I do if kage stops working?", "a": "Open the terminal and run kage doctor. It checks each part and tells you in plain words what is broken."}

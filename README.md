@@ -19,125 +19,94 @@ docs/    142 design docs
 
 ## Architecture
 
+A question flows top to bottom through five stages:
+
 ```
-  MCP client (Claude Desktop, Antigravity, any MCP host)
-            |
-       kage_recall / kage_remember / kage_ask / kage_status      <- kage as an MCP SERVER
-            |
-     context resolution  -- identity x project, declared not inferred
-            |
-     retrieval  -- SQLite FTS5 + ChromaDB vectors + bge reranker
-            |
-     router  -- task class -> provider candidates; local triage gates cloud
-            |
-     privacy gate  -- vault redaction, PII substitution, name detection
-            |
-     +------+------+------------------------------------------+
-     |             |                                           |
-  local Ollama   cloud providers (claude/openai/gemini/...)   arms, each over its own
-     |                                                          transport -- shell,
-     +---------- kage as an MCP CLIENT -- stdio to an           stdio, sse, http:
-                  external MCP server (e.g. @playwright/mcp)    calendar, mail, browser,
-                                                                 search
+  MCP host (Claude Desktop, Antigravity, any MCP client)
+        |
+        v   stdio (kage as MCP server)
+  1. MCP server      4 tools: recall, remember, ask, status
+        |
+  2. Context         identity x project (declared, never inferred)
+        |
+  3. Retrieval       SQLite FTS5 + ChromaDB vectors + bge reranker
+        |
+  4. Router          local or cloud (local triage gates cloud)
+        |
+  5. Privacy gate    vault redaction, PII masking, name detection
+        |
+        +----------------+--------------------+
+        |                |                    |
+        v                v                    v
+   local Ollama     cloud providers      arms (calendar, mail,
+                    (Claude, OpenAI,     browser, search)
+                     Gemini)                  |
+                                              v  stdio (kage as MCP client)
+                                         external MCP server
+                                         (e.g. @playwright/mcp)
 ```
 
-kage is **both ends of MCP at once.** It is a server (`src/kage/mcp_server.py`, `FastMCP`,
-4 tools exposed over stdio) that any MCP host can call into for grounded, identity-scoped
-memory — and it is a client (`src/kage/arms.py`) that spawns its own MCP subprocesses (the
-Playwright MCP server, for the browser arm) to reach outward. The same process plays both
-roles depending on which direction the request is moving.
+kage is **both ends of MCP at once**. As a server (`FastMCP`, stdio) any host can call it.
+As a client it spawns an external MCP server, such as `@playwright/mcp` for the browser
+arm, to reach outward.
 
 Markdown files on disk are the source of truth. SQLite and the vector index are derived and
 rebuildable with `kage reindex`.
 
+## Quickstart
+
+```bash
+uv sync
+uv run kage init
+uv run kage remember "something worth keeping"
+uv run kage ask "what do I know about X?"
+uv run kage serve          # local server + cockpit + OpenAI-compatible endpoint
+uv run pytest -q
+```
+
+Wire it into Claude Code or any stdio MCP host (`.mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "kage": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/kage", "kage", "mcp", "serve"]
+    }
+  }
+}
+```
+
+Requires Python 3.12+ and a local [Ollama](https://ollama.com). Cloud providers are optional
+and configured per identity.
+
+**macOS only, in part.** The broker, memory, privacy gate, retrieval, HTTP server, MCP
+server, and CLI are portable Python. The arms (`osascript`, Accessibility, `pyobjc` —
+calendar, mail, screen observation, on-device name detection) are macOS-only and skipped
+elsewhere.
+
 ## Measured, not claimed
 
 A project working with AI models long enough accumulates a specific kind of finding: a
-component looked correct, got measured, and wasn't. Keeping those numbers rather than
-quietly fixing and forgetting them is deliberate.
+component looked correct, got measured, and wasn't. These are kept, not quietly fixed and
+forgotten — each traces to a specific test or probe still in the repo.
 
-**The router's cloud candidates were dead, and nothing noticed for months.** `kage ask
---auto` classifies a query into a task class, then walks an ordered list of cloud providers
-for that class before falling back to local. Measured directly against the live providers
-(not inferred from config): of nine routing-table slots, eight named providers that exist
-in no config anywhere, and five of the eight *configured* providers returned a bare
-HTTP 404 on real dispatch. A hard `--auto` query was measured at **5.0s versus 1.0s** going
-straight to local — everything still answered, but by failure cascade through four dead
-endpoints, not by decision. The fix was one line of config, once the measurement found it;
-code had nothing to do with the bug.
+| Assumed | Measured | Outcome |
+|---|---|---|
+| Cloud routing table pointed at live providers | 8 of 9 slots didn't exist in config; 5 of 8 configured ones returned HTTP 404 | `--auto` took 5.0s vs. 1.0s local — a failure cascade. Fixed with one config line |
+| Local/cloud classifier routes correctly | **13/16 (81.2%)** on a labeled 16-case set | All 3 misses still stayed local; a second local pass rates difficulty and catches them |
+| 14B fine-tune closes the agent skill gap | **+28.4pp** on its own eval, **0pp** on the target category | Reported as a failed gate — it learned the generator's shape, not the skill |
+| Markdown fence regex was fast enough | O(n²): 10.9ms at 5K adversarial chars, 448.7ms at 40K | Dropped one redundant `\s*`; sub-ms at 160K chars, same coverage |
+| `widget_gate.py` caught broken widgets | v1 **accepted 14 of 14** adversarial widgets (incl. XSS + token exfil) | 4 review rounds later it blocks that class; header now states the real threat model |
+| Quota widget showed real usage | `kage ask` dispatches never reached the tracker | **166 real calls** were reported as zero |
+| Audit log needed more event types | 21 types defined, **5** ever emitted; 73% of rows were one repeated string | Fixed with fewer, orthogonal fields — not more vocabulary |
+| Table-renderer tests were secure | Live XSS passed **5 times**, rotating cell position each round | Spec said "a table cell" (singular); now exhaustive `{header,body}×{first,mid,last}` — 99 cases kill all 17 mutants |
+| Orbit day math held across time zones | Checked 43 windows across 10 tzdb zones (incl. +05:30 and +12:45) | Clean — after fixing the positive control, which first false-cleared eastern zones |
+| Franky's widget gate caught real defects | Sealed against 15 broken mutants plus 4 known-good widgets | All 15 fail, all 4 pass — proved to discriminate before trusting it |
 
-**The classifier that decides local-vs-cloud was benchmarked on a labeled set, not trusted
-on vibes.** A 16-case probe (`scripts/probes/probe_router_routing.py`) scored the keyword
-classifier at **13/16 (81.2%)**, with all three misses being the same failure shape — a
-substring match firing on an unrelated sentence containing the trigger word. The two-stage
-design (classify, then a second local pass rates difficulty 1–5) absorbs that error instead
-of compounding it: all three misclassified queries still routed local, because the second
-stage independently rated them trivial.
-
-**A fine-tune that didn't transfer, reported as a failure instead of shipped anyway.** A
-real 14B QLoRA trained on 291 harvested agent trajectories gained **+28.4 points** on its
-own held-out eval (60.0% → 88.4%) and **zero** on the category the whole effort existed to
-fix. The tune had learned the shape of the training generator, not the underlying skill —
-recorded as a failed gate, not reframed as a partial win.
-
-**A regex that was fast until it wasn't.** The cockpit's markdown renderer carried a fence
-regex with measured **O(n²)** backtracking: 10.9ms at 5,000 adversarial characters, 448.7ms
-at 40,000, extrapolating to a multi-second freeze on a plausible generation-glitch input.
-Root cause was a middle `\s*` matching zero-width against an adjacent group. Dropping it
-brought the same input to sub-millisecond at 160,000 characters, verified, with zero loss of
-real-corpus coverage.
-
-**A security gate that initially caught nothing.** `widget_gate.py` statically vets
-AI-generated widget code before it ever reaches a browser. Its first working version
-**accepted 14 of 14 adversarially-written broken widgets** — including a live XSS via
-string-concatenated `innerHTML` and a working token exfiltrator — rejecting every one of
-them for the same clerical reason (a missing registry row) rather than for what they
-actually did. Four adversarial review rounds later it catches that class of defect; the
-file's own header states its real threat model rather than overselling it: *this gate
-detects accidents, not attacks, because its author (local Qwen3, writing from a spec) isn't
-trying to get anything past it.*
-
-**A quota widget that was blind to most of its own traffic.** `kage ask` dispatches never
-reached the usage tracker at all — only `kage serve`/`chat` turns did. The audit log held
-**166 real dispatch calls** that the live widget was reporting as zero.
-
-**A feature request reversed by measuring the thing it was about.** The ask was "add more
-audit-log categories, more types, more segregation." Measuring the real log first
-(`~/.kage/audit.jsonl`, 3,459 records across 3.5 months) found the opposite problem: it
-already defines **21** event types and has ever emitted **5** — 16 have never fired once.
-73% of every record is one repeated string (`"no Gemini CLI OAuth token"`), while the field
-that answers "whose data is this" is present on **0.4%** of records. Adding a 22nd type
-would have made a longer list nobody reads; the real fix was a small set of orthogonal
-dimensions, not more vocabulary.
-
-**A test suite that passed while the renderer leaked — five times, in five different
-places, before the test design itself was the thing that changed.** The cockpit's markdown
-table renderer went through **8 independent cold-review rounds**. Each of the first several
-found a live XSS the suite had missed — rotating through a header cell, then the last
-header cell, then the last body cell, then interior columns — because the spec said "an
-escape check: a table cell," singular, so the suite had positive evidence for exactly one
-cell position and none for the rest. The fix wasn't another patch, it was turning that
-sentence into an enumerated axis — `{header, body} × {first, middle, last} × {escape,
-format}` — and generating cases from every cell in it. **99 cases now kill all 17 known-
-wrong implementations**, one case per mutant, on a clean diagonal.
-
-**A timezone test that checked against the real tz database, not hand-picked dates.**
-Orbit's spring-latching layout has a day-boundary calculation that breaks under daylight
-saving. The probe (`probe_orbit_dst_window.js`) extracts kage's actual date functions out
-of the shipped file — not a retyped copy — discovers every real DST transition from the
-system's own tz database, and checks 43 windows (~1,247 assertions) across 10 real time
-zones, including `Australia/Lord_Howe`'s unusual 30-minute shift and `Pacific/Chatham` at
-UTC+12:45. All clean. The positive control itself initially lied: it reported zero failures
-in every eastern-hemisphere zone, which looked like success but was the bug under test
-being structurally unreachable from that side of Greenwich — caught before it was trusted.
-
-**A generated-code gate measured by its own proof of discrimination, not by running once.**
-Franky — the agent that generates kage's UI widgets — seals each candidate against a test
-built from the real spec *plus 15 deliberately broken mutants*. Measured: one sealed run
-takes ≈1.9s; a full sealing pass is 19 runs in 1.5 minutes; all 4 known-good widgets pass
-and all 15 mutants fail, each on its own named assertion. A test that can't be shown failing
-first is the exact failure class this project keeps re-finding elsewhere, so the sealing
-mechanism proves its own teeth before it's trusted to gate anything.
+Two lessons repeat across the table:
+- **Ambiguous specs hide holes.** Saying "escape a table cell" without naming *which* cell let five reviewers each find a new XSS; an exhaustive rule closed the class.
+- **Measure before adding.** Asking for *more* audit categories turned out, once measured, to need fewer, better ones.
 
 ## The identity wall, end to end
 
@@ -167,14 +136,10 @@ $ kage recall "deploy window" -i personal
 
 Both notes contain the literal phrase. The wall is enforced **in SQL, before retrieval**,
 so under the wrong identity a note never enters the prompt at all — `kage doctor` fails
-loudly if the tags ever drift. The chat and cockpit surfaces show the same thing visually:
-[the answer](docs/screenshots/02-grounded-answer.png) under one identity,
-[the refusal](docs/screenshots/03-identity-wall.png) under another, for the exact same
-question. The rest of the captures — the full cockpit and the Orbit widget workbench — are
-in **[docs/screenshots/](docs/screenshots/)**, from a real `kage serve` driven by a real
-local model, seeded with invented notes for a fictional person.
+loudly if the tags ever drift. (Older seeded UI captures are in
+[docs/screenshots/](docs/screenshots/) if you want to see the surface.)
 
-Under every answer sits a provenance receipt that refuses to overclaim:
+Under every answer is a provenance receipt that refuses to overclaim:
 
 ```
 local · qwen3:14b · 0 arms · 0 masked
@@ -182,54 +147,39 @@ Stayed fully local on this machine — the device you're using isn't declared,
 so this doesn't confirm nothing left it.
 ```
 
-kage knows the request stayed on this machine; it does not know which device you're sitting
-at unless that device declares itself, and it says so rather than claiming the cleaner,
-unverifiable sentence.
+kage knows the request stayed on this machine. It does not know which device you are
+sitting at unless that device declares itself, so it says exactly that.
 
-## What else is in there
+## Agents & skills
 
-**The privacy gate.** Every outbound request passes `two_pass_gate`: vault values are
-redacted, generic PII is reversibly substituted with typed placeholders, and the response is
-restored on the way back — through one shared per-request map, so the condensed query, the
-conversation history, and the retrieved context can't disagree about what was hidden. A
-third pass detects person names via Apple's on-device model, behind a flag that defaults
-off, and its output is treated as untrusted input — a surname masked ahead of a full name
-leaves the given name in cleartext while reporting success.
+**Four agents (built on Google's ADK):**
 
-**Streaming without leaking.** Local answers stream token-live. Cloud answers buffer,
-restore the mask map, then emit once — an asymmetric invariant that makes it structurally
-impossible for a masked token to escape mid-stream.
+| Agent | Role |
+|---|---|
+| *Scout* | Local model shortlists from HN, arXiv, GitHub, Reddit, and RSS; cloud model writes the digest |
+| *Librarian* | Sole writer of memory; learns from your approvals and rejections |
+| *Monitor* | Watches the desktop via macOS Accessibility |
+| *Franky* | Generates UI widgets with local Qwen3, runs each in a sandboxed iframe, and checks it against a sealed test (4 known-good widgets + deliberate mutants) before you see it |
 
-**Four agents, built on Google's ADK.** Scout is a two-stage `Workflow`: a local `LlmAgent`
-shortlists candidates from five live sources (HN, arXiv, GitHub, Reddit, RSS), a cloud
-`LlmAgent` integrates them into a digest. Librarian is the sole memory writer and learns
-from its own approvals and rejections. Monitor watches the desktop via macOS Accessibility.
-Franky generates UI widgets with local Qwen3, runs each candidate in a sandboxed
-null-origin `<iframe sandbox="allow-scripts">`, and proves it against a sealed test — one
-built against four known-good widgets plus deliberate mutants — before a human ever sees it.
+**Reusable engineering skills (`.claude/skills/`):**
 
-**Deliberate limits, written down.** `docs/backlog.md` records what is known-broken and not
-yet fixed. Several cycles ship with a Definition-of-Done box left unticked on purpose. A
-cycle that diagnosed a problem and fixed nothing is still recorded as a cycle.
+- *Portable:*
+  - `research-verification` — checks claims against executable ground truth and primary sources before locking decisions.
+  - `test-strategy` — test/probe design, mutation checks, and catching tests that cannot fail.
+  - `render-alternates` — never ship one visual render; present labelled alternates on one named axis.
+  - `dev-workflow` — 7-step split where cloud plans/reviews and a local 14B model writes and runs code/tests, logging every correction.
+- *Repo-specific:* `cockpit-ui`, `pre-merge`, `release-ritual`.
 
-## Running it
+## How the privacy boundary works
 
-```bash
-uv sync
-uv run kage init
-uv run kage remember "something worth keeping"
-uv run kage ask "what do I know about X?"
-uv run kage serve          # cockpit + OpenAI-compatible endpoint + MCP-reachable agent
-uv run pytest -q
-```
-
-Requires Python 3.12+ and a local [Ollama](https://ollama.com). Cloud providers are optional
-and configured per-identity.
-
-**macOS only, in part.** The broker, memory, privacy gate, retrieval, HTTP server, MCP
-server, and CLI are portable Python. The arms are not: calendar, mail, screen observation,
-and the on-device name detector are built on `osascript`, Accessibility, and pyobjc, and are
-skipped elsewhere.
+- **Privacy gate.** Every outbound request passes `two_pass_gate`. Vault values are
+  redacted, other PII is swapped for typed placeholders, and the response is restored on the
+  way back — all through one shared per-request map. An optional third pass detects person
+  names with Apple's on-device model (off by default; output treated as untrusted).
+- **Streaming without leaking.** Local answers stream live. Cloud answers are buffered,
+  unmasked, then emitted once, so a masked token cannot escape mid-stream.
+- **Limits, written down.** `docs/backlog.md` lists what is known broken. Some cycles ship
+  with a Definition-of-Done box left unticked on purpose.
 
 ## Current state — v0.76.0
 
@@ -237,11 +187,15 @@ Working CLI, HTTP server, OpenAI-compatible chat endpoint, MCP server, four agen
 browser cockpit. Built in numbered development cycles since May 2026 — 99 cycle documents,
 numbered up to 90.
 
-**1.46 lines of test per line of source.** Every non-trivial change ships with a test that
-is verified to fail against the broken version first — a test that passes either way proves
-nothing. The weight sits where the risk is: `test_cli.py` alone carries 647 tests, then the
-HTTP surface (`test_webapi.py` 175, `test_serve.py` 118), the agents (`test_scout.py` 101,
-`test_monitor.py` 73, `test_librarian.py` 70), and the privacy gate (`test_gate.py` 61).
+**About 1.46 lines of test per line of source.** Every non-trivial change ships with a test
+checked to fail against the broken version first. The weight sits where the risk is:
+
+| Area | File(s) | Tests |
+|---|---|---|
+| CLI | `test_cli.py` | 647 |
+| HTTP surface | `test_webapi.py`, `test_serve.py` | 175, 118 |
+| Agents | `test_scout.py`, `test_monitor.py`, `test_librarian.py` | 101, 73, 70 |
+| Privacy gate | `test_gate.py` | 61 |
 
 ## License
 

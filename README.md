@@ -1,61 +1,90 @@
 # kage
 
-**A local-first personal context broker.** kage sits between you and cloud AI providers:
-it holds your notes locally, decides what a given question actually needs, and masks or
+**A local-first personal context broker.** You have notes, a work identity, a school
+identity, a personal one — and a dozen AI tools that happily blend all of them into one
+context window. kage sits in between: it holds the notes on your own disk, decides what a
+given question actually needs, enforces which identity is allowed to see it, and masks or
 withholds anything private before a single byte reaches a vendor.
 
 The design constraint that shapes everything else: **the default reasoning tier is a 14B
 model running on the machine itself.** Cloud is an escalation, not a dependency.
 
-## See it running
+## The thing to look at first
 
-**[docs/screenshots/](docs/screenshots/)** — four captures from a real `kage serve` driven
-by a real local model, with fabricated data from a throwaway `KAGE_HOME`. None are mockups.
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/02-grounded-answer.png"><img src="docs/screenshots/02-grounded-answer.png" alt="A grounded answer with its provenance receipt"></a></td>
+<td width="50%"><a href="docs/screenshots/03-identity-wall.png"><img src="docs/screenshots/03-identity-wall.png" alt="The same question refused under a different identity"></a></td>
+</tr>
+<tr>
+<td><b>Asked as <code>school</code></b> — answered from a seeded note.</td>
+<td><b>The same question as <code>personal</code></b> — an honest "I don't have that".</td>
+</tr>
+</table>
 
-Open these two side by side:
-**[the answer](docs/screenshots/02-grounded-answer.png)** and
-**[the refusal](docs/screenshots/03-identity-wall.png)**. Same question, two identities. The
-note exists on disk; asked as one identity kage answers from it, asked as the other it says
-it does not know — and the wall is enforced before retrieval, so the note never enters the
-prompt at all.
+The note exists on disk the whole time. The wall is enforced **before retrieval**, so under
+the wrong identity the note never enters the prompt at all — this is a partition, not a
+filter on the way out.
 
-Under every answer sits the provenance receipt: `local · qwen3:14b · 0 arms · 0 masked`,
-then *"Stayed fully local on this machine — the device you're using isn't declared, so this
-doesn't confirm nothing left it."* kage knows the request stayed here; it does not know
-which device you are sitting at unless that device says so, and it refuses to claim more
-than it can prove.
-
-The other two are the full cockpit and the Orbit widget workbench.
-
-## Current state — v0.76.0
-
-Working CLI, HTTP server, OpenAI-compatible chat endpoint, MCP server, four agents, and a
-browser cockpit. Built in numbered development cycles since May 2026 — 99 cycle
-documents, numbered up to 90.
+Under every answer sits the provenance receipt:
 
 ```
-src/      78 Python files    19,368 lines
-tests/    63 Python files    28,226 lines     2,187 tests in 60 test files
-docs/    142 design docs
+local · qwen3:14b · 0 arms · 0 masked
+Stayed fully local on this machine — the device you're using isn't declared,
+so this doesn't confirm nothing left it.
 ```
 
-(2,187 tests total across 60 test files — `uv run pytest --collect-only -q`)
+That second line is the part worth arguing about. kage knows the request stayed on this
+machine; it does *not* know which device you are sitting at unless that device declares
+itself. So it refuses to claim more than it can prove, even though the shorter, cleaner
+sentence was right there.
 
-**1.46 lines of test per line of source.** Every non-trivial change ships with a test that
-is verified to fail against the broken version first — a test that passes either way proves
-nothing, and this repo has the scars to prove it.
+### The same thing, in the terminal
+
+```console
+$ export KAGE_HOME=/tmp/kage-demo     # throwaway instance; nothing real is touched
+
+$ kage remember --yes -i work -p atlas \
+    "Atlas deploy window is Thursday 02:00-04:00 UTC; the migration must land before it closes."
+  ✓ saved   /tmp/kage-demo/memory/20261230T005753-d8c3f6.md
+
+$ kage remember --yes -i personal \
+    "Renewed the apartment lease; the move-out deploy window for the storage unit is the 14th."
+  ✓ saved   /tmp/kage-demo/memory/20261230T005754-517229.md
+
+$ kage recall "deploy window" -i work
+
+1 match(es):
+
+  • [atlas] Atlas [deploy] [window] is Thursday 02:00-04:00 UTC; the migration …
+
+$ kage recall "deploy window" -i personal
+
+1 match(es):
+
+  • [no-project] Renewed the apartment lease; the move-out [deploy] [window] for the storage …
+```
+
+Both notes contain the literal phrase. Each identity retrieves only its own, and neither
+run can see the other's. *(Real output; file paths and timestamps trimmed for width.)*
+
+The screenshots are from a real `kage serve` driven by a real local model — not mockups —
+seeded with invented notes for a fictional person in a throwaway `KAGE_HOME`. The full set,
+including the full cockpit, the Orbit widget workbench, how that isolation was enforced, and
+the two panels in that build that still render placeholder copy, is in
+**[docs/screenshots/](docs/screenshots/)**.
 
 ## What's interesting here
 
 **The privacy gate.** Every outbound request passes `two_pass_gate`: vault values are
 redacted, generic PII is reversibly substituted with typed placeholders, and the response is
-restored on the way back. Masking happens at dispatch, through one shared per-request map,
-so the condensed query, the conversation history and the retrieved context cannot disagree
-about what was hidden. A third pass detects person names via Apple's on-device model, behind
-a flag that defaults off — and its output is treated as untrusted input, because a surname
-masked ahead of a full name leaves the given name in cleartext while reporting success.
+restored on the way back. Masking happens at dispatch, through one shared per-request map, so
+the condensed query, the conversation history and the retrieved context cannot disagree about
+what was hidden. A third pass detects person names via Apple's on-device model, behind a flag
+that defaults off — and its output is treated as untrusted input, because a surname masked
+ahead of a full name leaves the given name in cleartext *while reporting success*.
 
-**The identity wall.** Memory is partitioned by identity x project. Every writer routes
+**The identity wall.** Memory is partitioned by identity × project. Every writer routes
 through one chokepoint, so a note tagged for one identity is unreachable from another. The
 wall is enforced in SQL, not convention, and `kage doctor` fails loudly if the tags drift.
 
@@ -90,6 +119,9 @@ cycle that diagnosed a problem and fixed nothing is still recorded as a cycle.
   local Ollama   cloud providers      arms: calendar, mail, browser, search
 ```
 
+Markdown files on disk are the source of truth. The SQLite and vector indexes are derived and
+can be rebuilt with `kage reindex`.
+
 ## Running it
 
 ```bash
@@ -108,70 +140,26 @@ and configured per-identity.
 portable Python. The arms are not: calendar, mail, screen observation and the on-device name
 detector are built on `osascript`, Accessibility and pyobjc, and are skipped elsewhere.
 
-## Test surface
+## Current state — v0.76.0
 
-| File | Tests |
-|---|---|
-| `test_cli.py` | 647 |
-| `test_webapi.py` | 175 |
-| `test_serve.py` | 118 |
-| `test_scout.py` | 101 |
-| `test_monitor.py` | 73 |
-| `test_librarian.py` | 70 |
-| `test_franky_seal.py` | 64 |
-| `test_gate.py` | 61 |
-| `test_claude_pool_seat.py` | 58 |
-| `test_widget_gate.py` | 49 |
-| `test_claude_usage.py` | 40 |
-| `test_franky.py` | 33 |
-| `test_learn.py` | 33 |
-| `test_agent.py` | 32 |
-| `test_warm_producers.py` | 29 |
-| `test_franky_loop.py` | 27 |
-| `test_launcher.py` | 26 |
-| `test_seams.py` | 25 |
-| `test_calendar_write.py` | 24 |
-| `test_cockpit_orbit_browser.py` | 24 |
-| `test_context.py` | 23 |
-| `test_router.py` | 23 |
-| `test_franky_jobs.py` | 22 |
-| `test_guard.py` | 22 |
-| `test_engine.py` | 21 |
-| `test_fm.py` | 21 |
-| `test_franky_generate.py` | 21 |
-| `test_screen.py` | 21 |
-| `test_warm.py` | 20 |
-| `test_webapi_claude_seats.py` | 19 |
-| `test_franky_memory.py` | 16 |
-| `test_cockpit_orbit.py` | 15 |
-| `test_franky_uifirst.py` | 15 |
-| `test_ask_pipeline_drift.py` | 14 |
-| `test_franky_turn.py` | 14 |
-| `test_monitor_control.py` | 14 |
-| `test_cli_franky.py` | 13 |
-| `test_franky_round.py` | 13 |
-| `test_franky_spec.py` | 13 |
-| `test_pii.py` | 13 |
-| `test_observe.py` | 11 |
-| `test_stream.py` | 11 |
-| `test_websearch.py` | 11 |
-| `test_budget.py` | 9 |
-| `test_redact.py` | 9 |
-| `test_turn_recording.py` | 9 |
-| `test_cockpit_receipt.py` | 8 |
-| `test_sensitive.py` | 8 |
-| `test_cli_surface_guard.py` | 7 |
-| `test_franky_reveal.py` | 6 |
-| `test_webapi_franky.py` | 6 |
-| `test_cockpit_agent_abort.py` | 5 |
-| `test_cockpit_morning_brief.py` | 5 |
-| `test_docs_current.py` | 4 |
-| `test_vision.py` | 4 |
-| `test_cockpit_scrollbars.py` | 3 |
-| `test_conftest_isolation.py` | 3 |
-| `test_http_redirect.py` | 3 |
-| `test_cockpit_render.py` | 2 |
-| `test_cockpit_identity_switch.py` | 1 |
+Working CLI, HTTP server, OpenAI-compatible chat endpoint, MCP server, four agents, and a
+browser cockpit. Built in numbered development cycles since May 2026 — 99 cycle documents,
+numbered up to 90.
+
+```
+src/      78 Python files    19,368 lines
+tests/    63 Python files    28,226 lines     2,187 tests in 60 test files
+docs/    142 design docs
+```
+
+Counted with `uv run pytest --collect-only -q`, not from memory.
+
+**1.46 lines of test per line of source.** Every non-trivial change ships with a test that is
+verified to fail against the broken version first — a test that passes either way proves
+nothing, and this repo has the scars to prove it. The weight sits where the risk is:
+`test_cli.py` alone carries 647 tests, then the HTTP surface (`test_webapi.py` 175,
+`test_serve.py` 118), the agents (`test_scout.py` 101, `test_monitor.py` 73,
+`test_librarian.py` 70), and the privacy gate (`test_gate.py` 61).
 
 ## License
 
